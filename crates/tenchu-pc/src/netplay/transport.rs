@@ -13,6 +13,8 @@ pub struct Link {
     join: Option<ClientMessage>,
     pub events: VecDeque<ServerMessage>,
     packets: Vec<(u16, ggrs::Message)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) kurenai: Vec<(u16, super::kurenai::Packet)>,
     pub error: Option<String>,
     epoch: u32,
     last_ping: Instant,
@@ -69,6 +71,8 @@ impl Link {
             }),
             events: VecDeque::new(),
             packets: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            kurenai: Vec::new(),
             error: None,
             epoch: 0,
             last_ping: Instant::now(),
@@ -100,6 +104,21 @@ impl Link {
                     match message {
                         ServerMessage::Packet { epoch, from, bytes } => {
                             if epoch == self.epoch {
+                                #[cfg(not(target_arch = "wasm32"))]
+                                if self.title == protocol::Title::Kurenai {
+                                    match protocol::decode(&bytes)? {
+                                        super::kurenai::Packet::Session(packet) => {
+                                            self.packets.push((from, packet))
+                                        }
+                                        clock => {
+                                            if self.kurenai.len() >= 512 {
+                                                return Err("Kurenai timer queue overflow".into());
+                                            }
+                                            self.kurenai.push((from, clock));
+                                        }
+                                    }
+                                    continue;
+                                }
                                 self.packets.push((from, protocol::decode(&bytes)?));
                             }
                         }
@@ -126,6 +145,8 @@ impl Link {
                             if self.epoch != lobby.epoch {
                                 self.epoch = lobby.epoch;
                                 self.packets.clear();
+                                #[cfg(not(target_arch = "wasm32"))]
+                                self.kurenai.clear();
                             }
                             self.events.push_back(ServerMessage::Lobby(lobby));
                         }
@@ -172,7 +193,15 @@ pub struct Socket(pub SharedLink, pub u32);
 impl ggrs::NonBlockingSocket<u16> for Socket {
     fn send_to(&mut self, message: &ggrs::Message, to: &u16) {
         let mut link = self.0.borrow_mut();
-        let result = protocol::encode(message).and_then(|bytes| {
+        #[cfg(not(target_arch = "wasm32"))]
+        let packet = if link.title == protocol::Title::Kurenai {
+            protocol::encode(&super::kurenai::Packet::Session(message.clone()))
+        } else {
+            protocol::encode(message)
+        };
+        #[cfg(target_arch = "wasm32")]
+        let packet = protocol::encode(message);
+        let result = packet.and_then(|bytes| {
             link.send(&ClientMessage::Packet {
                 epoch: self.1,
                 to: *to,

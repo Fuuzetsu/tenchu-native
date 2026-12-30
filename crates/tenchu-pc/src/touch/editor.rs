@@ -22,14 +22,14 @@ impl Editor {
     pub(crate) fn show(
         &mut self,
         ctx: &egui::Context,
-        xbox: bool,
+        controller: Controller,
         camera: bool,
         settings: &mut Settings,
     ) -> bool {
         let bounds = ctx.screen_rect();
         let mut preview = Overlay {
-            xbox,
-            bandage: xbox,
+            controller,
+            bandage: controller == Controller::Xbox,
             ..Overlay::default()
         };
         let mode = if self.menus {
@@ -211,7 +211,7 @@ mod tests {
                     ..Default::default()
                 },
                 |ctx| {
-                    assert!(!editor.show(ctx, true, true, &mut live));
+                    assert!(!editor.show(ctx, Controller::Xbox, true, &mut live));
                 },
             );
         };
@@ -229,7 +229,7 @@ mod tests {
         frame(vec![press(end, false)]);
         assert_eq!(settings, live);
         let mut overlay = Overlay {
-            xbox: true,
+            controller: Controller::Xbox,
             ..Default::default()
         };
         overlay.layout(screen, editor.draft, Mode::Gameplay, false, true);

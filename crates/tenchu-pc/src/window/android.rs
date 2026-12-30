@@ -12,6 +12,25 @@ impl Application {
             let Some(path) = response.path else {
                 return Ok(());
             };
+            if let Some(sound) = crate::audio::replacements::Slot::from_android_kind(&response.kind)
+            {
+                let editor = if let Some(native) = &mut self.native_tenchu2 {
+                    &mut native.menu.panel.combat_sounds
+                } else {
+                    &mut self.menu.combat_sounds
+                };
+                let result = editor.import_path(
+                    sound,
+                    &path,
+                    self.audio.as_ref().map(|audio| audio.output()),
+                );
+                self.clock.discard_host_backlog();
+                self.last_frame = Instant::now();
+                if let Some(native) = &mut self.native_tenchu2 {
+                    native.transport.discard_backlog();
+                }
+                return result;
+            }
             match response.kind.as_str() {
                 "sky-backdrop" => {
                     if std::fs::metadata(&path).map_err(|e| e.to_string())?.len()
@@ -32,33 +51,6 @@ impl Application {
                     };
                     let result =
                         editor.import_path(response.kind == "sound-pack", &path, response.name);
-                    self.clock.discard_host_backlog();
-                    self.last_frame = Instant::now();
-                    if let Some(native) = &mut self.native_tenchu2 {
-                        native.transport.discard_backlog();
-                    }
-                    result
-                }
-                "combat-block" | "combat-clash" | "native-music" | "native-boss"
-                | "native-final" => {
-                    use crate::audio::replacements::Slot;
-                    let sound = match response.kind.as_str() {
-                        "combat-block" => Slot::Block,
-                        "combat-clash" => Slot::Clash,
-                        "native-boss" => Slot::NativeBoss,
-                        "native-final" => Slot::NativeFinal,
-                        _ => Slot::NativeMusic,
-                    };
-                    let editor = if let Some(native) = &mut self.native_tenchu2 {
-                        &mut native.menu.panel.combat_sounds
-                    } else {
-                        &mut self.menu.combat_sounds
-                    };
-                    let result = editor.import_path(
-                        sound,
-                        &path,
-                        self.audio.as_ref().map(|audio| audio.output()),
-                    );
                     self.clock.discard_host_backlog();
                     self.last_frame = Instant::now();
                     if let Some(native) = &mut self.native_tenchu2 {

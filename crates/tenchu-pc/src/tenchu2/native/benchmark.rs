@@ -232,7 +232,7 @@ impl Benchmarks {
         });
         timing.overlay = phase.elapsed().as_secs_f32() * 1000.0;
         let run = self.ui.run.as_mut().unwrap();
-        if let Some(target) = &run.target {
+        if let Some(target) = run.target() {
             let phase = Instant::now();
             scene.drawing.draw(&scene.content, target, host.renderer)?;
             overlay.draw(host.renderer, target);

@@ -77,7 +77,7 @@ pub fn wind(vertices: &mut [Vertex], materials: &[Material], rules: &BTreeMap<St
     }
 }
 
-fn clusters(group: &[Vertex], planar: bool) -> BTreeMap<usize, Vec<Vertex>> {
+pub(crate) fn clusters(group: &[Vertex], planar: bool) -> BTreeMap<usize, Vec<Vertex>> {
     let mut parents: Vec<_> = (0..group.len() / 3).collect();
     let mut shared: BTreeMap<[u32; 3], Vec<(usize, Vec3)>> = BTreeMap::new();
     for (i, t) in group.chunks_exact(3).enumerate() {

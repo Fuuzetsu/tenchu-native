@@ -11,6 +11,8 @@ mod bindings;
 mod diagnostic;
 pub use bindings::{BANDAGE, SHEATHE, WALK};
 mod editor;
+#[cfg(not(target_arch = "wasm32"))]
+mod kurenai;
 mod rumble;
 #[cfg(not(target_arch = "wasm32"))]
 mod xbox;
@@ -105,6 +107,13 @@ struct Pad {
     recenter: bool,
 }
 
+fn axes_active(axes: &[f32], ps2: bool) -> bool {
+    // The host rounds 127 + 128 * v to a byte. Both signs, including
+    // inverted or rebound axes, still give JP level 4 at this limit.
+    let limit = if ps2 { 15.5 / 128. } else { 0.05 };
+    axes.iter().any(|v| v.abs() > limit)
+}
+
 fn direction(value: f32, previous: i8) -> i8 {
     if value >= 0.55 || previous == 1 && value > 0.4 {
         1
@@ -129,7 +138,13 @@ impl Pad {
         self.direct_pending = 0;
         self.recenter = false;
         for (blocked, axes) in self.axes_blocked.iter_mut().zip(self.axes.chunks_exact(2)) {
-            *blocked |= axes.iter().any(|v| v.abs() > 0.05);
+            *blocked |= axes_active(axes, false);
+        }
+    }
+
+    fn release_axes(&mut self, ps2: bool) {
+        for (blocked, axes) in self.axes_blocked.iter_mut().zip(self.axes.chunks_exact(2)) {
+            *blocked &= axes_active(axes, ps2);
         }
     }
 
@@ -277,7 +292,14 @@ impl Controls {
 
     fn save_bindings(&mut self) {
         self.clear();
-        if let Some(reading) = self.current_reading() {
+        let devices = self.devices();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(ports) = &mut self.xbox
+            && ports.ps2
+        {
+            ports.rebind(&self.bindings, &devices);
+        }
+        if let Some(reading) = self.current_reading(&devices) {
             self.pad.raw = self
                 .bindings
                 .controller(|b| reading.pressed(b), self.pad.stick);
@@ -311,6 +333,15 @@ impl Controls {
         })
     }
 
+    fn packet_key(&self, code: KeyCode) -> u32 {
+        let bits = self.bindings.key(code);
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.xbox.as_ref().is_some_and(|ports| ports.ps2) {
+            return kurenai::key(code, bits);
+        }
+        bits
+    }
+
     pub fn key(&mut self, code: KeyCode, pressed: bool) -> bool {
         if self.keys.contains(&code) != pressed {
             self.controller_history
@@ -319,7 +350,7 @@ impl Controls {
         if pressed {
             let changed = self.keys.insert(code);
             if changed {
-                self.pending_keys |= self.bindings.key(code);
+                self.pending_keys |= self.packet_key(code);
             }
             changed
         } else {
@@ -526,7 +557,10 @@ impl Controls {
                 self.controller_history.devices(self.devices());
             }
             #[cfg(not(target_arch = "wasm32"))]
+            let mut event = event;
+            #[cfg(not(target_arch = "wasm32"))]
             if let Some(ports) = &mut self.xbox {
+                ports.mask_previous_holds(&mut event, focused);
                 ports.event(&event, &self.bindings, self.selected_device, focused);
                 if self.editor.open {
                     ports.suppress();
@@ -563,14 +597,7 @@ impl Controls {
             }
             let previous_stick = self.pad.stick;
             self.pad.axes = reading.axes;
-            for (blocked, axes) in self
-                .pad
-                .axes_blocked
-                .iter_mut()
-                .zip(self.pad.axes.chunks_exact(2))
-            {
-                *blocked &= axes.iter().any(|v| v.abs() > 0.05);
-            }
+            self.pad.release_axes(false);
             if focused
                 && !self.editor.open
                 && matches!(event.change, Change::Button(Button::RightThumb, true))

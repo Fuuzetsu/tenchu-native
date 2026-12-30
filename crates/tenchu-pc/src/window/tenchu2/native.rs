@@ -427,7 +427,7 @@ impl Application {
             )
         {
             if buttons & 0x20 != 0 {
-                self.launch_darkness = true;
+                self.switch_title = Some(crate::startup::Destination::Darkness);
                 return Ok(());
             }
             return self.back_from_native_tenchu2();
@@ -716,9 +716,16 @@ impl Application {
                     .playback
                     .controls(ctx, self.settings.menu_buttons(), true)
                     .or(native.playback.action);
-                if matches!(native.playback.action, Some(NativeAction::DarknessTitle)) {
+                let destination = match native.playback.action {
+                    Some(NativeAction::DarknessTitle) => {
+                        Some(crate::startup::Destination::Darkness)
+                    }
+                    Some(NativeAction::KurenaiTitle) => Some(crate::startup::Destination::Kurenai),
+                    _ => None,
+                };
+                if let Some(title) = destination {
                     native.playback.action = None;
-                    self.launch_darkness = true;
+                    self.switch_title = Some(title);
                 }
                 native.playback.content.inspect(
                     ctx,
@@ -1272,7 +1279,8 @@ impl Application {
                                 ) =>
                         {
                             if code == KeyCode::ArrowRight {
-                                self.launch_darkness = !event.repeat;
+                                self.switch_title = (!event.repeat)
+                                    .then_some(crate::startup::Destination::Darkness);
                                 return Ok(());
                             }
                             return self.back_from_native_tenchu2();

@@ -18,30 +18,43 @@ pub(crate) fn show(
     titles: &[Destination],
     buttons: MenuButtons,
 ) -> Result<Option<Destination>> {
-    let mut menu = Chooser {
-        titles,
-        buttons,
-        controls: Controls::new(),
-        cursor: 0,
-        selected: None,
-    };
-    dialog::show(events, "Tenchu Native", size(titles), &mut menu)?;
+    let mut menu = Chooser::new(titles, buttons);
+    dialog::show(events, "Tenchu Native", menu.size(), &mut menu)?;
     Ok(menu.selected)
 }
 
-fn size(titles: &[Destination]) -> [f64; 2] {
-    [462., 136. + titles.len() as f64 * 62.]
-}
-
-struct Chooser<'a> {
-    titles: &'a [Destination],
+struct Chooser {
+    titles: Vec<Destination>,
+    connected: usize,
     buttons: MenuButtons,
     controls: Controls,
     cursor: usize,
     selected: Option<Destination>,
 }
 
-impl Chooser<'_> {
+impl Chooser {
+    fn new(connected: &[Destination], buttons: MenuButtons) -> Self {
+        // Keep the number keys of connected games stable when offering new discs.
+        let mut titles = connected.to_vec();
+        titles.extend(
+            Destination::ALL
+                .into_iter()
+                .filter(|title| !connected.contains(title)),
+        );
+        Self {
+            titles,
+            connected: connected.len(),
+            buttons,
+            controls: Controls::new(),
+            cursor: 0,
+            selected: None,
+        }
+    }
+
+    fn size(&self) -> [f64; 2] {
+        [462., 136. + self.titles.len() as f64 * 62.]
+    }
+
     fn action(&mut self, action: Action) -> bool {
         let len = self.titles.len();
         match action {
@@ -58,7 +71,7 @@ impl Chooser<'_> {
     }
 }
 
-impl dialog::Content for Chooser<'_> {
+impl dialog::Content for Chooser {
     fn about_to_wait(&mut self, window: &Window, events: &ActiveEventLoop) {
         if events.exiting() {
             return;
@@ -100,13 +113,14 @@ impl dialog::Content for Chooser<'_> {
                 ui.spacing_mut().button_padding.x = 14.;
                 ui.add_space(10.);
                 for (index, &title) in self.titles.iter().enumerate() {
-                    let name = match title {
-                        Destination::Gaisen => "Shinobi Gaisen",
-                        Destination::Tenchu2 => "Tenchu 2",
-                        Destination::Darkness => "Return from Darkness",
+                    let name = title.name();
+                    let key = [Key::Num1, Key::Num2, Key::Num3, Key::Num4][index];
+                    let label = if index < self.connected {
+                        RichText::new(name).size(17.).strong()
+                    } else {
+                        RichText::new(format!("Connect {name}…")).size(16.)
                     };
-                    let key = [Key::Num1, Key::Num2, Key::Num3][index];
-                    let button = egui::Button::new(RichText::new(name).size(17.).strong())
+                    let button = egui::Button::new(label)
                         .shortcut_text(RichText::new((index + 1).to_string()).size(15.).strong())
                         .selected(index == self.cursor);
                     let response = ui
@@ -121,7 +135,7 @@ impl dialog::Content for Chooser<'_> {
                     ui.add_space(4.);
                 }
                 ui.add_space(6.);
-                ui.label(RichText::new("↑ ↓  Select       Enter  Play       Esc  Cancel").strong());
+                ui.label(RichText::new("↑ ↓  Select       Enter  Open       Esc  Cancel").strong());
                 ui.label("Change this in F1 → General → Game at startup.");
             });
         self.selected.is_some()
@@ -131,7 +145,7 @@ impl dialog::Content for Chooser<'_> {
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) fn check_dialog(events: &mut EventLoop<()>) -> Result<()> {
     // Present a real chooser frame on the same event loop as the title test.
-    struct Preview(Chooser<'static>);
+    struct Preview(Chooser);
     impl dialog::Content for Preview {
         fn paint(&mut self, ctx: &egui::Context) -> bool {
             self.0.paint(ctx);
@@ -139,19 +153,8 @@ pub(crate) fn check_dialog(events: &mut EventLoop<()>) -> Result<()> {
             self.0.action(Action::Confirm)
         }
     }
-    let mut preview = Preview(Chooser {
-        titles: &Destination::ALL,
-        buttons: MenuButtons::default(),
-        controls: Controls::new(),
-        cursor: 0,
-        selected: None,
-    });
-    dialog::show(
-        events,
-        "Tenchu Native",
-        size(preview.0.titles),
-        &mut preview,
-    )?;
+    let mut preview = Preview(Chooser::new(&Destination::ALL[..3], MenuButtons::default()));
+    dialog::show(events, "Tenchu Native", preview.0.size(), &mut preview)?;
     assert_eq!(preview.0.selected, Some(Destination::Tenchu2));
     Ok(())
 }
@@ -164,13 +167,10 @@ mod tests {
     #[test]
     fn keyboard_chooses_visible_rows_and_escape_cancels() {
         let ctx = egui::Context::default();
-        let mut menu = Chooser {
-            titles: &[Destination::Gaisen, Destination::Darkness],
-            buttons: MenuButtons::default(),
-            controls: Default::default(),
-            cursor: 0,
-            selected: None,
-        };
+        let mut menu = Chooser::new(
+            &[Destination::Gaisen, Destination::Darkness],
+            MenuButtons::default(),
+        );
         let mut key = |key| {
             let input = egui::RawInput {
                 events: vec![egui::Event::Key {
@@ -186,10 +186,11 @@ mod tests {
             let _ = ctx.run(input, |ctx| close = menu.paint(ctx));
             (close, menu.selected.take())
         };
-        assert_eq!(key(Key::Num3), (false, None));
+        assert_eq!(key(Key::Num3), (true, Some(Destination::Tenchu2)));
+        assert_eq!(key(Key::Num2), (true, Some(Destination::Darkness)));
         assert_eq!(key(Key::Escape), (true, None));
         assert_eq!(key(Key::ArrowUp), (false, None));
-        assert_eq!(key(Key::Enter), (true, Some(Destination::Darkness)));
+        assert_eq!(key(Key::Enter), (true, Some(Destination::Kurenai)));
         assert_eq!(key(Key::Num1), (true, Some(Destination::Gaisen)));
     }
 }

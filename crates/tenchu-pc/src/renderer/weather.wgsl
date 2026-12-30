@@ -202,9 +202,15 @@ fn rain_ripples(position: vec3<f32>, footprint: f32, enabled: bool) -> vec3<f32>
 }
 
 fn surface_reflection(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, puddle: f32) -> vec3<f32> {
+    return exposed_reflection(position, normal, surface, puddle, 1.);
+}
+
+// Shelter attenuates the sky. With directional shadows a window can
+// still admit a highlight, and lamps use their own visibility below.
+fn exposed_reflection(position: vec3f, normal: vec3f, surface: vec3f, puddle: f32, outdoors: f32) -> vec3f {
     let view = normalize(weather_eye() - position);
     let fresnel = 0.025 + 0.975 * pow(1.0 - max(0.0, dot(normal, view)), 5.0);
-    let sky = rain_color();
+    let sky = rain_color() * outdoors;
     var reflection = sky * mix(0.02 + 0.22 * fresnel, 0.06 + 0.7 * fresnel, puddle)
         * (0.3 + 0.7 * max(0.0, -surface.y));
     let power = mix(48.0, 180.0, puddle);
@@ -213,7 +219,8 @@ fn surface_reflection(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>
         if lighting.sun_direction.w > 0.0 {
             let halfway = normalize(view + lighting.sun_direction.xyz);
             reflection += lighting.sun_color.rgb * lighting.sun_direction.w * specular
-                * pow(max(0.0, dot(normal, halfway)), power) * sun_visibility(position, surface);
+                * pow(max(0.0, dot(normal, halfway)), power)
+                * select(outdoors, sun_visibility(position, surface), lighting.sun_color.w != 0.);
         }
         var nearby = local_lights(position);
         loop {
@@ -236,8 +243,13 @@ fn surface_reflection(position: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>
 
 fn metal_finish(position: vec3f, input: vec3f, normal: vec3f, surface: vec3f,
                 view: vec3f, sky: vec3f, strength: f32, linear: bool) -> vec3f {
+    return exposed_metal(position, input, normal, surface, view, sky, strength, linear, 1.);
+}
+
+fn exposed_metal(position: vec3f, input: vec3f, normal: vec3f, surface: vec3f,
+                 view: vec3f, sky: vec3f, strength: f32, linear: bool, outdoors: f32) -> vec3f {
     let fresnel = 0.35 + 0.65 * pow(1.0 - max(dot(normal, view), 0.0), 5.0);
-    var reflected = sky * fresnel * 0.25 + surface_reflection(position, normal, surface, 0.45) * 0.75;
+    var reflected = sky * outdoors * fresnel * 0.25 + exposed_reflection(position, normal, surface, 0.45, outdoors) * 0.75;
     if !linear { reflected = pow(max(reflected, vec3(0.0)), vec3(1.0 / 2.2)) * 0.5; }
     return input * (1.0 - min(strength, 1.0) * 0.15) + reflected * strength;
 }
@@ -305,8 +317,7 @@ fn weather_surface(input: vec3<f32>, normal: vec3<f32>, surface: vec3<f32>, posi
     return mix(color, white * snow_light, snow);
 }
 
-fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precomputed: bool, rain_enabled: bool) -> vec3<f32> {
-    if (!rain_enabled && !blizzard_enabled()) || !WEATHER_ENABLED || lighting.rain.y == 0.0 { return input; }
+fn rain_opacity(position: vec3<f32>, precomputed: bool) -> f32 {
     var haze = cached_rain_haze(position);
     if haze < 0.0 {
         let delta = position - weather_eye();
@@ -319,6 +330,12 @@ fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precompu
         let shelter = rain_view_exposure(start0, start1, delta0, delta1, radius, weather_scale(0, precomputed), weather_scale(1, precomputed));
         haze = min(0.94, 1.0 - exp(-distance * lighting.rain.y * shelter / 18000.0));
     }
+    return haze;
+}
+
+fn rain_atmosphere(input: vec3<f32>, position: vec3<f32>, linear: bool, precomputed: bool, rain_enabled: bool) -> vec3<f32> {
+    if (!rain_enabled && !blizzard_enabled()) || !WEATHER_ENABLED || lighting.rain.y == 0.0 { return input; }
+    let haze = rain_opacity(position, precomputed);
     var color = weather_haze_color();
     if !linear { color = pow(color, vec3(1.0 / 2.2)); }
     return mix(input, color, haze);

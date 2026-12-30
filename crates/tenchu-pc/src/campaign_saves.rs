@@ -14,6 +14,8 @@ pub enum Game {
     Tenchu2,
     #[cfg(not(target_arch = "wasm32"))]
     Darkness,
+    #[cfg(not(target_arch = "wasm32"))]
+    Kurenai,
 }
 
 impl Game {
@@ -24,6 +26,8 @@ impl Game {
             Self::Tenchu2 => "Tenchu 2 · Japan",
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => "Tenchu · Return from Darkness",
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Kurenai => "Tenchu Kurenai · Japan",
         }
     }
 
@@ -34,6 +38,8 @@ impl Game {
             Self::Tenchu2 => storage::UserFile::Tenchu2Progress.path(),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => storage::UserFile::DarknessProgress.path(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Kurenai => storage::UserFile::KurenaiProgress.path(),
         }
     }
 
@@ -78,6 +84,8 @@ impl Game {
                 }
                 Ok(lines)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Kurenai => crate::kurenai::save::summary(bytes),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => {
                 let save = tenchu_rfd::save::SaveData::decode(bytes)
@@ -292,6 +300,7 @@ pub fn state_directory(game: Game) -> Result<PathBuf> {
             Game::Tenchu1 => "t1",
             Game::Tenchu2 => "t2",
             Game::Darkness => "rfd",
+            Game::Kurenai => "kurenai",
         };
         directory.join(format!("{game}-campaign-{active}"))
     })

@@ -5,10 +5,720 @@ pub enum Runtime {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 impl Runtime {
+    pub(super) fn filters(self) -> [&'static str; 7] {
+        let original = match self {
+            Self::Darkness => "Xbox",
+            Self::Kurenai => "PS2",
+            Self::Gaisen | Self::Tenchu2 => "Nearest",
+        };
+        [
+            original,
+            "Bilinear",
+            "Trilinear",
+            "2x aniso",
+            "4x aniso",
+            "8x aniso",
+            "16x aniso",
+        ]
+    }
+
+    pub fn pages(self) -> &'static [super::menu::Page] {
+        use super::menu::Page;
+        if self == Self::Kurenai {
+            &[
+                Page::General,
+                Page::Graphics,
+                Page::ImageEffects,
+                Page::Water,
+                Page::Weather,
+                Page::Assets,
+                Page::PlayerModel,
+                Page::ModelRefinement,
+                Page::SecondaryMotion,
+                Page::Lighting,
+                Page::Sky,
+                Page::Time,
+                Page::Overlays,
+                Page::Camera,
+                Page::Actor,
+                Page::Simulation,
+                Page::Experiment,
+                Page::Movement,
+                Page::EnemyBehavior,
+                Page::Bleeding,
+                Page::PersistentEffects,
+                Page::ContactEffects,
+                Page::Vibration,
+            ]
+        } else {
+            &Page::ALL
+        }
+    }
+
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
+        if self == Self::Kurenai {
+            return match item {
+                Item::CutsceneSpeed => {
+                    "Multiply the simulation rate during story scenes, gallery playback and movies. Hold Backspace for Max. Playback outside normal speed is silent. Game menus and network rooms keep their usual timing."
+                }
+                Item::Speed => {
+                    "Set the offline game rate. Unlimited runs as many complete ticks as possible between displays. F4 still advances one tick. Game menus and network rooms stay at normal speed."
+                }
+                Item::DistantDoors => {
+                    "Show doors, breakable objects and other scenery beyond both players’ rooms with Always load all areas and the F2 free camera. Moving objects stay where they stopped. Triggers, sound and collision follow the players."
+                }
+                Item::BloodRunoff => {
+                    "Let spray striking fixed walls and retained marks on slopes run downhill. Requires retained or timed ground blood. Switching off stops new trails. Clear blood also removes existing trails."
+                }
+                Item::BloodModels => {
+                    "Keep soft stains at fresh hit contacts on both heroes and guards. They follow body motion and clothing detail. Separate gear and loose cloth stay clean. Clear blood removes the stains."
+                }
+                Item::BloodWeapons => {
+                    "Direct blade hits stain drawn swords and other verified blades. Swings shed wet drops. Stowed weapons keep their coating until drawn again. Clear blood or switching weapons removes it."
+                }
+                Item::WeaponBloodMetalOnly => {
+                    "Restrict the coating to the blade or tip. Turn off to include the handle and guard of the same weapon. Scabbards, bows and knuckles stay clean."
+                }
+                Item::WeaponBloodCoverage => {
+                    "Adjust stain coverage on equipped weapons. Zero hides the stain. Wet drops and other blood effects are independent."
+                }
+                Item::WeaponBloodFlow => {
+                    "Set how quickly wet streaks move with gravity and drip from the lower end. Zero keeps streaks fixed and drips from the tip. Dry coatings stop moving."
+                }
+                Item::WeaponReflections => {
+                    "Reflect the sky and nearby lights on drawn swords and other blades. Requires textures and shading. Indoor lighting keeps sky reflections out of covered areas. Zero keeps only the original moving shine."
+                }
+                Item::HeroModels => {
+                    "Refine nearby Rin and Ayame outfits twice, including in split-screen and story scenes. Keeps the original animation, faces, weapons and clothing motion. Overrides Character surfaces and Character contours for heroes."
+                }
+                Item::CharacterRefinement => {
+                    "Subdivide nearby character bodies and smooth lighting across matching seams. Refined uses one pass and Fine uses two. Open edges stay attached. Overrides Character contours."
+                }
+                Item::ModelDetail => {
+                    "Curve the silhouettes of nearby characters using their surface angles. Character surfaces and High-detail heroes take priority."
+                }
+                Item::SmoothModels => {
+                    "Smooth lighting where nearby body triangles meet, keeping sharp creases and separate joints. Requires shading."
+                }
+                Item::GrappleDetail => {
+                    "Draw a braided rope along the grapple’s original path and smooth the hook from your disc. Launch timing and collisions stay the same."
+                }
+                Item::Gunfire => {
+                    "Add directional flashes and smoke to the bamboo gun and cannon, with impact flashes for the bamboo gun. Nearby characters catch the flash when shading is enabled."
+                }
+                Item::ContactScatter => {
+                    "Kick up settled snow and splash through rain puddles when heroes or guards step, jump or land. Cover blocks the effect."
+                }
+                Item::ContactSplashes => {
+                    "Add droplets and spreading ripples to water contacts. Both cameras follow the original splash timing and water level."
+                }
+                Item::ContactSparks => {
+                    "Add a flash and moving sparks at weapon blocks, deflections and clashes. The original strike effects still play."
+                }
+                Item::SparkDensity => {
+                    "Adjust the number of extra sparks per impact from 0 to 300%. Zero leaves only the original PS2 effects."
+                }
+                Item::BloodPreset => {
+                    "Apply the shared Original, Modern or Exaggerated blood preset. Kurenai uses hit spray, wounds, death bursts, pools and marks. The original content option and combat rules still apply."
+                }
+                Item::BloodDrips => {
+                    "Add droplets at fresh wounds on either hero and enemies. Choose square Original, rounded Original HD or stretched Modern drops. This effect does not affect health."
+                }
+                Item::BloodSeconds => {
+                    "Set the duration of the extra drips and spurts after a hit. Zero stops new droplets."
+                }
+                Item::BloodSpurts => {
+                    "Add a pulsing spray in the direction of each hit. The spray weakens as the wound ages. Zero keeps drips alone."
+                }
+                Item::GushStyle => {
+                    "Choose how extra bursts look when a character dies. This requires a death pool style other than Off."
+                }
+                Item::DeathGush => {
+                    "Set the strength of the extra upward bursts that follow a fallen character. Zero keeps the original death effects."
+                }
+                Item::GushSeconds => {
+                    "Set the duration of extra death bursts on both heroes and enemies. It is independent of wound duration."
+                }
+                Item::BloodHit => {
+                    "Choose Off, Original, Original HD for smoother edges, or Modern for softer colored spray. Includes blade trails from hits and story bursts."
+                }
+                Item::BloodGround => {
+                    "Change the floor marks left by a hit. Modern keeps settled marks. Original and Original HD use the game’s timing unless you change retention or fade."
+                }
+                Item::BloodWaterSeconds => {
+                    "Diffuse fresh ground marks and death pools in shallow water. Choose how many seconds they take to disperse. Zero disables diffusion."
+                }
+                Item::BloodWaterFlow => {
+                    "Move blood with the scrolling water surface. Zero keeps it in place as it spreads. Still ponds and reversing waves have no steady current."
+                }
+                Item::BloodRetain => {
+                    "Keep Original or Original HD floor marks and death pools after the game reuses their slots. Both views share one history."
+                }
+                Item::BloodyFootprints => {
+                    "Walk through a retained mark or pool to leave prints. Each sole fades over eight steps. Prints share the ground mark limit and fade time."
+                }
+                Item::CorpseSmears => {
+                    "Moving a fallen body through retained blood leaves short smears where it touches the floor. Lifting the body stops the trail."
+                }
+                Item::BloodConform => {
+                    "Fit retained Original and Original HD floor marks and pools to stage slopes and ledges. Off keeps the original corners. Modern always follows the stage."
+                }
+                Item::BloodFadeSeconds => {
+                    "Set how long each Original or Original HD ground mark remains visible. It fades over the final second. Retain original blood takes priority."
+                }
+                Item::BloodMarks => {
+                    "Limit stored marks on the ground and on bodies separately. Each death pool uses four ground marks. Zero removes this limit."
+                }
+                Item::BloodMemory => {
+                    "Limit storage for ground and body marks separately in MiB. Old marks disappear first. Zero removes the memory limit."
+                }
+                Item::ClearBlood => {
+                    "Clear retained floor marks, pools and stains on bodies and blades for both players. Leaves health, bleeding and active hit spray unchanged."
+                }
+                Item::BloodDeath => {
+                    "Choose how the four parts of a death pool are drawn after landing. Off hides the pool."
+                }
+                Item::BloodDeathSize => {
+                    "Scale each part of a death pool around its own point of contact with the floor."
+                }
+                Item::BloodAmount => {
+                    "Set the opacity of hit spray, floor marks and pools. Zero hides all three. This does not change damage or the Bleeding option."
+                }
+                Item::Water => {
+                    "Add waves and highlights to stage water. Requires textures and shading. Original animated textures, framebuffer ripples and menu water retain their timing."
+                }
+                Item::WaterReflective => {
+                    "Add stronger glancing reflections of the night sky and highlights from nearby lights. Requires Modern water. Scene objects keep their original appearance."
+                }
+                Item::WaterRipples => {
+                    "Control the strength of extra wave normals on stage water. Distant detail fades to reduce shimmer. Zero leaves a smooth surface."
+                }
+                Item::WaterReflections => {
+                    "Set the strength of extra sky and light reflections. At zero, only the independent waterfall effects remain."
+                }
+                Item::WaterFlow => {
+                    "Set the speed of added ripples. Zero freezes them while original texture animation and scanlines continue."
+                }
+                Item::WaterFoam => {
+                    "Add moving foam to steep water surfaces. Flat pools retain the original texture and optional reflections."
+                }
+                Item::WaterSpray => {
+                    "Add droplets along open waterfall edges. Terrain and other depth-writing objects can hide the spray."
+                }
+                Item::WaterDetail => {
+                    "Curve connected waterfall faces. Curved and Fine use four and eight divisions per edge. Open edges stay pinned. Original keeps the game geometry."
+                }
+                Item::Weather => {
+                    "Original keeps PS2 weather. Clear hides rain, splashes and lightning. Optional weather can add rain, wind and thunder. Random starts clear and follows the forecast. Leaves, mist, scene sounds and gameplay keep their original behavior."
+                }
+                Item::WeatherAmount => {
+                    "Set the density of optional rain or snow and the strength of added rain sounds. The map’s rain height and fixed walls and roofs shelter the particles."
+                }
+                Item::WeatherWind => {
+                    "Tilt added rain and snow and carry optional autumn leaves during precipitation. Stronger wind lengthens blowing snow in a blizzard and increases wind sounds. Original stage wind stays active."
+                }
+                Item::WeatherHeading => {
+                    "Choose the drift direction for extra leaves, rain and snow. Zero degrees points along positive Z and 90 degrees along positive X."
+                }
+                Item::WeatherQuality => {
+                    "Set the particle budget and shelter map resolution. Low uses 384 particles and 256-pixel maps, Medium 896 and 512, High 1,792 and 1,024. Storms can increase particle counts."
+                }
+                Item::WeatherDistance => {
+                    "Set how far optional particles can be seen in metres. Nearby drops and distant precipitation share the same budget."
+                }
+                Item::Wetness => {
+                    "Rain darkens exposed stage surfaces. Changing the mode recalculates buildup for the current weather time. Random dries gradually between spells. Clear and Original remove added weather immediately."
+                }
+                Item::RainReflections => {
+                    "Set the strength of sky highlights on wet surfaces and ripples in puddles. Zero keeps wet darkening without added reflections."
+                }
+                Item::PuddleCoverage => {
+                    "Set the coverage of shallow, reflective pools on nearly level exposed ground. Puddles leave collision and the stage’s original water unchanged."
+                }
+                Item::PoolingSpeed => {
+                    "Change how quickly rain builds wetness and puddles. At full rain and 1× speed, surfaces wet in about 20 seconds and pools fill over the next minute."
+                }
+                Item::SnowCover => {
+                    "Let snow build up on exposed stage surfaces and dust windward walls. Snow melts between spells in Random weather. Both cameras share one timeline."
+                }
+                Item::Footprints => {
+                    "Both heroes and patrolling enemies leave tracks on exposed floors as snow builds up. F8 hides them."
+                }
+                Item::FootprintSeconds => {
+                    "Set how many seconds of full snowfall cover a fresh track. Lighter snow takes longer."
+                }
+                Item::ClearFootprints => {
+                    "Remove the tracks in both views. Snow cover and weather stay the same."
+                }
+                Item::SnowDrift => {
+                    "Soften the edges of snow cover under shelter. Stronger drift spreads snow farther into sheltered areas. Weather detail controls the map resolution."
+                }
+                Item::RainHaze => {
+                    "Add distance haze in rain and blizzards. Walls and roofs shelter the view. This works independently of the original stage fog."
+                }
+                Item::RoofRunoff => {
+                    "Let rain run down exposed slopes and drip from fixed roof edges. Rain streak visibility can be zero while roof drips are active."
+                }
+                Item::RunoffAmount => {
+                    "Set the flow on wet roofs. Rain intensity and pooling speed determine how soon drips start. Zero hides roof runoff."
+                }
+                Item::RainStreaks => {
+                    "Set the width and visibility of rain streaks and the brightness of splashes. Zero hides both. Lightning uses its own setting."
+                }
+                Item::StormLightning => {
+                    "Set the brightness of optional flashes and bolts during Rainstorm or Snowstorm. Fixed overhead shelter blocks the flash at the camera. Zero hides both while allowing thunder."
+                }
+                Item::StormBolts => {
+                    "Show branching lightning bolts in addition to the sky flash in optional storms. Walls and terrain hide the bolts behind them."
+                }
+                Item::StormInterval => {
+                    "Average seconds between strikes. Thunder follows each flash with a short delay. Timing follows the recorded weather clock, independent of gameplay randomness."
+                }
+                Item::StormThunder => {
+                    "Set the volume of delayed thunder during Rainstorm and Snowstorm. Thunder can play with lightning hidden. Zero mutes added thunder."
+                }
+                Item::ThunderStyle => {
+                    "Choose the sound of thunder during optional storms. The timing of strikes stays the same."
+                }
+                Item::RainVolume => {
+                    "Add rain sounds during Rain and Rainstorm. Shelter muffles the sound at the local camera, or the first camera in split screen. The game’s sound effects volume applies."
+                }
+                Item::WindVolume => {
+                    "Add wind sounds during a blizzard. Stronger wind is louder. Cover along the wind direction muffles the sound at the local camera."
+                }
+                Item::ClearWeather => {
+                    "Switch to Clear now. Hides precipitation and environmental lightning while keeping leaves, mist, stage sounds and story effects."
+                }
+                Item::Post => {
+                    "Apply image effects to the 3D scene before the HUD and subtitles. Each co-op camera uses its own image and depth. Original and F8 turn effects off."
+                }
+                Item::OcclusionRadius => {
+                    "Contact shading radius in millimetres. Larger values shade broader corners."
+                }
+                Item::Reset => {
+                    "Restore preferences for all games, clear rewind history and reset debug tools. Keep campaigns, missions, both heroes’ equipment and any edits to actors. This also resets tools in the session suspended by F7."
+                }
+                Item::SurfaceDetail => {
+                    "Infer fine grain and seams from opaque scenery. Bump shades the surface. Parallax also shifts nearby texture detail with the viewpoint. Requires textures and shading."
+                }
+                Item::SurfaceStrength => {
+                    "Adjust the depth of the surface detail. Zero restores the original texture and shading."
+                }
+                Item::Performance => {
+                    "Chart CPU times and, where available, total GPU time for both views. Open F1 to freeze or clear the last 300 frames."
+                }
+                Item::Interpolation => {
+                    "Smooth character poses, weapons, items and gameplay cameras between 60 Hz ticks. Adds up to one tick of display delay. Pause or step to see the current tick."
+                }
+                Item::StealthCamera => {
+                    "Pan into and out of each hero’s stealth-kill shots. The game still uses the original camera for aiming and detection. Original and F8 keep the cuts."
+                }
+                Item::WaitAfterDeath => {
+                    "Wait before Game Over after a local mission defeat. On Easy, answer the continue prompt first. Press Enter, Start or menu confirm to proceed."
+                }
+                Item::LiveDeathScene => {
+                    "Let the stage, actors and effects run while you wait. The extra time does not affect a retry. Also enables Wait after death."
+                }
+                Item::MusicWhilePaused => {
+                    "Keep mission music playing during offline F3, F1 and focus pauses. The in-game pause menu, movies and dialogue keep their own timing. Rewinding or loading restores the recorded track position."
+                }
+                Item::StealthChoice => {
+                    "Choose the paired animation for a single stealth kill on level ground. The game still checks reach and cover and scores your approach. Airborne, uneven-ground and double kills keep their own motions."
+                }
+                Item::CircleAction => {
+                    "PS2 layout uses the assignments in Kurenai Options. Crouch swaps Circle with the current crouch button. Block / grab moves the guard action to Circle. Menus keep the PS2 buttons."
+                }
+                Item::GuardControls => {
+                    "With Circle set to Crouch, move block and grab to R1. This matters when you changed the PS2 layout in Options. The other button takes over R1’s old action."
+                }
+                Item::Sheathing => {
+                    "Click the right stick or press H while standing, moving, guarding or crouched. Each hero can draw or stow their own weapon. A remote detonation takes priority. Attacks restore normal weapon use unless an unarmed option applies."
+                }
+                Item::UnarmedAttacks => {
+                    "Use Rin’s three grounded strikes with either hero while weapons are stowed. Press Square to chain the attacks. Drawing restores the equipped moves. Stealth kills, jump attacks and special moves keep their own weapons."
+                }
+                Item::DoubleGuard => {
+                    "With Draw / sheathe enabled, tap Guard twice quickly without other buttons. Follows the current PS2 guard binding and any Circle or R1 swap."
+                }
+                Item::GuardDraw => {
+                    "Press Guard to draw while weapons are stowed. The normal blocking and grab controls still apply."
+                }
+                Item::UnarmedGuard => {
+                    "Allow normal frontal blocks while weapons are stowed. Turning this off makes guarding without drawing leave the hero exposed."
+                }
+                Item::SheathedSpeed => {
+                    "Adjust walking, running and lock-on movement while weapons are stowed. Jumps, rolls and attacks keep their usual speeds."
+                }
+                Item::SheathedVisibility => {
+                    "Reduce guards’ direct sight range toward each hero who stows a weapon. Applies after Enemy sight distance."
+                }
+                Item::SheathedDamage => {
+                    "Increase the health lost to hits while weapons are stowed. God mode still takes priority."
+                }
+                Item::SheathedOneHit => {
+                    "A damaging hit while weapons are stowed costs all remaining health. God mode still protects the hero."
+                }
+                Item::StayUnarmed => {
+                    "With Draw / sheathe enabled, Rin can keep a stowed weapon through front, overhead and uneven-ground single kills. This follows the chosen animation. Armed kills, double kills and Ayame keep normal weapon handling."
+                }
+                Item::StaySheathed => {
+                    "Keep weapons stowed after a hit. With this off, the hero returns to normal weapon use after taking damage."
+                }
+                Item::CameraRelative => {
+                    "Hold the right mouse button and drag to turn the gameplay camera or aim. Movement already follows the view. Uses the original PS2 stick response. Mouse sensitivity and Invert camera vertical axis also apply."
+                }
+                Item::MouseSensitivity => {
+                    "Adjust mouse speed for actor orbit and the gameplay camera. When Mouse camera is on, higher settings reach the fastest PS2 stick speeds with less motion."
+                }
+                Item::AlignAim => {
+                    "Turn toward your gameplay camera as you enter manual look, grapple or held item aim. Each hero uses their own view. Wall and crawl controls, quick throws and the starting pitch stay unchanged."
+                }
+                Item::BackSpecial => {
+                    "Tilt the stick fully behind the hero and attack for the spin attack. Applies to Rin and Ayame with their usual weapons. Stealth kills and attacks on downed enemies keep priority."
+                }
+                Item::ReinforcementsPerCall => {
+                    "A fleeing Coward or witness can call one group per alert after reaching cover. Each recruit must be out of sight and over 16.5 metres from both players. Set 0 to disable calls."
+                }
+                Item::RandomReinforcements => {
+                    "Choose a group size from 1 up to the call count once a guard finds cover. Terrain and available slots can reduce the group."
+                }
+                Item::WitnessedKillReinforcements => {
+                    "With Keep all enemies active, the closest patrol guard who sees a guard die in combat retreats to seek help. Recruits cannot call for help."
+                }
+                Item::ReinforcementLimit => {
+                    "Stop calls at this many occupied enemy slots, including fallen guards. Unlimited allows 127 slots. Existing actors stay in the mission."
+                }
+                Item::BehaviorProfiles => {
+                    "Change how ordinary guards on the starting roster patrol and fight. Bosses, animals, civilians, scripted conversations and later spawns keep their original AI. Saved separately for Kurenai."
+                }
+                Item::BehaviorCombat => {
+                    "Coward retreats to seek help, Reckless closes in for an attack, Cautious waits for an opening and Flanker steps sideways. Watchman reacts to attacks, health and distance. Seeded mix assigns each guard a style."
+                }
+                Item::BehaviorShuriken => {
+                    "Give Watchmen three extra shuriken for ranged attacks. Turning profiles off and on keeps the remaining stock. Saves and rewind restore it."
+                }
+                Item::BehaviorProgression => {
+                    "Start using profiles at mission 6 on Easy, 4 on Normal or 2 on Hard. Alternate story paths use their shared mission number."
+                }
+                Item::BehaviorQuickTurns => {
+                    "When Follow patrol is active, face the next destination immediately for a turn over 90 degrees. Turn this off to keep the original turning speed."
+                }
+                Item::BehaviorSeed => {
+                    "Seeded mix uses the placement number, guard type and seed. Assignments leave the game's random sequence untouched."
+                }
+                Item::BehaviorIdle => {
+                    "Follow the authored route, stand watch or turn toward the current player. Follow patrol uses a lookout when no route is available. Guard vision and hearing still apply."
+                }
+                Item::AnalogWalking => {
+                    "Adjust free movement without changing attacks, lock-on, swimming or grabs. Hold Walk (Left Alt or left stick click by default) to walk at any tilt. Off restores the PS2 threshold."
+                }
+                Item::WalkThreshold => {
+                    "How far to move either axis beyond the PS2 dead zone to start running. Lower values start running sooner. The original slowdown delay still applies."
+                }
+                Item::Bleeding => {
+                    "Enemy attacks, shuriken and darts can cause a wound. Each hero has separate supplies and a countdown. Pausing and story scenes stop blood loss. Repeated hits refresh the duration. This setting is saved separately for Kurenai."
+                }
+                Item::BleedingDetails => {
+                    "Show seconds remaining beside the red drop. Two dashes mean the wound lasts until treated. Use the item selector and Triangle or the Bandage shortcut."
+                }
+                Item::Bandages => {
+                    "Edit the current practice player's bandages. In local co-op, choose a player above."
+                }
+                Item::UseBandage => {
+                    "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
+                }
+                Item::FallingLeaves => {
+                    "Let red and gold leaves drift from autumn trees, land on fixed surfaces and fade. Both views use the same patches of branches. Original particles stay active."
+                }
+                Item::LeafDensity => {
+                    "Set the amount of added autumn leaves from 0 to 200%. Zero keeps only the original leaves."
+                }
+                Item::FoliageDetail => {
+                    "Give tagged Japanese stage grasses and leafy branches more volume. Botanical modes add folded leaves sampled from the original canopy textures. Collision and enemy sight stay unchanged."
+                }
+                Item::VegetationVariation => {
+                    "Vary the shape and angle of tagged foliage clusters. Each placement keeps the same shape in both views. Trunks and roots stay fixed."
+                }
+                Item::BodyMotion => {
+                    "Add movement to regions defined by a local Kurenai artwork pack. Enable Replacement artwork and load a pack with body rules. Breeze leaves these regions alone."
+                }
+                Item::HairMotion => {
+                    "Add follow-through to the original hair joints on Rin, Ayame and other supported actors. Faces, body animation and hitboxes stay unchanged."
+                }
+                Item::ClothMotion => {
+                    "Add follow-through to loose costume ties, sashes and cloth panels on supported models. The original character and stage cloth simulation keeps running."
+                }
+                Item::EquipmentMotion => {
+                    "Move the ties on Rin’s hood and a hanging accessory on a story character. Weapons and rigid equipment stay on their original mounts."
+                }
+                Item::MotionStrength => {
+                    "Scale the extra movement of each joint and cloth strip. Zero keeps the original PS2 pose, including its built-in motion."
+                }
+                Item::MotionResponse => {
+                    "Adjust the pull towards the resting pose. 50% keeps the original stiffness. Higher values pull back harder."
+                }
+                Item::MotionWind => {
+                    "Add a gentle breeze to enabled hair, cloth and accessories. Also carries optional autumn leaves when added rain and snow are off. Both cameras use the stage clock."
+                }
+                Item::Lighting => {
+                    "Use lamps, flames and the manual sky light on opaque scenery. Time of day can run separately. Both require shading and leave the stealth rules unchanged."
+                }
+                Item::Shadows => {
+                    "Let opaque scenery block direct sky light. Moving objects and actors do not cast sky shadows. PS2 character shadows are in Graphics. Lamp and flame shadows use their own limit."
+                }
+                Item::DirectionalIntensity => {
+                    "Add a fixed directional light to scenery and water highlights. Requires shading and dynamic lighting. The sun / moon cycle overrides manual sky lighting."
+                }
+                Item::DirectionalRadius => {
+                    "Distance in metres around each camera’s focus. Both players share one shadow map. Distant partners spread its pixels over a larger area."
+                }
+                Item::DirectionalResolution => {
+                    "Pixels per side of the shared sky shadow map. Higher values sharpen the edge of shadows on scenery at a higher GPU cost."
+                }
+                Item::SkyTint => {
+                    "Tint the remaining baked lighting towards blue. Requires shading and dynamic lighting. The cycle chooses its own ambient tint."
+                }
+                Item::TimeClock => {
+                    "Give both views a shared sun and moon. This changes scenery, characters, distance fog and water glints. Outdoor stages with a sky dome also show the moving sky. Requires shading. Story scenes keep their original sky."
+                }
+                Item::TimeOfDay => {
+                    "Set the time at mission start. Sunrise is at 06:00 and sunset at 18:00. Set time lapse to zero to hold this time."
+                }
+                Item::TimeSpeed => {
+                    "Game minutes per second of stage time. Changing this recalculates the sky from mission start. Pause and rewind follow the stage clock."
+                }
+                Item::IndoorLighting => {
+                    "Keep the original room shading under solid roofs, with the selected lamp lighting if enabled. Direct sky light can still enter through openings when shadows are on."
+                }
+                Item::DayRelighting => {
+                    "Lighten the stage’s baked shadows in daylight while retaining the original vertex tints. Textures and gameplay visibility stay unchanged."
+                }
+                Item::FogTint => {
+                    "Choose disc fog or a tint with image effects and fog enabled. The sun / moon cycle selects the fog color when active."
+                }
+                Item::FireLights => {
+                    "Light scenery near tagged candles and torches as well as active effect lights, including explosions. Does not hide the flames."
+                }
+                Item::LampLights => {
+                    "Include lanterns and other stage lamps on opaque scenery. Candles and torches use Fire / explosion lights."
+                }
+                Item::LightCount => {
+                    "Allow up to 16 overlapping lights per region. Zero disables point lights on scenery. Shadowed lights have a separate budget."
+                }
+                Item::ShadowCount => {
+                    "Up to eight nearby lights can cast shadows from opaque scenery. The movable light has priority, then the cameras take turns. Zero disables point-light shadows. Only the movable light also casts shadows from characters and weapons."
+                }
+                Item::LightResolution => {
+                    "Maximum pixels per side of each shadow face. Distant lights use smaller maps. Choosing more than two shadowed lights lowers the maximum to limit memory."
+                }
+                Item::LightSourceSize => {
+                    "Emitter radius in millimetres. Larger light sources soften shadows with distance from the blocker. Zero gives sharper shadows and saves GPU time."
+                }
+                Item::ShadowSoftness => {
+                    "Set the shadow filter radius in texels. Zero uses bilinear filtering. Higher values smooth the edges."
+                }
+                Item::LightRadius => {
+                    "Set the movable light radius. On scenery, 12 m also keeps each lamp’s original model search range. Other values scale that range proportionally. Fire ranges stay fixed."
+                }
+                Item::LightIntensity => {
+                    "Set point light strength on scenery and movable light strength on models. At zero the movable light leaves both model light slots free."
+                }
+                Item::LightAmbient => {
+                    "How much of the stage’s baked lighting remains outside the added lights. 100% preserves the original brightness there."
+                }
+                Item::HeatShimmer => {
+                    "Distort the air above visible flames and lanterns. Requires shading, dynamic lighting and image finishing. Each view uses its own scene depth."
+                }
+                Item::FlameMotion => {
+                    "Vary brightness and sway the shadow edges of flames and flickering lamps on scenery. Zero keeps the original flicker. The effect follows the stage clock."
+                }
+                Item::DebugLight => {
+                    "Let the movable light compete for the two nearest lights on each model. With dynamic lighting and at least one shadow slot, characters and weapons also block this light on scenery. Stealth stays unchanged."
+                }
+                Item::ShadowPreview => {
+                    "Temporarily light the practice player from above and show model and weapon shadows on scenery. Select again to restore your lighting. F8 and network play hide the preview."
+                }
+                Item::PlayerLight => {
+                    "Place the movable light above and beside the practice player."
+                }
+                Item::FollowLight => {
+                    "Move the light with the camera. Turn off to leave it at the current position."
+                }
+                Item::LightAxis(_) => {
+                    "Move the light half a metre at a time. Negative Y is up. Moving it stops camera follow."
+                }
+                Item::LightMarkers => {
+                    "Label stage and effect lights in both players’ rooms with their original radii. Also show the movable light."
+                }
+                Item::FocusLight => {
+                    "Aim the free camera at the closest active stage or effect light and show source labels."
+                }
+                Item::Step => "Advance one 60 Hz update, then remain paused.",
+                Item::SoundTriggers => {
+                    "Cyan markers show stage sounds. Click or tap one to preview the resident sample. Orange rings show the horizontal range of noises guards can hear."
+                }
+                Item::Trail => {
+                    "Trace the last 30 seconds of play. Gold follows player one and violet follows player two."
+                }
+                Item::RememberExperiment => {
+                    "Remember God mode, Never noticed, armour and click tools across missions. These switches are shared by the games."
+                }
+                Item::RememberItems => {
+                    "Restore edited supply counts for each Kurenai hero at the start of a local mission. Turning this off forgets remembered counts for all games."
+                }
+                Item::ReduceItemCounts => {
+                    "Spend remembered stacks normally until retry. Turn off to keep the selected counts fixed."
+                }
+                Item::GodMode => {
+                    "Prevent damage to both local players while retaining hit reactions. Item costs, falls into the void and scripted deaths still apply."
+                }
+                Item::Stealth => {
+                    "Hide both players from ordinary enemy sight and noise checks. Direct hits, bodies and scripted events still affect guards."
+                }
+                Item::Armor => {
+                    "Apply armour damage protection without changing outfits. Reset restores the original equipment."
+                }
+                Item::GiveItems => {
+                    "Pack six compatible supplies for the selected player. Keeps the grappling hook and special items."
+                }
+                Item::ClearItems => {
+                    "Remove editable supplies. Keeps the grappling hook, weapons, special items and campaign stock."
+                }
+                Item::Inventory(_) => {
+                    "Edit a stack from 0 to 25. A bag holds seven types including the hook. Reset forgets the remembered count."
+                }
+                Item::ResetTweaks => {
+                    "Return to original movement speed, sight, guard activation, attacks and armor. Disable practice tools. Keeps bags, skills and graphics."
+                }
+                Item::AttackAssist => {
+                    "Favor a visible enemy directly ahead at the start of a forward combo swing. Track that enemy until the weapon becomes active or the target leaves reach. Reverse attacks and stealth kills keep normal targeting."
+                }
+                Item::IndependentAttacks => {
+                    "Allow more than three enemies to pursue the players and remove the extra wait between chain or dart shots. Each enemy still uses its own attack timing."
+                }
+                Item::MultiTargetAttacks => {
+                    "Allow either local player's melee swing to strike several characters in reach. The first target still determines the attacker's reaction. Items and stealth kills are unchanged."
+                }
+                Item::KeepEnemiesActive => {
+                    "Let distant guards think and move beyond their usual range. Scripted holds still apply. Changes RNG and encounters."
+                }
+                Item::StrictCorpseSight => {
+                    "Guards must see the animated body as well as its original discovery point. Covering the body with a wall or terrain can keep it hidden."
+                }
+                Item::QuickShurikenDodge => {
+                    "Fighters with a quick sidestep use it instead of the sustained sidestep against aimed shuriken, as on Hard. Other items and the original aim and distance checks are unchanged."
+                }
+                Item::DetectionDamage => {
+                    "A guard deals more damage each time they spot you again after returning to patrol and the stage calms down. Shared alarms alone do not count. Inspect actor shows that guard’s count and bonus. Turning this off clears all counts."
+                }
+                Item::DetectionDamageLimit => {
+                    "Limit extra damage from that guard and their weapons. +100% doubles health loss. Zero clears all counts. Hit reactions and timing stay unchanged."
+                }
+                Item::SightDistance => {
+                    "Scale Kurenai guard sight range. Facing, posture, difficulty and terrain still apply."
+                }
+                Item::Actor => {
+                    "Choose an actor by ID, or click a body in the free camera to select it."
+                }
+                Item::ClickKill => {
+                    "Click or tap an enemy body to defeat it. This can change mission objectives. Esc cancels."
+                }
+                Item::ClickTeleport => {
+                    "Click or tap a stage surface to move the practice player. Esc cancels."
+                }
+                Item::KillActor => {
+                    "Defeat an active enemy. The death sequence runs on the next game ticks and can affect mission objectives."
+                }
+                Item::Teleport => {
+                    "Move the practice player to the target coordinates and reset their camera. This may trigger mission events."
+                }
+                Item::PlayerPosition => {
+                    "Copy the practice player's coordinates to the destination."
+                }
+                Item::PickTeleport => {
+                    "Move the practice player once. Click or tap a surface in either view."
+                }
+                Item::SnapFloor => {
+                    "Check for an object floor or terrain starting one metre above the target."
+                }
+                Item::Target(_) => {
+                    "Enter stage coordinates in centimetres. Smaller Y values are higher."
+                }
+                Item::FollowActor => {
+                    "Orbit the selected actor with the mouse or right stick. Player controls stay active. F2 returns to the game camera."
+                }
+                Item::FollowDistance => {
+                    "Set the orbit radius in tens of centimetres. Walls and the ground shorten the distance."
+                }
+                Item::Collision => {
+                    "Show the ground height grid and object collision faces within 20 metres of the camera. Green marks gentle slopes, orange marks steep ground and blue marks object faces."
+                }
+                Item::Events => {
+                    "Show nonzero event regions near the camera. Regions that extend vertically beyond the grid are clipped to 20 metres."
+                }
+                Item::Sight => {
+                    "Show each active guard’s horizontal and vertical sight limits clipped by terrain and objects. Red means a clear view, blue marks a blocked ray and grey indicates an invisible target."
+                }
+                Item::SightStance => {
+                    "Player follows the local hero in this view. Stand and Sneak preview the detection range for that stance while keeping the current pose, alert state and visibility rules."
+                }
+                Item::Hitboxes => "Cyan marks contact volumes. Amber shows active attack shapes.",
+                Item::Labels => "Show each active actor’s ID, model and health.",
+                Item::Patrols => {
+                    "Show the active routes of loaded patrols, connecting walk and run destinations at ground height."
+                }
+                Item::Randomizer => {
+                    "F7 opens a temporary solo run with seeded missions, protagonists, costumes, patrols and supplies. End the run to resume this session."
+                }
+                Item::Rewind => {
+                    "Ctrl+F12 plays backward at 60 updates per second. F3 resumes at the selected point and discards later frames."
+                }
+                Item::LoadState => {
+                    "Restore the current Kurenai campaign's selected slot and pause. F3 resumes play."
+                }
+                Item::SaveState => {
+                    "Save this mission, including both players, audio and effects. The campaign progress file stays unchanged."
+                }
+                Item::MenuButtons => {
+                    "Choose confirm and back in Tenchu Native tools. The Japanese game itself uses Circle to confirm."
+                }
+                Item::Vibration => {
+                    "Allow controller feedback when vibration is also enabled in Kurenai's own options."
+                }
+                Item::FreeCamera => {
+                    "Move with WASD and lift or lower with E and Q. Drag to look around. Turn on Always load all areas to see beyond the player’s room. The game keeps its original camera for the simulation."
+                }
+                Item::HideCinematicBars => {
+                    "Hide the letterbox bars on in-engine Kurenai story scenes."
+                }
+                Item::Upscale => {
+                    "Apply Scale2x or Scale4x to disc textures in the scene. Local PNGs take priority. Higher scales use more video memory. F8 restores disc textures."
+                }
+                Item::AssetPack => {
+                    "Use local artwork for scenery, models, skies and particle effects. The HUD keeps its disc images. F8 temporarily restores the original artwork."
+                }
+                Item::ReloadAssets => {
+                    "Reload pack.json and local PNGs from TENCHU_KURENAI_ASSET_PACK or assets/hd-kurenai. The last working pack stays active if a file fails to load."
+                }
+                Item::Filtering => {
+                    "PS2 keeps the game’s original sampling. Trilinear reduces shimmer on scenery and models. Anisotropic filtering keeps more detail at shallow angles. HUD, animated surfaces and screen effects keep their own sampling."
+                }
+                Item::Magnification => {
+                    "Choose how nearby scenery and models look with Bilinear or higher. Crisp sharpens edges, Cubic smooths curves and Pixel shows individual texels. PS2 and F8 keep the original look."
+                }
+                Item::Antialiasing => {
+                    "Smooth polygon edges during gameplay and in-engine scenes. Higher sample counts use more GPU memory. The HUD and menus keep their original sampling. F8 temporarily turns this off."
+                }
+                Item::Preset => {
+                    "Select a shared visual preset. Kurenai applies motion smoothing, fog, textures, filtering, edge anti-aliasing, exposure, shading, character shadows, cinematic bars and high-definition text."
+                }
+                _ => fallback,
+            };
+        }
         if self == Self::Darkness {
             return match item {
                 Item::MenuButtons => {
@@ -460,7 +1170,7 @@ impl Runtime {
                     "Carry God mode, Never noticed, armour protection and click tools to the next mission. These preferences are shared across games."
                 }
                 Item::RememberItems => {
-                    "Restore edited counts each mission. Each game keeps its own list. Turning this off forgets all three lists and keeps your current bag."
+                    "Restore edited counts each mission. Each game keeps its own list. Turning this off forgets every list and keeps your current bag."
                 }
                 Item::GodMode => {
                     "Prevent combat damage to both local players. Reactions, item costs and scripted deaths still run."
@@ -632,6 +1342,126 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if item == StartupGame {
             return None;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self == Self::Kurenai {
+            return match item {
+                KurenaiCharacterShadows
+                | KurenaiSplit
+                | KurenaiPartnerMarker
+                | KurenaiMenuGuide
+                | KurenaiRepeatJumps
+                | KurenaiPlayerPools
+                | KurenaiBody(0..=1)
+                | KurenaiWeapon(0..=1)
+                | KurenaiVoice(0..=1) => None,
+                DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
+                | WeaponReflections => None,
+                BloodRunoff | BloodModels | BloodWeapons | WeaponBloodMetalOnly
+                | WeaponBloodCoverage | WeaponBloodFlow => None,
+                SkyTint
+                | DirectionalIntensity
+                | DirectionalColor
+                | DirectionalAzimuth
+                | DirectionalElevation
+                | DirectionalResolution
+                | DirectionalRadius
+                | IndoorLighting
+                | TimeClock
+                | TimeOfDay
+                | TimeSpeed
+                | SunStrength
+                | MoonStrength
+                | DayAmbient
+                | NightAmbient
+                | SunPath
+                | DayRelighting => None,
+                FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => None,
+                GrappleDetail | ContactSparks | SparkDensity | Gunfire | ContactSplashes
+                | ContactScatter => None,
+                HairMotion | ClothMotion | EquipmentMotion | BodyMotion | MotionStrength
+                | MotionResponse | MotionWind => None,
+                Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
+                | WaterFoam | WaterSpray | WaterDetail => None,
+                BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount | BloodDrips
+                | BloodSeconds | BloodSpurts | DeathGush | GushStyle | GushSeconds
+                | BloodDeathSize | BloodRetain | BloodConform | BloodyFootprints | CorpseSmears
+                | BloodFadeSeconds | BloodWaterSeconds | BloodWaterFlow | BloodMarks
+                | BloodMemory | ClearBlood => None,
+                Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
+                | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
+                | SnowCover | SnowDrift | Footprints | FootprintSeconds | ClearFootprints
+                | RainHaze | RainStreaks | RoofRunoff | RunoffAmount | ClearWeather
+                | StormLightning | StormBolts | StormInterval | StormThunder | ThunderStyle
+                | RainVolume | WindVolume => None,
+                WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
+                Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
+                | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
+                Sheathing | DoubleGuard | UnarmedAttacks | GuardDraw | UnarmedGuard
+                | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
+                | StaySheathed | StayUnarmed => None,
+                CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
+                | StealthChoice | MusicWhilePaused => None,
+                ReinforcementsPerCall
+                | ReinforcementLimit
+                | RandomReinforcements
+                | WitnessedKillReinforcements => None,
+                MenuButtons | Fps | Performance | Focus | MenuPause | Fullscreen | Vsync | Hud
+                | Volume | Vibration | VibrationIntensity | KurenaiVibration(_) | Pause | Step
+                | Speed | CutsceneSpeed | Screenshot | PhotoMode | FreeCamera | FlightSpeed
+                | Fov | FocusPlayer | FocusActor | Actor | FollowActor | FollowDistance
+                | Overhead | SaveCamera | RecenterOrbit | MouseSensitivity | StickSensitivity
+                | StickDeadzone | InvertCameraY | RestoreCamera | Preset | Retro
+                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
+                | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
+                | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
+                | Lighting | FireLights | LampLights | LightCount | LightAmbient | FlameMotion
+                | HeatShimmer | ShadowCount | LightResolution | LightSourceSize
+                | ShadowSoftness | LightRadius | LightIntensity | LightMarkers | FocusLight
+                | DebugLight | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2)
+                | ShadowPreview | StateSlot | SaveState | Target(0..=2) | PlayerPosition
+                | CameraPosition | ActorPosition | SnapFloor | Teleport | SpawnActor
+                | MoveActor | KillActor | RemoveActor | PickTeleport | PickActorPosition
+                | ClickKill | ClickTeleport | LoadState | RewindHistory | RewindSpeed
+                | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen | KurenaiAllAreas
+                | KurenaiHudSize | SharpText | KurenaiHealth | KurenaiSkills | GodMode
+                | Stealth | Armor | GiveItems | ClearItems | Inventory(_) | RememberExperiment
+                | RememberItems | ReduceItemCounts | SightDistance | KeepEnemiesActive
+                | MultiTargetAttacks | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
+                | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
+                | BehaviorProfiles | BehaviorCombat | BehaviorIdle | BehaviorProgression
+                | BehaviorSeed | BehaviorQuickTurns | BehaviorShuriken | ActorCombat
+                | ActorIdle | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails
+                | BleedChance | BleedSeconds | BleedDamage | BandageLoadout | Bandages
+                | UseBandage | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
+                | GameplayPreset | AssetPack | ReloadAssets | Upscale | SurfaceDetail
+                | SurfaceStrength => None,
+                _ => Some("This setting is unavailable in Kurenai."),
+            };
+        }
+        if matches!(
+            item,
+            KurenaiPlayer
+                | KurenaiBody(_)
+                | KurenaiWeapon(_)
+                | KurenaiVoice(_)
+                | KurenaiHealth
+                | KurenaiSkills
+                | KurenaiWidescreen
+                | KurenaiSplit
+                | KurenaiPartnerMarker
+                | KurenaiMenuGuide
+                | KurenaiRepeatJumps
+                | KurenaiCharacterShadows
+                | KurenaiPlayerPools
+                | KurenaiHudSize
+                | KurenaiAllAreas
+        ) {
+            return Some("Only available in Kurenai.");
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(item, KurenaiVibration(_)) {
+            return Some("Only available in Kurenai.");
         }
         #[cfg(not(target_arch = "wasm32"))]
         if matches!(
@@ -1074,6 +1904,36 @@ impl Runtime {
     }
 
     pub fn unavailable_edit(self, edit: &Edit) -> Option<&'static str> {
+        if self == Self::Kurenai
+            && !matches!(
+                edit,
+                Edit::Preset(_)
+                    | Edit::GameplayPreset(_)
+                    | Edit::Coordinate(0..=2, _)
+                    | Edit::Multiplayer
+                    | Edit::EnemyReplacements(_)
+                    | Edit::Randomizer
+                    | Edit::Benchmark
+                    | Edit::WeatherPreview(_)
+                    | Edit::SeekRewind(_)
+                    | Edit::ResumeRewind
+                    | Edit::SelectRewind(_)
+                    | Edit::PlayRewindForward
+                    | Edit::RecordedVisuals(_)
+                    | Edit::ExportRewind
+                    | Edit::ImportRewind
+                    | Edit::PresetLibrary
+                    | Edit::Controls
+                    | Edit::CombatSound(_)
+                    | Edit::Campaign(_)
+                    | Edit::Diagnostics
+                    | Edit::Preference(_)
+                    | Edit::Reset(_)
+                    | Edit::Change(_, _)
+            )
+        {
+            return Some("This tool is unavailable in Kurenai.");
+        }
         if self == Self::Darkness
             && matches!(
                 edit,
@@ -1088,9 +1948,8 @@ impl Runtime {
             Edit::Preference(change) => change.capability().and_then(|item| self.unavailable(item)),
             Edit::Preset(_) | Edit::PresetLibrary | Edit::Controls | Edit::Campaign(_) => None,
             Edit::Multiplayer => None,
-            Edit::EnemyReplacements(_) => {
-                Some("Enemy replacement tables currently support T1 campaigns")
-            }
+            Edit::EnemyReplacements(_) if self == Self::Kurenai => None,
+            Edit::EnemyReplacements(_) => Some("Mission replacements support Gaisen and Kurenai."),
             Edit::Coordinate(axis, _) => self.unavailable(Item::Target(*axis)),
             Edit::Benchmark | Edit::WeatherPreview(_) => None,
             Edit::Diagnostics | Edit::CombatSound(_) => None,

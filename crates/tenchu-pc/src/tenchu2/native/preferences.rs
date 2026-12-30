@@ -50,7 +50,7 @@ pub fn graphics(settings: &Settings) -> crate::settings::Graphics {
         asset_pack: g.asset_pack,
         upscale: g.upscale,
         samples: g.samples,
-        post: g.post.clone(),
+        post: g.post,
         weather: g.weather.clone(),
         water: g.water.clone(),
         effects: crate::settings::Effects {

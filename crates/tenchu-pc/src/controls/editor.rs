@@ -148,7 +148,8 @@ impl Controls {
                         if target.xbox_only() && !xbox { continue; }
                         #[cfg(not(target_arch = "wasm32"))]
                         let name = if xbox {
-                            let Some(label) = super::xbox::label(target) else { continue };
+                            let label=if self.xbox.as_ref().is_some_and(|ports|ports.ps2){super::kurenai::label(target, self.editor.device == Device::Keyboard)}else{super::xbox::label(target)};
+                            let Some(label)=label else {continue};
                             label
                         } else { target.description().0 };
                         #[cfg(target_arch = "wasm32")]

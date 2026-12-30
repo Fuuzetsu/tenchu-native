@@ -15,6 +15,7 @@ enum Change {
     LocalLights(u16),
     Characters(u16),
     HeroModels,
+    ActorShadows,
     Foliage(u16),
 }
 
@@ -62,6 +63,7 @@ impl Change {
                 format!("Character detail: {}", ["Original", "Refined"][n as usize])
             }
             Self::HeroModels => "High-detail heroes off".into(),
+            Self::ActorShadows => "Character shadows off".into(),
             Self::Foliage(0) => "Foliage: Original".into(),
             Self::Foliage(_) => "Foliage: Botanical".into(),
         }
@@ -90,6 +92,7 @@ impl Change {
             Self::LocalLights(n) => g.lighting.count = g.lighting.count.min(n),
             Self::Characters(n) => g.models.characters = g.models.characters.min(n),
             Self::HeroModels => g.models.heroes = false,
+            Self::ActorShadows => g.kurenai_character_shadows = Some(false),
             Self::Foliage(n) => g.models.foliage = g.models.foliage.min(n),
         }
         *g != previous
@@ -159,6 +162,9 @@ struct Selection {
 }
 
 pub(super) struct Tuner {
+    pub kurenai: bool,
+    pub kurenai_post: bool,
+    pub kurenai_relief: bool,
     fps: u16,
     offscreen: bool,
     sample_counts: Vec<u32>,
@@ -174,6 +180,9 @@ pub(super) struct Tuner {
 impl Tuner {
     pub fn new(fps: u16, offscreen: bool, sample_counts: Vec<u32>, screening: bool) -> Self {
         Self {
+            kurenai: false,
+            kurenai_post: false,
+            kurenai_relief: false,
             fps,
             offscreen,
             sample_counts,
@@ -187,10 +196,54 @@ impl Tuner {
         }
     }
 
+    fn candidates(&self) -> (&'static [Change], &'static [Change]) {
+        if self.kurenai {
+            // Kurenai builds shadow volumes on the CPU and rasterizes them on the GPU.
+            // Ultra requests 4x. Only try intermediate counts available
+            // on this adapter, so an unsuccessful Off trial runs once.
+            let gpu: &[Change] = match (
+                self.sample_counts.contains(&2),
+                self.sample_counts.contains(&4),
+            ) {
+                (true, true) => &[
+                    Change::SurfaceRelief,
+                    Change::Filtering(4),
+                    Change::Samples(2),
+                    Change::Samples(1),
+                    Change::ContactShading,
+                    Change::PostProcessing,
+                ],
+                (false, false) => &[
+                    Change::SurfaceRelief,
+                    Change::Filtering(4),
+                    Change::ContactShading,
+                    Change::PostProcessing,
+                ],
+                _ => &[
+                    Change::SurfaceRelief,
+                    Change::Filtering(4),
+                    Change::Samples(1),
+                    Change::ContactShading,
+                    Change::PostProcessing,
+                ],
+            };
+            let end = if self.kurenai_post {
+                gpu.len()
+            } else {
+                gpu.len() - 2
+            };
+            let start = usize::from(!self.kurenai_relief);
+            (&[Change::ActorShadows], &gpu[start..end])
+        } else {
+            (CPU, GPU)
+        }
+    }
+
     pub fn label(&self) -> String {
         if self.validating {
             return "Full-duration validation".into();
         }
+        let (cpu, gpu) = self.candidates();
         self.pending.map_or_else(
             || "Modern Ultra".into(),
             |change| {
@@ -198,7 +251,7 @@ impl Tuner {
                     "{} {} / {} · {}",
                     if self.screening { "Screening" } else { "Trial" },
                     self.tried.len() + 1,
-                    GPU.len() + CPU.len() + 1,
+                    gpu.len() + cpu.len() + 1,
                     change.label()
                 )
             },
@@ -278,17 +331,18 @@ impl Tuner {
             return self.validate_selection();
         }
         let cpu_first = best.assessment.cpu > best.assessment.gpu;
+        let (cpu, gpu) = self.candidates();
         let (first, second) = if cpu_first {
             (
-                CPU,
+                cpu,
                 if best.assessment.gpu > 0.0 || !best.assessment.gpu_measured {
-                    GPU
+                    gpu
                 } else {
                     &[][..]
                 },
             )
         } else {
-            (GPU, CPU)
+            (gpu, cpu)
         };
         for &change in first.iter().chain(second) {
             if !self.tried.contains(&change) && change.apply(graphics, &self.sample_counts) {
@@ -335,7 +389,18 @@ impl Tuner {
         } else if self.offscreen {
             note.push_str(" Offscreen selection uses CPU/GPU work, not serialized frame intervals; confirm interactive frame pacing in the game.");
         }
-        note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
+        if self.kurenai {
+            note.push_str(" Kurenai tests reducing anisotropy, lowering edge anti-aliasing and disabling character shadows.");
+            if self.kurenai_relief {
+                note.push_str(" GPU trials start with surface detail off.");
+            }
+            if self.kurenai_post {
+                note.push_str(" GPU trials can also disable contact shading or all image effects.");
+            }
+            note.push_str(" Repeat after changing resolution or hardware.");
+        } else {
+            note.push_str(" Artwork, weather, hair/cloth, interpolation, modern water and gameplay are preserved. Re-run after changing resolution, artwork or hardware.");
+        }
         note
     }
 }
@@ -372,6 +437,83 @@ mod tests {
 
     fn ultra() -> Graphics {
         starting_settings(&Settings::default()).graphics
+    }
+
+    #[test]
+    fn kurenai_cpu_only_trial_preserves_filtering_and_reverts_unhelpful_changes() {
+        let mut tuner = Tuner::new(60, false, vec![1], true);
+        tuner.kurenai = true;
+        let mut graphics = ultra();
+        let mut reduced = graphics.clone();
+        reduced.kurenai_character_shadows = Some(false);
+        assert!(tuner.advance(&mut graphics, &scenes(23., Some(10.), 26.), 0));
+        assert_eq!(graphics, reduced);
+        assert!(!tuner.advance(&mut graphics, &scenes(24., Some(10.), 26.), 4));
+        assert_eq!(graphics, ultra());
+        assert_eq!(tuner.selected_trial(), 0);
+    }
+
+    #[test]
+    fn kurenai_relief_trial_preserves_samples_and_filtering() {
+        let mut tuner = Tuner::new(60, true, vec![1, 4], false);
+        tuner.kurenai = true;
+        tuner.kurenai_relief = true;
+        let mut graphics = ultra();
+        let mut reduced = graphics.clone();
+        reduced.surface_detail = 0;
+        assert!(tuner.advance(&mut graphics, &scenes(5., Some(20.), 25.), 0));
+        assert_eq!(graphics, reduced);
+        assert!(!tuner.advance(&mut graphics, &scenes(5., Some(10.), 15.), 4));
+        assert!(tuner.passed());
+    }
+
+    #[test]
+    fn kurenai_gpu_trial_reduces_anisotropy_before_shadow_volumes() {
+        let mut tuner = Tuner::new(60, true, vec![1], false);
+        tuner.kurenai = true;
+        let mut graphics = ultra();
+        let mut filtered = graphics.clone();
+        filtered.anisotropy = 4;
+        assert!(tuner.advance(&mut graphics, &scenes(5., Some(20.), 25.), 0));
+        assert_eq!(graphics, filtered);
+        assert!(tuner.label().contains("2 / 3"));
+        assert!(!tuner.advance(&mut graphics, &scenes(5., Some(10.), 15.), 4));
+        assert_eq!(graphics, filtered);
+        assert!(tuner.passed());
+    }
+
+    #[test]
+    fn kurenai_gpu_trial_uses_supported_sample_counts_before_shadow_volumes() {
+        for counts in [vec![1, 2, 4], vec![1, 4]] {
+            let mut tuner = Tuner::new(60, true, counts.clone(), false);
+            tuner.kurenai = true;
+            let mut graphics = ultra();
+            assert_eq!(graphics.samples, 4);
+            assert!(tuner.advance(&mut graphics, &scenes(5., Some(26.), 28.), 0));
+            assert_eq!(graphics.samples, 4);
+            assert!(tuner.advance(&mut graphics, &scenes(5., Some(22.), 24.), 4));
+            assert_eq!(graphics.samples, counts[counts.len() - 2]);
+            assert!(tuner.label().contains(&format!("3 / {}", counts.len() + 2)));
+            assert!(graphics.kurenai_shadows() && graphics.lighting.shadows);
+            assert!(!tuner.advance(&mut graphics, &scenes(5., Some(11.), 13.), 8));
+            assert!(tuner.passed());
+        }
+    }
+
+    #[test]
+    fn kurenai_gpu_trials_measure_contact_shading_before_disabling_the_entire_pass() {
+        let mut tuner = Tuner::new(60, true, vec![1], false);
+        tuner.kurenai = true;
+        tuner.kurenai_post = true;
+        let mut graphics = ultra();
+        assert!(tuner.advance(&mut graphics, &scenes(3., Some(26.), 28.), 0));
+        assert!(graphics.post.enabled && graphics.post.occlusion > 0);
+        assert!(tuner.advance(&mut graphics, &scenes(3., Some(22.), 24.), 4));
+        assert!(graphics.post.enabled && graphics.post.occlusion == 0);
+        assert!(tuner.advance(&mut graphics, &scenes(3., Some(19.), 21.), 8));
+        assert!(!graphics.post.enabled);
+        assert!(!tuner.advance(&mut graphics, &scenes(3., Some(11.), 13.), 12));
+        assert!(tuner.passed() && graphics.kurenai_shadows() && graphics.lighting.shadows);
     }
 
     #[test]
@@ -574,15 +716,25 @@ mod tests {
         )
         .unwrap();
         let mut graphics: Graphics = serde_json::from_value(report["graphics"].clone()).unwrap();
+        let measured = report["scenes"].as_array().unwrap();
+        let kurenai = measured[0]["id"].as_str().unwrap().starts_with("kurenai-");
+        // Older Kurenai reports predate the scene MSAA option.
+        let counts = match report.get("sample_counts") {
+            Some(values) => serde_json::from_value(values.clone()).unwrap(),
+            None if kurenai => vec![1],
+            None => vec![1, 2, 4],
+        };
         let mut tuner = Tuner::new(
             report["recommendation"]["target_fps"].as_u64().unwrap() as u16,
             report["offscreen"].as_bool().unwrap(),
-            vec![1, 2, 4],
+            counts,
             report["screening_frames_per_scene"].as_u64().unwrap()
                 < report["frames_per_scene"].as_u64().unwrap(),
         );
         let trials = report["trials"].as_array().unwrap();
-        let measured = report["scenes"].as_array().unwrap();
+        tuner.kurenai = kurenai;
+        tuner.kurenai_post = report["image_effects"].as_bool().unwrap_or(false);
+        tuner.kurenai_relief = report["surface_relief"].as_bool().unwrap_or(false);
         for (index, trial) in trials.iter().enumerate() {
             let first = trial["first_scene"].as_u64().unwrap() as usize;
             let count = trial["scene_count"].as_u64().unwrap() as usize;

@@ -20,6 +20,14 @@ impl GameClock {
             .saturating_add(elapsed.as_nanos() * u128::from(TICKS_PER_SECOND));
     }
 
+    /// Limit catch-up to a window of host time without dropping game steps.
+    pub fn elapse_bounded(&mut self, elapsed: Duration, window: Duration) {
+        self.elapse(elapsed.min(window));
+        self.phase = self
+            .phase
+            .min(window.as_nanos() * u128::from(TICKS_PER_SECOND));
+    }
+
     pub fn step(&mut self) -> Option<u64> {
         self.step_at_rate(TICKS_PER_SECOND)
     }
@@ -30,9 +38,14 @@ impl GameClock {
             return None;
         }
         self.phase -= interval;
+        Some(self.step_unpaced())
+    }
+
+    /// Count one requested game tick without consuming host time.
+    pub fn step_unpaced(&mut self) -> u64 {
         let tick = self.ticks;
         self.ticks += 1;
-        Some(tick)
+        tick
     }
 
     pub fn interpolation(&self) -> f32 {
@@ -82,6 +95,33 @@ mod tests {
             run([1, 999_999_999, 4_000_000_000, 5_000_000_000]),
             expected
         );
+    }
+
+    #[test]
+    fn accelerated_catch_up_keeps_partial_intervals_and_limits_host_debt() {
+        let mut clock = GameClock::default();
+        let window = Duration::from_millis(250);
+        clock.elapse_bounded(Duration::from_millis(7), window);
+        clock.elapse_bounded(Duration::from_millis(2), window);
+        assert_eq!(clock.step_at_rate(120), Some(0));
+        clock.elapse_bounded(window, window);
+        assert_eq!(clock.step_at_rate(120), Some(1));
+        clock.elapse_bounded(Duration::from_secs(1), window);
+        let ticks = std::iter::from_fn(|| clock.step_at_rate(120)).collect::<Vec<_>>();
+        assert_eq!(ticks, (2..32).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn unpaced_ticks_keep_the_fraction_of_a_timed_tick() {
+        let mut clock = GameClock::default();
+        clock.elapse(Duration::from_millis(9));
+        for _ in 0..20 {
+            clock.step_unpaced();
+        }
+        assert_eq!(clock.step_at_rate(60), None);
+        clock.elapse(Duration::from_millis(8));
+        assert_eq!(clock.step_at_rate(60), Some(20));
+        assert_eq!(clock.step_at_rate(60), None);
     }
 
     #[test]

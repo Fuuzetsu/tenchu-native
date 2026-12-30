@@ -20,11 +20,16 @@ mod posing;
 pub(crate) mod post;
 mod shadows;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use shadows::darkness;
-mod sky;
+pub(crate) use shadows::{darkness, shelter};
+pub(crate) mod sky;
 pub(crate) mod sun;
 pub mod timing;
 mod wet_lighting;
+
+pub(crate) const WATER_SHADER: &str = concat!(
+    include_str!("renderer/waves.wgsl"),
+    include_str!("renderer/water.wgsl"),
+);
 
 #[cfg(test)]
 mod benchmark;

@@ -37,6 +37,9 @@ These console builds use the raw Shinobi Gaisen Track 1 BIN and open at mission 
    - For [Return from Darkness](rfd.md), select the full Xbox ISO or
      game-partition XISO (`41560026`). This game runs on its own. Use **F6** for
      practice or start a campaign at the Xbox title.
+   - For [Tenchu Kurenai](kurenai.md), choose the full **Japanese** PS2
+     ISO (SLPS-25384). You can also select **Tenchu Kurenai** from any
+     of the other desktop title screens.
    - For **Shinobi Gaisen (SLPS-019.01)**, choose the `.cue` and keep each
      `.bin` at the path named in it. No PlayStation BIOS is needed. Connect
      additional discs after startup to use their resources in Gaisen.

@@ -1,4 +1,6 @@
 //! Playback preferences and recent source sounds; independent of game state/RNG.
+pub mod kurenai;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -28,11 +30,37 @@ pub struct Rule {
     pub muted: bool,
 }
 
+impl Rule {
+    fn replacement(&self, index: usize) -> Replacement {
+        if self.muted {
+            Replacement {
+                clip: None,
+                gain: 0.0,
+                original: false,
+            }
+        } else if self.clips.is_empty() {
+            Replacement {
+                clip: None,
+                gain: 1.0,
+                original: true,
+            }
+        } else {
+            Replacement {
+                clip: Some(self.clips[index].clone()),
+                gain: self.gain,
+                original: false,
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum Original {
     Voice { bank: Arc<Bank>, id: i16, note: u8 },
     Stream(Arc<Clip>),
     RfdMusic(String),
+    KurenaiMusic(u8),
+    KurenaiSample(Arc<tenchu_assets::audio::adpcm::Sample>, u32),
     Effect(Arc<Clip>),
     Weather(bool),
     Thunder(super::ThunderCue),
@@ -40,6 +68,12 @@ pub enum Original {
 
 impl Original {
     pub fn prepare_preview(&self) -> Option<Arc<Clip>> {
+        if let Self::KurenaiSample(sample, rate) = self {
+            return Some(Arc::new(Clip {
+                rate: *rate,
+                frames: sample.frames.iter().map(|&v| [v; 2]).collect(),
+            }));
+        }
         let mut mixer = crate::Mixer::new(22050);
         mixer.volume = 1.0;
         let seconds = match self {
@@ -79,6 +113,9 @@ impl Original {
                 Arc::as_ptr(bank) as usize,
                 bank.samples.iter().map(|s| s.frames.len() * 2).sum(),
             ),
+            Self::KurenaiSample(sample, _) => {
+                (Arc::as_ptr(sample) as usize, sample.frames.len() * 2)
+            }
             Self::Stream(clip) | Self::Effect(clip) => {
                 (Arc::as_ptr(clip) as usize, clip.frames.len() * 4)
             }
@@ -169,24 +206,23 @@ impl Library {
         self.recent.truncate(keep);
     }
 
+    /// Restoring a playing sound reuses the latest local variant. If this
+    /// library has never played the cue, use its first clip without drawing.
+    pub fn current(&self, id: &str) -> Option<Replacement> {
+        if !self.enabled {
+            return None;
+        }
+        let rule = self.rules.get(id)?;
+        Some(rule.replacement(self.last.get(id).copied().unwrap_or_default()))
+    }
+
     pub fn choose(&mut self, id: &str) -> Option<Replacement> {
         if !self.enabled {
             return None;
         }
         let rule = self.rules.get(id)?;
-        if rule.muted {
-            return Some(Replacement {
-                clip: None,
-                gain: 0.0,
-                original: false,
-            });
-        }
-        if rule.clips.is_empty() {
-            return Some(Replacement {
-                clip: None,
-                gain: 1.0,
-                original: true,
-            });
+        if rule.muted || rule.clips.is_empty() {
+            return Some(rule.replacement(0));
         }
         let len = rule.clips.len();
         let last = self.last.get(id).copied();
@@ -210,11 +246,7 @@ impl Library {
             }
         };
         self.last.insert(id.into(), index);
-        Some(Replacement {
-            clip: Some(rule.clips[index].clone()),
-            gain: rule.gain,
-            original: false,
-        })
+        Some(rule.replacement(index))
     }
 }
 
@@ -229,6 +261,9 @@ pub fn context_source(id: &str) -> Option<(Context, &str)> {
 }
 
 pub fn valid_id(id: &str) -> bool {
+    if id.starts_with("kurenai:") {
+        return kurenai::valid(id);
+    }
     if let Some(track) = id.strip_prefix("rfd:music:") {
         return track.len() == 2
             && track.bytes().all(|b| b.is_ascii_digit())

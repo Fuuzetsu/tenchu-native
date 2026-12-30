@@ -1,5 +1,5 @@
 use super::*;
-use Destination::{Darkness, Gaisen, Tenchu2};
+use Destination::{Darkness, Gaisen, Kurenai, Tenchu2};
 use std::{cell::RefCell, fs};
 
 fn select_with<T>(
@@ -205,8 +205,10 @@ fn failed_disc_keeps_the_other_title_available_and_reports_both_failures() {
         Some(Darkness),
         |_, _| Err::<(), _>("Unsupported DEFAULT.XBE".into()),
         |_| panic!("No game works"),
-        |problems| {
-            let problems = problems.unwrap();
+        |request| {
+            let DiscRequest::Any(Some(problems)) = request else {
+                panic!("Both errors expected")
+            };
             assert!(problems.contains("DEFAULT.XBE") && problems.contains("working.cue"));
             Ok(None)
         },
@@ -269,7 +271,7 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
         preferred(true, Some(Darkness)),
         Some(Tenchu2),
     ] {
-        for response in [None, Some(Gaisen), Some(Darkness)] {
+        for response in [None, Some(Gaisen), Some(Darkness), Some(Kurenai)] {
             let game = previous_or_choose(
                 candidates.clone(),
                 preference,
@@ -281,7 +283,7 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
                     }
                 },
                 |titles| {
-                    assert_eq!(titles, [Gaisen, Darkness]);
+                    assert_eq!(titles, [Gaisen, Darkness, Kurenai]);
                     Ok(response)
                 },
                 |_| unreachable!(),
@@ -289,6 +291,38 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
             )?;
             assert_eq!(game.map(|(_, title)| title), response);
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_new_disc_can_be_connected_or_cancelled_with_multiple_other_games() -> Result<()> {
+    let dir = Fixture::new();
+    let iso = dir.0.join("Kurenai.iso");
+    let cue = dir.0.join("Gaisen.cue");
+    let xbox = dir.0.join("xbox.iso");
+    fs::write(&cue, []).unwrap();
+    fs::write(&xbox, []).unwrap();
+    for response in [None, Some((iso.clone(), Kurenai))] {
+        let actual = previous_or_choose(
+            [
+                (Gaisen, cue.clone()),
+                (Darkness, xbox.clone()),
+                (Kurenai, iso.clone()),
+            ],
+            None,
+            |title, _| Ok(title),
+            |titles| {
+                assert_eq!(titles, [Gaisen, Darkness]);
+                Ok(Some(Kurenai))
+            },
+            |request| {
+                assert!(matches!(request, DiscRequest::Connect(Kurenai)));
+                Ok(response.clone())
+            },
+            |_, _| unreachable!(),
+        )?;
+        assert_eq!(actual, response);
     }
     Ok(())
 }
@@ -342,5 +376,15 @@ fn startup_option_is_shared_and_resets_to_last_played() -> Result<()> {
     }
     assert!(Item::StartupGame.reset_setting(&mut settings));
     assert!(!settings.ask_which_game);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_registered_launch() -> Result<()> {
+    let path = PathBuf::from(std::env::var_os("TENCHU_KURENAI_DISC").unwrap());
+    let game = open_registered(Kurenai, &path)?;
+    assert_eq!(game.destination(), Kurenai);
+    assert!(open_registered(Darkness, &path).is_err());
     Ok(())
 }

@@ -359,6 +359,42 @@ mod tests {
     use tenchu_core::input;
     use winit::keyboard::KeyCode;
 
+    fn kurenai_controller_before_assignment(
+        controls: &mut Controls,
+        joystick: &sdl3::joystick::Joystick,
+    ) {
+        controls.xbox.get_or_insert_default().ps2 = true;
+        controls.select_device(None);
+        controls.clear();
+        joystick
+            .set_virtual_button(SdlButton::South as u32, true)
+            .unwrap();
+        joystick
+            .set_virtual_axis(Axis::LeftX as u32, i16::MAX)
+            .unwrap();
+        controls.poll(false);
+        assert_eq!(controls.pad.active, None);
+
+        // The first intentional event after focus returns can take P1,
+        // without the action or movement held while another app was active.
+        controls.clear();
+        joystick
+            .set_virtual_button(SdlButton::East as u32, true)
+            .unwrap();
+        let update = controls.poll(true);
+        let packet = controls.kurenai_pads()[0].unwrap();
+        assert_eq!((packet.buttons, packet.left), (input::CIRCLE, [127; 2]));
+        assert_eq!(update.menu_pressed, input::CIRCLE);
+        for button in [SdlButton::South, SdlButton::East] {
+            joystick.set_virtual_button(button as u32, false).unwrap();
+        }
+        joystick.set_virtual_axis(Axis::LeftX as u32, 0).unwrap();
+        controls.poll(true);
+        assert_eq!(controls.kurenai_pads()[0], Some(Default::default()));
+        controls.xbox = None;
+        controls.clear();
+    }
+
     #[test]
     fn virtual_devices_preserve_taps_focus_selection_triggers_and_disconnects() {
         let mut controls = Controls::default();
@@ -438,6 +474,7 @@ mod tests {
                 .unwrap();
         }
         controls.poll(true);
+        kurenai_controller_before_assignment(&mut controls, &joystick);
         controls.select_device(None);
         joystick.set_virtual_axis(Axis::LeftX as u32, 4000).unwrap();
         controls.poll(true);

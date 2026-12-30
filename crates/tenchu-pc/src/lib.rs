@@ -20,6 +20,8 @@ mod enemy_executions;
 mod enemy_replacements;
 mod fonts;
 mod frontend;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod kurenai;
 mod level_editor;
 mod lighting;
 mod navigation;

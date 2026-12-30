@@ -21,6 +21,46 @@ For individual controls, see the [graphics setting cost breakdown](graphics-perf
 4K measurements with one option changed at a time, plus the cost model for the
 remaining sliders and event-driven effects.
 
+## Kurenai on the Japanese PS2 disc
+
+Choose **F1 → General → Benchmarks…** while offline, or pass your
+SLPS-25384 ISO to the desktop command.
+
+```sh
+tenchu-native benchmark "Tenchu Kurenai.iso" --size 1280x960 --seconds 8 --output report.json
+tenchu-native benchmark "Tenchu Kurenai.iso" --auto 60 --offscreen --output auto.json
+```
+
+The four solo scenes cover episodes 0, 3 and 11 on layout 1 and episode
+13 on layout 3. Each uses the episode’s hero, normal difficulty, neutral
+controls and the fixed timer sample from `render-kurenai`. The camera
+moves around the starting position. Each frame advances one 60 Hz mission
+tick and mixes the original audio silently. The benchmark skips story
+sequences and uses its own memory card, scene textures and frame history.
+Your campaign, local co-op session or F7 run stays paused.
+
+Loading, 120 settling ticks and the first 60 rendered frames per scene
+are excluded from timing distributions. On adapters with timestamps the
+GPU measurement includes the world, characters, shadow volumes and screen
+effects in a single interval. The JSON stores this time in the scene
+column of `gpu_passes`. The other passes and detailed scene columns have
+no samples. The desktop overlay is outside this interval. `--offscreen`
+needs no window and waits for GPU completion after each frame. Use its
+phase timings for profiling. Use a windowed run to assess presentation.
+
+**Benchmark current graphics** keeps your preferences. **Auto-optimise
+graphics** measures Modern Ultra and saves the selected visual preset.
+If needed, Kurenai tests a 4× cap on anisotropy, reduced or disabled
+edge anti-aliasing and disabling character shadows. On compatible GPUs
+it also tries disabling contact shading and then all image effects.
+When GPU work is further over budget, the first trial turns off surface
+depth. Reports record which trials were available so older results can
+still be replayed.
+Esc, a window size change or
+loss of focus during the run cancels without applying a recommendation.
+The command supports the same presets and 30, 60 or 120 FPS targets and
+writes only the requested report.
+
 ## Return from Darkness Wayland pacing (2026-12-22)
 
 The focused RFD window now lets the swapchain pace presentation. Previously it

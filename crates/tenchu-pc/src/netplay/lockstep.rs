@@ -74,7 +74,7 @@ impl Client {
 impl Pair {
     fn new(title: Title, slot: u16, configuration: Configuration, socket: Socket) -> Result<Self> {
         let rate = match title {
-            Title::Darkness => 60,
+            Title::Darkness | Title::Kurenai => 60,
             Title::Tenchu2 => 30,
             Title::Gaisen => return Err("Gaisen uses rollback sessions".into()),
         };

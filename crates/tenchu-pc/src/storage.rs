@@ -67,9 +67,15 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     DarknessRandomizer,
     #[cfg(not(target_arch = "wasm32"))]
+    KurenaiRandomizer,
+    #[cfg(not(target_arch = "wasm32"))]
     DarknessWaves,
     #[cfg(not(target_arch = "wasm32"))]
     DarknessMusic,
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiMusic,
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiSounds,
     Trials,
     Studio,
     SandboxMusic,
@@ -88,11 +94,15 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     Darkness,
     #[cfg(not(target_arch = "wasm32"))]
+    Kurenai,
+    #[cfg(not(target_arch = "wasm32"))]
     Wrath,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Progress,
     #[cfg(not(target_arch = "wasm32"))]
     DarknessProgress,
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiProgress,
     #[cfg(not(target_arch = "wasm32"))]
     LaunchTitle,
 }
@@ -177,11 +187,29 @@ impl UserFile {
                 "XDG_CONFIG_HOME",
                 ".config",
             ),
+            Self::KurenaiMusic => (
+                "kurenai-music.json",
+                "TENCHU_KURENAI_MUSIC",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
+            Self::KurenaiSounds => (
+                "kurenai-sounds.json",
+                "TENCHU_KURENAI_SOUNDS",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
             Self::DarknessMusic => (
                 "rfd-music.json",
                 "TENCHU_RFD_MUSIC",
                 "XDG_DATA_HOME",
                 ".local/share",
+            ),
+            Self::KurenaiRandomizer => (
+                "kurenai-randomizer.json",
+                "TENCHU_KURENAI_RANDOMIZER",
+                "XDG_CONFIG_HOME",
+                ".config",
             ),
             Self::DarknessRandomizer => (
                 "rfd-randomizer.json",
@@ -285,6 +313,18 @@ impl UserFile {
                 "TENCHU_RFD_CONFIG",
                 "XDG_CONFIG_HOME",
                 ".config",
+            ),
+            Self::Kurenai => (
+                "kurenai-disc.json",
+                "TENCHU_KURENAI_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::KurenaiProgress => (
+                "tenchu-kurenai.sav",
+                "TENCHU_KURENAI_SAVE",
+                "XDG_DATA_HOME",
+                ".local/share",
             ),
             Self::DarknessProgress => (
                 "return-from-darkness.sav",

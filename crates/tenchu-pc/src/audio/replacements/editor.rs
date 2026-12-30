@@ -22,20 +22,84 @@ pub(crate) struct Editor {
     notice: String,
     pub(crate) library: crate::audio::library::editor::Editor,
     legacy: bool,
+    kurenai_store: Option<std::path::PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) mission: Option<mission::Music>,
+    #[cfg(not(target_arch = "wasm32"))]
+    episodes: mission::Episodes,
 }
 
 impl Editor {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn connect_kurenai(&mut self, path: std::path::PathBuf, music: mission::Music) {
+        self.legacy = true;
+        self.episodes = mission::Episodes::default();
+        self.mission = Some(music);
+        self.kurenai_store = Some(path);
+        self.load_shortcuts();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn kurenai_clips(
+        &mut self,
+        episode: Option<u8>,
+    ) -> (tenchu_kurenai::audio::CustomAudio, Option<Arc<Clip>>) {
+        let fallback = self.mission.as_mut().and_then(|music| {
+            music.poll();
+            music.clip().cloned()
+        });
+        let selected = self
+            .mission
+            .as_ref()
+            .and_then(|music| self.episodes.poll(episode, music));
+        let [block, clash] = self.sounds.clips();
+        let [boss, finale] = self.sounds.battle_music();
+        let clips = tenchu_kurenai::audio::CustomAudio {
+            block,
+            clash,
+            mission: selected.or_else(|| self.sounds.native_music()),
+            boss,
+            finale,
+        };
+        (clips, fallback)
+    }
+
+    fn set_shortcuts(&mut self, sounds: Replacements) {
+        use tenchu_audio::library::kurenai;
+        self.library.kurenai_shortcuts([
+            (kurenai::BLOCK, &sounds.block),
+            (kurenai::CLASH, &sounds.clash),
+            (kurenai::MISSION, &sounds.native_music),
+            (kurenai::BOSS, &sounds.native_boss),
+            (kurenai::FINAL, &sounds.native_final),
+        ]);
+        self.sounds = sounds;
+    }
+
+    fn shortcuts(&self) -> (Replacements, Option<String>) {
+        self.kurenai_store
+            .as_deref()
+            .map_or_else(load, Replacements::load)
+    }
+
+    fn load_shortcuts(&mut self) {
+        let (sounds, notice) = self.shortcuts();
+        self.set_shortcuts(sounds);
+        self.notice = notice.unwrap_or_default();
+    }
+
     pub fn open(&mut self, rfd: bool) {
         self.open = true;
+        if self.kurenai_store.is_some() {
+            self.legacy = true;
+            self.load_shortcuts();
+            return;
+        }
         self.library.open();
         if rfd {
             return;
         }
-        let (sounds, notice) = load();
-        self.sounds = sounds;
-        self.notice = notice.unwrap_or_default();
+        self.load_shortcuts();
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Vec<Event> {
@@ -47,27 +111,37 @@ impl Editor {
                 .show(ui, |ui| {
                     ui.heading("Custom audio");
                     let rfd=!self.library.shortcuts.is_empty();
+                    let kurenai = self.kurenai_store.is_some();
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Some(music) = &mut self.mission {
-                        ui.collapsing("Mission music", |ui| music.show(ui, &mut edits));
+                        ui.collapsing(if kurenai { "Default mission music and episodes" } else { "Mission music" }, |ui| self.episodes.show(music, ui, &mut edits));
                         ui.separator();
                     }
                     ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs");
-                        ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"});
+                        if ui.selectable_value(&mut self.legacy, false, "Recent sounds / packs").changed() && kurenai {
+                            self.library.open();
+                            edits.push(Event::Stop);
+                        }
+                        if ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"}).changed() && kurenai {
+                            edits.push(Event::Stop);
+                        }
                         if ui.button("Done").clicked() { self.open = false; edits.push(Event::Stop); }
                     });
                     if !self.legacy || rfd {
                         edits.extend(self.library.show(ui,self.legacy).into_iter().map(Event::Library));
                         return;
                     }
-                    ui.label("Use your own sounds for player and enemy blocks and weapon clashes in both games. Other attacks and bow sounds keep their disc audio.");
+                    if kurenai {
+                        ui.label("Music shortcuts override the default mission track. Leave both empty for disc music. Shortcuts skip menus, tutorials and one-shot cues.");
+                    } else {
+                        ui.label("Use your own sounds for player and enemy blocks and weapon clashes in both games. Other attacks and bow sounds keep their disc audio.");
+                    }
                     for (sound, label) in [
                         (Slot::Block, "Blocked strike"),
                         (Slot::Clash, "Weapon clash"),
-                        (Slot::NativeMusic, "Native T2 background music"),
-                        (Slot::NativeBoss, "Native T2 boss battle music"),
-                        (Slot::NativeFinal, "Native T2 final battle music"),
+                        (Slot::NativeMusic, if kurenai { "Mission music" } else { "Native T2 background music" }),
+                        (Slot::NativeBoss, if kurenai { "Boss battle music" } else { "Native T2 boss battle music" }),
+                        (Slot::NativeFinal, if kurenai { "Final battle music" } else { "Native T2 final battle music" }),
                     ] {
                         if sound.music() && cfg!(target_arch = "wasm32") {
                             continue;
@@ -75,10 +149,11 @@ impl Editor {
                         ui.separator();
                         ui.strong(label);
                         let asset = self.sounds.asset(sound);
-                        ui.label(asset.as_ref().map_or("Original disc sound", |a| &a.name));
-                        if sound == Slot::NativeMusic {
+                        let fallback = if kurenai && sound.music() { "Default mission music" } else { "Original disc sound" };
+                        ui.label(asset.as_ref().map_or(fallback, |a| &a.name));
+                        if !kurenai && sound == Slot::NativeMusic {
                             ui.small("Loops during normal native T2 play. Authored music and voices take priority; menus, cutscenes, death and imported T1 stages keep their own audio.");
-                        } else if sound.music() {
+                        } else if !kurenai && sound.music() {
                             ui.small("Replaces this authored battle cue. Short files loop and long files stop at the original cue's length; source restarts, pauses and voice interruptions are retained.");
                         }
                         if let Some(asset) = asset {
@@ -91,7 +166,8 @@ impl Editor {
                             if ui.add_enabled(asset.is_some(), egui::Button::new("Preview")).clicked() {
                                 edits.push(Event::Preview(sound));
                             }
-                            if ui.add_enabled(asset.is_some(), egui::Button::new("Restore disc sound")).clicked() {
+                            let restore = if kurenai && sound.music() { "Use default music" } else { "Restore disc sound" };
+                            if ui.add_enabled(asset.is_some(), egui::Button::new(restore)).clicked() {
                                 edits.push(Event::Remove(sound));
                             }
                         });
@@ -131,10 +207,13 @@ impl Editor {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Event::MissionPreview => {
-                if let Some(clip) = self.mission.as_ref().and_then(|music| music.clip())
+                if let Some(clip) = self
+                    .mission
+                    .as_ref()
+                    .and_then(|music| self.episodes.preview(music))
                     && let Some(output) = output
                 {
-                    output.send(Command::Preview(Some(clip.clone())));
+                    output.send(Command::Preview(Some(clip)));
                 }
                 Ok(())
             }
@@ -156,6 +235,10 @@ impl Editor {
                     }
                 }),
             Event::Stop => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if !self.open {
+                    self.episodes.close();
+                }
                 self.library
                     .apply(crate::audio::library::editor::Event::Stop, output);
                 Ok(())
@@ -167,14 +250,20 @@ impl Editor {
     }
 
     fn install(&mut self, sounds: Replacements, output: Option<&Output>) -> Result<()> {
-        sounds.save(&crate::storage::UserFile::CombatSounds.path()?)?;
+        if let Some(path) = &self.kurenai_store {
+            sounds.save(path)?;
+        } else {
+            sounds.save(&crate::storage::UserFile::CombatSounds.path()?)?;
+        }
         if let Some(output) = output {
             output.send(Command::Preview(None));
-            output.send(Command::CombatSounds(sounds.clips()));
-            output.send(Command::BackgroundTrack(sounds.native_music()));
-            output.send(Command::BattleTracks(sounds.battle_music()));
+            if self.kurenai_store.is_none() {
+                output.send(Command::CombatSounds(sounds.clips()));
+                output.send(Command::BackgroundTrack(sounds.native_music()));
+                output.send(Command::BattleTracks(sounds.battle_music()));
+            }
         }
-        self.sounds = sounds;
+        self.set_shortcuts(sounds);
         Ok(())
     }
 
@@ -187,11 +276,12 @@ impl Editor {
     ) -> Result<()> {
         let result = (|| {
             let asset = Arc::new(Asset::import(name, Kind::Audio, bytes)?);
-            let (mut sounds, _) = load();
+            let (mut sounds, _) = self.shortcuts();
             sounds.set(sound, Some(asset));
             self.install(sounds, output)
         })();
         self.notice = match &result {
+            Ok(()) if self.kurenai_store.is_some() => "Custom Kurenai audio installed.".into(),
             Ok(()) => "Custom audio installed. Restore disc sound to remove it.".into(),
             Err(error) => error.clone(),
         };
@@ -236,13 +326,7 @@ impl Editor {
         #[cfg(any(target_arch = "wasm32", target_os = "android"))]
         let _ = output;
         #[cfg(target_os = "android")]
-        return crate::android::import(match sound {
-            Slot::Block => "combat-block",
-            Slot::Clash => "combat-clash",
-            Slot::NativeMusic => "native-music",
-            Slot::NativeBoss => "native-boss",
-            Slot::NativeFinal => "native-final",
-        });
+        return crate::android::import(sound.android_kind());
         #[cfg(target_arch = "wasm32")]
         crate::web::recording::start(crate::web::recording::Kind::CombatSound(sound))
     }

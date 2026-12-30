@@ -10,10 +10,10 @@ mod lighting;
 pub use lighting::{Lighting, ShadowFace};
 mod attachments;
 mod expressions;
-mod mips;
 mod models;
 mod rope;
 pub use models::ModelOptions;
+pub use rope::braided_rope;
 mod options;
 mod pipeline;
 mod resources;
@@ -22,7 +22,7 @@ mod stains;
 pub use stains::{StainPage, StainTiles, StainVertex};
 mod surfaces;
 pub use crate::model::stage::foliage::Branches;
-pub use sky::{Panorama, Sky};
+pub use sky::{Drawing as SkyDrawing, Panorama, Sky, SkyTarget};
 pub use surfaces::{DecalPage, Decals, Particle};
 pub mod water;
 pub use water::Vertex as StageVertex;
@@ -37,7 +37,7 @@ pub type Vegetation = HashMap<usize, std::sync::Arc<[PlantVertex]>>;
 use crate::{Command, Draw, Game};
 use data::{Batch, Uniforms};
 use display::Display;
-pub use options::{CollisionView, Options, sample_counts};
+pub use options::{CollisionView, Options, sample_counts, sample_counts_for};
 use pipeline::Key;
 use resources::{Buffers, Depth, Image};
 use std::{
@@ -51,6 +51,11 @@ pub struct Artwork {
     pub layers: tenchu_assets::darkness::artwork::Layers,
 }
 use tenchu_assets::{ReadAt, Result};
+
+/// Shared magnification functions for WGSL shaders with `image` and
+/// `image_sampler` bindings.
+pub const RELIEF: &str = include_str!("gpu/relief.wgsl");
+pub const MAGNIFY: &str = include_str!("gpu/magnify.wgsl");
 
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;

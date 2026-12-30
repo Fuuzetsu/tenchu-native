@@ -1,5 +1,5 @@
 // AC table adapted from psx-decomp-tools; see data/mdec for provenance and license.
-pub(super) const AC: &[(u16, u32, u32, &[u16])] = &[
+pub(crate) const AC: &[(u16, u32, u32, &[u16])] = &[
     (0b11, 2, 0, &[0x0001]),
     (0b011, 3, 0, &[0x0401]),
     (0b010, 3, 1, &[0x0002, 0x0801]),

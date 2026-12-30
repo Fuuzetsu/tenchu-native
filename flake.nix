@@ -1,5 +1,5 @@
 {
-  description = "Tenchu Native: Rust ports of Tenchu 1, Tenchu 2 and Return from Darkness";
+  description = "Tenchu Native: Rust ports of Tenchu 1, Tenchu 2, Return from Darkness and Kurenai";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/9ff9f00c0c1a903d1d938a0dd31b8eacf8d00adc";
 
   inputs.crane.url = "github:ipetkov/crane/d34be037e76a38deabf3b0e5605781e667f806f0";
@@ -399,7 +399,7 @@
             build = {
               buildPhaseCargoCommand = ''
                 cargo build --frozen --offline --release --target wasm32-unknown-unknown \
-                  -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd --lib
+                  -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd -p tenchu-kurenai --lib
               '';
               doCheck = false;
               installPhaseCommand = ''

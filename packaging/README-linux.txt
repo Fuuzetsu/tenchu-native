@@ -1,13 +1,22 @@
 Tenchu Native — Linux
 
 Extract the whole archive. Run ./tenchu-native and choose
-your own Return from Darkness Xbox ISO or XISO (41560026), Japanese
-Tenchu 2 CUE (SLPS-030.40) or Shinobi Gaisen CUE (SLPS-019.01).
-Each game runs with its own disc.
+your own disc for the game you want to play.
 
-To start directly from a terminal, run either command.
+  Tenchu Kurenai         Japanese PS2 ISO (SLPS-25384)
+  Return from Darkness   Xbox ISO or XISO (41560026)
+  Tenchu 2               Japanese CUE (SLPS-030.40)
+  Shinobi Gaisen         Japanese CUE (SLPS-019.01)
+
+To start directly from a terminal, use the matching command.
+  ./tenchu-native play-kurenai '/path/to/Tenchu Kurenai.iso'
   ./tenchu-native play-rfd '/path/to/Return from Darkness.iso'
   ./tenchu-native play '/path/to/game.cue'
+
+For Tenchu Kurenai, turn on F1 > General > English menu guide for help
+with the Japanese menus. Press P for Start, Shift for Circle and Space
+for Cross. F6 opens practice without changing campaign saves.
+See docs/kurenai.md in the source repository.
 
 For Return from Darkness, start a campaign at the Xbox title screen or
 use F6 for practice. Practice leaves campaign saves unchanged. Use F1 for

@@ -6,6 +6,7 @@ use std::sync::{
 pub const FEATURES: wgpu::Features =
     wgpu::Features::TIMESTAMP_QUERY.union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS);
 const QUERIES: u32 = 5;
+const WHOLE_FRAME: u32 = 4;
 pub const SCENE_COUNT: usize = 8;
 pub const SCENE_COLUMNS: [&str; SCENE_COUNT] = [
     "visibility",
@@ -55,8 +56,14 @@ impl Sample {
     fn read(serial: u64, stamps: &[u64], period: f32) -> Option<Self> {
         let elapsed = |a: u64, b: u64| b.checked_sub(a).map(|ticks| ticks as f32 * period);
         let mut milliseconds = [0.0; 4];
-        for (i, duration) in milliseconds.iter_mut().enumerate() {
-            *duration = elapsed(stamps[i], stamps[i + 1])?;
+        if stamps.len() == WHOLE_FRAME as usize {
+            // Each viewport uses its own submission. Exclude the gap while
+            // the host builds the other viewport's display list.
+            milliseconds[1] = elapsed(stamps[0], stamps[1])? + elapsed(stamps[2], stamps[3])?;
+        } else {
+            for (i, duration) in milliseconds.iter_mut().enumerate() {
+                *duration = elapsed(stamps[i], stamps[i + 1])?;
+            }
         }
         let scene = if stamps.len() > QUERIES as usize {
             let mut boundaries = [0; SCENE_COUNT + 1];
@@ -111,6 +118,17 @@ impl Timer {
             } else {
                 0
             };
+        Self::with_count(device, queue, count)
+    }
+
+    /// A renderer with interleaved shadow and scene batches can only
+    /// measure the combined workload without changing its render passes.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn whole_frame(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Self> {
+        Self::with_count(device, queue, WHOLE_FRAME)
+    }
+
+    fn with_count(device: &wgpu::Device, queue: &wgpu::Queue, count: u32) -> Option<Self> {
         device.features().contains(FEATURES).then(|| Self {
             queries: device.create_query_set(&wgpu::QuerySetDescriptor {
                 label: Some("Frame stage timestamps"),
@@ -193,7 +211,7 @@ impl Timer {
 
     pub fn resolve(&self, encoder: &mut wgpu::CommandEncoder) {
         if let Some(index) = self.active {
-            self.mark(encoder, QUERIES - 1);
+            self.mark(encoder, self.count.min(QUERIES) - 1);
             encoder.resolve_query_set(&self.queries, 0..self.count, &self.resolve, 0);
             encoder.copy_buffer_to_buffer(
                 &self.resolve,
@@ -224,6 +242,15 @@ impl Timer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn combined_frame_reports_scene_time_without_subpass_estimates() {
+        let sample = Sample::read(4, &[102, 117, 350, 355], 0.005).unwrap();
+        assert!(sample.scene.is_none());
+        assert!((sample.milliseconds[1] - 0.1).abs() < 1e-6);
+        assert!(Sample::read(5, &[122, 102, 103, 104], 0.005).is_none());
+        assert!(Sample::read(5, &[102, 122, 124, 123], 0.005).is_none());
+    }
 
     #[test]
     fn nested_timestamps_partition_scene_time_and_reject_invalid_order() {

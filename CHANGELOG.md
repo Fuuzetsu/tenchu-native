@@ -5,6 +5,39 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu Kurenai
+
+- Play the Japanese PS2 release of **Tenchu Kurenai** on desktop with your
+  own **SLPS-25384** ISO. Choose **Tenchu Kurenai** on a title screen,
+  drop the ISO onto Tenchu Native, or run `tenchu-native play-kurenai`.
+  The port runs natively in Rust and needs no BIOS.
+- Play as Rin and Ayame across 12 Story missions with 18 episodes including
+  alternate branches. Use stealth kills, combat skills, ninja tools and
+  the grappling hook. Story includes in-game scenes, movies, mission
+  results, campaign saves, ranks, costumes and gallery unlocks.
+- Turn on **F1 → General → English menu guide** to see the selected
+  option and its controls. Menus, voices and subtitles remain in Japanese.
+  On the default keyboard, **P** is Start, **Shift** is Circle and
+  **Space** is Cross.
+- Open **F6** to practice any episode, try a different layout or outfit,
+  or jump to Training, Boss Practice, Survival or Boss Survival.
+  Practice leaves your campaign save untouched.
+- Play local split-screen co-op, or host a room in **F1 → General →
+  Network multiplayer** for two full-screen views on separate devices.
+  Both players need the same build and their own Japanese disc. Online
+  progress stays in the room.
+- Customize controls, graphics and audio in **F1**. Try a seeded solo or
+  co-op run with **F7**, compare original graphics with **F8**, or use
+  free camera, photo mode, save states and rewind on desktop.
+- The Android preview adds **Play Tenchu Kurenai** to the launcher with
+  ISO import and touch controls. On-device testing is still pending.
+
+This first release has known rough edges. Disc tests cover all 18 Story
+episode exits, but a full playthrough still needs comparison with PS2
+recordings. Timing, audio and visual effects can differ. See the
+[Kurenai guide](docs/kurenai.md)
+for setup, co-op and recovery steps for known mission stalls.
+
 ## 0.84.4 — 2026-12-30
 
 - Windows now uses **SDL automatic** by default for controller detection,

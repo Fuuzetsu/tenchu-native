@@ -63,6 +63,61 @@ impl Run {
         })
     }
 
+    pub(crate) fn starting_items(&self, source: Source, mission: usize, character: i16) -> Vec<u8> {
+        let document = &self.document;
+        let rules = &document.rules;
+        let random = |domain| document.random(self.round, domain, 0);
+        let mut inventory = vec![0; source.item_names().len()];
+        if rules.equipment {
+            let mut choices: Vec<_> = document
+                .items(source)
+                .filter(|i| *i != 0 || !rules.keep_grapple)
+                .collect();
+            random("item-choice").shuffle(&mut choices);
+            // Keep the seed's ordering for every compatible item.
+            choices.retain(|&id| source.allows_extra(character, id));
+            let count =
+                usize::from(rules.item_types.sample(&mut random("item-types"))).min(choices.len());
+            for &item in choices.iter().take(count) {
+                inventory[item] = if item == 19 && source != Source::Kurenai {
+                    1
+                } else if item == 0 || rules.infinite_items {
+                    255
+                } else {
+                    rules.item_count.sample(&mut document.random(
+                        self.round,
+                        "item-count",
+                        item as u32,
+                    )) as u8
+                };
+            }
+        } else {
+            if source.native_patrols() {
+                // Direct practice starts with a hook. The bonus stage adds a fixed set.
+                if source.darkness() && mission == 17 {
+                    for (id, n) in [(3, 1), (5, 3), (12, 1), (8, 3)] {
+                        inventory[id] = n;
+                    }
+                }
+            } else if source == Source::Tenchu2 {
+                inventory[1] = 2;
+                inventory[4] = 10;
+                inventory[5] = 5;
+            } else {
+                inventory[..4].copy_from_slice(&[0, 10, 5, 2]);
+            }
+            for (id, amount) in inventory.iter_mut().enumerate() {
+                if rules.blocked_items.contains(&id) || !document.sources.item(source, id) {
+                    *amount = 0;
+                }
+            }
+        }
+        if rules.keep_grapple {
+            inventory[0] = 255;
+        }
+        inventory
+    }
+
     pub fn plan(&self, catalog: &Catalog) -> Result<Plan> {
         let document = &self.document;
         document.validate(catalog)?;
@@ -103,54 +158,7 @@ impl Run {
         } else {
             None
         };
-        let mut inventory = vec![0; source.item_names().len()];
-        if rules.equipment {
-            let mut choices: Vec<_> = document
-                .items(source)
-                .filter(|i| *i != 0 || !rules.keep_grapple)
-                .collect();
-            random("item-choice").shuffle(&mut choices);
-            // Keep the seed's ordering for every compatible item.
-            choices.retain(|&id| source.allows_extra(character, id));
-            let count =
-                usize::from(rules.item_types.sample(&mut random("item-types"))).min(choices.len());
-            for &item in choices.iter().take(count) {
-                inventory[item] = if item == 19 {
-                    1
-                } else if item == 0 || rules.infinite_items {
-                    255
-                } else {
-                    rules.item_count.sample(&mut document.random(
-                        self.round,
-                        "item-count",
-                        item as u32,
-                    )) as u8
-                };
-            }
-        } else {
-            if source.darkness() {
-                // Direct practice starts with a hook. The bonus stage adds a fixed set.
-                if mission == 17 {
-                    for (id, n) in [(3, 1), (5, 3), (12, 1), (8, 3)] {
-                        inventory[id] = n;
-                    }
-                }
-            } else if source == Source::Tenchu2 {
-                inventory[1] = 2;
-                inventory[4] = 10;
-                inventory[5] = 5;
-            } else {
-                inventory[..4].copy_from_slice(&[0, 10, 5, 2]);
-            }
-            for (id, amount) in inventory.iter_mut().enumerate() {
-                if rules.blocked_items.contains(&id) || !document.sources.item(source, id) {
-                    *amount = 0;
-                }
-            }
-        }
-        if rules.keep_grapple {
-            inventory[0] = 255;
-        }
+        let inventory = self.starting_items(source, mission, character);
         Ok(Plan {
             mission,
             character,

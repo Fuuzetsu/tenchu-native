@@ -6,11 +6,14 @@ use crate::level_editor::custom::{Asset, Kind};
 use tenchu_audio::library::{Original, Recent};
 #[cfg(not(target_arch = "wasm32"))]
 mod darkness;
+mod kurenai;
 
 #[derive(Clone)]
 pub enum Event {
     #[cfg(not(target_arch = "wasm32"))]
     Darkness(darkness::Event),
+    #[cfg(not(target_arch = "wasm32"))]
+    Music(Arc<tenchu_assets::audio::stream::Clip>),
     Save,
     ImportAudio,
     ImportPack,
@@ -42,6 +45,7 @@ pub struct Editor {
     pub(crate) shortcuts: Vec<Recent>,
     #[cfg(not(target_arch = "wasm32"))]
     rfd_path: Option<std::path::PathBuf>,
+    kurenai: Option<kurenai::Kurenai>,
     #[cfg(not(target_arch = "wasm32"))]
     loading: Option<crate::audio::loader::Loader>,
     pending: Option<String>,
@@ -87,7 +91,7 @@ impl Editor {
             if let Some(result) = loader.poll() {
                 self.loading = None;
                 match result {
-                    Ok((clip, _)) => events.push(Event::Darkness(darkness::Event::Music(clip))),
+                    Ok((clip, _)) => events.push(Event::Music(clip)),
                     Err(error) => self.notice = error,
                 }
             } else {
@@ -100,7 +104,10 @@ impl Editor {
                 });
             }
         }
-        if shortcuts_only {
+        let kurenai = self.kurenai.is_some();
+        if kurenai {
+            ui.label("Choose a recording or episode to replace. Personal settings take priority over installed packs. Exports include your Kurenai replacements and shortcuts. Disc recordings and connected music selections stay local.");
+        } else if shortcuts_only {
             ui.label("Choose a combat recording or music cue. Music repeats while the game plays the cue. Effects keep the original channel’s timing and position.");
         } else {
             ui.label("Game paused. Play the original sound to identify it, then add your own audio. Most recently triggered sounds appear first.");
@@ -152,26 +159,60 @@ impl Editor {
                     .desired_width(300.0),
             );
             ui.checkbox(&mut self.configured_only, "Configured only");
-            if self.shortcuts.is_empty() {
+            if let Some(mode) = &mut self.kurenai {
+                ui.checkbox(&mut mode.shared_weather, "Show shared weather")
+                    .on_hover_text("Include rain, wind and thunder used by all games. These sounds stay out of Kurenai exports.");
+            } else if self.shortcuts.is_empty() {
                 ui.checkbox(&mut self.action_only, "Actions only");
             }
         });
+        let weather = self
+            .kurenai
+            .as_ref()
+            .is_some_and(|mode| mode.shared_weather);
+        let visible = |id: &str| {
+            id.starts_with("kurenai:") == kurenai || weather && id.starts_with("generated:")
+        };
+        if kurenai && self.selected.as_deref().is_some_and(|id| !visible(id)) {
+            self.selected = None;
+            self.original = None;
+            self.refresh_selection();
+            events.push(Event::Stop);
+        }
         let recent: Vec<Recent> = if shortcuts_only {
             self.shortcuts.clone()
         } else {
-            runtime().lock().unwrap().recent.iter().cloned().collect()
+            runtime()
+                .lock()
+                .unwrap()
+                .recent
+                .iter()
+                .filter(|r| visible(&r.id))
+                .cloned()
+                .collect()
         };
+        if kurenai {
+            self.episode_selector(ui, &recent);
+        }
         let mut rows: Vec<_> = recent
             .iter()
             .map(|r| (r.id.clone(), r.name.clone(), Some(r)))
             .collect();
         if !shortcuts_only {
             for id in self.effective.keys() {
-                if !rows.iter().any(|(key, _, _)| key == id) {
+                if visible(id) && !rows.iter().any(|(key, _, _)| key == id) {
                     rows.push((
                         id.clone(),
                         tenchu_audio::library::context_source(id).map_or_else(
-                            || "Saved shared recording".into(),
+                            || {
+                                if weather && id.starts_with("generated:") {
+                                    "Shared weather".into()
+                                } else if kurenai {
+                                    kurenai::saved_name(id)
+                                } else {
+                                    "Saved shared recording".into()
+                                }
+                            },
                             |(context, _)| context.label().into(),
                         ),
                         None,
@@ -197,7 +238,8 @@ impl Editor {
                     .filter(|e| !e.label.is_empty())
                     .map_or(name.as_str(), |e| e.label.as_str());
                 let filenames = entry.map(|e| e.variants.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(" ")).unwrap_or_default();
-                let search = format!("{label} {name} {id} {filenames}").to_lowercase();
+                let scope = if weather && id.starts_with("generated:") { " · shared weather" } else { "" };
+                let search = format!("{label} {name} {id} {filenames}{scope}").to_lowercase();
                 if !search.contains(&query) {
                     continue;
                 }
@@ -211,7 +253,7 @@ impl Editor {
                 let count = recent.filter(|r| r.count != 0).map_or(String::new(), |r| format!(" · ×{}", r.count));
                 if ui.selectable_label(
                     self.selected.as_ref() == Some(&id),
-                    format!("{label}{badge}{count} · {short}")
+                    format!("{label}{badge}{count}{scope} · {short}")
                 ).on_hover_text(&id).clicked() {
                     self.selected = Some(id);
                     self.original = recent.map(|r| r.original.clone());
@@ -224,7 +266,14 @@ impl Editor {
                 self.original = Some(recent.original.clone());
             }
             ui.separator();
-            if id.starts_with("rfd:music:") {
+            if id.starts_with("kurenai:episode:") {
+                ui.strong(kurenai::saved_name(&id));
+                ui.small("Replaces the regular mission loops in this episode. Boss and final battle cues keep their own settings.");
+            } else if weather && id.starts_with("generated:") {
+                ui.small("Changes to this weather sound apply to all games. Kurenai exports exclude shared weather.");
+            } else if kurenai {
+                ui.small("A recording rule overrides its shortcut. Episode music rules take priority over individual cues.");
+            } else if id.starts_with("rfd:music:") {
                 ui.small(
                     "This cue has its own setting, even if another cue uses the same disc track.",
                 );
@@ -352,11 +401,13 @@ impl Editor {
             ui.small("WAV, Ogg/Vorbis, MP3 or FLAC · up to 32 variants. Original preview ignores all replacements. Labels/settings are saved with the button above.");
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(event) = self.darkness.show(
-            ui,
-            self.rfd_path.as_deref(),
-            self.selected.is_some() && self.draft.variants.len() < 32,
-        ) {
+        if !kurenai
+            && let Some(event) = self.darkness.show(
+                ui,
+                self.rfd_path.as_deref(),
+                self.selected.is_some() && self.draft.variants.len() < 32,
+            )
+        {
             events.push(Event::Darkness(event));
         }
         if !self.notice.is_empty() {
@@ -407,6 +458,13 @@ impl Editor {
         match event {
             #[cfg(not(target_arch = "wasm32"))]
             Event::Darkness(event) => self.darkness_action(event, output),
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::Music(clip) => {
+                if let Some(output) = output {
+                    output.send(Command::OriginalPreview(Original::Stream(clip)));
+                }
+                Ok(())
+            }
             Event::Save => {
                 prefs.entries.insert(
                     self.selected.clone().ok_or("Select a sound")?,
@@ -447,6 +505,11 @@ impl Editor {
                     .ok_or("Trigger this sound again to preview it")?;
                 if let Some(output) = output {
                     #[cfg(not(target_arch = "wasm32"))]
+                    if let Original::KurenaiMusic(id) = original {
+                        output.send(Command::Preview(None));
+                        return self.load_kurenai_music(id);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
                     if let Original::RfdMusic(name) = original {
                         output.send(Command::Preview(None));
                         return self.load_music(&name);
@@ -465,8 +528,12 @@ impl Editor {
                         self.draft.gain,
                         matches!(
                             self.original,
-                            Some(Original::Stream(_) | Original::RfdMusic(_))
-                        ),
+                            Some(
+                                Original::Stream(_)
+                                    | Original::RfdMusic(_)
+                                    | Original::KurenaiMusic(_)
+                            )
+                        ) || self.selected.as_deref().is_some_and(kurenai::music_target),
                     ));
                 }
                 self.preview = output.is_some();
@@ -496,7 +563,7 @@ impl Editor {
             #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
             Event::LinkDirectory => self.link_directory(),
             Event::Export => {
-                let bytes = pack::export(&self.effective, "Custom sound pack")?;
+                let bytes = self.pack_bytes()?;
                 export(&bytes)
             }
         }

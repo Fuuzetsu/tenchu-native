@@ -6,9 +6,10 @@ in individual feature notes refer to **Original**. See
 [quality presets and automatic tuning](performance.md) for current defaults.
 For downloaded builds, see [installation, HD artwork and updates](install.md).
 
-On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md)
-or [Return from Darkness](rfd.md) with just that game's disc. The Gaisen
-instructions below use your PlayStation **SLPS-019.01** disc.
+On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md),
+[Return from Darkness](rfd.md) or [Tenchu Kurenai](kurenai.md) with just
+that game's disc. The Gaisen instructions below use your PlayStation
+**SLPS-019.01** disc.
 
 The target is faithful mechanics, including gameplay glitches, with a modern
 renderer and portable runtime. Gameplay advances at the original nominal rate;
@@ -522,6 +523,10 @@ cues. This follows the selected body in Original and Modern presets; it needs
 no additional setting. T1 bodies and custom meshes without compatible T2 facial
 textures retain their existing appearance.
 
+In Gaisen, **F6 → Play Tenchu Kurenai…** opens the
+[Kurenai title screen](kurenai.md#starting-a-session).
+You can also register the Japanese PS2 ISO under **Connect another disc…**.
+
 To play the Xbox campaign directly, [open the RFD disc](rfd.md#start-the-xbox-game).
 For shared assets, **F6 → Connect another disc…** accepts both **Return from Darkness** (Xbox)
 and **Wrath of Heaven** (USA PS2). Choose **Browse…** for either game.
@@ -796,13 +801,22 @@ last game played. Switching games at the title screen updates this choice.
 With multiple playable games, the chooser appears when that game is unavailable
 or you have no saved choice. Set **F1 → General → Game at startup** to
 **Ask every time** to always choose between them. With one playable game,
-startup opens it directly. With none, the disc picker opens.
+startup opens it directly. With none, the disc picker opens. In the desktop
+chooser, the games you’ve connected appear first. Select **Connect Tenchu
+Kurenai…** or another **Connect** entry to add a game and play it.
 
-An explicit command uses only the path you supply. The last game is recorded
-in `launch-title` beside settings (override with `TENCHU_LAUNCH_TITLE`).
+To connect [Tenchu Kurenai](kurenai.md), select its button on any of
+the other desktop title screens and choose the Japanese PS2 ISO. The
+title arrows cycle through Gaisen, Tenchu 2, Return from Darkness and
+Kurenai. Gaisen and Return from Darkness also have direct buttons for
+each other.
+
+An explicit disc path takes priority. The last game is recorded in
+`launch-title` beside settings (override with `TENCHU_LAUNCH_TITLE`).
 Disc registrations are separate. Gaisen uses `last-disc.json` (override
-with `TENCHU_LAST_DISC`). Removing `launch-title` forgets which game to
-open without removing your discs or saves.
+with `TENCHU_LAST_DISC`) and Kurenai uses `kurenai-disc.json` (override
+with `TENCHU_KURENAI_CONFIG`). Removing `launch-title` forgets which
+game to open without removing your discs or saves.
 Windows also accepts dragging a CUE onto the executable. Keep its
 referenced BIN files beside it. Linux uses a desktop file-picker portal or
 Zenity; the Nix package includes Zenity. If neither is available in a portable

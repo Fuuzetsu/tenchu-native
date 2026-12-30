@@ -5,6 +5,7 @@ use glam::Vec3;
 const MAX_PLUMES: usize = 32;
 
 pub(super) struct Heat {
+    pub origin: Vec3,
     pub target: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
     bindings: wgpu::BindGroup,
@@ -115,6 +116,7 @@ impl Heat {
             mapped_at_creation: false,
         });
         Self {
+            origin: Vec3::ZERO,
             target: target.clone(),
             pipeline,
             bindings,
@@ -142,7 +144,10 @@ impl Heat {
                 .filter_map(|light| {
                     let width = (light.emission_radius * 0.7).clamp(300.0, 800.0);
                     let height = width * 4.0;
-                    let center = light.position - Vec3::Y * height * 0.5;
+                    // PS2 post effects use a camera-relative matrix. Keep
+                    // the noise phase tied to the light's world position.
+                    let position = light.position - self.origin;
+                    let center = position - Vec3::Y * height * 0.5;
                     let extent = Vec3::new(width, height * 0.5, width);
                     let clip = camera * center.extend(1.0);
                     if clip.w <= 0.0 || !frustum.contains([center - extent, center + extent], 0.0) {
@@ -151,9 +156,9 @@ impl Heat {
                     Some((
                         clip.w,
                         [
-                            light.position.x,
-                            light.position.y,
-                            light.position.z,
+                            position.x,
+                            position.y,
+                            position.z,
                             width,
                             height,
                             crate::lighting::flames::phase(light.position),

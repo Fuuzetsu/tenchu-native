@@ -175,7 +175,7 @@ impl Multiplayer {
                         if ui.button("Leave room").clicked() { event = Some(Event::Leave); }
                     });
                 } else {
-                    if self.title!=Title::Darkness {
+                    if matches!(self.title,Title::Gaisen | Title::Tenchu2 | Title::Kurenai) {
                         ui.weak("Hosting from an active F7 run shares its seed and roll. End the run first for a standard room.");
                     }
                     if let Some(connect) = self.connect_panel(ui, &mut clipboard) {
@@ -188,6 +188,109 @@ impl Multiplayer {
         }
         event
     }
+}
+
+fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
+    use tenchu_assets::kurenai::player::Hero;
+    let extra = configuration.options.mission > 18;
+    if extra && configuration.options.character == 0 {
+        configuration.options.character = 1;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Player 1");
+        for (value, name) in [(0, "Story"), (1, "Rin"), (2, "Ayame")] {
+            if extra && value == 0 {
+                continue;
+            }
+            ui.selectable_value(&mut configuration.options.character, value, name);
+        }
+    });
+    let Ok(mut equipment) = configuration.kurenai_equipment() else {
+        return;
+    };
+    let before = equipment;
+    ui.horizontal_wrapped(|ui| {
+        for hero in [Hero::Rin, Hero::Ayame] {
+            let choice = &mut equipment.outfits[hero as usize];
+            let list = crate::settings::menu::kurenai_outfits(hero);
+            ui.label(format!("{hero:?}"));
+            egui::ComboBox::from_id_salt(("kurenai-outfit", hero as u8))
+                .selected_text(list[usize::from(*choice)])
+                .show_ui(ui, |ui| {
+                    for (id, label) in list.iter().enumerate() {
+                        ui.selectable_value(choice, id as u8, *label);
+                    }
+                });
+        }
+    });
+    if equipment.outfits.contains(&2) {
+        ui.weak("Armor reduces damage.");
+    }
+    if extra {
+        ui.weak("Both heroes use the stage’s starting supplies.");
+    } else if let Ok(request) = configuration.kurenai_request() {
+        kurenai_bags(ui, request.hero, request.episode, &mut equipment.bags);
+    }
+    if equipment != before {
+        configuration.set_kurenai_equipment(equipment);
+    }
+}
+
+fn kurenai_bags(
+    ui: &mut egui::Ui,
+    lead: tenchu_assets::kurenai::player::Hero,
+    episode: u8,
+    bags: &mut [tenchu_kurenai::practice::SupplyBag; 2],
+) {
+    use crate::randomizer::Source;
+    use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::practice::SUPPLIES;
+    if Hero::for_episode(episode) != Some(lead) {
+        ui.weak("The other hero uses All Missions scene skips.");
+    }
+    let heroes = [lead, lead.other()];
+    let used = heroes.map(|hero| bags[hero as usize].items().len());
+    let names = Source::Kurenai.item_names();
+    egui::CollapsingHeader::new(format!(
+        "Starting items · P1 {}/7 · P2 {}/7",
+        used[0], used[1]
+    ))
+    .id_salt("kurenai-supplies")
+    .show(ui, |ui| {
+        ui.weak("Each hero can bring five types of supplies plus a grappling hook. Items stay with the hero when you change the lead.");
+        for (i, hero) in heroes.into_iter().enumerate() {
+            let bag = &mut bags[hero as usize];
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(format!("P{} {hero:?} · {}/7", i+1, used[i]));
+                ui.add_enabled_ui(used[i] < 7,|ui| {
+                    egui::ComboBox::from_id_salt(("kurenai-pack",hero as u8))
+                        .selected_text("Add supply")
+                        .show_ui(ui, |ui|{
+                            for id in SUPPLIES {
+                                if bag.can_add(hero,id) && ui.selectable_label(false,names[usize::from(id)]).clicked() {
+                                    bag.add(hero,id).unwrap();
+                                }
+                            }
+                        });
+                });
+            });
+            let before = *bag;
+            egui::Grid::new(("kurenai-bag",hero as u8)).show(ui,|ui|{
+                for (id, n) in before.stacks(){
+                    ui.label(names[usize::from(id)]);
+                    if ui.button("−").clicked(){bag.remove(id);}
+                    ui.monospace(n.to_string());
+                    if ui.add_enabled(bag.can_add(hero,id),egui::Button::new("+")).clicked(){
+                        bag.add(hero,id).unwrap();
+                    }
+                    ui.end_row();
+                }
+            });
+        }
+        if ui.button("Clear both bags").clicked() {
+            *bags = Default::default();
+        }
+    });
 }
 
 fn two_player(
@@ -219,10 +322,12 @@ fn two_player(
             if title == Title::Darkness {
                 rfd_arena(ui, configuration, false);
             }
-            if title == Title::Tenchu2 && configuration.randomizer.is_none() {
+            if matches!(title, Title::Tenchu2 | Title::Kurenai)
+                && configuration.randomizer.is_none()
+            {
                 use tenchu_core::ai::Difficulty;
                 let current = &mut configuration.options.mission;
-                egui::ComboBox::from_id_salt("t2-mission")
+                egui::ComboBox::from_id_salt("coop-mission")
                     .selected_text(
                         missions
                             .iter()
@@ -234,15 +339,41 @@ fn two_player(
                             ui.selectable_value(current, *id, label);
                         }
                     });
-                ui.horizontal(|ui| {
-                    for (choice, name) in [
-                        (Difficulty::Easy, "Easy"),
-                        (Difficulty::Normal, "Normal"),
-                        (Difficulty::Hard, "Hard"),
-                    ] {
-                        ui.selectable_value(&mut configuration.options.difficulty, choice, name);
+                let fixed = title == Title::Kurenai && *current >= 33;
+                if title == Title::Kurenai {
+                    if *current > 18 {
+                        configuration.options.layout = 1;
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.label("Layout");
+                            for layout in 1..=3 {
+                                ui.selectable_value(
+                                    &mut configuration.options.layout,
+                                    layout,
+                                    layout.to_string(),
+                                );
+                            }
+                        });
                     }
-                });
+                    kurenai_equipment(ui, configuration);
+                }
+                if fixed {
+                    configuration.options.difficulty = Difficulty::Normal;
+                } else {
+                    ui.horizontal(|ui| {
+                        for (choice, name) in [
+                            (Difficulty::Easy, "Easy"),
+                            (Difficulty::Normal, "Normal"),
+                            (Difficulty::Hard, "Hard"),
+                        ] {
+                            ui.selectable_value(
+                                &mut configuration.options.difficulty,
+                                choice,
+                                name,
+                            );
+                        }
+                    });
+                }
             }
             ui.add(egui::Slider::new(&mut configuration.delay, 0..=12).text("Input delay (ticks)"));
             if *configuration != before {

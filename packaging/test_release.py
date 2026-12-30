@@ -59,6 +59,7 @@ class ReleaseTests(unittest.TestCase):
                 notes = self.notes(log, ref)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/rfd.md#start-the-xbox-game)", notes)
                 self.assertIn("(https://github.com/owner/project/releases/tag/artwork-v1)", notes)
+                self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/kurenai.md)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/vita.md)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps2.md)", notes)
                 self.assertIn(f"(https://github.com/owner/project/blob/{revision}/docs/ps4.md)", notes)

@@ -299,6 +299,15 @@ pub struct Motion {
     options: Option<settings::Motion>,
 }
 
+pub(crate) fn breeze(time: f64, anchor_mm: Vec3) -> Vec3 {
+    let phase = f64::from((anchor_mm.x + anchor_mm.z) * 0.001);
+    Vec3::new(
+        (time * 1.3 + phase).sin() as f32,
+        0.,
+        (time * 0.9 + phase).cos() as f32,
+    )
+}
+
 impl Motion {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn validate(&self) -> Result<()> {
@@ -405,13 +414,8 @@ impl Motion {
         self.tick = Some(tick);
         let time = tick as f64 / f64::from(rate);
         for input in inputs {
-            let phase = (input.anchor.x + input.anchor.z) * 0.001;
-            let wind = Vec3::new(
-                (time * 1.3 + f64::from(phase)).sin() as f32,
-                0.0,
-                (time * 0.9 + f64::from(phase)).cos() as f32,
-            ) * (input.limit * f32::from(if input.wind { options.wind } else { 0 })
-                / 400.0);
+            let wind = breeze(time, input.anchor)
+                * (input.limit * f32::from(if input.wind { options.wind } else { 0 }) / 400.0);
             self.springs
                 .entry(input.key)
                 .or_insert_with(|| Spring::new(input))

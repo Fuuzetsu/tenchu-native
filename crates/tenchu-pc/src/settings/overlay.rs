@@ -97,7 +97,9 @@ fn show_on_screen(
         }
         return edits;
     }
-    if crate::online::ui::artwork_changed(&mut menu.artwork_generation) {
+    if runtime != Runtime::Kurenai
+        && crate::online::ui::artwork_changed(&mut menu.artwork_generation)
+    {
         edits.push(Edit::Change(Item::ReloadAssets, 1));
     }
     menu.hovered = None;
@@ -158,7 +160,11 @@ fn show_on_screen(
         if let Some(editor) = &mut menu.layout_editor {
             if editor.show(
                 ctx,
-                runtime == Runtime::Darkness,
+                match runtime {
+                    Runtime::Darkness => crate::touch::Controller::Xbox,
+                    Runtime::Kurenai => crate::touch::Controller::Ps2,
+                    _ => crate::touch::Controller::Ps1,
+                },
                 runtime == Runtime::Gaisen,
                 &mut value,
             ) {
@@ -199,6 +205,8 @@ fn show_on_screen(
                     ui.label("Edit layout to move controls and adjust their size, opacity or tap-to-hold behavior.");
                     ui.label(if runtime == Runtime::Darkness {
                         "Touch uses Xbox port 1. Change assignments in the game’s Options menu."
+                    } else if runtime == Runtime::Kurenai {
+                        "Touch operates PS2 port 1. The directional buttons select items independently of the left stick."
                     } else if runtime == Runtime::Tenchu2 {
                         "Hold the left stick with one finger and actions with others. Native JP uses the original camera controls."
                     } else {
@@ -248,6 +256,7 @@ fn show_on_screen(
             });
             crate::online::ui::update_notice(ui);
             if runtime==Runtime::Darkness {ui.weak("Return from Darkness · Xbox");}
+            if runtime==Runtime::Kurenai {ui.weak("Tenchu Kurenai · PS2 Japan · F6 quick launch");}
             if ui.button("Campaign saves…").clicked() {
                 menu.notice.clear();
                 use crate::campaign_saves::Game;
@@ -256,6 +265,8 @@ fn show_on_screen(
                     Runtime::Tenchu2 => Game::Tenchu2,
                     #[cfg(not(target_arch = "wasm32"))]
                     Runtime::Darkness => Game::Darkness,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Runtime::Kurenai => Game::Kurenai,
                     _ => Game::Tenchu1,
                 };
                 if let Err(error) = menu.campaigns.open(game) { menu.notice = error; }
@@ -273,7 +284,7 @@ fn show_on_screen(
                     .selected_text(menu.page.title())
                     .width(ui.available_width().min(280.0))
                     .show_ui(ui, |ui| {
-                        for page in Page::ALL {
+                        for &page in runtime.pages() {
                             if ui.selectable_label(menu.page == page, page.title()).clicked() {
                                 menu.select_page(page);
                             }
@@ -286,7 +297,7 @@ fn show_on_screen(
                 if !narrow { ui.vertical(|ui| {
                     ui.set_width(if compact { 110.0 } else { 126.0 });
                     egui::ScrollArea::vertical().id_salt("settings-categories").max_height(body_height).show(ui, |ui| {
-                    for page in Page::ALL {
+                    for &page in runtime.pages() {
                         let response = ui.selectable_label(menu.page == page, page.title());
                         if menu.page == page && menu.reveal_row {
                             response.scroll_to_me(Some(egui::Align::Center));
@@ -326,7 +337,7 @@ fn show_on_screen(
                             }
                         });
                     }
-                    if menu.page==Page::Simulation {
+                    if menu.page==Page::Simulation && !(runtime==Runtime::Kurenai && debug.kurenai.seeded) {
                         let mut fast=settings.fast_preset_cutscenes;
                         if ui.checkbox(&mut fast,"Use 4× cutscenes with guard presets").on_hover_text("Living world, Keen guards and Relaxed stealth normally select 1×. Enable this to accelerate and mute their cutscenes.").changed() {
                             edits.push(Edit::Preference(Preference::FastPresetCutscenes(fast)));
@@ -340,8 +351,8 @@ fn show_on_screen(
                             action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
                             action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
                             if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
-                            if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
+                            if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
                             action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
                                 .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");
                             action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);
@@ -355,11 +366,11 @@ fn show_on_screen(
                         ui.label("Native JP mission selection and integration tools.");
                         ui.weak("Cutscene speed is in Simulation. Display, artwork, post-processing and controls use the shared categories.");
                     }
-                    if menu.page == Page::Simulation && runtime != Runtime::Darkness
+                    if menu.page == Page::Simulation && !matches!(runtime,Runtime::Darkness|Runtime::Kurenai)
                         && let Some(rules) = settings.environment_sight.controls(ui) {
                         edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
                     }
-                    if menu.page == Page::PlayerModel && runtime != Runtime::Darkness {
+                    if menu.page == Page::PlayerModel && matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) {
                         let mut enabled = settings.model_transitions;
                         if ui.add_enabled(!settings.model_moveset, egui::Checkbox::new(&mut enabled, "Use model’s draw and sheathe animations")).changed() {
                             edits.push(Edit::Preference(Preference::ModelTransitions(enabled)));
@@ -380,13 +391,15 @@ fn show_on_screen(
                     }
                     if menu.page == Page::Assets {
                         ui.label(&menu.artwork_status);
-                        crate::online::ui::artwork(ui, runtime);
+                        if runtime!=Runtime::Kurenai {
+                            crate::online::ui::artwork(ui, runtime);
+                        }
                         ui.separator();
                     }
                     if runtime == Runtime::Darkness && menu.page == Page::PlayerModel {
                         cast::show(ui, menu, settings, &mut edits);
                     }
-                    if runtime!=Runtime::Darkness && menu.page == Page::PlayerModel {
+                    if matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) && menu.page == Page::PlayerModel {
                         available_ui(ui, runtime, Item::PlayerModel, |ui| {
                             if let Some(library) = models.as_ref().and_then(|m| m.library)
                                 && ui.button("Mix fighting styles…").clicked()
@@ -426,15 +439,27 @@ fn show_on_screen(
                         });
                         ui.separator();
                     }
-                    let rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
+                    let mut rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
+                    if runtime == Runtime::Kurenai && let Some(row) = rows.iter_mut().find(|r|r.item == Item::Antialiasing) {
+                        row.value = menu::sample_label(super::edit::supported_samples(samples, settings.graphics.samples));
+                    }
                     if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
                         let light = &settings.graphics.lighting;
-                        let shadowed = if light.enabled && light.shadows {
+                        let shadowed = if light.enabled && (runtime == Runtime::Kurenai || light.shadows) {
                             lights.min(light.shadow_count as usize)
                         } else {
                             0
                         };
                         ui.label(format!("{lights} scene lights · up to {} per region · {shadowed} shadowed", light.count));
+                        if runtime == Runtime::Kurenai && shadowed > 0 {
+                            let size = light.kurenai_shadow_resolution(false);
+                            let gl = light.kurenai_shadow_resolution(true);
+                            if size != gl {
+                                ui.weak(format!("Up to {size} px per face · {gl} px on GL"));
+                            } else {
+                                ui.weak(format!("Up to {size} px per face"));
+                            }
+                        }
                         if lights > shadowed {
                             ui.colored_label(
                                 Color32::from_rgb(231, 179, 104),
@@ -457,7 +482,7 @@ fn show_on_screen(
                                             let selected = menu.row == index;
                                             let text =
                                                 RichText::new(match (runtime, row.item) {
-                                                    (Runtime::Darkness, Item::GiveItems) => "Pack six supplies",
+                                                    (Runtime::Darkness|Runtime::Kurenai, Item::GiveItems) => "Pack six supplies",
                                                     (Runtime::Darkness, Item::BlobShadows) => "Xbox stencil shadows",
                                                     _ => row.label,
                                                 }).color(if selected {
@@ -781,10 +806,18 @@ fn widget(
         return response;
     }
     if let Some(mut slider) = item.slider() {
-        if runtime == Runtime::Darkness && matches!(item, Item::Inventory(_)) {
+        if matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
+            && matches!(item, Item::Inventory(_))
+        {
             slider.max = 25;
-        } else if runtime == Runtime::Darkness && item == Item::ReinforcementLimit {
-            slider.max = i32::from(tenchu_assets::darkness::layout::ACTOR_SLOTS);
+        } else if matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
+            && item == Item::ReinforcementLimit
+        {
+            slider.max = i32::from(if runtime == Runtime::Darkness {
+                tenchu_assets::darkness::layout::ACTOR_SLOTS
+            } else {
+                tenchu_kurenai::enemy::REINFORCEMENT_LIMIT
+            });
             slider.step = 1;
         }
         let (min, max, step, scale) = (
@@ -948,15 +981,7 @@ fn widget(
             .iter()
             .map(|s| s.to_string())
             .collect(),
-        Item::Filtering => strings(&[
-            "Nearest",
-            "Bilinear",
-            "Trilinear",
-            "2x aniso",
-            "4x aniso",
-            "8x aniso",
-            "16x aniso",
-        ]),
+        Item::Filtering => strings(&runtime.filters()),
         Item::Weather => super::WeatherMode::ALL
             .iter()
             .map(|mode| mode.name().into())
@@ -970,6 +995,10 @@ fn widget(
             "Botanical",
             "Botanical dense",
         ]),
+        Item::KurenaiVoice(_) => strings(&super::menu::KURENAI_VOICES),
+        Item::KurenaiWeapon(_) => strings(&super::menu::KURENAI_WEAPONS.map(|(_, label)| label)),
+        Item::KurenaiBody(_) => strings(&super::menu::KURENAI_BODIES.map(|(_, label)| label)),
+        Item::KurenaiSplit => strings(&super::KurenaiSplit::ALL.map(super::KurenaiSplit::label)),
         Item::WeatherQuality => strings(&["Low", "Medium", "High"]),
         Item::SurfaceDetail => strings(&["Off", "Bump", "Parallax"]),
         Item::Magnification => strings(&["Smooth", "Crisp", "Cubic", "Pixel"]),
@@ -984,34 +1013,18 @@ fn widget(
         Item::DirectionalResolution => strings(&["512", "1024", "2048", "4096"]),
         Item::DirectionalColor => strings(&["Neutral", "Cool moon", "Warm sun"]),
         Item::FogTint => strings(&["Original black", "Night blue", "Warm dusk", "Gray mist"]),
-        Item::Antialiasing => samples
-            .iter()
-            .map(|n| {
-                if *n == 1 {
-                    "Off".into()
-                } else {
-                    format!("{n}x")
-                }
-            })
-            .collect(),
+        Item::Antialiasing => samples.iter().copied().map(menu::sample_label).collect(),
         _ => Vec::new(),
     };
     if !choices.is_empty() {
-        let label = |value: &String| {
-            if runtime == Runtime::Darkness && item == Item::Filtering && value == "Nearest" {
-                "Xbox".to_owned()
-            } else {
-                value.clone()
-            }
-        };
         return egui::ComboBox::from_id_salt("choice")
             .width(143.0)
-            .selected_text(label(&row.value))
+            .selected_text(&row.value)
             .show_ui(ui, |ui| {
                 let current = choices.iter().position(|c| *c == row.value);
                 for (index, choice) in choices.iter().enumerate() {
                     if ui
-                        .selectable_label(current == Some(index), label(choice))
+                        .selectable_label(current == Some(index), choice)
                         .clicked()
                     {
                         edits.push(if item == Item::Preset {
@@ -1271,6 +1284,8 @@ mod tests {
                 (Page::Experiment, true),
                 (Page::General, true),
                 (Page::EnemyBehavior, true),
+                #[cfg(not(target_arch = "wasm32"))]
+                (Page::Actor, false),
             ] {
                 let ctx = phone_context();
                 ctx.style_mut(|style| style.animation_time = 0.0);
@@ -1282,12 +1297,43 @@ mod tests {
                 if last {
                     menu.row = menu::rows(page, &settings, &debug, false).len() - 1;
                 }
+                #[cfg(not(target_arch = "wasm32"))]
+                if page == Page::Actor {
+                    use crate::enemy_replacements::{Lineup, Replacement, kurenai::Editor};
+                    let guards = Lineup::from([(
+                        2,
+                        Replacement {
+                            original: 16,
+                            model: "kurenai:guard:17".to_owned(),
+                        },
+                    )]);
+                    menu.kurenai_patrols = Editor::new(
+                        "kurenai:3:0:1".to_owned(),
+                        "Episode 03 · Layout 1 · Normal".to_owned(),
+                        [(16, 20, 35), (17, 19, 40)]
+                            .map(|(id, weapon, hp)| {
+                                (
+                                    id,
+                                    (
+                                        format!("kurenai:guard:{id}"),
+                                        format!(
+                                            "Guard {id} · model 23 · weapon {weapon} · {hp} HP"
+                                        ),
+                                    ),
+                                )
+                            })
+                            .into(),
+                        vec![(2, 16), (3, 17)],
+                        &guards,
+                        Some(&guards),
+                    );
+                }
                 let mut overlay =
                     egui_wgpu::Renderer::new(&renderer.device, format, None, 1, false);
                 let mut free = Vec::new();
                 let mut jobs = Vec::new();
                 for frame in 0..8 {
-                    menu.reveal_row = true;
+                    menu.reveal_row = page != Page::Actor;
                     let output = ctx.run(
                         egui::RawInput {
                             screen_rect: Some(egui::Rect::from_min_size(
@@ -1302,7 +1348,11 @@ mod tests {
                                 ctx,
                                 &mut menu,
                                 State {
-                                    runtime: Runtime::Gaisen,
+                                    runtime: if page == Page::Actor {
+                                        Runtime::Kurenai
+                                    } else {
+                                        Runtime::Gaisen
+                                    },
                                     settings: &settings,
                                     debug: &debug,
                                     paused: false,

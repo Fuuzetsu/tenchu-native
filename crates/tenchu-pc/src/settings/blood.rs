@@ -44,6 +44,7 @@ pub struct Blood {
     pub gush_style: Style,
     pub severed_style: Style,
     pub player_death: bool,
+    pub kurenai_player_pools: bool,
     pub retain_original: bool,
     pub fade_seconds: u16,
     pub water_seconds: u16,
@@ -81,6 +82,7 @@ impl Default for Blood {
             gush_style: Style::Modern,
             severed_style: Style::Modern,
             player_death: false,
+            kurenai_player_pools: true,
             retain_original: false,
             fade_seconds: 0,
             water_seconds: 0,
@@ -267,6 +269,7 @@ struct SavedBlood {
     gush_style: Option<Style>,
     severed_style: Option<Style>,
     player_death: Option<bool>,
+    kurenai_player_pools: Option<bool>,
     retain_original: Option<bool>,
     fade_seconds: Option<u16>,
     water_seconds: u16,
@@ -313,6 +316,9 @@ impl From<SavedBlood> for Blood {
             gush_style: saved.gush_style.unwrap_or(default.gush_style),
             severed_style: saved.severed_style.unwrap_or(default.severed_style),
             player_death: saved.player_death.unwrap_or(default.player_death),
+            kurenai_player_pools: saved
+                .kurenai_player_pools
+                .unwrap_or(default.kurenai_player_pools),
             retain_original: saved.retain_original.unwrap_or(default.retain_original),
             fade_seconds: saved.fade_seconds.unwrap_or_default(),
             water_seconds: saved.water_seconds,

@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tenchu_core::effects::RumbleAction;
 #[cfg(not(target_arch = "wasm32"))]
+use tenchu_kurenai::input::Pulse as KurenaiPulse;
+#[cfg(not(target_arch = "wasm32"))]
 use tenchu_rfd::Pulse;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -11,6 +13,8 @@ pub struct Vibration {
     pub actions: BTreeMap<RumbleAction, u16>,
     #[cfg(not(target_arch = "wasm32"))]
     pub rfd: BTreeMap<Pulse, u16>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub kurenai: BTreeMap<KurenaiPulse, u16>,
 }
 
 impl Default for Vibration {
@@ -20,6 +24,8 @@ impl Default for Vibration {
             actions: BTreeMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             rfd: BTreeMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            kurenai: BTreeMap::new(),
         }
     }
 }
@@ -28,7 +34,7 @@ impl Vibration {
     pub fn validate(&mut self) {
         self.intensity = self.intensity.min(200);
         #[cfg(not(target_arch = "wasm32"))]
-        for value in self.rfd.values_mut() {
+        for value in self.rfd.values_mut().chain(self.kurenai.values_mut()) {
             *value = (*value).min(200);
         }
         for value in self.actions.values_mut() {
@@ -46,12 +52,60 @@ impl Vibration {
         f32::from(self.intensity) * f32::from(self.xbox_intensity(pulse)) / 10_000.
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn kurenai_intensity(&self, pulse: KurenaiPulse) -> u16 {
+        self.kurenai.get(&pulse).copied().unwrap_or(100)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn kurenai_feedback(&self, v: tenchu_kurenai::input::Vibration) -> ([u16; 2], f32) {
+        let [small, large] = v.motors;
+        let motors = [
+            u16::from(large) * 257,
+            if small == 0 { 0 } else { u16::MAX },
+        ];
+        let gain = f32::from(self.intensity) * f32::from(self.kurenai_intensity(v.pulse)) / 10_000.;
+        (motors, gain)
+    }
+
     pub fn intensity(&self, action: RumbleAction) -> u16 {
         self.actions.get(&action).copied().unwrap_or(100)
     }
 
     pub fn gain(&self, action: RumbleAction) -> f32 {
         f32::from(self.intensity) * f32::from(self.intensity(action)) / 10_000.0
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn kurenai_description(pulse: KurenaiPulse) -> (&'static str, &'static str) {
+    use KurenaiPulse::*;
+    match pulse {
+        Options => (
+            "Vibration test",
+            "Preview when turning on vibration in the game's Options menu.",
+        ),
+        PlayerMotion => (
+            "Player moves",
+            "Feedback built into player animations, including attacks.",
+        ),
+        EnemyMotion => ("Enemy moves", "Feedback built into enemy animations."),
+        Hit => (
+            "Landing a hit",
+            "Your strike connects and the target reacts.",
+        ),
+        Grab => (
+            "Caught in a grab",
+            "Taking damage while an enemy holds you.",
+        ),
+        Landing => ("Hard landing", "Landing after a long drop without rolling."),
+        Grip => ("Grip warning", "Increasing pulses as your grip runs out."),
+        Trap => ("Floor trap", "A trap opens under your character."),
+        Alert => ("Enemy alert", "The detection gauge signals an alert."),
+        Cutscene => (
+            "Story scenes",
+            "Vibration cues from in-engine scenes, including Playhouse.",
+        ),
     }
 }
 
@@ -158,6 +212,63 @@ pub fn description(action: RumbleAction) -> (&'static str, &'static str) {
 mod tests {
     use super::*;
     use crate::settings::{Settings, menu::Item, presets};
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn kurenai_pulse_gain_follows_the_latched_port_and_isolates_other_games() {
+        use crate::{
+            debug::Debug,
+            settings::{
+                menu::{Page, rows_for},
+                runtime::Runtime,
+            },
+        };
+        use tenchu_kurenai::input::{Pad, Port};
+        let mut settings: Settings = serde_json::from_str(
+            r#"{"vibration":{"intensity":150,"actions":{"hit":0},"rfd":{"hit":20}}}"#,
+        )
+        .unwrap();
+        let rows = rows_for(
+            Runtime::Kurenai,
+            Page::Vibration,
+            &settings,
+            &Debug::default(),
+            false,
+        );
+        assert_eq!(rows.len(), KurenaiPulse::ALL.len() + 2);
+        for pulse in KurenaiPulse::ALL {
+            let item = Item::KurenaiVibration(pulse);
+            assert!(rows.iter().any(|r| r.item == item && r.value == "100%"));
+            assert!(Runtime::Kurenai.unavailable(item).is_none());
+            assert!(Runtime::Darkness.unavailable(item).is_some());
+            assert!(Runtime::Tenchu2.unavailable(item).is_some());
+        }
+        let hit = Item::KurenaiVibration(KurenaiPulse::Hit);
+        assert!(hit.change_setting(&mut settings, -10));
+        let mut settings: Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        let mut port = Port::default();
+        port.vibration.request(KurenaiPulse::Hit, 1, 200, 20);
+        port.update(Pad::default());
+        port.vibration.request(KurenaiPulse::Grab, 0, 32, 12);
+        let restored: Port = serde_json::from_str(&serde_json::to_string(&port).unwrap()).unwrap();
+        assert_eq!(
+            settings.vibration.kurenai_feedback(restored.vibration),
+            ([51400, u16::MAX], 0.75)
+        );
+        port.update(Pad::default());
+        assert_eq!(
+            settings.vibration.kurenai_feedback(port.vibration),
+            ([8224, 0], 1.5)
+        );
+        assert!(hit.reset_setting(&mut settings));
+        assert_eq!(
+            settings.vibration.kurenai_feedback(restored.vibration).1,
+            1.5
+        );
+        assert_eq!(settings.vibration.xbox_intensity(Pulse::Hit), 20);
+        assert_eq!(settings.vibration.gain(RumbleAction::Hit), 0.);
+    }
 
     #[test]
     #[cfg(not(target_arch = "wasm32"))]

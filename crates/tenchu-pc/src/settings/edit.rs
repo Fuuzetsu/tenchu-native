@@ -91,9 +91,153 @@ pub struct Slider {
 }
 
 impl Item {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_reinforcements(
+        self,
+        call: &mut tenchu_core::roster::ReinforcementCall,
+        limit: &mut u16,
+        slots: u16,
+        step: i32,
+        reset: bool,
+    ) {
+        use tenchu_core::roster::ReinforcementCall;
+        match self {
+            Item::ReinforcementsPerCall | Item::ReinforcementLimit => {
+                let (value, default, max) = if self == Item::ReinforcementLimit {
+                    (limit, 0, slots)
+                } else {
+                    (
+                        &mut call.count,
+                        ReinforcementCall::default().count,
+                        ReinforcementCall::MAX_COUNT,
+                    )
+                };
+                *value = if reset {
+                    default
+                } else {
+                    i32::from(*value)
+                        .saturating_add(step)
+                        .clamp(0, i32::from(max)) as u16
+                };
+            }
+            Item::RandomReinforcements => call.random = !reset && !call.random,
+            Item::WitnessedKillReinforcements => {
+                call.witnessed_kills = !reset && !call.witnessed_kills
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_sheathing(
+        self,
+        s: &mut tenchu_core::game::sheathing::Settings,
+        step: i32,
+        reset: bool,
+    ) {
+        use Item::*;
+        let item = self;
+        match item {
+            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed
+            | StayUnarmed => {
+                let enabled = match item {
+                    Sheathing => &mut s.enabled,
+                    DoubleGuard => &mut s.double_guard,
+                    UnarmedAttacks => &mut s.unarmed,
+                    SheathedOneHit => &mut s.one_hit,
+                    StayUnarmed => &mut s.stay_unarmed,
+                    _ => &mut s.stay_sheathed,
+                };
+                *enabled = !reset && !*enabled;
+            }
+            SheathedSpeed | SheathedVisibility | SheathedDamage => {
+                let slider = item.slider().unwrap();
+                let value = match item {
+                    SheathedSpeed => &mut s.speed,
+                    SheathedVisibility => &mut s.visibility,
+                    _ => &mut s.damage,
+                };
+                *value = if reset {
+                    100
+                } else {
+                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+                };
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    pub(crate) fn change_walking(self, walking: &mut super::Walking, step: i32, reset: bool) {
+        if self == Item::AnalogWalking {
+            walking.enabled = !reset && !walking.enabled;
+        } else {
+            let slider = self.slider().unwrap();
+            walking.threshold = if reset {
+                super::Walking::default().threshold
+            } else {
+                (i32::from(walking.threshold) + step * slider.step).clamp(slider.min, slider.max)
+                    as u16
+            };
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_bleeding(
+        self,
+        settings: &mut tenchu_core::game::bleeding::Settings,
+        step: i32,
+        reset: bool,
+    ) {
+        use Item::*;
+        let defaults = tenchu_core::game::bleeding::Settings::default();
+        let (value, default) = match self {
+            Bleeding => {
+                settings.enabled = !reset && !settings.enabled;
+                return;
+            }
+            MedicineBleeding => {
+                settings.medicine = reset || !settings.medicine;
+                return;
+            }
+            BleedChance => (&mut settings.chance, defaults.chance),
+            BleedSeconds => (&mut settings.seconds, defaults.seconds),
+            BleedDamage => (&mut settings.damage, defaults.damage),
+            BandageLoadout => (&mut settings.bandages, defaults.bandages),
+            _ => unreachable!(),
+        };
+        let slider = self.slider().unwrap();
+        *value = if reset {
+            default
+        } else {
+            (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+        };
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_escalation(
+        self,
+        escalation: &mut tenchu_core::ai::escalation::Settings,
+        step: i32,
+        reset: bool,
+    ) {
+        let slider = self.slider().unwrap();
+        let defaults = tenchu_core::ai::escalation::Settings::default();
+        let (value, default) = if self == Item::DetectionDamage {
+            (&mut escalation.increment, defaults.increment)
+        } else {
+            (&mut escalation.maximum, defaults.maximum)
+        };
+        *value = if reset {
+            default
+        } else {
+            (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+        };
+    }
+
     pub fn slider(self) -> Option<Slider> {
         let (min, max, step, scale) = match self {
             Self::EnemyExecutions => (0, 100, 5, 1),
+            Self::KurenaiHudSize => (75, 125, 5, 1),
             Self::ExecutionRange => (25, 500, 25, 1),
             Self::BurningVolume => (0, 100, 5, 1),
             Self::BurningRange => (500, 30000, 500, 1),
@@ -123,7 +267,7 @@ impl Item {
             Item::StickDeadzone => (5, 40, 1, 1),
             Item::FollowDistance => (20, 100, 2, 1),
             #[cfg(not(target_arch = "wasm32"))]
-            Item::RfdVibration(_) => (0, 200, 5, 1),
+            Item::RfdVibration(_) | Item::KurenaiVibration(_) => (0, 200, 5, 1),
             Item::VibrationIntensity | Item::VibrationAction(_) => (0, 200, 5, 1),
             Item::MotionStrength => (0, 200, 5, 1),
             Item::MotionResponse | Item::MotionWind => (0, 100, 5, 1),
@@ -274,6 +418,7 @@ impl Item {
             Self::CorpseSmears => &mut settings.graphics.blood.smears,
             Self::BloodRunoff => &mut settings.graphics.blood.runoff,
             Self::BloodPlayerDeath => &mut settings.graphics.blood.player_death,
+            Self::KurenaiPlayerPools => &mut settings.graphics.blood.kurenai_player_pools,
             Self::Interpolation => &mut settings.graphics.interpolation,
             Self::StealthCamera => &mut settings.graphics.stealth_camera,
             Self::WallOverlap => &mut settings.graphics.wall_overlap,
@@ -293,6 +438,10 @@ impl Item {
             Self::LightMarkers => &mut settings.graphics.lighting.markers,
             Self::BlobShadows => &mut settings.graphics.blob_shadows,
             Self::RfdStencilShadows => &mut settings.graphics.rfd_stencil_shadows,
+            Self::KurenaiCharacterShadows => settings
+                .graphics
+                .kurenai_character_shadows
+                .get_or_insert(settings.graphics.lighting.shadows),
             Self::Performance => &mut settings.show_performance,
             #[cfg(not(target_arch = "wasm32"))]
             Self::StartupGame => &mut settings.ask_which_game,
@@ -306,6 +455,10 @@ impl Item {
             Self::LiveDeathScene => &mut settings.live_death_scene,
             Self::RfdFastLoading => &mut settings.rfd_fast_loading,
             Self::RfdWidescreen => &mut settings.rfd_widescreen,
+            Self::KurenaiWidescreen => &mut settings.kurenai_widescreen,
+            Self::KurenaiMenuGuide => &mut settings.kurenai_menu_guide,
+            Self::KurenaiPartnerMarker => &mut settings.kurenai_partner_marker,
+            Self::KurenaiAllAreas => &mut settings.kurenai_all_areas,
             Self::RfdAllAreas => &mut settings.rfd_all_areas,
             Self::RfdUnlockMultiplayer => &mut settings.rfd_unlock_multiplayer,
             Self::ShopLighting => &mut settings.graphics.shop_lighting,
@@ -332,6 +485,7 @@ impl Item {
     fn number(self, settings: &mut Settings) -> Option<&mut u16> {
         Some(match self {
             Self::BleedChance => &mut settings.bleeding.chance,
+            Self::KurenaiHudSize => &mut settings.kurenai_hud_size,
             Self::SeverStealth => &mut settings.dismemberment.stealth_head,
             Self::RfdStealthHead(index) => settings.rfd_stealth_heads.get_mut(index)?,
             Self::NativeStealthHead(index) if index < 4 => {
@@ -359,6 +513,8 @@ impl Item {
             Self::VibrationIntensity => &mut settings.vibration.intensity,
             #[cfg(not(target_arch = "wasm32"))]
             Self::RfdVibration(pulse) => settings.vibration.rfd.entry(pulse).or_insert(100),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::KurenaiVibration(pulse) => settings.vibration.kurenai.entry(pulse).or_insert(100),
             Self::VibrationAction(action) => {
                 settings.vibration.actions.entry(action).or_insert(100)
             }
@@ -633,6 +789,27 @@ impl Item {
                     settings.graphics.weather.thunder_style =
                         styles[(index as i32 + direction).rem_euclid(styles.len() as i32) as usize];
                 }
+                Item::KurenaiVoice(hero @ 0..=1) => {
+                    settings.kurenai_voices[hero] = settings.kurenai_voices[hero].other();
+                }
+                Item::KurenaiWeapon(hero @ 0..=1) => {
+                    settings.kurenai_weapons[hero] = cycle(
+                        settings.kurenai_weapons[hero],
+                        &super::menu::KURENAI_WEAPONS.map(|(id, _)| id),
+                        direction,
+                    );
+                }
+                Item::KurenaiBody(hero @ 0..=1) => {
+                    settings.kurenai_bodies[hero] = cycle(
+                        settings.kurenai_bodies[hero],
+                        &super::menu::KURENAI_BODIES.map(|(id, _)| id),
+                        direction,
+                    );
+                }
+                Item::KurenaiSplit => {
+                    settings.kurenai_split =
+                        cycle(settings.kurenai_split, &super::KurenaiSplit::ALL, direction)
+                }
                 Item::CutsceneSpeed => {
                     settings.cutscene_speed =
                         cycle(settings.cutscene_speed, &[1, 2, 4, 8, 16, 0], direction)
@@ -666,6 +843,11 @@ impl Item {
         #[cfg(not(target_arch = "wasm32"))]
         if let Self::RfdVibration(pulse) = self {
             settings.vibration.rfd.remove(&pulse);
+            return true;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Self::KurenaiVibration(pulse) = self {
+            settings.vibration.kurenai.remove(&pulse);
             return true;
         }
         if let Self::VibrationAction(action) = self {
@@ -732,6 +914,12 @@ impl Item {
                 Item::Filtering => settings
                     .graphics
                     .set_filtering(defaults.graphics.filtering()),
+                Item::KurenaiBody(hero @ 0..=1) => settings.kurenai_bodies[hero] = None,
+                Item::KurenaiWeapon(hero @ 0..=1) => settings.kurenai_weapons[hero] = None,
+                Item::KurenaiVoice(hero @ 0..=1) => {
+                    settings.kurenai_voices[hero] = defaults.kurenai_voices[hero];
+                }
+                Item::KurenaiSplit => settings.kurenai_split = defaults.kurenai_split,
                 Item::CutsceneSpeed => settings.cutscene_speed = defaults.cutscene_speed,
                 Item::Weather => settings.graphics.weather.mode = defaults.graphics.weather.mode,
                 Item::WeatherQuality => {
@@ -761,23 +949,38 @@ impl Item {
     }
 }
 
+pub(crate) fn supported_samples(counts: &[u32], wanted: u32) -> u32 {
+    counts
+        .iter()
+        .copied()
+        .rev()
+        .find(|&n| n <= wanted)
+        .unwrap_or(1)
+}
+
 pub(crate) fn cycle<T: Copy + PartialEq>(value: T, choices: &[T], direction: i32) -> T {
     let index = choices.iter().position(|&v| v == value).unwrap_or(0);
     choices[(index as i32 + direction).rem_euclid(choices.len() as i32) as usize]
 }
 
+impl super::Lighting {
+    pub fn shadow_preview(&mut self) {
+        self.enabled = true;
+        self.count = self.count.max(1);
+        self.shadows = true;
+        self.fires = false;
+        self.lamps = false;
+        self.shadow_count = 1;
+        self.ambient = 25;
+        self.intensity = 250;
+        self.radius = 12;
+        self.resolution = 1024;
+    }
+}
+
 impl Settings {
     pub fn shadow_preview(&mut self) {
-        self.graphics.lighting.enabled = true;
-        self.graphics.lighting.count = self.graphics.lighting.count.max(1);
-        self.graphics.lighting.shadows = true;
-        self.graphics.lighting.fires = false;
-        self.graphics.lighting.lamps = false;
-        self.graphics.lighting.shadow_count = 1;
-        self.graphics.lighting.ambient = 25;
-        self.graphics.lighting.intensity = 250;
-        self.graphics.lighting.radius = 12;
-        self.graphics.lighting.resolution = 1024;
+        self.graphics.lighting.shadow_preview();
         self.graphics.blob_shadows = false;
     }
 }

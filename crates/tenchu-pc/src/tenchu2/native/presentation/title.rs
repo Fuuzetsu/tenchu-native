@@ -115,6 +115,9 @@ pub(super) fn controls(
                     if switch_games && ui.button("Return from Darkness ▶").clicked() {
                         action = Some(Action::DarknessTitle);
                     }
+                    if switch_games && ui.button("Tenchu Kurenai").clicked() {
+                        action = Some(Action::KurenaiTitle);
+                    }
                     let label = if title.state.active {
                         match title.state.choice {
                             Choice::Campaign => "Campaign",

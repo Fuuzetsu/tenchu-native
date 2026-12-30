@@ -11,6 +11,8 @@ pub(crate) mod desktop;
 mod diagnostics;
 mod enemy_replacements;
 mod frontend;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod kurenai;
 mod multiplayer;
 mod navigation;
 pub(crate) mod overlay;
@@ -21,6 +23,8 @@ pub mod retail;
 mod rewind;
 mod savestate;
 mod settings_reset;
+#[cfg(not(target_arch = "wasm32"))]
+mod sound_markers;
 mod studio;
 mod styles;
 mod tenchu2;
@@ -106,7 +110,7 @@ struct Application {
     #[cfg(not(target_arch = "wasm32"))]
     native_tenchu2: Option<tenchu2::Native>,
     #[cfg(not(target_arch = "wasm32"))]
-    launch_darkness: bool,
+    switch_title: Option<crate::startup::Destination>,
     trial_previous: Option<(Box<Game>, Options)>,
     fps_elapsed: f32,
     fps_frames: u32,
@@ -773,7 +777,7 @@ impl Application {
         if self.tenchu2.open {
             #[cfg(not(target_arch = "wasm32"))]
             if self.tenchu2.title && matches!(command, Command::Menu(Action::Right)) {
-                self.launch_darkness = true;
+                self.switch_title = Some(crate::startup::Destination::Darkness);
                 return;
             }
             if matches!(command, Command::Menu(Action::Back))
@@ -1172,7 +1176,7 @@ impl ApplicationHandler for Application {
                         .benchmarks
                         .run
                         .as_ref()
-                        .is_some_and(|r| r.target.is_none())
+                        .is_some_and(|r| r.target().is_none())
                     && let Err(error) =
                         self.finish_benchmark(Some("Cancelled: window lost focus".into()))
                 {
@@ -1373,7 +1377,7 @@ impl ApplicationHandler for Application {
                     {
                         #[cfg(not(target_arch = "wasm32"))]
                         if code == KeyCode::ArrowRight && !event.repeat {
-                            self.launch_darkness = true;
+                            self.switch_title = Some(crate::startup::Destination::Darkness);
                             return;
                         }
                         self.tenchu2_action(crate::tenchu2::menu::Event::Close);
@@ -1804,7 +1808,7 @@ impl ApplicationHandler for Application {
                     }
                     view.renderer.profiling = profile;
                     #[cfg(not(target_arch = "wasm32"))]
-                    let target = self.benchmarks.run.as_ref().and_then(|r| r.target.as_ref());
+                    let target = self.benchmarks.run.as_ref().and_then(|r| r.target());
                     #[cfg(not(target_arch = "wasm32"))]
                     let drawn = if let Some(target) = target {
                         view.benchmark_draw(target, &self.campaign.game, &self.debug)
@@ -2131,7 +2135,7 @@ fn prepare(
         #[cfg(not(target_arch = "wasm32"))]
         native_tenchu2: None,
         #[cfg(not(target_arch = "wasm32"))]
-        launch_darkness: false,
+        switch_title: None,
         trial_previous: None,
         studio: crate::level_editor::Editor::new(crate::storage::UserFile::Studio.path()?),
         studio_previous: None,

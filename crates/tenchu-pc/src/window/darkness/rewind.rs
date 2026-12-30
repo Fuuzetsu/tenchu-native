@@ -1,298 +1,53 @@
-//! History uses the game's 60 Hz counter, including both simultaneous
-//! players. Previewing a frame does not run logic or discard its future.
 use super::*;
-use crate::{
-    rewind::{History, Timeline, recording::Input},
-    settings::{menu::Item, overlay::Edit},
-};
+use crate::{rewind::recording::Input, settings::overlay::Edit, window::rewind::native};
 use tenchu_assets::darkness::EXECUTABLE;
 
-pub(super) struct Rewind {
-    history: History,
-    tick: u64,
-    preview: bool,
-    playing: bool,
-    forward: bool,
-    fraction: f64,
-    selection: Option<[u64; 2]>,
-    recorded: Option<bool>,
-    report: Option<String>,
-    local_view: Option<(settings::Graphics, bool, Input)>,
-}
-impl Default for Rewind {
-    fn default() -> Self {
-        Self {
-            history: History::for_disc(EXECUTABLE),
-            tick: 0,
-            preview: false,
-            playing: false,
-            forward: false,
-            fraction: 0.,
-            selection: None,
-            recorded: None,
-            report: None,
-            local_view: None,
-        }
-    }
-}
+pub(super) type Rewind = native::Rewind<Session>;
 
-impl Input {
-    fn view(debug: &Debug) -> Self {
-        Self {
-            camera: debug.camera,
-            camera_actor: debug.camera_actor,
-            light: debug.light,
-            light_follow: debug.light_follow,
-            ..Default::default()
-        }
-    }
-}
+impl native::Target for Session {
+    const EXECUTABLE: &'static str = EXECUTABLE;
+    const NAME: &'static str = "RFD";
 
-impl Rewind {
-    fn timeline(&self) -> Option<Timeline> {
-        let start = self.history.entries.front()?.tick;
-        let end = self.history.entries.back()?.tick;
-        Some(Timeline {
-            rate: tenchu_rfd::TICKS_PER_SECOND,
-            start,
-            end,
-            tick: self.tick,
-            preview: self.preview,
-            playing: self.playing,
-            forward: self.forward,
-            recorded_visuals: self.recorded,
-            selection: self
-                .selection
-                .unwrap_or([start, end])
-                .map(|x| x.clamp(start, end)),
-        })
+    type View = (crate::settings::Graphics, bool);
+    fn local_view(&self) -> Self::View {
+        (self.settings.graphics.clone(), self.settings.retro)
     }
-    fn sync(&self, debug: &mut Debug) {
-        debug.rewind = self.timeline();
-        debug.rewind_bytes = self.history.bytes;
+    fn apply_view(&mut self, (graphics, retro): Self::View) {
+        self.settings.graphics = graphics;
+        self.settings.retro = retro;
     }
-    fn stop(&mut self) {
-        self.playing = false;
-        self.fraction = 0.;
+    fn settings(&mut self) -> &mut Settings {
+        &mut self.settings
     }
-    fn branch(&mut self) -> Result<()> {
-        if self.preview {
-            let index = self
-                .history
-                .entries
-                .iter()
-                .position(|e| e.tick == self.tick)
-                .ok_or("The selected RFD rewind state is gone")?;
-            self.history.branch(index)?;
-            self.preview = false;
-            self.recorded = None;
-            self.report = None;
-            self.local_view = None;
-            self.selection = None;
-        }
-        self.stop();
-        Ok(())
+    fn debug(&mut self) -> &mut Debug {
+        &mut self.debug
     }
-
-    fn seek(&mut self, session: &mut Session, tick: u64) -> Result<()> {
-        let index = self
-            .history
-            .entries
-            .iter()
-            .rposition(|e| e.tick <= tick)
-            .unwrap_or(0);
-        let entry = self
-            .history
-            .entries
-            .get(index)
-            .ok_or("No RFD rewind history")?;
-        let tick = entry.tick;
-        let camera = if self.recorded == Some(true) {
-            entry
-                .input
-                .as_ref()
-                .map(|input| {
-                    (
-                        input.camera,
-                        input.camera_actor,
-                        input.light,
-                        input.light_follow,
-                    )
-                })
-                .unwrap_or_default()
-        } else {
-            let d = &session.debug;
-            (d.camera, d.camera_actor, d.light, d.light_follow)
-        };
-        let saved = self.history.snapshot(index)?.decode()?;
-        session.restore_state(saved, Some(self.recorded == Some(true)))?;
-        // Imported game progress belongs to the recording's owner.
-        if self.report.is_some() {
-            session.quick.practicing = true;
-        }
-        let d = &mut session.debug;
-        (d.camera, d.camera_actor, d.light, d.light_follow) = camera;
-        self.tick = tick;
-        self.preview = true;
-        Ok(())
-    }
-    fn advance(&mut self, session: &mut Session, elapsed: Duration) -> Result<()> {
-        self.fraction += elapsed.as_secs_f64().min(0.1)
-            * f64::from(tenchu_rfd::TICKS_PER_SECOND)
-            * f64::from(session.settings.rewind_speed)
-            / 100.;
-        let steps = self.fraction as u64;
-        if steps == 0 {
-            return Ok(());
-        }
-        self.fraction -= steps as f64;
-        let tick = if self.forward {
-            self.tick.saturating_add(steps)
-        } else {
-            self.tick.saturating_sub(steps)
-        };
-        self.seek(session, tick)?;
-        if self
-            .timeline()
-            .is_some_and(|t| self.tick == if self.forward { t.end } else { t.start })
-        {
-            self.stop();
+    fn restore_frame(
+        &mut self,
+        snapshot: &crate::rewind::Snapshot,
+        recorded: bool,
+        imported: bool,
+    ) -> Result<()> {
+        self.restore_state(snapshot.decode()?, Some(recorded))?;
+        if imported {
+            self.quick.practicing = true;
         }
         Ok(())
     }
-    fn play(&mut self, session: &mut Session, forward: bool) -> Result<()> {
-        if self.playing && !forward {
-            self.stop();
-            return Ok(());
-        }
-        if !self.timeline().is_some_and(|t| {
-            if forward {
-                self.tick < t.end
-            } else {
-                self.tick > t.start
-            }
-        }) {
-            return Err(
-                "No frames in that direction. Enable rewind history under F1 → Simulation.".into(),
-            );
-        }
-        self.seek(session, self.tick)?;
-        self.forward = forward;
-        self.playing = true;
-        self.fraction = 0.;
-        Ok(())
+    fn report(&self) -> Result<Vec<u8>> {
+        self.diagnostic_report(None)
     }
-    fn action(&mut self, session: &mut Session, edit: Edit) -> Result<()> {
-        match edit {
-            Edit::Change(Item::Rewind, _) => self.play(session, false)?,
-            Edit::PlayRewindForward => self.play(session, true)?,
-            Edit::SeekRewind(tick) => {
-                self.stop();
-                self.seek(session, tick)?;
-            }
-            Edit::ResumeRewind => {
-                self.branch()?;
-                session.paused = false;
-                if session.panel.open {
-                    session.toggle();
-                }
-            }
-            Edit::SelectRewind(range) => self.selection = Some(range),
-            Edit::RecordedVisuals(use_recorded) => {
-                if self.recorded == Some(!use_recorded) {
-                    self.recorded = Some(use_recorded);
-                    if let Err(error) = self.seek(session, self.tick) {
-                        self.recorded = Some(!use_recorded);
-                        return Err(error);
-                    }
-                    if !use_recorded && let Some((graphics, retro, input)) = &self.local_view {
-                        session.settings.graphics = graphics.clone();
-                        session.settings.retro = *retro;
-                        let d = &mut session.debug;
-                        d.camera = input.camera;
-                        d.camera_actor = input.camera_actor;
-                        d.light = input.light;
-                        d.light_follow = input.light_follow;
-                    }
-                }
-            }
-            Edit::ExportRewind => self.export(session)?,
-            Edit::ImportRewind => self.import(session)?,
-            _ => unreachable!(),
-        }
-        Ok(())
-    }
-
-    fn export(&mut self, session: &mut Session) -> Result<()> {
-        let range = self.timeline().ok_or("No RFD rewind history")?.selection;
-        let name = format!(
-            "rfd-rewind-{}-{}-{}.treplay",
-            env!("CARGO_PKG_VERSION"),
-            range[0],
-            range[1]
-        );
-        #[cfg(not(target_os = "android"))]
-        let Some(path) = rfd::FileDialog::new()
-            .set_title("Export RFD rewind recording (contains game data, share privately)")
-            .add_filter("Tenchu rewind recording", &["treplay"])
-            .set_file_name(&name)
-            .save_file()
-        else {
-            return Ok(());
-        };
-        let report = match &self.report {
-            Some(report) => report.clone(),
-            None => {
-                String::from_utf8(session.diagnostic_report(None)?).map_err(|e| e.to_string())?
-            }
-        };
-        let bytes = self.history.export_for(range, report, EXECUTABLE)?;
-        #[cfg(not(target_os = "android"))]
-        storage::atomic_write(&path, &bytes)?;
-        #[cfg(target_os = "android")]
-        crate::android::export(&name, &bytes)?;
-        session.notice(format!(
-            "Exported ticks {}–{}. The recording contains game data.",
-            range[0], range[1]
-        ));
-        Ok(())
-    }
-    fn import(&mut self, session: &mut Session) -> Result<()> {
-        #[cfg(target_os = "android")]
-        {
-            let _ = session;
-            crate::android::import("recording")
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            let Some(path) = rfd::FileDialog::new()
-                .set_title("Open RFD rewind recording")
-                .add_filter("Tenchu rewind recording", &["treplay"])
-                .pick_file()
-            else {
-                return Ok(());
-            };
-            self.load(session, &crate::savestate::read(&path)?)
+    fn resume(&mut self) {
+        self.paused = false;
+        if self.panel.open {
+            self.toggle();
         }
     }
-    fn load(&mut self, session: &mut Session, bytes: &[u8]) -> Result<()> {
-        let (history, report) = History::import_for(bytes, EXECUTABLE)?;
-        let mut new = Self {
-            history,
-            report: Some(report),
-            recorded: Some(true),
-            local_view: Some((
-                session.settings.graphics.clone(),
-                session.settings.retro,
-                Input::view(&session.debug),
-            )),
-            ..Default::default()
-        };
-        new.seek(session, 0)?;
-        *self = new;
-        session.reset_input();
-        session.notice("Opened RFD recording. Press F3 to resume in practice mode.".into());
-        Ok(())
+    fn notice(&mut self, text: String) {
+        self.notice(text)
+    }
+    fn reset_input(&mut self) {
+        self.reset_input()
     }
 }
 

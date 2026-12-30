@@ -339,65 +339,16 @@ impl Practice {
                 }
             }
             DetectionDamage | DetectionDamageLimit => {
-                let slider = item.slider().unwrap();
-                let escalation = &mut settings.rfd_damage_escalation;
-                let defaults = tenchu_core::ai::escalation::Settings::default();
-                let (value, default) = if item == DetectionDamage {
-                    (&mut escalation.increment, defaults.increment)
-                } else {
-                    (&mut escalation.maximum, defaults.maximum)
-                };
-                *value = if reset {
-                    default
-                } else {
-                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
-                };
+                item.change_escalation(&mut settings.rfd_damage_escalation, step, reset);
             }
-            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed => {
-                let s = &mut settings.rfd_sheathing;
-                let enabled = match item {
-                    Sheathing => &mut s.enabled,
-                    DoubleGuard => &mut s.double_guard,
-                    UnarmedAttacks => &mut s.unarmed,
-                    SheathedOneHit => &mut s.one_hit,
-                    _ => &mut s.stay_sheathed,
-                };
-                *enabled = !reset && !*enabled;
+            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed
+            | SheathedSpeed | SheathedVisibility | SheathedDamage => {
+                item.change_sheathing(&mut settings.rfd_sheathing, step, reset);
             }
-            SheathedSpeed | SheathedVisibility | SheathedDamage => {
-                let slider = item.slider().unwrap();
-                let s = &mut settings.rfd_sheathing;
-                let value = match item {
-                    SheathedSpeed => &mut s.speed,
-                    SheathedVisibility => &mut s.visibility,
-                    _ => &mut s.damage,
-                };
-                *value = if reset {
-                    100
-                } else {
-                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
-                };
-            }
-            Bleeding => settings.rfd_bleeding.enabled = !reset && !settings.rfd_bleeding.enabled,
             BleedingDetails => settings.bleeding_details = !reset && !settings.bleeding_details,
-            MedicineBleeding => {
-                settings.rfd_bleeding.medicine = reset || !settings.rfd_bleeding.medicine
-            }
-            BleedChance | BleedSeconds | BleedDamage | BandageLoadout => {
-                let s = &mut settings.rfd_bleeding;
-                let initial = tenchu_core::game::bleeding::Settings::default();
-                let (value, default) = match item {
-                    BleedChance => (&mut s.chance, initial.chance),
-                    BleedSeconds => (&mut s.seconds, initial.seconds),
-                    BleedDamage => (&mut s.damage, initial.damage),
-                    _ => (&mut s.bandages, initial.bandages),
-                };
-                let slider = item.slider().unwrap();
-                *value = if reset {
-                    default
-                } else {
-                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
-                };
+            Bleeding | MedicineBleeding | BleedChance | BleedSeconds | BleedDamage
+            | BandageLoadout => {
+                item.change_bleeding(&mut settings.rfd_bleeding, step, reset);
             }
             Bandages => {
                 let count = game
@@ -415,34 +366,17 @@ impl Practice {
                     game.use_bandage()?;
                 }
             }
-            ReinforcementsPerCall | ReinforcementLimit => {
-                use tenchu_core::roster::ReinforcementCall;
-                let (value, default, max) = if item == ReinforcementLimit {
-                    (
-                        &mut settings.rfd_reinforcement_limit,
-                        0,
-                        tenchu_rfd::ACTOR_SLOTS,
-                    )
-                } else {
-                    (
-                        &mut settings.rfd_reinforcement_call.count,
-                        ReinforcementCall::default().count,
-                        ReinforcementCall::MAX_COUNT,
-                    )
-                };
-                *value = if reset {
-                    default
-                } else {
-                    (i32::from(*value) + step).clamp(0, i32::from(max)) as u16
-                };
-            }
-            RandomReinforcements => {
-                settings.rfd_reinforcement_call.random =
-                    !reset && !settings.rfd_reinforcement_call.random
-            }
-            WitnessedKillReinforcements => {
-                settings.rfd_reinforcement_call.witnessed_kills =
-                    !reset && !settings.rfd_reinforcement_call.witnessed_kills
+            ReinforcementsPerCall
+            | ReinforcementLimit
+            | RandomReinforcements
+            | WitnessedKillReinforcements => {
+                item.change_reinforcements(
+                    &mut settings.rfd_reinforcement_call,
+                    &mut settings.rfd_reinforcement_limit,
+                    tenchu_rfd::ACTOR_SLOTS,
+                    step,
+                    reset,
+                );
             }
             BehaviorProfiles | BehaviorCombat | BehaviorShuriken | BehaviorIdle
             | BehaviorQuickTurns | BehaviorProgression | BehaviorSeed => {
@@ -497,16 +431,8 @@ impl Practice {
             }
             AlignAim => settings.rfd_align_aim = reset || !settings.rfd_align_aim,
             BackSpecial => settings.rfd_back_special = !reset && !settings.rfd_back_special,
-            AnalogWalking => settings.rfd_walking.enabled = !reset && !settings.rfd_walking.enabled,
-            WalkThreshold => {
-                let slider = item.slider().unwrap();
-                let threshold = &mut settings.rfd_walking.threshold;
-                *threshold = if reset {
-                    crate::settings::Walking::default().threshold
-                } else {
-                    (i32::from(*threshold) + step * slider.step).clamp(slider.min, slider.max)
-                        as u16
-                };
+            AnalogWalking | WalkThreshold => {
+                item.change_walking(&mut settings.rfd_walking, step, reset);
             }
             ClickTeleport => {
                 debug.click_teleport = !reset && !debug.click_teleport;

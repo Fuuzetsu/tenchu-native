@@ -22,6 +22,9 @@ pub trait Scene {
         1.0
     }
     fn player(&self) -> usize;
+    fn practice_player(&self, _debug: &Debug) -> Result<usize> {
+        Ok(self.player())
+    }
     fn actors(&self) -> impl Iterator<Item = Actor>;
 
     fn actor(&self, id: usize) -> Option<Actor> {
@@ -83,21 +86,16 @@ impl Debug {
             .map(|position| if self.light_follow { eye } else { position })
     }
 
-    pub fn focus_light(
-        &mut self,
-        scene: &impl Scene,
-        source: &crate::lighting::Source,
-    ) -> Result<()> {
+    pub fn focus_position(&mut self, scene: &impl Scene, position: Vec3) -> Result<()> {
         let mut camera = self
             .camera
             .or(self.follow_camera)
             .or_else(|| scene.camera())
-            .ok_or("Start a mission or a 3D cutscene before inspecting lights.")?;
-        let direction = (source.light.position - camera.position).normalize_or_zero();
+            .ok_or("Start a mission or 3D cutscene before moving the camera.")?;
+        let direction = (position - camera.position).normalize_or_zero();
         camera.yaw = direction.x.atan2(direction.z);
-        camera.focus(source.light.position, false);
-        camera.position =
-            source.light.position - camera.forward() * (4500.0 / scene.millimetres_per_unit());
+        camera.focus(position, false);
+        camera.position = position - camera.forward() * (4500.0 / scene.millimetres_per_unit());
         self.return_camera();
         self.camera = Some(camera);
         Ok(())
@@ -184,7 +182,7 @@ impl Debug {
             Item::PlayerLight => {
                 self.light = Some(
                     scene
-                        .actor(scene.player())
+                        .actor(scene.practice_player(self)?)
                         .ok_or("No player in this scene")?
                         .position
                         + Vec3::new(2000.0, -4000.0, 2000.0) / scene.millimetres_per_unit(),
@@ -216,7 +214,7 @@ impl Debug {
             }
             Item::PlayerPosition => {
                 self.target = scene
-                    .actor(scene.player())
+                    .actor(scene.practice_player(self)?)
                     .ok_or("No player in this scene")?
                     .position
                     .to_array()
@@ -311,7 +309,7 @@ impl Debug {
             Item::Speed => self.speed = Self::default().speed,
             Item::Target(axis) => {
                 self.target[axis] = scene
-                    .actor(scene.player())
+                    .actor(scene.practice_player(self)?)
                     .map_or(0, |actor| actor.position[axis].round() as i32);
             }
             Item::SnapFloor => self.snap_to_floor = true,

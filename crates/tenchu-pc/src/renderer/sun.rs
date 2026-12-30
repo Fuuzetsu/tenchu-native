@@ -22,14 +22,26 @@ pub fn color(settings: &Directional) -> [f32; 3] {
     }
 }
 
-pub fn matrix(settings: &Directional, camera: Mat4, direction: Vec3) -> Mat4 {
-    let inverse = camera.inverse();
-    let near = inverse.project_point3(Vec3::ZERO);
-    let far = inverse.project_point3(Vec3::Z);
-    let focus = near + (far - near).normalize() * 8000.0;
+pub fn matrix(settings: &Directional, camera: Mat4, direction: Vec3, second: Option<Mat4>) -> Mat4 {
     let view = Mat4::look_to_rh(Vec3::ZERO, -direction, Vec3::NEG_Y);
-    let mut center = view.transform_point3(focus);
-    let radius = f32::from(settings.radius) * 1000.0;
+    let focus = |camera: Mat4| {
+        let inverse = camera.inverse();
+        let near = inverse.project_point3(Vec3::ZERO);
+        let far = inverse.project_point3(Vec3::Z);
+        view.transform_point3(near + (far - near).normalize() * 8000.0)
+    };
+    let mut center = focus(camera);
+    let mut radius = f32::from(settings.radius) * 1000.0;
+    let mut depth = 100_000.;
+    if let Some(second) = second {
+        // One shared target must cover the requested distance for both
+        // players even when a network peer only draws its own half.
+        let other = focus(second);
+        let margin = (other - center).abs() * 0.5;
+        center = (center + other) * 0.5;
+        radius += margin.x.max(margin.y);
+        depth += margin.z;
+    }
     let texel = 2.0 * radius / settings.resolution as f32;
     center.x = (center.x / texel).floor() * texel;
     center.y = (center.y / texel).floor() * texel;
@@ -38,8 +50,8 @@ pub fn matrix(settings: &Directional, camera: Mat4, direction: Vec3) -> Mat4 {
         center.x + radius,
         center.y - radius,
         center.y + radius,
-        -center.z - 100_000.0,
-        -center.z + 100_000.0,
+        -center.z - depth,
+        -center.z + depth,
     ) * view
 }
 
@@ -79,6 +91,9 @@ pub struct Frame {
     pub wind: f32,
     pub day: f32,
     pub elapsed: Option<f32>,
+    /// Override the receiver projection when the eye matrices are
+    /// affine views (used to build the precipitation cover).
+    pub point_clip: Option<(Mat4, Option<Mat4>)>,
     pub adaptive_shadows: bool,
     pub radius_scaled_shadows: bool,
 }
@@ -102,6 +117,7 @@ impl Frame {
             wind: 0.0,
             day: 0.0,
             elapsed: None,
+            point_clip: None,
             adaptive_shadows: false,
             radius_scaled_shadows: false,
         };
@@ -116,6 +132,17 @@ impl Frame {
             frame.day = sky.day;
         }
         frame
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn shelter(&mut self, settings: &Lighting) {
+        self.indoor_ambient = Some(if settings.enabled {
+            f32::from(settings.ambient) / 100.
+        } else {
+            1.
+        });
+        // Reuse both precipitation depth maps, even during clear weather.
+        self.weather_resolution = self.weather_resolution.max(512);
     }
 
     pub fn with_motion(mut self, time: f32, settings: &crate::settings::Motion) -> Self {

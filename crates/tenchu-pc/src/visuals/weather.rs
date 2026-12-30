@@ -12,6 +12,10 @@ const HEIGHT: f32 = 8000.0;
 const RUNOFF_LIMIT: usize = 192;
 const EAVE_LIMIT: usize = 96;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod field;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use field::{Accumulation, Runoff};
 mod preview;
 mod runoff;
 mod storm;
@@ -65,6 +69,11 @@ pub struct SurfaceWeather {
     pub flash: f32,
 }
 
+fn random(seed: &mut u32) -> f32 {
+    *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+    (*seed >> 8) as f32 / 16777216.0
+}
+
 impl Weather {
     pub fn prewarm(
         &mut self,
@@ -82,8 +91,7 @@ impl Weather {
     }
 
     fn random(&mut self) -> f32 {
-        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
-        (self.seed >> 8) as f32 / 16777216.0
+        random(&mut self.seed)
     }
 
     pub fn reset_particles(&mut self, mode: WeatherMode) {
@@ -218,6 +226,23 @@ impl Weather {
         .clamp(0.0, 1.0);
     }
 
+    fn velocity(&mut self, settings: &Settings) -> Vec3 {
+        settings.velocity(if self.mode.snow() {
+            24.0 + self.random() * 24.0
+        } else {
+            330.0 + self.random() * 100.0
+        })
+    }
+
+    fn size(&mut self, radius: f32) -> f32 {
+        let size = if self.mode.snow() {
+            9.0 + self.random() * 11.0
+        } else {
+            3.5 + self.random() * 2.5
+        };
+        size * (radius / RADIUS).sqrt()
+    }
+
     fn spawn(&mut self, center: Vec3, surfaces: &Surfaces, settings: &Settings) {
         let distant = self.particles.len() % 3 == 2;
         let radius = if distant {
@@ -231,26 +256,13 @@ impl Weather {
                 -self.random() * HEIGHT - 100.0,
                 (self.random() * 2.0 - 1.0) * radius,
             );
-        let snow = self.mode.snow();
-        let velocity = settings.velocity(if snow {
-            24.0 + self.random() * 24.0
-        } else {
-            330.0 + self.random() * 100.0
-        });
+        let velocity = self.velocity(settings);
         if !surfaces.exposed(position, velocity) {
             return;
         }
-        let life = if snow { 450 } else { 70 };
+        let life = if self.mode.snow() { 450 } else { 70 };
         let hit = surfaces.cast(position, position + velocity * f32::from(life));
-        let size = if snow {
-            9.0 + self.random() * 11.0
-        } else {
-            3.5 + self.random() * 2.5
-        } * if distant {
-            (radius / RADIUS).sqrt()
-        } else {
-            1.0
-        };
+        let size = self.size(radius);
         self.particles.push(Particle {
             previous: position,
             position,
@@ -263,31 +275,10 @@ impl Weather {
 
     pub fn ambience(&self, surfaces: &Surfaces, settings: &Settings) -> tenchu_audio::Ambience {
         let settings = &*settings.resolved(self.conditions(settings));
-        let rain = if settings.mode.rain() {
-            f32::from(settings.rain_volume) * f32::from(settings.amount) / 10000.0
-        } else {
-            0.0
-        };
-        let wind = if settings.mode == WeatherMode::Blizzard {
-            f32::from(settings.wind_volume) * (f32::from(settings.wind) / 100.0).sqrt() / 100.0
-        } else {
-            0.0
-        };
-        if rain == 0.0 && wind == 0.0 {
-            return Default::default();
-        }
         let Some(center) = self.center else {
             return Default::default();
         };
-        tenchu_audio::Ambience {
-            rain,
-            wind,
-            exposure: if surfaces.exposed(center, settings.direction()) {
-                1.0
-            } else {
-                0.0
-            },
-        }
+        settings.ambience(|direction| surfaces.exposed(center, direction))
     }
 
     pub fn thunder(&self) -> Option<tenchu_audio::ThunderCue> {
@@ -295,6 +286,16 @@ impl Weather {
     }
 
     pub fn geometry(&self, camera: Mat4, alpha: f32, settings: &Settings) -> Geometry {
+        self.geometry_from(camera, alpha, settings, None)
+    }
+
+    fn geometry_from(
+        &self,
+        camera: Mat4,
+        alpha: f32,
+        settings: &Settings,
+        eye: Option<Vec3>,
+    ) -> Geometry {
         let mut vertices = Vec::new();
         let settings = &*settings.resolved(self.conditions(settings));
         if settings.mode != self.mode || !self.mode.precipitates() {
@@ -303,10 +304,24 @@ impl Weather {
                 batches: Vec::new(),
             };
         }
-        let inverse = camera.inverse();
-        let near = inverse.project_point3(Vec3::ZERO);
-        let forward = (inverse.project_point3(Vec3::Z) - near).normalize_or_zero();
-        let right = forward.cross(Vec3::NEG_Y).normalize_or_zero();
+        let (near, forward) = if let Some(eye) = eye {
+            // Reversed depth. Use the projection's W plane for the view axis.
+            (eye, camera.row(3).truncate().normalize_or_zero())
+        } else {
+            let inverse = camera.inverse();
+            let near = inverse.project_point3(Vec3::ZERO);
+            (
+                near,
+                (inverse.project_point3(Vec3::Z) - near).normalize_or_zero(),
+            )
+        };
+        let right = if eye.is_some() {
+            // Preserve roll, including a free camera looking straight down.
+            let axis = camera.row(0).truncate();
+            (axis - forward * axis.dot(forward)).normalize_or_zero()
+        } else {
+            forward.cross(Vec3::NEG_Y).normalize_or_zero()
+        };
         let up = right.cross(forward).normalize_or_zero();
         let alpha = alpha.clamp(0.0, 1.0);
         let frustum = crate::renderer::Frustum::new(camera);

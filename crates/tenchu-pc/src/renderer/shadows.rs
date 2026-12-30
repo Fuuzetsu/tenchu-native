@@ -8,6 +8,8 @@ mod culling;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod darkness;
 mod rain_haze;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod shelter;
 mod weather_bounds;
 
 pub const FACES: usize = MAX_SHADOW_LIGHTS * 6 + 1;
@@ -50,7 +52,7 @@ pub struct Shadows {
     weather: wgpu::TextureView,
     weather_layers: [wgpu::TextureView; 2],
     weather_resolution: u32,
-    weather_bounds: weather_bounds::Bounds,
+    weather_bounds: Option<weather_bounds::Bounds>,
     bounds: bounds::Bounds,
     selection: crate::lighting::shadows::Selection,
     grid: super::light_grid::Grid,
@@ -249,13 +251,14 @@ impl Shadows {
         materials: &wgpu::BindGroupLayout,
         gl: bool,
     ) -> Self {
-        Self::create(device, Some((vram, materials)), gl)
+        Self::create(device, Some((vram, materials)), gl, false)
     }
 
     fn create(
         device: &wgpu::Device,
         materials: Option<(&wgpu::Texture, &wgpu::BindGroupLayout)>,
         gl: bool,
+        weather_only: bool,
     ) -> Self {
         let uniform = wgpu::BindGroupLayoutEntry {
             binding: 0,
@@ -398,7 +401,9 @@ impl Shadows {
         let (weather, weather_layers) = weather_targets(device, 1);
         #[cfg(target_os = "android")]
         crate::android::graphics_stage("Creating rain haze resources");
-        let haze = rain_haze::Volume::new(device, gl);
+        // The static stage pass uses inline exposure. It needs neither
+        // a 3D haze volume nor coarse terrain height bounds.
+        let haze = rain_haze::Volume::new(device, gl || weather_only);
         #[cfg(target_os = "android")]
         crate::android::graphics_stage("Creating shadow maps and filtering resources");
         let (bindings, views, readable, weather_bounds, bounds) = maps(
@@ -413,6 +418,7 @@ impl Shadows {
                 haze: &haze,
                 grid: &grid.view,
                 sizes: [1, 1],
+                weather_only,
                 gl,
                 bounds: false,
             },
@@ -520,6 +526,7 @@ impl Shadows {
                     grid: &self.grid.view,
                     sizes: [self.sun_resolution, self.weather_resolution],
                     gl: self.gl,
+                    weather_only: self.weather_bounds.is_none(),
                     bounds,
                 },
             );
@@ -554,11 +561,13 @@ impl Shadows {
         } in faces
         {
             self.draw_face(encoder, queue, index, matrix, options, geometry);
-            if index >= FACES && frame.weather_bounds {
+            if index >= FACES
+                && frame.weather_bounds
+                && let Some(bounds) = &mut self.weather_bounds
+            {
                 let layer = index - FACES;
                 let inv = weather_inverse[layer].to_cols_array();
-                self.weather_bounds
-                    .draw(encoder, queue, layer, [inv[1], inv[5], inv[9], inv[13]]);
+                bounds.draw(encoder, queue, layer, [inv[1], inv[5], inv[9], inv[13]]);
             }
         }
         if self.bounds.enabled() {
@@ -596,9 +605,10 @@ impl Shadows {
         self.grid
             .update(queue, &lights[..count], usize::from(settings.count));
         let mut data = vec![0.0f32; LIGHT_WORDS + FACES * 16];
-        let receivers = super::culling::Volume::new(camera);
         let other_camera = second_view;
-        let second_view = second_view.map(super::culling::Volume::new);
+        let (primary, other) = frame.point_clip.unwrap_or((camera, second_view));
+        let receivers = super::culling::Volume::new(primary);
+        let second_view = other.map(super::culling::Volume::new);
         let eye = camera.inverse().project_point3(Vec3::ZERO);
         let other_eye = other_camera.map(|c| c.inverse().project_point3(Vec3::ZERO));
         let mut flame_offsets = [Vec3::ZERO; MAX_SHADOW_LIGHTS];
@@ -668,7 +678,14 @@ impl Shadows {
                 });
             }
         }
-        let sun_matrix = super::sun::matrix(&settings.directional, camera, frame.direction);
+        // Kurenai supplies its clip matrices separately and uses one
+        // affine camera per eye. Fit both foci in the shared sky map.
+        let sun_matrix = super::sun::matrix(
+            &settings.directional,
+            camera,
+            frame.direction,
+            other_camera.filter(|_| frame.point_clip.is_some()),
+        );
         let index = FACES - 1;
         data[LIGHT_WORDS + index * 16..LIGHT_WORDS + (index + 1) * 16]
             .copy_from_slice(&sun_matrix.to_cols_array());
@@ -1018,8 +1035,10 @@ impl Shadows {
                 },
             );
         }
-        if index >= FACES {
-            self.weather_bounds.invalidate(index - FACES, region);
+        if index >= FACES
+            && let Some(bounds) = &mut self.weather_bounds
+        {
+            bounds.invalidate(index - FACES, region);
         }
     }
 }
@@ -1087,6 +1106,7 @@ struct MapTargets<'a> {
     grid: &'a wgpu::TextureView,
     sizes: [u32; 2],
     gl: bool,
+    weather_only: bool,
     bounds: bool,
 }
 struct ReadableDepth {
@@ -1095,7 +1115,12 @@ struct ReadableDepth {
     sun: wgpu::TextureView,
 }
 impl ReadableDepth {
-    fn new(device: &wgpu::Device, sizes: [u32; 3], layers: usize) -> Self {
+    fn new(
+        device: &wgpu::Device,
+        sizes: [u32; 3],
+        layers: usize,
+        format: wgpu::TextureFormat,
+    ) -> Self {
         let array = |size, count| {
             let texture = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("Readable shadow depth"),
@@ -1107,7 +1132,7 @@ impl ReadableDepth {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::R32Float,
+                format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
@@ -1157,7 +1182,7 @@ fn maps(
     wgpu::BindGroup,
     Vec<wgpu::TextureView>,
     ReadableDepth,
-    weather_bounds::Bounds,
+    Option<weather_bounds::Bounds>,
     bounds::Bounds,
 ) {
     let readable = ReadableDepth::new(
@@ -1168,6 +1193,11 @@ fn maps(
             [1; 3]
         },
         layers,
+        if sky.weather_only {
+            wgpu::TextureFormat::Rgba8Unorm
+        } else {
+            wgpu::TextureFormat::R32Float
+        },
     );
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Point shadow depth array"),
@@ -1183,16 +1213,18 @@ fn maps(
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     });
-    let weather_bounds = weather_bounds::Bounds::new(
-        device,
-        sky.sizes[1],
-        if sky.gl {
-            &readable.weather.0
-        } else {
-            sky.views[1]
-        },
-        sky.gl,
-    );
+    let weather_bounds = (!sky.weather_only).then(|| {
+        weather_bounds::Bounds::new(
+            device,
+            sky.sizes[1],
+            if sky.gl {
+                &readable.weather.0
+            } else {
+                sky.views[1]
+            },
+            sky.gl,
+        )
+    });
     let point = texture.create_view(&wgpu::TextureViewDescriptor {
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
@@ -1205,7 +1237,11 @@ fn maps(
         },
         wgpu::BindGroupEntry {
             binding: 8,
-            resource: wgpu::BindingResource::TextureView(&weather_bounds.view),
+            resource: wgpu::BindingResource::TextureView(
+                weather_bounds
+                    .as_ref()
+                    .map_or(&readable.point.0, |bounds| &bounds.view),
+            ),
         },
         wgpu::BindGroupEntry {
             binding: 0,

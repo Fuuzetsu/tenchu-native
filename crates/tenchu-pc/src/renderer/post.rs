@@ -3,8 +3,25 @@ use glam::Mat4;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod darkness;
 mod heat;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod kurenai;
 
 pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn supported(adapter: &wgpu::Adapter) -> bool {
+    [
+        wgpu::TextureFormat::R32Float,
+        wgpu::TextureFormat::Rgba16Float,
+    ]
+    .into_iter()
+    .all(|format| {
+        adapter
+            .get_texture_format_features(format)
+            .allowed_usages
+            .contains(wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING)
+    })
+}
 
 pub struct Post {
     pub scene: wgpu::TextureView,

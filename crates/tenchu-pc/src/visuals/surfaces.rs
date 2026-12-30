@@ -110,6 +110,17 @@ impl Surfaces {
         self.top
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn bottom(&self) -> f32 {
+        let mut bottom = self.top;
+        let mut index = 0;
+        while let Some(node) = self.nodes.get(index) {
+            bottom = bottom.max(node.bounds.max.y);
+            index = node.subtree_end;
+        }
+        bottom
+    }
+
     pub fn exposed(&self, position: Vec3, velocity: Vec3) -> bool {
         let rise = (position.y - self.top() + 100.0).max(100.0);
         let start = position - velocity * (rise / velocity.y.max(0.001));
@@ -322,6 +333,18 @@ impl Surfaces {
     ) -> Vec<Vertex> {
         let tangent = (tangent - stamp.normal * tangent.dot(stamp.normal)).normalize_or_zero();
         let bitangent = stamp.normal.cross(tangent);
+        self.project_axes(stamp, tangent, bitangent, half_size)
+    }
+
+    /// Opposite edge pairs of a parallelogram can use non-orthogonal
+    /// normals. Both the clip planes and texture coordinates use these axes.
+    pub(crate) fn project_axes(
+        &self,
+        stamp: &Stamp,
+        tangent: Vec3,
+        bitangent: Vec3,
+        half_size: glam::Vec2,
+    ) -> Vec<Vertex> {
         let projection = StampProjection {
             stamp,
             tangent,
@@ -435,7 +458,10 @@ pub(crate) fn intersect_points(
 }
 
 pub fn closest(triangle: &[Vertex; 3], point: Vec3) -> Vec3 {
-    let [a, b, c] = triangle.map(|v| Vec3::from(v.position));
+    closest_point(triangle.map(|v| Vec3::from(v.position)), point)
+}
+
+pub(crate) fn closest_point([a, b, c]: [Vec3; 3], point: Vec3) -> Vec3 {
     let normal = (b - a).cross(c - a).normalize_or_zero();
     let projected = point - normal * (point - a).dot(normal);
     let edges = [(a, b), (b, c), (c, a)];

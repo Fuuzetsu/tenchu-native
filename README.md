@@ -1,9 +1,10 @@
 # Tenchu Native
 
-A portable Rust engine for **Tenchu: Shinobi Gaisen**, **Tenchu 2** and
-**Return from Darkness**, with original game logic and optional modern graphics.
+A portable Rust engine for **Tenchu: Shinobi Gaisen**, **Tenchu 2**,
+**Return from Darkness** and **Tenchu Kurenai** with original game logic
+and optional modern graphics.
 
-**On desktop and Android, each game runs with its own disc.** Choose the
+**Each game runs with its own disc.** Choose the
 game you want to play. The launcher remembers your selection on desktop.
 
 | Game | Disc to select |
@@ -11,6 +12,7 @@ game you want to play. The launcher remembers your selection on desktop.
 | [Shinobi Gaisen](docs/install.md) | Japanese PlayStation SLPS-019.01 |
 | [Tenchu 2](docs/tenchu2-native.md) | Japanese PlayStation SLPS-030.40 |
 | [Return from Darkness](docs/rfd.md) | Xbox USA/Asia 41560026, full ISO or game-partition XISO |
+| [Tenchu Kurenai](docs/kurenai.md) · desktop and Android preview | Japanese PlayStation 2 SLPS-25384 ISO |
 
 Keep PlayStation **.cue** files with their referenced **.bin** files.
 No PlayStation BIOS is needed. Original game data is not included.
@@ -23,7 +25,7 @@ endings and the mission editor. Japanese Tenchu 2 has its own native
 campaign. See [supported features and remaining limits](docs/tenchu2-native.md).
 
 [Network multiplayer](docs/network-multiplayer.md) supports shared missions
-and arena modes in Gaisen and two-player rooms in Tenchu 2 and RFD.
+and arena modes in Gaisen and two-player rooms in Tenchu 2, RFD and Kurenai.
 Each player has their own camera. Gaisen rooms support more than two
 players across desktop, Android and browser clients.
 

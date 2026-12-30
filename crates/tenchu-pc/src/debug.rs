@@ -21,7 +21,37 @@ pub struct InventorySlot {
     pub count: u8,
 }
 
+#[derive(Default)]
+pub struct KurenaiPractice {
+    pub shadow_preview: Option<(Option<Vec3>, bool)>,
+    pub seeded: bool,
+    pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
+    pub reinforcement_limit: u16,
+    pub keep_active: bool,
+    pub multi_target: bool,
+    pub attack_assist: bool,
+    pub independent_attacks: bool,
+    pub quick_shuriken_dodge: bool,
+    pub strict_corpse_sight: bool,
+    pub walking: crate::settings::Walking,
+    pub actions: tenchu_kurenai::practice::Actions,
+    pub behavior: tenchu_core::ai::profiles::Settings,
+    pub bleeding: tenchu_core::game::bleeding::Settings,
+    pub damage_escalation: tenchu_core::ai::escalation::Settings,
+    pub player: usize,
+    pub hero: usize,
+    pub coop: bool,
+    pub skills: bool,
+    pub pending: [tenchu_kurenai::practice::Counts; 2],
+    #[cfg(not(target_arch = "wasm32"))]
+    pub generation: Option<u64>,
+    pub initial_armor: [bool; 2],
+    #[cfg(not(target_arch = "wasm32"))]
+    pub initial_skills: [u32; 2],
+}
+
 pub struct Debug {
+    pub kurenai: KurenaiPractice,
     pub tenchu2_difficulty: tenchu_core::ai::Difficulty,
     pub tenchu2_english_cinematics: bool,
     pub state_slot: u8,
@@ -76,6 +106,7 @@ pub struct Debug {
     pub light_follow: bool,
     pub surfaces: Vec<terrain::Surface>,
     trail: VecDeque<Vec3>,
+    partner_trail: VecDeque<Vec3>,
     last_tick: u64,
 }
 
@@ -118,6 +149,7 @@ impl Default for Debug {
             actors_edited: false,
             click_teleport: false,
             click_kill: false,
+            kurenai: Default::default(),
             god_mode: false,
             stealth: false,
             inventory: Vec::new(),
@@ -134,6 +166,7 @@ impl Default for Debug {
             light_follow: false,
             surfaces: Vec::new(),
             trail: VecDeque::new(),
+            partner_trail: VecDeque::new(),
             last_tick: 0,
         }
     }

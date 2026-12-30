@@ -15,6 +15,8 @@ mod sky;
 pub use sky::Sky;
 pub(crate) use sky::backdrop;
 mod weather;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use weather::Forecast;
 pub use weather::{Climate, Conditions, Weather, WeatherMode};
 mod water;
 pub use water::Water;
@@ -51,6 +53,26 @@ pub const RFD_STEALTH_HEADS: [u16; 6] = [15, 15, 15, 20, 30, 30];
 
 pub(crate) fn rfd_movesets() -> impl Iterator<Item = &'static str> {
     std::iter::once("Original").chain(FIGHTERS.iter().map(|f| f.name))
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KurenaiSplit {
+    #[default]
+    SideBySide,
+    Stacked,
+    Auto,
+}
+
+impl KurenaiSplit {
+    const ALL: [Self; 3] = [Self::SideBySide, Self::Stacked, Self::Auto];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::SideBySide => "Side by side",
+            Self::Stacked => "Stacked",
+            Self::Auto => "Auto fit",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -92,6 +114,11 @@ pub struct Settings {
     pub circle_action: tenchu_core::input::CircleAction,
     pub walking: Walking,
     pub rfd_walking: Walking,
+    pub kurenai_walking: Walking,
+    pub kurenai_actions: tenchu_kurenai::practice::Actions,
+    pub kurenai_reinforcement_limit: u16,
+    pub kurenai_reinforcement_call: tenchu_core::roster::ReinforcementCall,
+    pub kurenai_behavior: tenchu_core::ai::profiles::Settings,
     pub rfd_back_special: bool,
     pub rfd_camera_relative: bool,
     pub rfd_align_aim: bool,
@@ -151,6 +178,23 @@ pub struct Settings {
     pub graphics: Graphics,
     pub rfd_fast_loading: bool,
     pub rfd_widescreen: bool,
+    pub kurenai_mouse_camera: bool,
+    pub kurenai_widescreen: bool,
+    pub kurenai_split: KurenaiSplit,
+    pub kurenai_partner_marker: bool,
+    pub kurenai_menu_guide: bool,
+    pub kurenai_bodies: [Option<u16>; 2],
+    pub kurenai_weapons: [Option<u16>; 2],
+    pub kurenai_voices: [tenchu_assets::kurenai::player::Hero; 2],
+    pub kurenai_all_areas: bool,
+    pub kurenai_multi_target_attacks: bool,
+    pub kurenai_independent_attacks: bool,
+    pub kurenai_quick_shuriken_dodge: bool,
+    pub kurenai_strict_corpse_sight: bool,
+    pub kurenai_bleeding: tenchu_core::game::bleeding::Settings,
+    pub kurenai_damage_escalation: tenchu_core::ai::escalation::Settings,
+    pub kurenai_attack_assist: bool,
+    pub kurenai_hud_size: u16,
     pub rfd_all_areas: bool,
     pub rfd_unlock_multiplayer: bool,
     pub cutscene_speed: u16,
@@ -213,6 +257,11 @@ impl Default for Settings {
             circle_action: Default::default(),
             walking: Walking::default(),
             rfd_walking: Walking::default(),
+            kurenai_walking: Walking::default(),
+            kurenai_actions: Default::default(),
+            kurenai_reinforcement_limit: 0,
+            kurenai_reinforcement_call: Default::default(),
+            kurenai_behavior: Default::default(),
             rfd_back_special: false,
             rfd_camera_relative: false,
             rfd_align_aim: true,
@@ -272,6 +321,26 @@ impl Default for Settings {
             graphics: Graphics::default(),
             rfd_fast_loading: true,
             rfd_widescreen: false,
+            kurenai_mouse_camera: false,
+            kurenai_widescreen: false,
+            kurenai_split: KurenaiSplit::default(),
+            kurenai_partner_marker: true,
+            kurenai_menu_guide: false,
+            kurenai_bodies: [None; 2],
+            kurenai_weapons: [None; 2],
+            kurenai_voices: [
+                tenchu_assets::kurenai::player::Hero::Rin,
+                tenchu_assets::kurenai::player::Hero::Ayame,
+            ],
+            kurenai_all_areas: false,
+            kurenai_multi_target_attacks: false,
+            kurenai_independent_attacks: false,
+            kurenai_quick_shuriken_dodge: false,
+            kurenai_strict_corpse_sight: false,
+            kurenai_bleeding: Default::default(),
+            kurenai_damage_escalation: Default::default(),
+            kurenai_attack_assist: false,
+            kurenai_hud_size: 100,
             rfd_all_areas: false,
             rfd_unlock_multiplayer: false,
             cutscene_speed: 1,
@@ -409,6 +478,8 @@ impl Settings {
         self.rfd_stealth_heads = self.rfd_stealth_heads.map(|chance| chance.min(100));
         self.walking.validate();
         self.rfd_walking.validate();
+        self.kurenai_walking.validate();
+        self.kurenai_actions.sheathing.controls.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
         self.rewind_speed = self.rewind_speed.clamp(25, 800);
@@ -422,11 +493,20 @@ impl Settings {
         self.environment_sight.validate();
         self.damage_escalation.validate();
         self.rfd_damage_escalation.validate();
+        self.kurenai_bleeding.validate();
+        self.kurenai_damage_escalation.validate();
         self.rfd_reinforcement_limit = self
             .rfd_reinforcement_limit
             .min(tenchu_assets::darkness::layout::ACTOR_SLOTS);
         self.rfd_reinforcement_call.count = self
             .rfd_reinforcement_call
+            .count
+            .min(tenchu_core::roster::ReinforcementCall::MAX_COUNT);
+        self.kurenai_reinforcement_limit = self
+            .kurenai_reinforcement_limit
+            .min(tenchu_kurenai::enemy::REINFORCEMENT_LIMIT);
+        self.kurenai_reinforcement_call.count = self
+            .kurenai_reinforcement_call
             .count
             .min(tenchu_core::roster::ReinforcementCall::MAX_COUNT);
         self.reinforcement_limit = self.reinforcement_limit.min(1000);
@@ -437,7 +517,22 @@ impl Settings {
         if ![0, 1, 2, 4, 8, 16].contains(&self.cutscene_speed) {
             self.cutscene_speed = 1;
         }
+        self.validate_kurenai_view();
         self.graphics.validate();
+    }
+
+    pub(crate) fn validate_kurenai_view(&mut self) {
+        self.kurenai_hud_size = self.kurenai_hud_size.clamp(75, 125);
+        for (models, choices) in [
+            (&mut self.kurenai_bodies, menu::KURENAI_BODIES.as_slice()),
+            (&mut self.kurenai_weapons, menu::KURENAI_WEAPONS.as_slice()),
+        ] {
+            for model in models {
+                if !choices.iter().any(|(id, _)| id == model) {
+                    *model = None;
+                }
+            }
+        }
     }
 
     pub(crate) fn rfd_style(&self, slot: usize) -> &str {
@@ -461,6 +556,11 @@ impl Settings {
             ..Default::default()
         };
         original.sharp_text = false;
+        original.kurenai_widescreen = false;
+        original.kurenai_all_areas = false;
+        original.kurenai_hud_size = 100;
+        original.kurenai_bodies = [None; 2];
+        original.kurenai_weapons = [None; 2];
         original.player_model.clear();
         original.rfd_bodies = Default::default();
         original.rfd_weapons = [0; 2];
@@ -523,6 +623,9 @@ pub struct Graphics {
     pub lighting: Lighting,
     pub blob_shadows: bool,
     pub rfd_stencil_shadows: bool,
+    // Earlier profiles used lighting.shadows for both sky and PS2 shadows.
+    #[serde(default)]
+    pub kurenai_character_shadows: Option<bool>,
     pub post: Post,
 }
 
@@ -566,12 +669,18 @@ impl Default for Graphics {
             lighting: Lighting::default(),
             blob_shadows: true,
             rfd_stencil_shadows: true,
+            kurenai_character_shadows: Some(true),
             post: Post::default(),
         }
     }
 }
 
 impl Graphics {
+    pub(crate) fn kurenai_shadows(&self) -> bool {
+        self.kurenai_character_shadows
+            .unwrap_or(self.lighting.shadows)
+    }
+
     pub(crate) fn rendering(&self) -> Rendering {
         // Tests retain the old paths for image comparisons; saved settings cannot disable these.
         #[cfg(test)]
@@ -606,6 +715,8 @@ impl Graphics {
             self.samples = 1;
         }
         self.lighting.validate();
+        self.kurenai_character_shadows
+            .get_or_insert(self.lighting.shadows);
     }
 
     pub fn animated_presentation(&self) -> bool {
@@ -705,6 +816,13 @@ impl Default for Directional {
 }
 
 impl Lighting {
+    /// Six depth faces per point. At most 192 MiB, or 104 MiB on GL
+    /// including its readable copy and one padding layer per array.
+    pub(crate) fn kurenai_shadow_resolution(&self, gl: bool) -> u32 {
+        let limit = if self.shadow_count <= 2 { 2048 } else { 1024 };
+        self.resolution.min(if gl { limit / 2 } else { limit })
+    }
+
     fn validate(&mut self) {
         self.radius = self.radius.clamp(2, 50);
         self.intensity = self.intensity.min(400);

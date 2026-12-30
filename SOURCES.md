@@ -1,5 +1,9194 @@
 # Source provenance
 
+## Kurenai co-op boss camera draws (2026-12-30)
+
+Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_activity,bs07_charge,bs04_event,player_camera_requests}.c`
+and `src/camera/{tech_create,tech_main}.c`. The priority 11000 technique
+camera samples k2_randi once on entry to each weighted cut, including
+single-pattern cuts. The boss victory and intimidation request (42) has
+three alternatives. BS04's gunner defeat request (53) has three successive
+cuts. Split-screen views sharing an enemy-only request reuse that field's
+sample when both actor IDs and the cut index agree. Each camera still places
+its own shot. Hitter and victim requests bound to a local hero stay separate.
+No stored fields change. Older co-op replays reaching a shared cut can drift
+because the previous version consumed an extra random draw there.
+
+## Kurenai submerged projectiles and repeat mask attacks (2026-12-30)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/item/{definitions,initialize,delete,enemy_darts,blowgun_collision,
+blowgun_flight,arrow_flight,cannon,shuriken_impact,bomb_water}.c`,
+`include/projectile_flight.h` and `src/character/{em05_mask,
+enemy_think_kill}.c`. Fukiya_HitCheck returns 2 when the destination
+reaches ground attribute 15. The actor and item procedure tables
+route both the mask and spinning top to FukiyaWataerDrop.
+This shares sinkProjectile with the cannon round. Like the shuriken,
+these shots sink for 300 fields with 0.02 added to vertical speed
+while it is below 1. The bomb uses 180 fields and 0.2 below 2.
+
+NinguKill clears bit 4 of activeKinds after the mask's timer expires.
+Until then the low-life selector 26 cannot choose another mask.
+In a controlled episode 6 disc fixture a shot at either submerged
+hero begins sinking at field 103. A fixed special attack roll is
+blocked at fields 285 and 404 and accepted at 405. Episode 5 checks
+Rin's cannon and Ayame's fire arrow at adjacent aim durations where
+one shot sinks and the other explodes on shore, plus a dart and bomb.
+
+For the spinning top, checked `src/character/em06_top.c`,
+`src/item/{koma,koma_attachment,drop_move,physics}.c` and
+`src/stage/pitfall.c` in the same source. The episode 9 trap
+floor opens during the hold. The falling victim leaves action
+0x6a and catches the ledge. KomaAttache sends the detached top to
+NinguDropMove and then the water procedure beneath the trap.
+Selector 27 can spend another throw while the first sinks if the
+victim is free. The controlled disc check covers the hold, release,
+300 submerged fields and another attack with two throws left.
+
+## Kurenai follow, direct look and climb transitions (2026-12-30)
+
+The movement fixtures compare SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,indoor_regions}.c`,
+`src/character/{player_camera,player_main,player_attachment,player_hanging,player_squat_neutral}.c`
+and `src/camera/{player_main,player_collision}.c`. They walk across the STG00
+and STG02 camera bounds from either side, then check direct look and R2
+handoffs. The STG00 wall and hook cases cover the dummy yaw and height
+lifetimes, including the field between ledge contact and the first hanging
+callback. The split-camera checks apply the same rules to the second hero.
+These are isolated disc fixtures with explicit starting placements.
+
+## Kurenai co-op Continue in the second EP7 and EP8 fight (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a03 `src/game/{episode_events,continue}.c`,
+`src/stage/episode_gates.c`, `src/cutscene/{play_start,player_status}.c`
+and `src/episode/progression.c`. In CheckCutSceneEpisode08 the I block
+takes precedence over the default case even below the bypass height.
+The second fight can finish while flag 2 remains queued. A late loss
+can then leave scene 4 pending at the Easy Continue warp. Once that
+scene has played, step 6 still needs the battle bit and cannot take
+J into Results.
+
+Cancel flag 2 or the already selected scene 4 on a shared restart of
+the second fight. The SLPS-25384 fixtures cover both mouse owners,
+restore at the Continue prompt and leave through J without detection.
+The unclaimed route selects EP9. P2 picking up 10110 before the first
+encounter still selects EP10.
+
+The solo path is unchanged. In isolated EP7, EP8, EP16 and EP17
+checks, a late lethal mine on I or G followed by Continue reached
+the JP wait. Start, Down, Circle, Circle selected Restart mission
+and returned the same chapter to play with full HP and no continues.
+
+## Kurenai enemy model requests on pause (2026-12-30)
+
+Compared SLPS-25384 in the supplied tenchu-kurenai-decomp 8ba3a03,
+`src/character/{enemy_pause,enemy_checks,enemy_main,semimaru_main}.c`.
+After checking its room, a paused guard or called dog submits the
+skin and shadow only if the last player distance is at most 3500 or
+a noise group is active. Alert state alone does not grant this request.
+Use the model's skipped request so the body and combat list stay intact.
+The next running pose clears the flag. Keep the existing local option
+to keep all enemies active. Episode 8 on STG03 has a
+guard in slot 6 between this limit and the skin draw limit of 4000.
+
+## Kurenai item pause on a boss counter (2026-12-30)
+
+SLPS-25384 and the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/character/{enemy_creation,sequence_events,stealth_cut,pause}.c`,
+`src/task/dispatch.c`, `src/animal/lifecycle.c`, `src/item/manager.c`
+and `src/particle/{create_stage_task,create_hit_task}.c`. BS08 motion
+190 selects bank 18 clip ID 24, whose first command invokes
+createSwordSlash2. That sets glbTSK_GameTaskPause in the priority
+9100 enemy callback. TaskSysMain checks that flag again for animals
+at 9350, items at 10000 and particles at 15011 and 23000.
+
+A controlled episode 25 disc fixture attacks into that counter while
+the other hero throws spread shuriken or caltrops. The fourth blade
+spawns on the opening slash field. The caltrop case waits one field
+from the slash until its fourth spike. Item timers and weather wait
+until the group resumes. Moving animal fixtures also check the group
+pause before the existing system pause cases.
+
+## Kurenai shared Continue at the final gate (2026-12-30)
+
+Compared `tenchu-kurenai-decomp` 8ba3a03
+`src/stage/episode_gates.c` (CheckCutSceneEpisode17 and 18),
+`src/game/{episode_events,battle_control,continue}.c` and
+`src/cutscene/{play_start,player_status,playback}.c`. On EP16 and EP17
+the lead's G block delays both victory flags. Off G, CutMaster
+consumes the flag before the player check. Easy Continue restores
+the active boss and returns to battle step 2 or 6 after 30 fields.
+
+In co-op the surviving hero can leave G while the other dies. Retire
+only that fight's flag or selected scene wait when the team returns to
+the checkpoint. Replaying scene 2 here would advance judgment beyond
+the first fight's exact test and leave the second boss asleep. Scene 3
+would skip the second fight on the way to the ending.
+
+The SLPS-25384 fixtures use a low-HP fire-scroll hit, a mouse blast
+on G and snapshot restore at Continue. With either hero down they
+replay both fights and exit scene 4 to Results with two boss kills.
+Solo keeps the JP behavior. In isolated EP16 and EP17 checks, stepping
+on mine 0x2722 after the first victory and dying without leaving G
+kept flag 2 until the checkpoint warp. CutMaster then queued scene 2
+during Continue. It resumed with the controller still on step 2 and
+judgment one beyond the required value.
+
+## Kurenai paused guard contacts (2026-12-30)
+
+Checked the supplied tenchu-kurenai-decomp 8ba3a03, `src/task/{dispatch,
+lifecycle}.c`, `src/character/{enemy_creation,enemy_initialize,enemy_pause,
+enemy_activity,enemy_semimaru_call,semimaru_main,semimaru_task}.c`
+and the episode 3 event switch in `src/game/episode_events.c`. Each
+initialized guard and the called dog run enemyIsActive during pause.
+It advances the ten-field room hold and can unlink or re-enter a live
+body or corpse. The callback skips distance, contact reads, AI and
+motion. A player pause can begin between two priority 9100 tasks.
+The system pause argument is fixed for this dispatch even when the map
+loader changes the flag. Only the selected 0x80 task runs in pursuit.
+
+In co-op, keep independent holds for both cameras at that boundary.
+A visible partner can keep the shared body active without granting
+an out-of-room stealth kill. Episodes 9 and 17, second layout, put
+the hero 120 units from slots 13 and 12 across the room edge.
+After ten misses the last held field is still eligible. Resuming
+after the next check now starts a swing instead of actions 0x4d or 0x4f.
+
+## Kurenai item tasks during pause (2026-12-30)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/system/frame.c`, `src/task/{dispatch,lifecycle}.c`,
+`src/character/pause.c` and `src/item/{manager,task_pool,map_loader,
+create,create_map,initialize,lifecycle,spread_manager,caltrop_manager,
+drop_weapon,manager_services}.c`. Both system pause and character
+group pause select ItemManagerPause for the priority 10000 group 17
+task. An active event skips both handlers. The pause handler walks
+the same list, including children created during that walk. Placement,
+NinguInit, HappouManagerRun, MakibisiMasterRun and DropWeapon_Run
+retain their regular callbacks. Established projectiles hold their
+poses. Manager timers and framePhase wait for ItemManagerMainLoop.
+
+ItemHitChange still advances hitPhase for a dropped weapon during
+pause. A controlled episode 3 disc fixture pauses beside a fallen
+archer at hitPhase 217. Three paused fields enable the bow cylinder
+for the first resumed hit check. Adjacent durations wait until the
+fourth active field. Episode 7 checks the spread and caltrop child
+counts, map placement, event suppression, ammo and frozen flight.
+The fixtures include both players and mid-pause restores.
+
+## Kurenai body pickup in separate rooms (2026-12-30)
+
+Read the supplied tenchu-kurenai-decomp 8ba3a03,
+`src/character/{enemy_activity,carry_entry,player_carry_carrier,
+player_carry_corpse}.c` and `src/item/object_registry.c`.
+In solo, enemyIsActive removes the body from the search list after
+ten fields outside the room. Player_SitaiKakaeCheck only sees the
+remaining entries, even when another body's radius reaches across
+a boundary. Two-player mode keeps one shared list. Search that list
+in order using the requesting player's room hold, as for live guards.
+Keep a pair once the carry starts.
+
+Episode 0 slot 7 and episode 17 slot 12 on layout 2 finish their
+death motion close enough to pick up from the next room. Crouching
+and pressing Circle there must leave the hero in place, including
+after restore. The episode 0 route walks through, lifts the guard
+from inside the room and carries him back across the boundary.
+
+## Kurenai ceiling grip on stationary takeoff (2026-12-30)
+
+Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/character/{movement_main,collision_normal,ground_wall_dispatch,collision_sky_wall,collision_floor_dispatch,collision_head,collision_ceiling_attach,player_ceiling_action}.c`.
+Player_WallHit_SkyMove seeds cachedCeilingHeight from the model bounds
+and updates it on upper contact. Player_NormalMoveCheck skips that sweep
+on stationary fields, but the head check can still cast 30 units to either
+side of the previous height. The EP6 fixture preserves this JP quirk with
+Ayame's unlocked ceiling grip, a landing and downhill run on disc terrain,
+and a checkpoint before the last stationary takeoff field.
+
+## Kurenai EP2 poison after a shared gate (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_activity,enemy_damage_poison,enemy_damage_burn}.c`,
+`src/collision/hit_task.c`, `src/game/episode_events.c` and
+`src/stage/{event_callbacks,warp_request,warp_complete,player_control}.c`.
+A guard can run ten more callbacks after leaving the active rooms.
+The gate blocks fresh attack contacts during the fade, but poison
+can still inflict lethal damage directly in enemyPoisonDamage.
+
+For a two-player EP2 elimination, check unfinished deaths while
+Epidode03CtrlProc waits at step 3. By then judgment 2 locks both
+directions of the return passage. Preserve the guard's own landing
+and death action until the 0x20 flag. The isolated SLPS-25384 cases
+cross gate 91 with a living poisoned guard, restore just after the
+last hit by either hero and reach the exit. Crossing five fields
+earlier still lets a living guard sleep and keeps the return open.
+
+## Kurenai rope snare aim when a door closes (2026-12-30)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/character/item_use_rope_snare.c`, `src/stage/{door_setup,door,
+door_motion}.c` and `src/item/{behavior_support,manager,
+rope_projectile_move,target_move,target_limit}.c`. The reticle tests
+actors while aiming. Motion frame 16 detaches the item with
+ChangeNinguAction at 0x2244cc. The priority 7000 door task can then
+change the BOH ray before the priority 10000 item manager runs.
+KumihimoMove first requests its 2000-unit shot target at 0x237554,
+then reads the hand position at 0x23756c. Mode 6 iron spikes still
+follow the owner's body.
+
+A controlled episode 7 disc fixture walks to a sliding door under
+lock, backs out, and aims Rin's last snare. On the field the door
+closes, the target moves from the floor at X 13998 to the panel at
+X 13670. Adjacent releases check impact height and recovery. The
+fixture also checks cancelling, restoring while drawn, ordinary R2,
+remapped toggle lock and the second player.
+
+## Kurenai simultaneous EP4 boss and hero defeats (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_master_win,enemy_death_loop,action_tables,bs07_charge,boss_offset_start,life,warp}.c`,
+`src/game/{starting_settings,episode_control,episode_events,continue}.c`
+and `src/item/mechanical_mouse.c`. Enemy_WinCutCheck permits a boss
+at zero HP to play action 0x59. EneMst_WinPoseEndCheck follows the
+character even after removal from the hit list. Keep waiting while
+its retained pose reports 0x59 so camera 41 follows BS07's three
+motion segments and hold.
+
+Isolated SLPS-25384 Easy fixtures use item 0x2736 at close range.
+The solo EP4 fixture now runs camera 42 at field 288 and camera 41
+at 524, including a restore during the pose. The co-op cases cover
+either user of the mouse and both heroes dying. Continue restores
+BS07 for the live capture ending in scene 2. The first kill stays
+recorded. In EP6 the boss death flag arrives before the player death
+flag, so Epidode07CtrlProc has already released the boss checkpoint
+by Continue. The unalerted exit still selects episode 8.
+
+## Kurenai combo before a quick bow shot (2026-12-30)
+
+In the supplied tenchu-kurenai-decomp 8ba3a03, see
+`include/game_character.h` and `src/character/{player_combo_main,
+pl00_combo,pl01_combo,item_use_arrow,item_use_support}.c`. Entering
+Player_ComboAttackRutin_NoFall clears reserved1684, the same float as
+itemTurnProgress. The first swing retains the previous aim, speed and
+side. A quick shot after melee uses those values with fresh progress.
+The next motion in the same chain skips this initialization.
+
+Episode 3 disc checks use the three arrows from placement 2. After
+sighting left or right, swing once and tap Triangle. The second shot
+finishes turning on the second field in either direction. Check the
+projectile at release in solo and both co-op seats, including a reload
+between the two fields. The same check covers waiting and running.
+
+## Kurenai bow turns after a run or hook (2026-12-30)
+
+Compared the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`include/game_character.h`, `src/character/{action_control,item_use_arrow,
+item_use_support,item_use_grappling_hook,item_rope_move,player_run,
+player_swim_normal,player_carry_carrier,pl00_offset_attack,
+player_hanging_angle,player_hanging_turn,player_attachment}.c` and
+`src/item/arrow_flight.c` with the SLPS-25384 instructions. The store at
+0x17d608 clears actionTime (+0x155a), which is also itemTurnComplete.
+The running alignment stores at 0x187d78 and 0x187e18 reuse itemTurnSide
+(+0x15f2). The ordinary arrow reads that side at 0x227348. Only sight
+camera 0x25 writes a new side at 0x2272c0. Other tools that initialize
+the side to -1 still suppress turns. The hook can run one turn on the
+same field that switches to action 0x64 and resets time.
+
+The left and right callbacks at 0x223040 and 0x223100 compare the
+accumulated turn with the angle before applying the correction. They
+retain the overshoot and damp speed by 0.8. Wall attachment replaces
+the speed at +0x1658. A ledge catch writes both angle and speed and
+clears progress (+0x1684) at 0x188910–0x188928. Preserve these writes
+in the existing actor, wall, ledge and item checkpoint fields.
+Earlier development checkpoints still decode. During a partially
+completed aim they may contain the last running alignment instead of
+the shot's side. The old implementation never saved that side there.
+A new aim or run establishes it again. Campaign saves are unchanged.
+
+Controlled disc fixtures pick up episode 3 placement 2's three arrows,
+aim left or right, run, then tap Triangle. A left aim leaves negative
+speed for the right comparison and turns another 1.086 radians by
+launch. Controls cover a stationary repeat, both seats, solo, a
+mid-turn restore, episode 0 wall release, and three sprinting hook
+pitches followed by a D-pad weapon change. The low pull falls, the
+next pitch catches the ledge, and the high pitch misses.
+
+## Kurenai solo crawl arrival (2026-12-30)
+
+Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_stage07,background_stream,warp_complete}.c`,
+`src/engine/age_io.c`, `src/io/{read,complete}.c` and
+`src/character/{player_crawl,player_crawl_action,player_crawl_helpers,warp,action_control}.c`.
+Player_HofukuLoadOK can start the read during entry. Player_HofukuZensin
+step 11 moves the stage position 100 units along the entry heading.
+BackMdlCtrlProc polls AGE_InitOfsNext for each file before loading its
+models. _BackLoadOutActSet then uses Player_DirectAreaWarp.
+
+Native reads can already be complete before step 11. In episode 7,
+entering from BOH group 194 let the STG03 route 6 warp happen during
+step 2. The pending shift then moved the player sideways off the floor
+at X 17549, followed by an unintended ledge catch. Keep the completed
+read waiting at the warp until the entry shift finishes, as in the
+co-op path. Solo keeps the direct warp, CmnJob_StateClear camera
+reset and original arrival fade. This ordering rule does not model
+optical drive latency. Check both STG03 directions, the two-sided
+STG00 seam, all six STG07 ducts and restoring just before the shift.
+
+## Kurenai repeated air jumps (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{player_initialize,player_jump,player_jump_select,player_jump_wall,jump_orbit}.c`.
+Player initialization clears glbPlayerDebugMight. Bit 1 in Player_Jump
+bypasses the wall rebound and permits Cross at motion index 11 or later
+during jump profiles 2 and 6. It enters 0x16 before applying the current
+orbit. Player_SuperJump picks the next profile. The initial second jump,
+button buffering, Tekagi and attack priority remain unchanged.
+
+Expose that branch through the existing local practice actions only.
+It starts off, resets with gameplay defaults and uses the temporary
+settings in a local seeded run. SLPS-25384 Episode 0 checks both heroes
+at the start and against a wall, including a second press at index 7
+that survives until index 11 and a held-button control.
+
+## Kurenai EP2 Continue during the last death (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/game/{control,continue,episode_events}.c` and
+`src/character/{enemy_main,enemy_activity,enemy_death_loop}.c`.
+GameCtrlContinueTask restores the saved position in slot zero before
+its thirty-field delay. Outside battle, control resumes on the same
+episode step. The separate wait for 0x20 in Epidode03CtrlProc still
+applies if another death was underway during the prompt.
+
+When the partner rejoins the lead at Continue, preserve unfinished
+EP2 enemy deaths just as at a shared gate. The isolated SLPS-25384
+Easy test uses slot 8, a lethal self-hit on the lead and the other
+hero's fire scroll in a separate room. It restores the rejoined
+state with the enemy's 0x20 still clear and checks the forced route
+to G. Both lead assignments use the Easy enemy layout.
+
+## Kurenai physical contact at a split room boundary (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/enemy_activity.c` and
+`src/collision/{hit_lists,hit_prepare,hit_main,hit_queries}.c`.
+The hit task uses the previous field's registrations. The player's
+movement query precedes the guard activity check. The guard can then
+see an arriving player during its own movement. Keep that order in
+co-op by checking the existing activity counts in the two hit passes
+and both body searches. This leaves a linked pair active.
+
+An isolated SLPS-25384 Episode 17 layout 2 case places guard 12 and the
+player 35 units apart across X = 2600. A second player keeps the guard
+active. Before the change, the first player moved roughly 1.94 units on
+the first running field instead of 6.46. With either controller the
+guard now starts reacting on entry field 7, followed by hit-list contact
+on field 8 as in solo. The starting overlap uses the actor editor.
+
+## Kurenai EP2 final hit during a shared gate (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/game/{control_task,episode_events}.c`,
+`src/stage/{display,event_callbacks,crawl_regions,shade_query}.c` and
+`src/character/{enemy_main,enemy_activity}.c`. Epidode03CtrlProc
+checks the remaining life gauges, sets judgment 2 to lock both
+return gates and the crawl entrances, then waits separately for
+the death flag 0x20. GetEventStage00 can already have accepted a
+read in the field that dealt the last hit. Normally enemyIsActive
+then allows only ten fields outside the visible rooms. The separate
+3500-unit movement cutoff can prevent an airborne guard from landing.
+
+A co-op gate moves both heroes, including a distant caster. Let the
+unfinished deaths at that shared warp keep running through their
+actual movement and action callbacks. Keep normal targeting, thinking
+and contact distances. The existing finish_defeat flag also keeps
+movement available during a local forced defeat. A solo stage warp
+does not set that flag.
+
+The isolated SLPS-25384 layout 0 test retains the guard in slot 9 at
+10 life, casts the fire scroll and walks the other hero into gate 91.
+It covers each lead and caster, reloads during and after the gate read,
+and waits for the guard to finish before the mandatory move to G.
+Approaching one field later encounters the original judgment lock.
+
+## Kurenai co-op attack and technique searches (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_activity,player_attack_search,player_attack_search_sub,attack_target_checks,target,target_checks}.c`
+and `src/character/{player_stealth_check,player_stealth_search,player_paralysis_check,offset_checks,weapon_clash,player_tekagi_target,rope_snare_hit}.c`.
+Each selector sees enemies linked at its callback. The single-player list
+loses an inactive guard even if one swing would take the player back into
+range. Co-op keeps the guard alive for the other player. Keep the room
+counts with the combat list and apply them on acquisition by actor ID.
+The checkpoint still encodes them in the same partner record. Searches
+retain their own iteration order, tests and early exits. Target pointers
+for active paired actions are separate.
+
+In SLPS-25384 layout 2, Episode 0 slot 7 could pull the opening attack off
+course, and Episode 9 slot 13 and Episode 17 slot 12 could immediately
+receive stealth kills. With the attacker outside the block, Square now
+opens action 0x33. Compared the first 26 fields for solo and both seats
+after a reload with the other hero in the guard's block. A separate local
+placement sweep compared fields 4 and 25 at 29 valid positions across
+the story layouts. These checks isolate attacks with guard AI paused.
+
+## Kurenai guard sight during a co-op approach (2026-12-30)
+
+Checked the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/character/{enemy_main,enemy_target_select,enemy_visibility,enemy_behavior_field,player_stealth_search}.c`.
+The Japanese guard tests sight every 16 fields using the placement index.
+`_TargetSelect` always chooses the same hero. `_TargetViewCheck` omits
+angle checks for a previous sighting or a battle alert of 17.
+`_enemyThinkField` keeps the sight bit set during confirmation and turns
+toward the actor it is confirming.
+
+The native co-op extension attributes that earlier sighting to the
+current target. A second hero can keep a guard's room active during
+confirmation, including when its target crosses an area boundary.
+A closer hero entering the cone can still take over at the next scan.
+Transfers before battle discard an unconfirmed sighting. Behavior
+states 14 and up retain the alert for pursuit and support, including
+when the master processes the previous field's alert.
+With SLPS-25384 episode 0 slot 2 and episode 3 slot 4, a sprint and
+Square from behind now select rear actions 0x4d/0x4e. The previous
+shared sight bit made the guard turn toward the unseen player and
+produce a side kill. Delaying the attack until alert 17 selects 0x33.
+The fixtures include solo sight, both co-op seats, a block 3 to 6
+transfer and a checkpoint just before the confirming scan.
+
+## Kurenai stage cloth on separated cameras (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,cloth_task}.c` and `src/model/cloth_request.c`.
+MapManDispTask reads stageVisibility for the player's block into
+glbStageDispFlag. BgClothDispTask checks each SSP entry against that
+flag before submitting the hanging, including from the pause handler.
+The source has one view. The co-op extension keeps a single update
+for each active strip and tests each view's sampled mask at submission,
+as for stage emitters. Shared scenes and all-areas preview retain the
+whole active set.
+
+In episode 15, crawling through STG07 passage 1 activates area 0x18
+while the hero by the front gate stays in area 0x07. The rider's two
+groups contribute 42 and 98 triangles. The gate wall already hides
+the extra strips at the tested camera angle. A separate isolated
+camera behind STG03's wall exposes 36 panel pairs from area 0x08
+against the sky in the 0x06 view. That placement checks draw
+eligibility only. It does not establish a route through the wall.
+
+## Kurenai All Missions and extra mode selectors (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/process/{initialize,title,option,transition,boss_practice,survival}.c`,
+`src/game/{create,menu}.c`, `src/{survival,boss_practice}/menu.c`,
+`src/menu/{player_select,extras_create,extras_main}.c` and
+`src/scene/{menu_loaders,menu_texture_tables,texture_stream,character_menus,character_list,character_request,character_tables,model_skin,model_background}.c`.
+Use the scene read ordering below, without extra disc latency.
+
+The SLPS-25384 player selector submits scene 12. Its loader starts
+with a setup field, streams three and two sheets, then walks
+CRT_PlayerSelect through both skins, background 77 and the terminator.
+Checked charctbl at 0x2b4a90 with `src/model/character_archive.c`.
+The eight callbacks for a separate skin and contiguous motion and
+sequence become five when all three are contiguous. Of the selectable
+archives only Ayame costume 3 (archive 9) uses that path. Cue 1 and
+the first preview move from fields 47 and 56 to 44 and 53.
+
+Scene 15 reads nineteen sheets before Gallery schedules player bank
+zero. The Survival and Boss Practice wrappers submit scenes 9 and 13
+at priority −32756, preceding the loader. They see completion one
+field later and create their selectors, which start cue 8 and accept
+input that field. The sixteen and twenty sheets put those callbacks
+on fields 36 and 44 respectively. For a fresh Practice launch only,
+PadRead still sees APP_TITLE before the wrapper starts. On exit
+the wrapper reads the result before the process polls it. Preserve
+both callbacks before resetting the menu or starting the round.
+
+## Kurenai Last Arcana target eligibility (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{pl01_arcana,pl01_arcana_search,enemy_activity}.c`.
+Ayame's chain walks the enemy hit list in order, returning the first
+preferred opponent or the last eligible fallback. Inactive guards leave
+that list. For the native co-op extension apply each hero's prior enemy
+activity to that search, as for R2. The other camera may keep the shared
+entry alive. Combat contacts and the single-player order stay unchanged.
+
+An isolated SLPS-25384 Episode 14 fixture holds Square and chains motion
+142. With the other player near guard 18, the first follow-up at field
+135 used to turn away from the first victim. Both player orders now
+match solo, including the next strike selecting 18 once Ayame crosses
+the room boundary. Replay from the preceding saved field matches.
+
+## Kurenai Story selector process order (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/process/{initialize,title,option,selection,transition,game}.c`,
+`src/title/control.c`, `src/menu/{option_state,player_select,mission_select_main,item_select_main,item_select_pause}.c`,
+`src/game/create.c`, `src/task/{dispatch,lifecycle}.c` and
+`src/system/frame.c` with `src/pad/{read,cheats,cheat_data}.c`.
+After the selector writes its return value and
+exits, the earlier process task polls it on the next field. The new
+process configures the application on the second field. Its first
+menu or game callback runs on the third. Keep issuing audio commands
+and running the model list in between. The existing title, narration
+and Training launches already account for their own process polls.
+
+In Item Select the first tnTaskItemReset shuts down the scene.
+Its second callback stops BGM and writes the result together. In
+the JP setup fixture that falls 64 fields after Start, with Play on
+field 67. A local partner bag exchange keeps using the same selector
+and skips the process change. Only iselMain handles rack flags.
+PadRead still sees APP_ITEM_SELECT just before ProcessGame step 0,
+then sees APP_GAME_SETUP on the following field. Check that boundary
+using CHEAT_CMD07. The released PadRead tests bit 0x10 of the result
+and does not apply the rack command flags itself.
+
+Checked `src/save/{state,defaults}.c` against the SLPS-25384
+glbSaveDataDef image at 0x2c0180, including both first-visit flags.
+No change to the fresh profile, card or pause controls.
+
+## Kurenai lock, item cycling and camera-relative movement (2026-12-30)
+
+Compared the SLPS-25384 executable with read-only `tenchu-kurenai-decomp`
+8ba3a030, `src/character/{pad_mapping,player_main,input_checks,player_camera}.c`
+and `src/camera/player_main.c`. The eight masks read by `Player_PadSet`
+at 0x347420 are Square 0x80, Circle 0x20, Triangle 0x10, Cross 0x40,
+R1 0x08, R2 0x02, L1 0x04 and L2 0x01. `Player_ContorlCamera` reads
+the actor's mapped held buttons, testing L1 at 0x1830f8 and R2 at
+0x1833a8. R2 locks follow yaw to the actor in modes 0–4, 6, 0x11
+and 0x13. L2 alone leaves the right stick free to turn. The next run
+uses the eye-to-target direction in `Player_GetMoveDirection`.
+Controlled episode 0 checks use both heroes with default controls
+and with the physical triggers exchanged and toggle lock enabled
+in co-op. A separate check exercises look priority on hook mode 0x24.
+
+The fresh-save guard fixture also follows `src/pad/update.c`,
+`src/character/{player_guard_pose,player_neutral,player_camera_requests}.c`
+and `item_use_grappling_hook.c`. After guard release on field 10 the
+neutral callback first checks attack and item input on field 16. A
+field 11 press survives in the six-field history. Pressing attack to
+cancel a held hook leaves the same buffered edge for the next neutral
+callback. With the hook equipped, the actor reads the preceding field's
+direct-camera flag when deciding whether to accept the left stick.
+Both Rin and Ayame exercise this sequence under the default layout
+and with Circle exchanged with R1 and Square exchanged with Triangle.
+
+## Kurenai background requests on the co-op fade-in field (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,background_display}.c`,
+`src/model/background_display.c` and `src/graphics/fade_draw.c`.
+BasicStageBackMdlDisp selects the enabled model slots.
+modelDataDispRequestBG rejects each slot while glbFadeAlpha is 128.
+The screen effect writes this register later in the same field.
+Both co-op cameras and optional stage shadow casters must use the
+same gate as the solo camera, independently of residency.
+
+Episode 7, STG03 event 81, lands at (4655, -1300, -9718) in cell 4.
+Both co-op views resolve mask 0x1fc3 on arrival. The first fade-in
+field has a rounded alpha of 119 and still sees the previous 128
+during model requests. Both rooms resume on the following field.
+This affects submission alone. It leaves BOH collision, area loading,
+HUD fades, and the explicit free-camera all-areas preview intact.
+
+## Kurenai Training hero selection (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/process/{initialize,title,option,transition,tutorial}.c`,
+`src/task/{lifecycle,dispatch}.c`, `src/menu/option_state.c`,
+`src/title/control.c` and `src/game/{create,direct}.c`.
+The priority −32766 process polls a result on the field following
+titleMain or OptionDead. ProcessTutorial then runs step 0, followed
+by step 1 on a separate field. directgame_init schedules gameDirectGame
+at −32756, later in that dispatch. Only then does GAME_TUTORIAL test
+pad one's held L1. SLPS-25384 selects hero 1 (Ayame) on L1 or hero 0
+(Rin) otherwise.
+
+The isolated campaign tests change L1 on that third field, put
+opposite inputs on the partner, complete the first lesson and open
+the same slot again. Keep the pending Story destination only when
+the player accepted Training during Story setup.
+
+## Kurenai practice instructions (2026-12-30)
+
+Read the eight final EXTRA.BIN strip textures via the JP tutorial
+directory at 0x4627b4. The 8, 9, 7, 8, 8, 9, 5 and 4 rows contain
+fragments of sentences. Group adjacent rows for a short English tip
+as the leading edge of a new line enters the picture. Compare
+`tenchu-kurenai-decomp` 8ba3a03 `src/tutorial/{game,line_task}.c`.
+ExpLineDisp advances to the next row after 256 active fields and
+pauses with Player_CutSceneShiftCheck. The first player controls Start
+and the practice reset in lesson 4. The optional overlay does not
+advance any tasks. Player_SitaiKakae_0 in `src/character/player_carry_carrier.c`
+checks both 0x20 and 0x08 on every carry field. Releasing either guard
+or crouch sets down the body.
+
+## Kurenai first-session menu reads (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/scene/{lifecycle,menu_loaders,menu_texture_tables,texture_stream}.c`,
+`src/task/{dispatch,lifecycle}.c`, `src/title/{request,control}.c` and
+`src/menu/{option_state,mission_select_init,mission_select_first,item_select_create,item_select_main}.c`.
+The initial menu task submits sceneFileRead. Starting in the next field,
+the loader at priority 4096 runs before the creating task. Each sheet
+takes a submit and a completion poll. The final table callback and the
+two completion stages take another three fields. Title also submits
+k2texfont_read before the first sheet. Exclude variable disc latency.
+
+SLPS-25384 title_tbl has eight sheets, option_tex_tbl seven and
+msel_tex_tbl eighteen. Item Select reads six from gtex_tbl and eleven
+from isel_tex_tbl0. Counting the initial task as field 1, the ready
+polls thus fall on fields 21, 18, 40 and 38. Keep the nine MEMCARDJ
+sheets in the distinct card scene. Only the first bag in a local
+two-player visit triggers the Item Select read. Changing bags uses
+the same resident art.
+
+## Kurenai grab checks on moving and uneven terrain (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03,
+`src/character/{offset_enemy_check,offset_selection,attachment_assassination}.c`,
+`movement_offset.c`, `enemy_offset_release.c` and
+`src/stage/{door_trigger,door_motion}.c`. The controlled episode 7 fixture
+uses the stage's BS08 template across a sliding panel with both heroes
+in turn. A peek leaves the grab trace obstructed. An open panel admits
+the same attack. The episode 29 cases move the grab ten units at a time
+along an arena drop to exercise a completed throw, release beyond the
+60-unit vertical separation and loss of footing during the grab.
+
+## Kurenai stage particles and water contacts in co-op (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,light_callbacks,effect_resources,light_search,light_flicker,light_torch_entry}.c`,
+`src/particle/{create_stage,ground_effect}.c` and
+`src/character/sequence_foot.c`. MapManDispTask reads stageVisibility
+for one player. BasicStageEffectCtrl uses the SSP block bit for each
+group. SetStgSearchLight filters the light groups before assigning
+candle, torch and Andon slots. Pausing retains those slots. The
+stage 05 L2 branch still suppresses the SSP groups.
+
+Co-op presentation reuses each room's sampled mask and lamp search.
+The lead search fills the shared tasks first. Additional slots come
+from partner-only groups. Match shared sources before the flicker
+colour and use the original slot order even when the JP Andon ID
+array overwrites later position vectors. Episode 3's two searches
+have 61 and 33 lanterns for 64 slots. Episode 0 shares three of
+twelve torch positions. Draw eligibility leaves the underlying task
+capacity, hits, random stream and animation clocks unchanged.
+
+At the episode 11 waterfall, the two masks are 0x70 and 0x0e.
+Submitting both groups to both cameras left the seven layers of a
+type 15 emitter hanging over unsubmitted terrain. Motion command 12
+also makes 38 and 41 at Y = -155 on a run through attribute 13.
+Check the water contact's own area after confirming the remote body
+is blocked and has a floor only in its own view. A skipped skin
+request does not cancel a lingering contact. Keep the splash where
+the contact is local, shared or unclassified. This limited
+co-op extension covers the original ground layers and optional
+extra spray. The solo game, shared scenes and full-area preview
+keep their active effects. It does not attempt to clip arbitrary
+projectiles or model missing geometry.
+
+## Kurenai jump selection after a dash or throw (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,
+`src/character/enemy_step.c`, `player_{attack,dash_attack,jump_tekagi}.c`,
+`bs09_rolling.c`, `item_use_dispatch.c` and `enemy_jump_select.c`.
+BS09 can jump from neutral after a dash attack or rolling shuriken.
+The opening step clears movementMotion. The strike clip or item ID
+then replaces it in the short read by Ene_SuperJump. Keep the full item
+ID on the item action and its nonzero low byte in the movement field.
+The episode 24 tests exercise the dash chain against idle Ayame and the
+throw chain when she runs forward and avoids the projectile.
+
+## Kurenai enemy item follow-ups (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_main.c`,
+`enemy_action_input.c`, `bs09_rolling.c`, `item_use_dispatch.c`,
+`item_use_aimed_throw.c` and `item_use_scatter.c`.
+`CmnJob_NinguSelectProcess` enters the item action immediately and
+executes the selected callback before the enemy sequence and motion.
+The first field holds the new projectile, including direct spread throws
+and rolls which consume the secret item. Episode 24 exercises a roll into
+a shuriken hit on Ayame as the solo hero and as the partner. A separate
+episode 0 guard test follows the secret item from decision to release.
+
+## Kurenai failed pursuit after camera activation (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_main,bs00_patrol_setup}.c`,
+`src/game/{episode_events,control,control_task,continue,direct}.c`
+and `src/task/{dispatch,lifecycle}.c`. In EP3, the distance failure
+tests the previous count against 300 while judgment is 1. With
+SLPS-25384 layout 0 patrol commands 43–45, the target can reach
+z = −6480 with count 301. Steps 4 and 5 clear the alarm, then the
+next check interrupts step 6 while event 1 runs. The camera finishes.
+GameCtrlContinueTask case 107 installs WaitGameCtrlTask. It cannot
+release the group that directgame waits for at 200.
+
+Keep this timing in solo. An isolated fixture confirms F6 Retry
+current session recovers from the wait. In the two-player extension,
+the lead alone owns that distance check even if the second hero is
+still close. Once the cameras finish, release the failed pursuit's
+group for the pair on exit. Leave the failure and selected destination
+intact. The JP fixtures check both Item Select and the title path.
+
+## Kurenai R2 targets after crossing a room boundary (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_activity,target,target_checks,player_main}.c` and
+`src/hud/{lockon_task,lockon_draw}.c`. CmnJob_LockOnTargetCheck rejects
+an enemy with flag 0x4000 both on acquisition and retention. The
+player task runs before enemyIsActive. It writes the last target to
+the HUD even when that check drops the lock. The priority 11 task
+consumes that pointer next field and fades by four on later fields.
+
+Co-op adaptation. A guard in the partner's area can remain on the
+shared hit list. Consult the previous field's guard room hold when
+each hero runs R2. Keep the ordinary distance, sector and alert tests,
+the paired-action exceptions and one shared enemy task. Do not apply
+this test to the free camera, enemy AI or other target searches.
+The episode 14 slot 18 fixture compares solo and both hero orders
+at a 500.63-unit separation. The guard leaves the remote view on
+field 11, the lock ends on 12 and the gauge fades on fields 14–45.
+Repeated acquisition while absent, returning to the room, restoring
+at the boundary and both local network views are checked separately.
+The existing room state suffices for rewind and playback.
+
+## Kurenai pause at the pursuit event (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/game/{control_task,control,episode_events,continue,direct}.c`,
+`src/camera/{event_create,event_lifecycle}.c`,
+`src/task/{dispatch,lifecycle}.c` and `src/pause/{actions,selection}.c`.
+GameCtrlTask also runs as its pause handler. In EP3, Epidode04CtrlProc
+sets the event group and creates the auto-finishing scene 0 camera
+at step 5. Its task waits for unpause. Keep that camera allocated
+until EvCam finishes, then release the target and the group even if
+a pause choice already requested an exit. directgame waits for both
+at step 200 before setting PROCESS_SHUTDOWN. A failed pursuit transfers
+to WaitGameCtrlTask instead of continuing episode control.
+
+The SLPS-25384 fixture positions the hero and target outside the
+trigger after the opening. The target walks across the edge before
+Start. Compare the shot and objective handoff on resume, Retry and
+Item Select with the uninterrupted case.
+
+## Kurenai enemy jumps after combat movement (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,
+`src/character/enemy_{normal_run,lock_run,battle_turn,patrol,step}.c`,
+`boss_special.c`, `bs07_charge.c`, `enemy_jump_{select,data}.c`,
+`player_jump.c` and `jump_orbit.c`. The movement clip, hit branch result
+and jump type occupy the same short. A run or strafe can survive a
+return to idle and select profile 2 at the next super jump. A missed
+quick draw clears that value and selects profile 6. Both play motion
+0x4c. Only profile 2 has the 20-unit forward speed and retains the
+combat flag on descent. The disc fixtures cover the approach, launch,
+travel and landing of the fighters in Boss Practice 24, 25 and 27,
+including both starting ranges and a switch to the second hero.
+
+## Kurenai attached effects in separate rooms (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_activity,weapon_modelled,weapon_pause,weapon_trail_layered}.c`
+and `src/particle/{create_environment,create_hit,task_set,task_update}.c`.
+The spline draws during the weapon task, independently of skin submission.
+The power pill continues to sample five owner bones with two layers each.
+Rain recipe 268 also uses owner bones independently of the camera rain.
+Consequently hiding a remote skin alone left its effects suspended over
+unsubmitted terrain in episodes 3, 11 and 15.
+
+For the added co-op view, reuse the model's room decision when submitting
+sword trails, cords, sustained status effects, burning bodies and bone
+rain. Keep the task samples and updates shared. A projectile, pool or
+detached spray can cross a boundary or outlive the owner and retains its
+own draw. The one-camera game, scene cast and full-room preview keep
+their existing behavior. Japanese disc readbacks check both camera orders,
+the two network views, restore and repeated submission. The open passage
+in episode 15, shared floor in episode 0 and working door in episode 9
+still show the other hero's aura and Ayame's ribbon.
+
+## Kurenai bag guide counters (2026-12-30)
+
+Compared the working stock, chosen counts, five slots and remaining
+capacity with `tenchu-kurenai-decomp` 8ba3a03
+`src/menu/item_select_{main,carry}.c`. Read the active hero's working
+copy and omit the internal 0x7ff8 count with unlimited carry enabled.
+
+## Kurenai co-op Continue above collapsing floors (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/{control,checkpoints,continue}.c`,
+`src/stage/{pitfall,pitfall_regions,rebirth}.c` and `src/character/abyss_check.c`.
+The original stores a stage checkpoint and applies a separate rebirth
+height limit for a fall. Co-op can release a surviving lead's grip on a
+second broken panel when both heroes return. Check the support beneath
+that lead at the final placement decision and use the same stage and
+pit height rules if the floor is gone. Episode 9 covers this pair of
+traps, climbing back up, bypassing the checkpoint, the reverse death
+order and the original solo case.
+
+## Kurenai minimap goals and scene handoffs (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/minimap/{task,area_alpha,goal,position}.c`,
+`src/stage/{minimap_callbacks,episode_gates,event_callbacks}.c`
+and `src/game/{episode_events,episode_control}.c`. minimapSetBGAlpha
+reads glbGameJudgStep. The episode task can pass through multiple
+states while the objective stays the same. In episode 3, the pursuit
+camera finishes at objective 2 with episodeStep already beyond 6.
+Episode 10's episodeStep stays at 2 across the scene in H. Only after
+that scene does the map replace the red point, remove two annex pieces
+and mark the exit. The same objective selector governs the last floor
+in episodes 7/8 and the episode 16 exit.
+
+Co-op runs one Select toggle per player. Apply the source map close
+condition even when the scene has already hidden P2. Keep the hidden
+pad, cursor and radar inactive. The episode 10 fixture checks the
+separate floor alphas, pause, both Select toggles and restoring the
+H approach. H stays a lead-only story trigger.
+
+## Kurenai substitution after the attacker dies (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_substitution.c`,
+`item_use_warp_search.c`, `item_acquire_checks.c`, `attachment_substitution_warp.c`
+and `enemy_lifecycle.c`. CmnJob_ItemUseUtusemi copies the last human attacker's
+object position and rotation at step zero even after the hit entry is gone.
+Use that pose while the model exists. Release the reference before another
+guard can occupy the slot. Episode 0 checks the real guard strike, a lethal
+poison pulse in solo, and a partner defeating and carrying the attacker
+before or after that copy. Reusing the slot takes the trap branch.
+
+## Kurenai co-op Beniya gate read (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/stage/{beniya_spy,event_stage07,warp_request,background_stream}.c`
+and `src/cutscene/{playback,read_stage_sound}.c`. GetEventStage07 locks
+event 93 at EP16 judgment 1. The spy's encounter sets judgment 2
+before CutReadStageSeTask waits for stage read status 1. Meanwhile
+BackMdlCtrlProc waits on bit 2 of the cutscene read status.
+
+Only the co-op extension lets the lead wait on 93 facing the gate
+when the other hero finds the spy. Starting the read at judgment 2
+during the scene left the two tasks waiting on each other. Defer that
+gate until the shared scene returns. Keep the solo check and EP17's
+redirect to 94. The SLPS-25384 fixture has the partner lead the read
+through gate 89, then places the pair at 93 and the spy. Both the
+Story and All Missions cases reach the next fight after the skip.
+
+The same read interlock occurs at the reciprocal 89–92 gates if
+the lead finishes moving into a gate during the shared spy scene.
+On SLPS-25384, a standing strike by either lead reaches cell 91 on
+the sound-read field while P2 meets the spy. Keep that gate available
+on return. A read already accepted before the spy task, including
+earlier on the same field, still starts in its original order.
+
+## Kurenai player two at Continue (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/continue.c` and
+`src/character/{warp,water_checks}.c`. DirectAreaWarp preserves swimming
+for a return to the same water. A co-op swimmer can instead rejoin on
+land. Apply the existing Player_DeepWaterCheck at the partner's floor
+height and surface type before preserving the action. EP5 covers both
+death orders and the solo and paired water returns. EP7 checks the
+sloping edge that shares material 15 with the pool.
+
+## Kurenai remote objective scene rooms (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/stage/{display,episode_marker,beniya_spy,map06,map07}.c`.
+MapManDispTask chooses the stage and cutscene visibility masks from
+the current actor position. In native co-op either hero can activate
+the six markers or the spy. The shared camera can therefore play that
+scene while the lead's model slots still belong to a different area.
+
+Reused the remote room lookup for the shared view of those callbacks
+when the lead's slots are missing the scripted area's models. Leave
+the stage queue and both actors untouched. On SLPS-25384, EP14 scene
+6 previously had no stage geometry with P1 left near the start. EP16
+spy scenes 7 and 8 need files 10 and 11 on the far side of the gate.
+The fixtures compare the ordered model lists with solo and P1-led
+versions of each encounter and use direct placements for both heroes.
+
+## Kurenai training page guidance (2026-12-30)
+
+Read all 61 JP instruction pages in EXTRA.BIN through the tutorial
+directory at SLPS-25384 0x4627b4. The short English tips follow the
+eight page runs of 7, 10, 5, 15, 8, 4, 8 and 4. The printed controller
+diagrams use defaults. Apply the actual player action map to the tip
+only, including the existing F1 action swap and lock preference. The
+selector still takes unmodified Circle, Cross and Start. Compare the
+supplied 8ba3a03 src/tutorial and src/items/{carry_initialize,
+select_control}.c for the L2 cycle and physical D-pad shortcuts.
+
+## Kurenai co-op marker scenes in episode 14 (2026-12-30)
+
+In `tenchu-kurenai-decomp` 8ba3a03, `src/stage/episode_marker.c`
+sets one of bits 2–7 on character contact. `CheckCutSceneEpisode14`
+in `src/stage/episode_gates.c` selects the lowest pending marker and
+clears the whole group outside F/G. All six SLPS-25384 marker locations
+are outside F/G. The opening scene returns the player to G. In solo play
+the lead must therefore leave G before touching a marker.
+
+For co-op, when the lead stays in G at judgment 1, use the partner's
+non-F/G cell for a queued marker. Retain the original grouped consumption
+and both characters' shift checks. `GetEventStage06` in
+`src/stage/event_callbacks.c` tests completion at gate 90, and
+`BackFullLoadStatusSet` in `src/stage/warp_request.c` begins the boss
+room change. A lead waiting there during the last remote pickup could
+evict the marker room before its scene ran. In co-op defer that read
+until the scene returns control. Only the lead can start the boss gate.
+
+The JP fixture uses individual marker contacts with both hero orders,
+a held shift, a waiting lead at the final gate, and a solo control. A
+separate world check reached the first marker from the opening with P2
+running and double-jumping while P1 stayed in G. These are isolated
+simulation checks.
+
+## Kurenai co-op partners in separate scenery (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query}.c`,
+the STG00/01/04/05/07 DISP, DISP_AREA and OBJ_DISP tables in
+`src/stage/map*.c`, `src/camera/player_collision.c` CamLineHit and
+`src/model/{skin_request,shadow_request}.c`. Verified the masks,
+collision and SMP triangle coverage on SLPS-25384. JP has one hero.
+The following rule is a presentation choice for the second camera.
+
+When both object masks exclude the other hero and no submitted SMP
+model is shared, test the follow camera and local body against the
+remote hit cylinder's center, top and sides. Use the camera's BOH
+mask and ground surfaces. An exit from the ground grid by itself
+supplies no wall. Only omit the remote body, mounted weapons and
+stage shadow if all rays are blocked and an opaque floor within one
+actor radius vertically at the feet exists only in the remote room.
+Keep the full-area preview, inspection overlays, marker, camera
+selection and simulation independent of this test.
+
+Direct JP fixtures verify the missing-ground cases in episodes 3,
+11 and 15. Episode 15 areas 2 and 4 contain both a blocked sight line
+and an open passage with repeated floor geometry. Also check episode
+0's shared scenery, episode 9's sliding panel, both role orders, a
+free camera over the partner and replay from the same checkpoint.
+
+## Kurenai aerial throw across a pit (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/abyss_check.c`,
+`enemy_abyss.c`, `player_main.c`, `enemy_main.c`, `pl00_aerial_attack.c`,
+`pl00_aerial_pair.c` and `enemy_offset_release.c`. The abyss check removes
+the hit entry. The two throw callbacks still compare the live partner's
+action and model translation, including the 60-unit release cutoff. Rin's
+motion 143 finishes independently of the victim. The JP episode 5 fixtures
+use the full four-press attack, a one-unit hit boundary, both roots
+crossing pit 51 a field apart, Continue and a deep-water landing.
+
+## Kurenai English objectives (2026-12-30)
+
+The Japanese SLPS-25384 table at 0x2b3150 selects eight lines by episode.
+Read the three instruction rows through Assets::messages and the GTEX
+glyphs used by the pause screen. The English guide summarizes each
+mission and keeps locked branches hidden. Live prompts use the existing
+mission state. Compare 8ba3a03 in tenchu-kurenai-decomp, src/episode,
+src/stage and src/pause, including the elimination count, pursuit event,
+three opponents, marker turns and contact with the Beniya spy. No edits
+to the disc scripts, player controls or saved progress.
+
+## Kurenai menu help in network rooms (2026-12-30)
+
+The host assigns Japanese control port zero to the first network player.
+Read the local view from the running room assignment, outside the
+synchronized pad stream and checkpoints. Stage selection, item selection
+and the offline title screen all leave the active world, which the
+existing room protocol treats as returning to the lobby. The guide
+reports this destination without changing the game’s input handling.
+
+## Kurenai split-camera guard visibility (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query,map06}.c`,
+`src/character/{enemy_activity,enemy_main,semimaru_main}.c` and
+`src/model/{skin_request,shadow_request}.c`. enemyIsActive checks
+GetAreaDispBlock against the actor's stage position before movement.
+An admitted field sets a ten-field hold. A later miss consumes one
+held field, including the last one. Sleep and 0x10000000 cancel it.
+
+For the native co-op extension, sample the same query for each player
+on that task boundary. An active guard or Semimaru can submit a body
+and shadow in one room after the other camera's hold expires. Keep
+paired actions visible to their participant. The shared enemy task,
+hit list and room loads still run once. Keep active and the full-area
+free camera can still show actors outside their source rooms.
+
+The Japanese episode 14 block 14/15 fixture exchanges rooms with slot
+18 still active. Check both orders, pause, mid-hold restore and a new
+overlap, plus split and single-view readbacks. Only divergent holds
+need partner checkpoint tag 3. Tags 0–2 retain their encoding and
+initialize both views from the recorded shared hold.
+
+## Kurenai temporary co-op item returns (2026-12-30)
+
+In `tenchu-kurenai-decomp` at `8ba3a03`, `src/game/direct.c` step 201
+returns carried supplies through `src/items/rack_return.c` for Story
+and All Missions wins. `src/menu/result_main.c` step 602 then calls
+`storeItemRack_MemCardData` in `src/items/rack.c` for both protagonists.
+The JP game has one player. Native co-op applies the return to each active
+bag, with mission rewards going to the lead.
+
+A temporary CLI or F6 launch can use a second player without opening
+the second item selection. Match `Loadout::enable_partner` by starting
+that bag's return from the saved stock for the other hero. The EP10
+SLPS-25384 fixture checks a placed medicine pickup, Story's next lead,
+an All Missions replay, and restoration of the original profile at Title.
+It sets the win condition directly and uses a volatile card.
+
+## Kurenai guide during missions (2026-12-30)
+
+The opt-in guide reads the existing pause rows, the game control screen
+and prompt phase, the round banner, lesson selector, explanation page and
+result tasks. Its action labels follow tenchu-kurenai-decomp 8ba3a03
+src/pause/selection.c, src/game/continue.c, src/tutorial/control.c and
+explanation.c, src/menu/result_main.c and ability_results_control.c,
+and SurvProductTaskDisp. The lesson headings follow the eight rows in the
+supplied JP training selector. This presentation path makes no changes
+to the disc art or the PS2 tasks.
+
+## Kurenai guard request lifetime (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query}.c`,
+`src/character/{enemy_activity,enemy_main,semimaru_main}.c` and
+`src/model/{skin_request,shadow_request}.c`. Both tasks return before
+submitting the body and shadow when enemyIsActive returns false. The
+stage object mask grants ten more active fields after leaving a room.
+The following field sets 0x4000 and unlinks the body. Filter the
+request list by that flag, leaving retained attachment and grab poses
+alone. An actor who becomes active again can submit immediately.
+
+On the Japanese disc, episode 14 slot 18 stands in block 14. A camera
+in block 15 can see the old pose over missing terrain even though the
+guard is already inactive. Isolated state checks move each hero across
+that boundary, restore and replay the last held field and resume from
+the inactive checkpoint. Split and single-camera GPU readbacks check
+that suppressing the stale request leaves the other view unchanged.
+
+## Kurenai English menu guide (2026-12-30)
+
+The wording is original English help for the native host. It reads the
+same Rust selectors and PS2 port actions used to draw and advance each
+page. The item labels are shared with the existing Kurenai randomizer.
+The disc supplies all Japanese art. No replacements or menu scripts are
+loaded. Reference material in the supplied tenchu-kurenai-decomp 8ba3a03
+includes src/title/menu.c, src/menu/option_state.c, option_config.c,
+mission_select_main.c, item_select_main.c, extras_main.c,
+src/boss_practice/menu.c and src/save/{load,save}_menu.c. The latter
+distinguish confirmation, delayed prompts and the reversed retry choice.
+The co-op bag handoff and F1 toggle are native extensions. The guide
+does not advance game state, consume pad edges or affect card contents.
+
+## Kurenai controller events received without focus (2026-12-30)
+
+Verified with the existing virtual gamepad in `controls/sdl.rs`. The
+host enables SDL background controller events because winit owns the
+window. `window/kurenai/live.rs` clears active controls on both focus
+transitions. Prior to assignment, a device has no active port to clear,
+so a background Cross and stick deflection accompanied the next fresh
+Circle press. Keep the same physical release state as when returning to
+automatic assignment for unassigned Kurenai devices. No JP pad history,
+format or bindings change.
+
+## Kurenai automatic controller assignment (2026-12-30)
+
+The automatic device chooser is a host feature. The JP reader in
+tenchu-kurenai-decomp 8ba3a03 `src/pad/update.c` consumes the resulting
+per-port packets unchanged. Compared `controls/backend.rs` device
+snapshots to `controls/xbox.rs` port assignment and reproduced a held
+Cross and full stick tilt reappearing with a new Circle press after
+returning to Automatic. Keep release state by physical device while
+it has no assigned slot. A held stick no longer claims P1 on an
+unrelated release. The controls fixtures cover both automatic slots,
+an explicit primary, keyboard reservation and a fresh press by the
+second device. The raw controller report still sees the original input.
+
+## Kurenai final boss projectile warnings (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_support.c`,
+`item_use_scatter.c`, `item_use_aimed_throw.c`, `enemy_think_kill.c`,
+`enemy_item_evasion.c`, `enemy_communication.c`, `bs00_guard.c`,
+`guard.c`, `damage_hit.c` and `sequence_events.c`. Message 15 checks the
+player's aim or facing at the boss's distance, after normal item evasion.
+The co-op extension uses the sending hero's bone, facing or gameplay
+camera and range when BS00 is pursuing the other hero. This preserves
+the pursuit target and its sight memory. JP Boss Practice checks use
+real spread blades and an aimed shuriken, plus two-field guard and
+counter contacts against BS00 and BS04.
+
+## Kurenai gamepad release after suspension (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/update.c` and
+`src/camera/{player_main,player_presets}.c`. Checked all 256 packet
+values against the portable reader and the camera presets for both
+heroes on SLPS-25384. Movement is neutral at 87–167, analog direction
+bits at 48–207, and all six camera curves at 80–175.
+
+For the host release check, unsigned bytes 112–143 give the exact
+center level 4. Both signs of a physical axis up to 15.5 / 128 in
+magnitude round into this band, including reversed bindings. Use this
+conservative limit only to rearm Kurenai gameplay sticks or to release
+its Android focus block. A stick resting at 0.10 had prevented the next
+full tilt after closing settings and blocked Android Start after focus
+returned. The shared menu and other games retain their prior release
+threshold. Gameplay samples still use the original byte conversion.
+
+## Kurenai co-op room lamps (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,light_search,
+light_flicker,light_resources}.c`, `src/lighting/{nearest_model,setup,
+matrix}.c`, `src/model/{list_display,shadow_display,shadow_request}.c`
+and `src/character/{weapon_modelled,weapon_pause}.c`. Gameplay selects
+up to 102 candidates using the player's XZ position and stage mask.
+The later model search keeps two IDs across stage and effect sources.
+The weapon reads the previous pair and refreshes just the first on pause.
+
+Co-op extends this single-player search to the second player's area.
+JP episode 16 can select 48 and 59 lamps in the two rooms at once.
+Keep separate lists when their selected lamps differ. Use the second
+list for the partner and for shared actors whose nearer accepted
+camera is the second one. Reserve keys 129 through 230 for this list. Shared
+emitters, hits and effect slots retain their original owners. Copy
+the lead's random stream for partner-only modulation, sample no new
+timer values and reuse the lead's color for a lamp visible to both.
+Optional scenery and water lighting also use these modulated lamps.
+
+Restore the extra list from the disc with the saved search XZ, stage
+mask and flicker counters. Solo and joined views retain the two older
+postcard partner tags. An older split save first renders its stored
+slots and selects the extra lights on the next active stage update.
+Only the additional tag for a separate bank requires a newer reader.
+
+## Kurenai co-op model distances and foot effects (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/model/{skin_request,skin_draw}.c,
+src/character/{sequence_events,sequence_foot}.c and src/particle/ground_effect.c.
+Each skin request stores the raw distance. An accepted draw uses the
+current eye and focal length. FootEffetMake reads that result on the next
+field. In co-op try the nearer display camera first for shared fighters,
+keeping the saved view for visibility and the current view for distance.
+Keep a single submission and animation update. If both requests are clipped,
+retain the nearer raw distance. In the EP28 Boss Practice fixture BS05’s
+first foot command 10 on ground 12 emits layer 279 for either nearby hero.
+
+## Android controller right-stick pairs (2026-12-30)
+
+Compared the Android controller backend's MotionEvent axis table, range
+normalization and focus checks with the existing controls input fixtures.
+The native host prefers Z/RZ, then RX/RY, when a complete valid pair is
+available. With partial or unavailable metadata it retains the previous
+fallback. A test device with an unsigned orphan Z, no RZ and both RX/RY
+formerly reported a full left tilt at rest and blocked the next Start
+after focus returned. The shared Android backend fixtures use native
+range and event data structures without opening a game window.
+
+## Kurenai co-op press history across a disconnect (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/{clear,update}.c`,
+`src/system/frame.c` and `src/character/{player_main,player_neutral}.c`.
+The primary's buffered presses survive PadDataClear. The JP game pauses
+when this controller goes away. The native co-op partner instead stays
+in the mission. Age both of that port's press histories with empty inputs
+during disconnection. This retains the six-field window for a short
+interruption. An isolated EP0 fixture caught a jump from an old Cross
+press after a twelve-field interruption on reconnect with only Start.
+The primary controller's original buffered presses remain unchanged.
+
+Also checked `src/character/{bs04_hold,enemy_damage_helpers}.c` and
+`src/pad/vibration.c` on the JP EP28 Boss Practice data. During the
+initial grab only the captive's new g_apadDownNow shortens holdFrames.
+The fixture distinguishes the physical D-pad from the stick and counts
+a held control once. Three subsequent bowgun hits renew the captive's
+18-field motor response on the following PadDataSet calls. This verifies
+the requested motor values for each port, without measuring a physical
+controller.
+
+## Kurenai co-op partner cursor (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/minimap/{task,control,draw,
+position,background,area_alpha}.c and the JP minimap_tbl and pcursor data
+at 0x3d0780 and 0x3d0a40. The blue arrow is a native co-op addition.
+It uses the other hero’s current position and yaw with the local cursor’s
+projection, UVs and alpha. Draw it below the pulse and red player cursor.
+Compare projections from both actors’ stage positions so that closing one
+map, changing sheets or entering a boss battle requires no shared state.
+
+## Kurenai physical controller changes (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/{read,update,clear}.c`,
+`src/character/{pad_mapping,player_main,player_crawl}.c` and
+`src/menu/option_config.c`. The JP pad task records physical edges and
+six-field histories before player controls apply the profile mapping.
+Selecting a physical device or editing host bindings is a native extension.
+Refresh the held masks and stick suppression in both gameplay ports when
+saving new bindings and on the selected controller when switching devices.
+A held button then changes its mapped action only after a fresh press.
+The existing test backend reproduced the additional Square on both ports
+and the unwanted Cross and movement on device selection. These fixtures
+exercise backend samples directly, with keyboard reservation on and off.
+
+## Kurenai co-op spatial voices (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+`src/sound/{spatial_initialize,spatial_update,game_voice}.c`,
+`src/character/player_jump.c` and `src/item/loop_sound_reset.c`.
+Extend the co-op environmental listener rule below to every
+ProLogic task, including actors, detached hits, item loops and
+position cues. Use one closest hero and camera, with ties going to
+the lead. Retain the existing model-distance arbitration for an item
+group, signed loop rolloff, pan slew and task order. The original
+pitch draw happens once on admission, even if a voice is later heard
+from the other view. Both peers make the same choice independently
+of their display. Single views keep the Japanese distance and camera.
+
+In JP EP7 both characters start sound 79 on field 10 of the isolated
+takeoff check. Before this change the remote partner made no pitch
+draw and produced silence. Equal listener poses give matching PCM for
+a retired impact and a looping item. The same scene with the shared
+camera leaves the remote impact out of range.
+
+## Kurenai STG05 effect visibility (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+`src/stage/{selectors,map05,task,display,light_callbacks,light_flicker,
+effect_resources}.c`, `src/pad/{state,update}.c`,
+`src/particle/{task_update,task_render,animation_position}.c` and
+`src/cutscene/select_display.c`. MapManDispTask calls SetLightStage05
+on the two STG05 missions (JP indices 11 and 12), including the pause
+handler. After the light search, bit 0 of the first g_pad word clears
+the BasicStageEffectCtrl mask. This is the raw first controller's held
+L2 bit. The callback reads neither the player's button mapping nor
+g_apad. Apply it to the shared group mask in co-op. Leave torches,
+weather and light flicker on their own callbacks.
+
+A hidden group fails the position-count test before tnTaskEffectDisp
+can advance life or respawn a sample, and tnTaskEffectPause hides its
+sprites. The JP fixtures compare live timer draws across a restored
+layer 212 expiry and verify that release resumes the same fireflies.
+Story display bypasses setLight. SelCutSceneBackDispTask sets the
+gallery group mask directly.
+
+## Kurenai card checks and interrupted transfers (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/task/{dispatch,lifecycle}.c`,
+`src/scene/{lifecycle,menu_loaders,texture_stream}.c`, `src/process/
+{startup,save}.c`, `src/menu/{option_state,option_pages}.c` and
+`src/save/{menu_requests,requests,load_menu,save_menu,card_checks,
+synchronize,read,write}.c`. The nine SLPS-25384 MEMCARDJ sheets have
+separate submit and completion callbacks. Card requests at priority
+31000 run before their same-priority caller starting the following
+field. MemCardCheck1000 counts 90 or 30 completion polls, alternating
+with slot requests. The directory takes four callbacks. Both successful
+file operations take 14 callbacks with a resident icon. The overwrite
+and retry tasks retain a choice while their quick check finishes.
+
+The empty native slot reaches the title or queues the company sequence
+on field 209 from scene submission. A valid slot with no input reaches
+that handoff on field 405, including its 180-field success message.
+The isolated tests use temporary campaign files. No extra delay is
+assumed for physical drive or memory-card latency. Files have no PS2
+format or cluster operations. Unavailable and damaged slots stay protected.
+A cancelled manual load still preserves local unsaved progress.
+
+## Kurenai finishing blows and F1 actor edits (2026-12-30)
+
+Checked 8ba3a030 `src/boss_practice/control.c` and
+`src/survival/{boss_control,enemies}.c`. With combat disabled,
+Practice step 51 waits on the recorded targets' death flags. Boss
+Survival step 17 checks every remaining actor. Keep Practice targets
+in their slots through that check and refuse a new opponent during
+the Survival wait. Episodes 21 and 33 cover a solo or second-player
+sword hit, Retry on the impact field, the following closed pause
+gate and the transition to results or the next group.
+
+## Kurenai co-op environmental sound (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+`src/sound/{events_data,events_measure,events_update,events_lifecycle,
+spatial_initialize,spatial_update,game_voice}.c`,
+`src/stage/{door_motion,rotating_wall,break_object,pitfall,warp_complete}.c`
+and `src/iop/voice.c`. The JP game has one listener. The co-op extension
+takes the nearer active hero for each SeEvent candidate and uses that
+hero's incoming camera for the winning source. Exact distance ties stay
+with the lead. Both screens share the four channels, measurement delays
+and pan limits. Capture the lead at ResumeSeEvent before the cast can
+move it, then account for the partner after the shared warp. Shared
+story and gallery cameras have no partner listener.
+
+The JP placement tables for episodes 0–17 and 21–39 use fixed sources
+47/48 for breakables, 3153/3154 for sliding doors, 3156 for pitfalls and
+3159/3160 for rotating walls. Limit the same listener choice to these
+fixed point requests. Creature and item tasks retain the original
+listener. Only the two breakable IDs take a pitch draw on playback.
+Both peers use the same choice independently of the selected display.
+JP fixtures exercise EP7's first door from each screen, EP11's emitter
+at a matching torch light, voice restore, a paused field, room resume
+and the handoff to a shared camera.
+
+## Kurenai stowed unarmed single kills (2026-12-30)
+
+Optional F1 rule, disabled by default. Checked 8ba3a03
+src/character/{player_stealth_select_data,pl00_stealth,pl01_stealth}.c
+and the JP KSTv single-kill pairs. Rin motions 156, 162 and 164
+(actions 0x4b, 0x53 and 0x55) have no weapon draw and their paired
+victims have no blade hit event. The other three request a weapon at
+frames 3, 129 and 13 respectively. Ayame begins armed. Use the action
+after pair selection, including the actual result of aerial obstruction
+tests. Retain only a manual stow with the normal weapon and leave the
+original attacks, equipment, score and selection logic intact.
+
+## Kurenai result clocks and equal records (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/score/{timing,result}.c`,
+`src/menu/{result_text,result_record}.c` and
+`src/survival/{result,score}.c`. The penalty row in resultStrDisplay
+tests a 999-second counter, then subtracts 15 seconds from the separate
+detection clock capped at 59:59.9. Score arithmetic remains unchanged.
+SLPS-25384 fixtures check the actual result glyphs and a local card
+round trip at equal scores, where only a shorter time rounded down to
+tenths improves a mission record. Practice and Survival insert behind
+ties only if a worse record remains. Tests use isolated state at the
+mission and round boundaries.
+
+## Kurenai shared BS04 camera after BS05 falls (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a030
+`src/character/{bs04_event,player_camera_requests,player_main}.c`.
+Bs04_StartDoramaCheck waits for an idle technique camera. Bs04_Dorama
+reserves shot 53, pauses combat and hides the player on the following
+player callback. Extend the gate, reservation and model suppression to
+both co-op views, leaving the one shared fade with the controller that
+called the camera. The SLPS-25384 episode 28 fixtures cover ordinary
+completion and a late overhead bolt killing either hero before or after
+the play stop begins. They restore the impact field and follow the
+interruption through the victory pose and the victim's camera 41.
+When the partner rejoins, discard the expired controller's flags
+alongside the camera. Both rematches exercise the response again.
+
+F1 Move rebuilds the follow camera but retains the running TechCam
+and the action recorded by Player_CtrlCamCallTechCamera. Turning
+wall EvCam scripts end immediately when the rider leaves.
+The edited player keeps the current play-stop visibility until the
+next player task. Episode 28 checks relocation, restore, normal fade
+and a subsequent local death camera in solo and co-op.
+
+The F1 actor extension can create several BS04 instances. Checked
+8ba3a030 `src/character/{boss_behavior,enemy_think_kill,enemy_master_flags}.c`.
+Enemy thought requests 0x2088 before EneMst_RequestPlayStop records
+one owner. Keep the camera and play stop with the same actor. Prefer
+the active boss checkpoint during an attack, then the earliest
+eligible remaining task if that boss has left or changed guard mode.
+Episode 28 checks removing a copy both during the original's response
+and while the copy itself owns the response.
+
+## Kurenai local guard replacements (2026-12-30)
+
+Optional F1 edits reuse the Kurenai randomizer's ordinary patrol rules.
+Compared SLPS-25384 enemy_layout placements, the patrol scripts under
+8ba3a03 src/patrol and the selector lookup in src/character/enemy_initialize.c.
+A replacement uses a definition already loaded for another ordinary
+placement and its matching guard mode. Resolve the complete set before
+enemy_add, leaving positions, routes, timing and RNG alone. Exclude
+grouped and item-carrying actors, reinforcements, special scripts and
+episode 12 selectors 29 through 31 used in the boss search.
+
+The desktop checkpoint stores active changes before the world snapshot.
+An unmodified mission retains the original campaign or quick-launch
+byte. Restore builds the recorded placement table before applying actor
+state. Only an identical lineup can take the in-place rewind path.
+
+## Kurenai chained Playhouse stage reset (2026-12-30)
+
+SLPS-25384 CSelEpisodeTbl at 0x34d7d0 and tenchu-kurenai-decomp
+8ba3a03 `src/cutscene/{select_display,select_loading,read_stage_sound,
+initialize_playback,playback,museum_player_create}.c`,
+`src/stage/{effect_resources,cloth_task,sky_control,wind_create}.c`
+and `src/graphics/fog_setup.c`. Unlock 13 can follow EP7 scene 2
+through cut 48 to scene 6. SelCutSceneMemReleaseTask and
+SelCutSceneBackReadTask reuse the archive, shut down the prior effects
+and cloth, recreate the dome and wind controller, and restore the
+episode fog. The camera selects background colors in CutInitPlaySystemTask
+and CutPlaySystemTask. Keep the running random state across this reload.
+The disc fixture lets the first scene play to the chain and checks
+the second scene's 60-field change to background slot 2.
+
+## Kurenai result scene polls and awards (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/process/{game,result,interludes,
+transition}.c`, `src/scene/{lifecycle,result,menu_loaders,texture_stream,
+menu_texture_tables}.c`, `src/menu/{result_create,result_main,result_letters,
+result_kaiden,result_item_rewards,ability_results_control}.c`,
+`src/system/frame.c` and `src/model/list_display.c` with the SLPS-25384
+texture directories. The 4096 reader starts after the 15000 submitter's
+field. Each new texture needs two dispatches with resident data, followed
+by stage 100 and two completion callbacks. Ranks 1–3 first branch to
+the two portrait lists. The 10, 14 and 15+2 entry tables therefore open
+the low, high and standard panels on fields 26, 34 and 41 of ProcessResult.
+Staff Roll already runs the setup field before returning. The dispatch
+fields advance the shared random stream even before the first panel.
+At fixed Timer 0 COUNT 7 the EP0 Kaiden fixture starts its item lottery
+after 1,134 draws. These checks use resident reads and isolated states.
+Variable disc latency and retail timer samples remain unmeasured.
+
+## Kurenai arena presets and camera handoff (2026-12-30)
+
+Checked 8ba3a03 src/items/{carry_initialize,carry_presets}.c,
+src/boss_practice/control.c and src/survival/stage_control.c.
+BattleItemInitialize reads _ITEM_CARRY_BSPRACTICE at 0x4626a0.
+The boss retry at step 504 uses _ITEM_CARRY_BSP at 0x4641a8.
+The JP rows agree but are separate tables. Survival step 10 indexes
+SurvEventCamNum at 0x37eb68 and falls through to disable control,
+including when the start banner replaces the camera. Verified by
+varying the two heroes’ retry bags and the first two camera entries
+in memory after their original openings.
+
+## Kurenai scene lens handoff (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/cutscene/{read_sound,read_stage_sound,system_commands}.c`,
+`src/graphics/{fog_setup,fog_blend,fog_update,defocus}.c`,
+`src/camera/{view,depth}.c`, `src/system/frame.c` and
+`src/display/effects.c`. All 66 JP scenes have the 0x53 clear and the
+0x52 preset reset. The former affects camera 7 once. The latter resets
+all cameras and the blend timer. When the timer is still running,
+blurParaChg writes new margins to whichever camera is active at
+the end of the field. The other camera retains its previous pair.
+Chained scenes retain camera 7, as do shared scenes in co-op.
+
+The PC uses the same presented eye and target for its scene projection
+and lens bands. As for gameplay, the displayed pose follows the current
+state. The original makes its camera matrix before the actor tasks.
+The JP opening in EP7 keeps its margins clear. EP6 blurs the distant
+scaffolding at field 735. EP16 retains partially blended margins
+across a return to play.
+
+The postcard story tags 0 and 1 still read the previous optional story
+state. Older saves retain the active fog and initialize the unrecorded
+camera from the stage preset. Tag 2 stores the inactive pair when it
+differs from that preset and requires a reader supporting the new tag.
+
+## Kurenai boss victory poses after player death (2026-12-30)
+
+Checked 8ba3a030 `src/game/starting_settings.c` and
+`src/character/{enemy_master_win,enemy_death_loop,enemy_activity,bs07_charge,action_tables}.c`.
+GetNowBossPointer scans active battle checkpoints 1 through 5 and
+keeps the first highest-HP character. Read those live registrations
+on death. EneMst_WinPoseEndCheck waits through action 0x59 before
+the fallen player's camera 41. The boss camera 42 is shared in local
+co-op. JP fixtures cover episode 16 and practice battles 21 and 28,
+including a nonlethal boss winning the HP comparison, simultaneous
+defeat, a partner interrupting the pose, a restored camera and an
+ordinary player victory.
+
+## Kurenai indoor follow camera (2026-12-30)
+
+Compared 8ba3a03 src/stage/{task,display,create_callbacks,indoor_regions}.c,
+src/game/system.c and src/camera/player_main.c with SLPS-25384. Procedure
++0 selects CreateBackTaskStage04, including arenas 26, 27 and 36. Its
+camera starts indoors. Procedure +32 selects the regional checks at
+priority 200, before moving props and the player camera. Read STG00,
+STG02 and STG07 from 0x345550, 0x3548e0 and 0x355200. STG00 takes its
+upper Z from two rows past the table (bits 3). STG02 and STG07 use
+the first mode throughout. STG03 compares X against 10700. Only the
+zero-offset follow presets switch to offset 1. Sample both local heroes
+independently, including during pause.
+
+A controlled STG00 remote charge on a sleeping guard reaches the same
+contact at field 85 and src/character/life.c subtracts the same 45 base
+damage with a different random multiplier. The indoor view changes the
+preceding attachment, stage emitter and display draws. Both traces use
+draw 481 for life. The camera step and effect updates run in simulation
+without a rendered frame.
+
+## Kurenai delayed shooter HP bars (2026-12-30)
+
+Checked 8ba3a030 `src/character/{attack_ids,damage_work,enemy_damage_helpers,poison}.c`
+and `src/hud/enemy_life_queue.c`. CmnJob_SetDamageWork requests the
+damaging item's owner's bar. SetCockpitEnemyLife keys it by placement
+and uses that actor's maximum HP and poison status. A retired shooter
+with an outstanding projectile retains those fields in its otherwise
+vacant slot. The appended checkpoint tag keeps earlier vacant and
+occupied entries readable. The Japanese episode 13 fixture restores
+before a volley lands, checks both local bars at the following HUD
+callback and verifies roster counts, capacity and reuse order.
+
+## Kurenai camera fog during mission and arena transitions (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/game/{direct,control,continue}.c`,
+`src/cutscene/{read_sound,system_commands}.c`,
+`src/graphics/{fog_game,fog_update}.c`, `src/display/effects.c`,
+`src/boss_practice/control.c` and `src/survival/{stage,boss}_control.c`.
+gameDirectGame checks the preceding eye in step 101. CutReadSeTask
+switches to camera 7, clears both focus layers and selects background
+slot zero before the sound read. The later system command can set a new
+slot. A running 60-field blend keeps its destination until completion.
+
+blurParaChg checks application state after the actor tasks. Continue
+(including the warp), Survival transitions and Boss Practice transitions
+hold the blend. Boss Practice step 600 preserves APP_BOSS_PRACTICE on
+a pause retry. The equivalent Survival path enters its transition.
+Both co-op cameras use these conditions. JP state fixtures cover the
+EP12 exit, EP16 marker scene 5, EP0 retry, and saved/replayed rounds
+25, 33 and 34. PracticeRetry follows the existing RoundStatus tags to
+preserve earlier captures. An older reader cannot decode a new frame
+taken while this particular retry is active.
+
+## Kurenai movie request callbacks (2026-12-30)
+
+Compared Japanese process and task ordering in tenchu-kurenai-decomp
+8ba3a03 `src/process/{initialize,transition,title,selection,startup,result,
+game,movie,narration,interludes}.c`, `src/title/{request,control}.c`,
+`src/menu/{mission_select_init,mission_select_main,result_main}.c`,
+`src/save/{menu_requests,load_menu,save_menu}.c`, `src/system/frame.c`
+and `src/model/list_display.c`. The process at −32766 observes a title
+or mission result at 15000, or the card task at 31000, on the next
+field. Startup and Results have another exit callback after that poll.
+Game Over without a card and the staff roll enter directly from
+ProcessGame. A title timeout already issued its own stop. Model-list
+highlights run on the process fields and on return from StrMovieClose.
+The MPEG decoder has its own private input loop while it holds control.
+
+## Kurenai local action voices (2026-12-30)
+
+Compared the player definitions in SLPS-25384 and both SOUND/PLAYER.SJ1
+banks at 0x462244. Each has eleven one-shot cues for action groups
+20–26, with the same cue numbering. Keep each source choice, including
+the variant distribution in group 23, volume, pitch, random draws and
+key-off timing. Only the final sample read can use the opposite bank.
+The existing sound library still records the original cue and an
+individual replacement wins. The local bank stays outside recordings
+and is carried across a checkpoint restore.
+
+## Kurenai lock gauge during optional actor replacement (2026-12-30)
+
+Checked 8ba3a030 `src/hud/{lockon_task,lockon_draw}.c`. The priority
+11 task samples HP on a fresh target request and follows the stored
+actor during the fade. A replacement between fields can put a new
+model under the previous actor's gauge. F1 and practice recruitment
+now invalidate only the reused identity in both views. The Japanese
+episode 0 fixture restores a vacant slot, replaces the 100 HP target
+with a 35 HP guard and checks both orders of a simultaneous release
+and lock request for another actor.
+
+## Kurenai local weapon selection (2026-12-30)
+
+Checked the JP WeaponTable at 0x34ff80 against models in slot 77, the
+grips in 8ba3a03 src/character/item_use_weapons.c and the local transforms
+in weaponMake. The 13 distinct hand blades use the grip origin and a
+signed Z tip. Kinds 2 and 4 have identical geometry. Keep 4 and other
+special equipment on their own draw path. Use the selected blade in the
+render and light passes only, turning its grip through half a turn when
+the signs differ. Stains follow the original hand. No changes to the
+sweep, collision, trail, inventory or scene tracks. F8 and the default
+presets retain the equipped model.
+
+## Kurenai Playhouse entry and return (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 `src/menu/extras_{create,cutscene}.c`,
+`src/cutscene/select_{create,control,display,lifecycle}.c`,
+`src/cutscene/museum_{create,control}.c`, `src/task/lifecycle.c`,
+`src/stage/background_memory.c` and `src/model/list_display.c`.
+PlayhouseRunTask runs at 60 before extraCutScene at 15000. The request
+reaches the controller on the next field, including its held P1 L2 armor
+override. The masked release still advances the arrows and four highlight
+draws. The selector posts completion before extraCutScene checks it,
+so music 9 resumes on that field. On cancel the newer priority-60 museum
+task runs before the selector, releasing one of its fifteen model slots
+per field. Disc reads use the port's synchronous completion convention.
+
+## Kurenai episode 3 pursuit and F1 placement (2026-12-30)
+
+Checked 8ba3a030 `src/character/{warp,enemy_initialize,bs00_patrol_setup,bs00_patrol_responses}.c`
+and `src/game/episode_events.c`. Player_DirectAreaWarp sends bosses to
+combat state 17. The mode 45 patrol treats that state as a pursuit
+failure. Every copy also sets the shared control bit 0x40 during setup
+and can fail the mission independently. F1 Move preserves the target's
+patrol state and step during the pursuit. Spawn declines a second target
+before setup. The mission's own warp after the gate still runs normally.
+Japanese solo and co-op fixtures exercise a resumed patrol, the gate
+camera, deliberate defeat and an unrelated spawn. The PC panel fixture
+checks the duplicate warning.
+
+## Kurenai title input and inactivity (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/title/{control,background}.c`,
+`src/system/hsync.c` and `src/process/movie.c` with the Japanese disc.
+titleMain samples clock 3 when the stream enters Playing. Elapsed time
+on that field is zero. The intro and menu time out only after 5040 and
+10800 unpaused fields, respectively. titleBG submits the Start prompt
+before titleMain accepts Start. The menu labels replace the prompt on
+the following field. Check both waits through MPEG skip and the return
+of track 0, plus the two presses and voice 19 on the JP opening.
+
+## Kurenai grapple escape before an actor edit (2026-12-30)
+
+Checked 8ba3a030 `src/character/{pl00_offset_attack,pl01_offset_attack,offset_life}.c`.
+CmnJob_OffsetNukerareCheck reads the defender's 0x48 action on the
+next attack callback, even when the offset link has ended. F1 now
+blocks moving or defeating that guard until the callback reads the
+escape. Removal retains the action until the enemy task retires. The
+Japanese episode 0 fixture restores both local hero orders at the
+break, checks the 0x49 response and resumes the edited fight.
+
+## Kurenai F6 supply pages (2026-12-30)
+
+F6 and network rooms use the same host-side SupplyBag and the Japanese
+carry check described below. Only a temporary copy of the rack covers
+missing supplies. Reopening F6 or hosting reads each original selection
+from the practice loadout, including the co-op partner's own stacks.
+Campaign stock and other extra modes keep their existing paths.
+
+## Kurenai network mission supplies (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/menu/{item_select_carry,
+item_select_data}.c and SLPS-25384 item_max_tbl at 0x3e1050. Reused
+the Japanese item cells, the practice supply list and Loadout::take.
+The hook occupies slot zero. The normal menu allows seven units in
+the remaining five stacks. Network rooms provide a private rack and
+validate each hero's choices before starting. The ten-byte room
+fields accept the previous per-player counts and a marked sequence of
+up to seven items per hero. Existing items stay grouped in selection
+order. This is a host extension, separate from the user's inventory.
+
+## Kurenai co-op gate locks and two-floor passage (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_data,episode_gates,warp_request}.c`
+and `src/game/episode_events.c` define these chapter transitions.
+GetEventStage02 accepts the same east-facing direction and four
+background files at both ends, with a 400-unit change in elevation.
+The return thresholds are 29 and 8 units from the respective exits.
+Both heroes can use this pair in EP5 and EP6. The boss lock in
+Epidode07CtrlProc still prevents the read until status 4 clears.
+
+Apply the same judgment conditions to both actors for EP2's 90/91
+and EP7/8's 82/83. Keep the elimination controller's route 94 and
+the first battle's scripted stage read under the existing story logic.
+The prefetch guard only covers requests with an actual warp point.
+Direct JP fixtures drive the chapter callbacks with prepared enemy
+life and action states. They check the 180-field elimination delay,
+the G exit, the two combat scenes, bank 6 switching to block 7 during
+scene 2 and the return gates once the second scene restores control.
+
+## Kurenai practice actor slots during projectile damage (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a030 `src/character/` files
+`enemy_lifecycle.c`, `em06_top.c`, `offset_life.c`, `damage_modifiers.c`
+and `src/item/{bowgun,koma_attachment}.c`. After enemy_reset the victim
+still writes the thrower's strike at expiry, and descending bolts still
+identify their archer. F1 placement and optional reinforcements now skip
+vacancies with these pending references. Authored spawns retain their
+first-vacant order. Japanese episodes 9 and 13 cover both victims,
+retirement, cleared items, restoration, the 127-slot ceiling and reuse
+after release. These direct state fixtures exercise the local extensions.
+
+## Kurenai Mission Select entry (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 `src/menu/mission_select_init.c`,
+`mission_select_first.c` and `mission_select_main.c` against the JP
+selector. Loading the difficulty page or the map installs its task
+without submitting sprites. The first draw comes on the next field
+with a 15-field fade. First step 200 starts music 2 and returns before
+the difficulty arrows move. The selector fixture checks the displayed
+brightness, first L1 press and music handoff on initial and repeat visits.
+For Boss Practice and Survival, `src/game/menu.c` creates the selector
+after loading its scene. The first field of `src/boss_practice/menu.c` or
+`src/survival/menu.c` starts the fade before drawing the hero and rankings.
+
+## Kurenai STG01 co-op and pursuit split (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{map01,create_callbacks,event_callbacks,event_data,episode_gates}.c`
+pair GetEventStage01 with CheckCutSceneEpisode04. Gate 91 lands
+in G in both episode IDs 3 and 4. In 3 the load flags are 0x105,
+G starts scene 3 and gate 90 is inactive. In 4 the flags are 0x15,
+G is inert, and 90 returns over the same wall. Let P2 lead the party
+through this pair only in 4. Keep the 92 boss read lead-owned.
+
+Direct JP fixtures keep the story director active, check both sides
+of this distinction and verify that Boss Practice 22 and Survival
+33/34 ignore the reused STG20 entrance.
+
+## Kurenai local player model selection (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/game/costume.c and
+src/model/{skin_draw,attachment_physics,attachment_matrices}.c.
+The armor choice occupies the third archive for each hero. Verified
+the three playable Rin models and five playable Ayame models against
+the user's SLPS-25384 CHARA.BIN. The eight rigs share the same joint
+hierarchy. Keep the acting hero's live poses and part commands, and
+read the selected skin's bind matrices and attachment and detail flags.
+The host-only switch reuses the Rust attachment update with a copy of
+the game RNG. The original model still advances on the game clock.
+F1 leaves the story cast, equipment, commands and damage rules intact.
+
+## Kurenai co-op gates and old-room prefetch (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_stage07,event_data,episode_gates}.c`
+supply the directions, bank rules, chapter conditions and destinations.
+GetEventStage00 requests a read even when both sides are resident.
+GetEventStage03 checks the target block. The co-op extension allows
+P2 to request the same party shift at 90/91 in EP0 and EP1, and
+80/81 in EP7 and EP8. The EP2 override and the judgment-dependent
+STG03 gate remain lead-owned. When independent passages can separate
+the party, use P2's stage area to select the return bank. This also
+covers the ground exit in EP15 after the partner's tunnel crossing.
+
+`src/stage/{display,dynamic_loading,warp_request,background_stream}.c`
+read one player's cell and discard queued prefetches at the pending
+full-load handoff. In co-op, a partner request can arrive while P1
+is still in a prefetch or completion strip. Continuing those checks
+restores block 0 over block 3 in EP0, or pauses to wait for the block
+the gate just evicted. Discard obsolete queued entries on a successful
+partner request and suspend those checks for the early co-op gate
+read. Keep the lead's event for scripts. Direct JP fixtures cover
+EP0 cells 1 and 100, EP1 cell 104 and EP7 cell 13, crossings in both
+directions and returns from a partner-only swim or crawl.
+
+## Kurenai co-op guard handoffs (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_main,
+enemy_damage_guard,enemy_think_guard,enemy_think_kill,guard}.c.
+enemyGuard sets enemy flag 0x20 for automatic blocks. enemy_main
+clears it when the player ends the attack. The flag also restricts
+the enemy's attack selection. In co-op another hero can become the
+target before the original attack ends. Check the blocked owner's
+attack bit in that case too. The separate active guard response still
+uses action flag 0x100000. The JP episode 21 fixture compares solo and
+both co-op orders, restores during the handoff and observes Ayame's
+strike after Rin recovers.
+
+## Kurenai hero death pools (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_death_loop,
+pl00_offset_victim,enemy_item_check}.c and src/particle/{ground_effect,
+task_update,create_hit_task}.c. Both hero reactions and the enemy death
+loop can request ground effect 55. The Japanese enemyBloodCheck at
+0x1aa320 accepts every model. The four ground slots contain effect 281.
+The port carries the caller through to the display settings and retained
+marks, keeping the original ground lifetime independent of the actor.
+The per-hero category switch is a host addition. Verified against the
+user's Japanese disc with a dying second hero and a fallen guard.
+
+## Kurenai Story equipment through Continue and Game Over (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/game/{direct,continue}.c`, `src/process/{game,selection,result}.c`,
+`src/items/{rack,rack_return}.c` and `src/menu/ability_results_control.c`.
+Continue warps the player with the current inventory. Game Over can
+restart Item Select from the saved rack or return to Title after a
+card prompt. Only Results returns the active bag and awards points.
+
+Campaign fixtures select medicine, collect the EP10 sword and EP11
+knuckledusters at their disc placements and compare the post-death
+inventory with the reloaded card. They isolate the scenes, place
+the player at the pickups and set the lethal and scroll conditions
+directly.
+
+## Kurenai local split-screen arrangement (2026-12-30)
+
+This is a native presentation option. It reuses the two co-op camera
+projections, Japanese GS framing and HUD mapping already in
+`crates/tenchu-pc/src/window/kurenai/{graphics,aspect}.rs`. Auto fit halves
+the axis with more room at the selected aspect ratio. Labels, pointer
+rays and clipping all use the same player rectangles. Prior-frame blur
+resets when switching layouts. The camera logic and network view are
+unchanged. Local display arrangement stays independent of visual presets.
+
+## Kurenai reciprocal land gates in co-op (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_stage07,event_data,map07,episode_gates,warp_request,background_stream,warp_complete}.c`
+and `src/character/{warp,warp_checks}.c` define the event cells, return
+banks, direction masks, thresholds and player readiness conditions.
+The original one-player callbacks use the lead's cell for progression.
+CheckCutSceneEpisode16 through 18 use F, G and stage flags. Neither
+the one-way event 88 nor the arena 93/94 is a reciprocal land gate.
+
+A partner walking into the EP15 wall at event 80 stops near Z −14997.
+The co-op extension lets either hero request the existing party read
+for 80/82 in episode 15 and 89/91 or 90/92 in episodes 16 and 17.
+Keep the lead's story event. A partner request needs both actors free,
+the source bank present and the destination absent. The JP openings
+in EP16/17 can request the upper bank before play. Paired actions,
+a held hook, a scene or a pending map operation can delay it.
+On a shared route rejoin only, try the same wall, floor and visibility
+checks ahead if the two sides and back are blocked. At the narrow exit
+of 92 this separates the heroes by 100 units. The JP challenge maps
+reuse numbered cells without these reads. Direct state fixtures cover
+all return pairs, the boss threshold, approach during a lead grab and
+hook aim, a mid-read restore, boss practice and timed Survival.
+
+## Kurenai timing on in-game prompts (2026-12-30)
+
+The host uses the existing menu and round states ported from the supplied
+8ba3a03 `src/{pause,game,tutorial,survival}` sources to restore normal
+timing on Pause, Continue, Game Over, lesson selection and round results.
+Finite fast-forward keeps a maximum of 250 ms of host time across redraws.
+The 60 Hz PS2 simulation and synchronized network clock stay unchanged.
+
+## Kurenai projected character and sky shadows (2026-12-30)
+
+The PS2 shadow volumes in `tenchu-kurenai/src/skin/shadow.rs` still follow
+the original scene. Their visibility is now a separate host option like
+the Xbox stencil switch. Kurenai's automatic character-shadow trial in
+`tenchu-pc/src/window/benchmark/tuning.rs` targets those volumes alone.
+The native scenery maps and lighting limits keep their own settings.
+
+## Kurenai spinning top release direction (2026-12-30)
+
+Checked 8ba3a030 `src/item/koma_attachment.c` and
+`src/character/enemy_lifecycle.c`. KomaAttache reads the target's stage
+yaw on escape. Otherwise it offsets the thrower's object yaw by the next
+random angle. Compared an episode 9 thrower going to sleep and retiring
+before or after impact while the other hero faces a different direction.
+
+For staggered co-op deaths, both player callbacks can reach
+EneMst_CallWinPoseCut on different fields. Share the boss pose and
+keep the two subsequent camera 41 requests. Restored JP practice
+fixtures cover a one-field gap in the episode 21 sweep and two
+distinct throws in episode 27, with either hero falling first.
+
+## Kurenai co-op water passages (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_stage03,event_data,warp_request,warp_complete}.c`
+and `src/character/{ground_deep_water,player_swim_neutral,player_swim_normal,warp}.c`
+supply STG03 events 88 and 89. GetEventStage03 requires swimming
+flag 0x20000000, the full-load minimum height and opposite direction
+masks. The two Japanese water surfaces are at Y −910 and −938.
+Player_DirectAreaWarp keeps the swimming action.
+
+The single-player map has one owner. The co-op extension applies the
+existing independent passage rule to these two events. P1 still owns
+the route read and fade. P2 can cross without replacing P1's banks.
+Use the regular visible swimmer, with the destination heading and own
+camera. JP state fixtures stroke between both pools in each episode
+and role, turn both heroes through the opposing entrances together
+and restore while the lead is reading.
+
+## Kurenai equipment after restoring a state (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 `src/game/costume.c` and
+`src/character/{player_initialize,super_stealth}.c`. The active costume
+index 2 equips armor. Player_GetSuperStealth uses the player ID to look
+up both the saved unlock mask and the corresponding ability table.
+
+Rebuild offline F1 Reset values from the loaded campaign and selected
+costumes. A Japanese SLPS-25384 fixture saves edits to both heroes,
+reloads after changing leads and imports a recording from Title.
+The edited equipment remains until Reset. Seeded runs keep their
+separate starting loadout.
+
+## Kurenai co-op crawl routes and camera updates (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_stage07,event_data,crawl_regions,player_queries,warp_request,background_stream,warp_complete}.c`,
+`src/character/{player_crawl,player_crawl_action,player_crawl_checks,player_crawl_helpers,warp,warp_checks}.c`
+and `src/motion/{game,update_requests}.c`
+supply the numbered entrances, flags, two-sided STG00 cell, height
+and direction gates, full-load destinations, crawl shift and direct
+warp. The Japanese callbacks use one character. In co-op, only the
+crawler crosses these passages. The lead retains the bank read and
+fade. The second player uses the same destinations and separate room
+slots, including a reverse crossing before standing up. A resident
+target bank alone does not prove either rider has crossed. Shared
+gates, episode progression and solo streaming keep their prior rules.
+
+A co-op transfer waits for the entry motion's 100-unit shift to finish
+before applying the exit heading. This matters on the turning STG03
+route. A stealth lock can outlast the entrance cell, so retain the
+actor's snapped crawl anchor while waiting. Refresh all joints once
+at the new floor before the contact and attachment snapshots. The
+ordinary model request skips two possible parents and the crawl task
+itself omits that request. Preserve the hidden body and update only
+the rider's camera and target. Direct JP state fixtures cover both
+roles, reverse and simultaneous entries, separate locks, held guard
+and hook, room masks and replay from a mid-entry checkpoint.
+
+## Kurenai overhead bowgun targeting (2026-12-30)
+
+Checked 8ba3a030 `src/item/bowgun.c` and `src/character/` files
+`bs04_bowgun.c`, `enemy_communication.c`, `enemy_lifecycle.c`.
+BowGunComesDown samples the player's stage position and object yaw after
+60 fields even if the hit entry has expired. The type 6 warning uses the
+original owner and the hero's position. In co-op an ascending bolt follows
+the archer's chosen hero up to enemy_reset and samples that hero at
+descent. Checked both directions in episode 13 after retargeting, removal,
+a checkpoint, further movement and the target's death.
+
+## Kurenai Training skill resets (2026-12-30)
+
+Checked Japanese SLPS-25384 against tenchu-kurenai-decomp 8ba3a03
+`src/tutorial/{game,menu}.c` and `src/character/{super_stealth,player_special_checks}.c`.
+TutorialGame clears superStealthAbilities as it sets the lesson number.
+F1 now uses that cleared value when removing a skill grant during a
+lesson. A local co-op fixture checks both crouching L3 actions before
+and after removing the grant, then reloads the original unlocked skills
+on a new visit.
+
+## Kurenai offline rate and frame stepping (2026-12-30)
+
+Uses the native playback clock and 2,048 tick ceiling in
+`crates/tenchu-pc/src/window/playback.rs` with the twelve millisecond
+budget from `window/darkness.rs`. The scene multiplier and menu
+distinction follow `tenchu2/native/transport.rs`.
+Kurenai advances complete 60 Hz fields. Online input stays on the room
+clock. These are host features independent of the Japanese executable.
+
+## Kurenai Training progress during a visit (2026-12-30)
+
+Checked the Japanese SLPS-25384 campaign against tenchu-kurenai-decomp
+8ba3a03 `src/tutorial/{game,control}.c` and
+`src/process/{title,option,tutorial}.c`. TutorialGame case 3 records
+the lesson in glbSaveDataGame as the fade finishes. Returning to the
+selector can then grant Utusemi. ProcessTutorial defers the card prompt
+until the visit ends and resumes Story only for a chained visit.
+
+For the PC launcher, retain those marks, stock and the pending prompt
+through Retry. A fresh temporary Training visit returns to Title even
+when launched over the initial Story visit. JP campaign fixtures exercise
+both paths and check that only the original visit can write its card.
+
+## Kurenai rotation matrices (2026-12-30)
+
+SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/math/{rotation,axis_rotation}.c
+and src/motion/{game,blend,execute}.c use sinf and cosf with a left
+multiply at each step. Followed src/camera/{player_vectors,view}.c,
+src/model/attachment_matrices.c and src/item/{target_limit,shuriken,
+explosive_kunai_flight}.c. Camera roll and accessory attachments share
+the negative-angle RotMatrixAxis basis. Pitch, relative yaw and owner
+yaw stay separate in GetDirectionLimitExtra. Applied the same basis
+to particle animation, explosion lines, leaves, the heading cursor,
+items/cursor_control.c and character/stealth_cut_sprite.c.
+
+## Kurenai joint interpolation and rope pitch (2026-12-30)
+
+Followed src/math/{quaternion,axis_rotation}.c, src/model/attachment_physics.c
+and src/character/item_rope_move.c in tenchu-kurenai-decomp 8ba3a03.
+The Japanese inverse cosine at 0x120cb0 uses separate small, negative
+and positive argument paths. In particular acosf(-1) returns the high
+part of π, so QuaternionSlerp subtracts a slightly smaller angle from
+the full value before taking the sine. Keep the one-sided dot check.
+
+The scalar routine matched 163,852 in-domain inputs in a local isolated
+MIPS comparison with ordinary single precision. A disc scan found no
+exactly antipodal neighboring pair in 1,956,219 playable comparisons.
+The opposite-sign test is an isolated interpolation case. Static clips
+read an adjacent row with zero weight on initialization.
+
+## Kurenai half-degree table and continuous motion (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/math/{sine_table,quaternion}.c,
+src/stage/{door_motion,wind_task,pitfall,rotating_wall,background_prop_setup}.c,
+src/model/background_texture_animation.c, src/camera/angles.c and the
+corresponding sinf/cosf calls in the HUD, menus, result and scene tasks.
+The half-degree table advances one single-precision step at a time.
+Direct calls use continuous angles, including the three weights in
+QuaternionSlerp. Derived the reduction and kernels for bounded game
+angles from SLPS-25384 at 0x1212b8, 0x121738, 0x1220f0, 0x122810 and
+0x122ab0. Verified all 31 short reduction keys at 0x3da418 against
+the top 24 bits of each multiple of π/2.
+
+A local comparison of 121,844 angles included all 721 table inputs,
+ranges near quadrant boundaries and random bounded angles. The isolated
+MIPS probe uses truncation for the quadrant conversion and ordinary
+single precision elsewhere. It does not reproduce EE floating-point
+hardware. The large-argument library path for angles above 201.06 radians
+is outside the normal game angle range.
+
+## Kurenai delayed spinning top damage (2026-12-30)
+
+Checked 8ba3a030 `src/character/{em06_top,offset_life}.c` and
+`src/item/koma_attachment.c`. After 180 fields without escape,
+Em06_KomaDamageOffset copies damageOwner into damageSource before
+CmnJob_OffsetLifeDown. The damage read outlives the thrower's model.
+Checked the episode 9 guard striking either hero, the 31-press escape
+and the expiry after sleep or removal, including the health gauges.
+
+## Kurenai Boss Survival bonus and records (2026-12-30)
+
+The SLPS-25384 EP33 campaign fixture uses tenchu-kurenai-decomp
+8ba3a03 `src/survival/{boss_control,enemies,state,score,result}.c`.
+Cases 16 and 17 resolve the decisive hit before charging another
+timer field. The eleventh victory at 6000 tenths ends the run. At
+5999 the bonus pair appears, even if the clock passes the threshold
+before the pair falls. Case 300 then opens Ayame costumes 2 and 3.
+The fixture enters directly at group 10, exercises a lead or partner
+hit on a weakened boss, retries from the result, prepares the final
+pair's death actions and checks the selector save and solo ranking.
+
+## Kurenai direction angles (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03, src/math/{direction,scalar}.c,
+src/character/{player_stealth_search,attachment_check,movement}.c and
+include/game_math.h. The source leaves atan2f and atanf external.
+Derived the scalar range splits, correction order and constants from
+the Japanese executable at 0x1210d8, 0x122540 and 0x3da558.
+The axis branches return the high parts of π and π/2. The strict
+forward test in Player_StealthKillSearch compares against the full π/2.
+
+Compared the two Rust functions with isolated MIPS instructions under
+QEMU using all 65,536 stick pairs, ten edge cases and 65,536 additional
+finite pairs. These checks use ordinary single precision. They do not
+verify Emotion Engine rounding or a retail playthrough. The native code
+has no dependency on this probe, a PS2 runtime or the decompilation.
+
+## Kurenai attached charges during falls (2026-12-30)
+
+Checked 8ba3a030 `src/character/abyss_check.c` and
+`src/item/{visibility,haze_guruma_move}.c`. CmnJob_AbyssCheck unlinks
+the actor from collision. NinguDispCheck still checks the parent model,
+and HazeGurumaBurning reads the bone on the detonation field. Checked
+both pad orders on the episode 5 ledge with a checkpoint during the fall.
+
+## Kurenai keyboard L3 and crouching skills (2026-12-30)
+
+On SLPS-25384, tenchu-kurenai-decomp 8ba3a03
+src/character/player_special_checks.c uses held 8 and a new 0x200
+press for HideAndRun and Konohakakure. The native keyboard Walk action
+already scales the left stick. Route the new L3 binding to the same
+digital bit as a controller or the touch L3 button. Local and room
+inputs share that PS2 packet. Exercise both unlocked skills from the
+keyboard bindings and check migration when G is in use.
+
+## Kurenai projectile mounts on inactive actors (2026-12-30)
+
+Checked 8ba3a030 `src/character/enemy_activity.c` and
+`src/item/{held,visibility,arrow_attachment,haze_guruma_attachment,haze_guruma_move}.c`.
+Keep the parent model when a held or attached item references it,
+including contacts already recorded before enemyIsActive unlinks the
+guard. The item task still calls modelMotherSetOld and NinguDispCheck,
+and HazeGurumaBurning takes the detonation center from the parent bone.
+Checked the arrow release field after sleep, decoy and remote bomb
+contacts on entry to sleep, a remote blast in co-op and reactivation.
+
+## Kurenai input during round transitions (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/system/{frame,pause}.c`, `src/pause/control.c`,
+`src/boss_practice/control.c` and `src/survival/{boss_control,stage_control}.c`.
+The application's gameplay states gate main2's pause input and the
+soft reset chord. Boss Survival enters APP_SURVIVAL_TRANSITION on
+timeout one field before disabling map control. Neither Start nor a
+missing primary controller should open the menu there. For Practice,
+keep a menu already opened on the finishing hit usable during the
+priority 150 pause callback.
+
+The EP39 card fixture holds the reset chord from Time Up into results
+and checks that the pending record still reaches the card. The EP33
+fixture checks timeout, reconnecting to retry, pausing in a new fight,
+the active 32-field reset and returning to Title without either pad.
+
+## Kurenai sole heights on shared motions and changes of skin (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/character/{motion_control,item_use_magic}.c`,
+`src/model/{resource_query,skin_bind}.c` and
+`src/motion/{sole_offset,sole_height,default_poses,matrices,bone_queries}.c`
+establish which skeleton supplies the two reference feet.
+CmnJob_MotionExcute applies the comparison after advancing the clip.
+The model slot is the current skin, including a Henge disguise, even
+while the actor keeps its own motion table. Keep the compatible skin
+pairs, the action flag 4 exception and the Survival bypass outside
+episode 33. Only the pose root moves when comparing soles.
+
+The stage load lists in `src/scene/{stage,character_tables,character_list,
+character_request,character_menus}.c` distinguish model files from
+motion-only slots. Read the three pointer tables at 0x2b5890, 0x2b5ab0
+and 0x2b58f0, the six rounded default translation arrays beginning at
+0x2b17d0 and their shared hierarchy at 0x2b1fb0 from the verified JP
+executable. Use the selected player archive for a loaded hero. In co-op
+both heroes are resident, and either task can use either chosen costume
+as a reference. Direct disc fixtures exercise one and two disguises,
+active and motion-only references, guard pairs and reactions in two
+Survival arenas. They do not establish continuous console parity.
+
+## Kurenai local mesh motion rules (2026-12-30)
+
+The optional pack path uses the existing Tenchu Native version-one
+manifest, motion::Rule regions and clocked springs from
+crates/tenchu-pc/src/visuals. As in window/darkness/motion.rs, world
+displacement is mapped back through the joint before applying weights
+and normal gradients. Kurenai uses its own skin palette and centimetre
+coordinates. The bind matrices, mesh indices and Q12 skin weights
+follow SLPS-25384 and tenchu-kurenai-decomp 8ba3a03 skin_draw.c.
+Tested the documented archive 0, bone 20 example on the user disc.
+The extra displacements are local presentation features.
+
+## Kurenai Survival and Boss Practice retries (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/game/control_task.c`, `src/boss_practice/control.c`,
+`src/survival/{product_task,product_title,result,boss_control,stage_control}.c`.
+SurvProductTaskDisp at priority 7000 reports Retry after the priority
+150 game callback. Leave step 700 pending for the next field before
+entering Boss Practice 503, Boss Survival 500 or timed stage 501.
+The pause restart flag takes the separate step 600 path.
+
+The EP39 campaign fixture starts with five stage marks. Check the
+locked boss selection, set the last clock tenth, restore the pending
+retry, and set a loss on the next attempt. The record stays pending
+until returning to selection. The reopened temporary card has the boss
+route unlocked, with a new score in solo only. See
+`src/process/{survival,save}.c`, `src/survival/{menu,score}.c` and
+`src/menu/extras_unlock.c`.
+
+## Kurenai grabs crossing the active area (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_activity,pl00_offset_attack,pl01_offset_attack,offset_life}.c`.
+When enemyIsActive expires after ten fields outside the visible blocks,
+the hit entry is unlinked. The other actor can still read the paired
+character and its model, including damageSource at CmnJob_OffsetLifeDown.
+Keep those reads available without advancing an inactive enemy.
+Checked the episode 3 rooftop between blocks 2 and 1, including a Circle
+grab, a connecting 0x38 attack, reactivation and enemy_reset.
+The co-op extension accepts either visible block during a pair without
+changing the action's hero or motion bank. Explicit sleep still wins,
+and the mode 45 pursuit resumes watching the lead after the pair.
+
+## Kurenai Survival grabs at time-up (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/game/control_task.c`, `src/survival/{stage_control,product_title}.c`,
+`src/character/{cutscene_control,em05_mask}.c` and
+`src/stage/player_control.c`. EP34–39 use GameCtrlTaskEx. Step 14
+advances the clock and score, then checks for death before time-up.
+Step 100 waits for Player_CutSceneShiftCheck to return 1. A throw
+already in progress can kill the player during that wait. The shift
+then goes from 5 to 2. Preserve this JP solo wait and the different
+outcome of a lethal hit on the last clock field.
+
+The native co-op extension sends a team loss to step 200 if either
+player dies during that wait. The EP36 fixtures place a weakened
+target beside the first guard and set the clock during a throw or
+mask grab. Check both controller assignments, the loss selector,
+retry and a surviving target reaching results.
+
+## Kurenai crawl and swim input during a co-op wall turn (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{rotating_wall,event_stage03,player_queries}.c,
+src/character/{player_crawl,player_crawl_checks,player_crawl_action,
+player_squat_move,player_swim_neutral,player_swim_normal,
+collision_swim_wall,water_checks}.c. Original map control clears
+buttons and analog level. The crawl task needs held movement through
+the exit, and Player_SwimNtrl leaves the submerged state when R1 clears.
+
+Co-op policy applies only to the non-rider during an independent wall
+turn. Reuse its existing local control and camera exception. Filter
+the mapped buttons for tunnel movement, holding crouch through the
+exit, and swimming. Keep combat and item commands masked. A shared
+gate read, route load or scene retains the original input lock. The
+episode 7/8 fixtures compare both gate visits with the same held input,
+then swim into the bank. Episodes 9/10 use the two entrances near
+x 3100 and the simultaneous wall at x 4875.
+
+## Kurenai clipped vertex colors on OpenGL (2026-12-30)
+
+See Kurenai vertex colors and primitive suppression below for the
+8ba3a03 VU and GS sources. With the original screen-linear varying,
+Mesa GLES produced black wedges along clipped scenery at the episode 3
+bridge. The native GL path multiplies RGBA by clip W and uses the fragment
+reciprocal W to undo perspective interpolation for colors. Leave STQ
+perspective-correct. Compare the shared center of both aspect ratios and
+a quad with a four-to-one depth ratio, independent of the texture UV.
+
+## Kurenai stage direction after a turn (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{player_main,motion_control}.c, src/motion/game.c
+and src/stage/{display,rotating_wall,door,door_trigger,door_motion,
+event_callbacks,event_stage03,event_stage07}.c. Player input starts
+with stageRotation copied from the object. motionExecuteGame updates
+object.rotation from the clip, and motionSetDirectionGame synchronizes
+it with the model when directed. GetFrontModelDirection reads the
+object at the stage task. Use the resulting model yaw for both the door
+test and the full-load direction masks on stages 00–03 and 05–07.
+Keep stageRotation in the movement and collision code.
+
+The episode 9 and 10 fixtures exercise the Circle branch while peeking
+on either side of the direction change in motion 0x73. Both players
+operate door 0 and its BOH group 1. The late route fixtures check
+episode 15 event 80 and episodes 16 and 17 event 89 on the first
+qualifying field. Only the story lead initiates a route.
+
+## Kurenai moving a falling actor (2026-12-30)
+
+Checked 8ba3a030 `src/character/{abyss_check,warp,enemy_activity}.c`.
+CmnJob_AbyssCheck removes the character from contact detection before
+life reaches zero. The source warp restores the contact when it revives
+the actor. A native F1 move can interrupt the live fall, so restore that
+contact before publishing the new body and pose. For a guard in an
+inactive room, leave reactivation to the normal visibility check.
+Japanese episode 5 covers a guard and both player slots.
+
+## Kurenai Training resets, noise and completion (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/tutorial/{control,game,lesson_basic,lesson_combat,lesson_projectile}.c`,
+`src/character/{cutscene_control,enemy_noise_tutorial}.c`,
+`src/hud/cockpit.c`, `src/survival/enemies.c` and
+`src/process/tutorial.c`. TutorialStep04Run can accept Select during
+lesson setup. It takes map control and releases it when the six new
+guards are ready and their fade has finished. The portable area load
+can resume both controllers in between. Keep the reset's lock through
+that overlap so a new paired attack cannot retain a retired guard.
+The JP fixtures supply close positions directly for the guard and for
+a shuriken. The target reads the hit before the shuriken bounces.
+
+TutorialStep07Run supplies a distance of 1000 and a 180-field noise
+timer to CockpitMainTask. Apply this demonstration to each local HUD.
+Use the normal per-camera ranges again outside that lesson.
+
+The JP card fixture begins with seven lesson marks, takes the Story
+prompt and completes the last lesson. Check the two Utusemi stocks,
+reward acknowledgement, deferred save and return to mission selection.
+Reopen the temporary slot from Title with the other lead and verify a
+repeat awards nothing and skips the card prompt.
+
+## Kurenai projectile visibility during story playback (2026-12-30)
+
+Checked 8ba3a030 `src/cutscene/{read_sound,character_playback}.c`,
+`src/stage/{display,shade_query}.c`, and
+`src/item/{visibility,display_request,haze_guruma_fan}.c`.
+CutReadSeTask selects camera 7. NinguDispCheck reads that camera, the
+live parent model and the stage object mask at the player's position.
+Use those inputs for either thrower during playback. Suspend the
+mounted projectile and its fan when the co-op partner leaves the cast.
+Episode 0 checks include real Haze Guruma impacts in both directions,
+a mid-scene checkpoint and the return to gameplay.
+
+## Kurenai attached projectiles at direct warps (2026-12-30)
+
+Checked 8ba3a030 `src/character/warp.c`, `src/motion/game.c`,
+`src/item/{arrow_attachment,haze_guruma_attachment,visibility,display_request}.c`
+and `src/model/legacy_object.c`. A direct warp updates the model matrix.
+Projectiles use their parent model's translation for visibility and the
+selected bone to update their position. Let those tasks see a warp even
+when the actor has already run. Verified a partner's arrow, shuriken
+and Haze Guruma on the first field after the episode 0 skip, plus the
+Haze Guruma at the area 90 transfer.
+
+## Kurenai hook contact and first taut pause (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/item_use_grappling_hook.c and
+src/item/{grappling_hook,grappling_hook_draw,grappling_hook_hit,
+grappling_hook_launch}.c. When the vertical acceleration reaches
+zero, KaginawaRopeWait installs Run3 as the paused callback and
+issues one final Run2 on the running field. A paused redraw at this
+point starts at current bone 9. Read it from the saved pose without
+advancing the item, for both the source strip and the optional braid.
+
+The episode 7 sliding door fixture preserves the original hit test.
+Surface bit 8 disallows the target during aim. A long cast probes
+again at launch and KaginawaHit_Set retains the new hit even if the
+panel has since closed. At 150 horizontal units or less the hook
+keeps the previous anchor. Both players use the same door group.
+
+## Kurenai weapon lifetime at cutscene entry (2026-12-30)
+
+Checked 8ba3a030 `src/character/{player_main,weapon}.c`. The weapon
+lifetime check follows the switch to action 1 and motion 0 when the
+cast takes control. Apply it to the suspended co-op partner as well.
+On Japanese episode 0 the director takes over during Rin's first swing.
+Exercise the remaining hit volumes through field 4483 in the full
+scene and field 38 with Start held during playback.
+
+## Kurenai shared Continue during a pitfall (2026-12-30)
+
+Checked 8ba3a030 `src/game/{control,continue,checkpoints}.c` and
+`src/stage/{display,rebirth}.c`. GetStgRebirthPlayer records a living
+character's current position, but a fatal fall uses the stage point and
+the map's rebirth limit. Only in native co-op, the partner can trigger the
+prompt while the lead is still falling. Leave slot zero inactive over a
+pit until step 50, then apply the same source selection to the resolved
+fall or landing. Preserve scripted boss slots. Japanese episode 5 checks
+both death orders, a simultaneous fall, late entry and a safe landing.
+
+## Kurenai actor edits and pending attacks (2026-12-30)
+
+Checked 8ba3a030 `src/character/{weapon,damage_hit,enemy_death}.c`.
+CmnJob_WeaponHitParamUpdata clears the previous action's attack volumes.
+For the native F1 Move and Defeat operations, publish the resulting
+empty volumes before the next hit task checks the old location. Defeat
+also applies the first death field's damage protection immediately.
+Otherwise a pending guard response can replace the forced death and
+leave Boss Practice waiting for the boss's death flag. Japanese episodes
+0, 25, 29 and 34 cover both players, lock gauges, single and double
+stealth searches, counters and an attack pending at checkpoint time.
+
+## Kurenai relocation and suspended grappling hooks (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/item/{grappling_hook,grappling_hook_launch,grappling_hook_draw,
+lifecycle,rope_projectile,rope_projectile_move}.c. The running hook
+checks its owner's action before advancing, while KaginawaPause calls
+the stored rope callback directly. TetubisiReturnPause builds a separate
+strip from the returning projectile. NinguPause can request an item
+model even without the ordinary draw flag.
+
+F1 movement is host-only. Until the next item update can retire a hand
+task, honor the existing interrupted user-action marker on model, rope
+and paused tether requests. Keep the live item and its slot until the
+original callback runs. Moving one hero leaves the other player's hook
+and already launched projectiles in both views.
+
+## Kurenai online outfit selection (2026-12-30)
+
+Use the native quick launch costume selection with the Japanese active
+indices from 8ba3a03 src/game/selection.c and the character model banks.
+The original outfit is active 0, armor is 2, and Ayame also has 3 and 4.
+Apply the existing damage status and story cast conversion with a fresh
+co-op campaign on each peer. The room payload uses unassigned inventory
+bytes 9 and 19 for Rin and Ayame respectively. Supplies stay with each
+player. Seeded launches retain the roll’s costume choices.
+
+## Kurenai traversal during co-op wall turns (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{player_control,rotating_wall,rotating_wall_setup,
+event_stage03,warp_request,warp_complete}.c, src/camera/player_main.c,
+src/character/{player_main,item_use_grappling_hook,item_rope_move,
+hold_roof,player_hanging}.c, src/item/grappling_hook_hit.c and
+src/cutscene/{play_start,read_stage_sound}.c. SetMapPlayerCtrl sets
+global bits 1 and 8 and enemy bit 1. Bit 1 suppresses the pad, the
+direct camera and Player_Roof_HoldCheck. Releasing the aim button
+fires a readied grappling hook.
+
+The extra co-op hero can be in flight or on a ledge far from a wall.
+Let the non-rider finish traversal with local pad and camera input.
+Keep the single wall task, combat locks and shared fades. A wall ending
+during the other player's gate scene releases its own camera and leaves
+map control to the scene. Episode 9 fixtures use the ledge at Z −2660
+and the stone gate at Z −2995, with models 12 and 4 for competing walls.
+Episode 10 covers the gate switch during the turn and its final delay.
+
+## Kurenai room synchronization and local effects (2026-12-30)
+
+The native room stream compares states every 30 simulation fields.
+Use the existing JP checkpoint layout, default visual preferences and an
+empty local history on both sides. Controller ports, actions, RNG, source
+particles and audio all remain in the comparison. Optional footprints,
+retained blood, spray and elapsed weather time remain part of ordinary
+rewind and state files.
+
+## Kurenai weather time preview (2026-12-30)
+
+The F1 elapsed time control uses Tenchu Native’s shared weather forecast,
+surface accumulation and storm cues. The Japanese PS2 priority 23000 stage
+task provides the field count. Store the chosen offset only with optional
+visual tracks and keep the source task, Timer 0 and game clock intact.
+Both camera draws, falling leaves and the local listener follow this
+offset. Contact ages, sky time and blood effects retain the mission clock.
+
+## Kurenai offset damage ownership (2026-12-30)
+
+Checked 8ba3a030 `src/character/{damage_hit,sequence_events,offset_life,
+pl01_offset_victim,damage_modifiers}.c`. Guard response 9 sets the
+counter victim's source, leaving the previous hit owner intact.
+CmnJob_LifeSetDirect_Extra writes the new owner on the damage field.
+Japanese Boss Practice episodes 25 and 29 exercise a prior partner
+hit through capture, the first offset hit and a lethal replay.
+
+## Kurenai practice supply refunds (2026-12-30)
+
+Checked the JP use, remove and cancel order in 8ba3a03
+`src/items/{player_use,carry_remove}.c` and
+`src/character/item_use_aimed_throw.c`. The stack spends a unit on
+selection and can receive it back from the aim task. When fixed practice
+supplies bypass that debit, or reloading those counts replaces the stack
+during aim, keep the existing issue marker with the player. On an edited
+stack this marks a free use. The same marker on an unedited stack still
+identifies a borrowed practice item. No changes to the card or checkpoint
+layout.
+
+## Kurenai clash on a round retry (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_clash_player,enemy_lifecycle,warp_checks}.c`,
+`src/task/lifecycle.c`, `src/boss_practice/control.c` and
+`src/survival/boss_control.c`. A clash uses the other model at entry,
+then reads actionFlags and clashPressCount. enemy_reset writes -1 to
+the action and motion IDs but leaves these two fields intact. Step 2
+releases the skin before the player warp. Use the last damage target
+record for the pending comparisons, without retaining a pose or
+restoring the hit entry. The SLPS-25384 EP21 and EP33 fixtures align
+Ayame's motion 85 with boss motion 94 and confirm Retry just before
+the clash on each port. In the second EP33 case both attacks are
+already queued when the fade starts 16 fields earlier. enemy_reset
+replaces the very first enemy clash callback, so the hero still reads
+the opponent's zero actionStep after the skin disappears. These are
+isolated state checks.
+
+## Kurenai blade effects from delayed traps (2026-12-30)
+
+Checked 8ba3a030 `src/item/{caltrop,caltrop_manager}.c`,
+`src/character/{enemy_damage_effects,damage_work}.c` and
+`src/particle/create_hit.c`. Caltrops use attack flags 0x2000e.
+Layer 294 uses the player's model and active weapon bits. In co-op,
+resolve an item hit through its owner's controller slot even during
+substitution. The episode 3 pursuit target still follows the lead
+when stepping on the second hero's caltrops. Both hero orders cover
+the drawn right blade on and off the hit list.
+
+## Kurenai trap occupancy and wall interruption (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{abyss_check,enemy_abyss,rotate,player_attachment}.c,
+src/stage/{pitfall,pitfall_setup,pitfall_regions,rotating_wall,
+rotating_wall_setup,event_stage03}.c, src/camera/{event_create,
+event_main,event_lifecycle}.c and src/item/trap_lance_move.c.
+TrapRance_Move reads the player stage position directly for rearming,
+firing and requesting the model with its shadow. A pit fall removes the
+hero from the hit list before camera action 22. Apply the same position
+lookup to the visible co-op partner until that hero leaves play.
+
+RotWallObjectDisp switches shots on turn frame 22 of 45. BIN/EC.BIN
+has four shot pairs for these walls. Shot 1 holds and shots 2 through
+8 decelerate over 60 fields. The first stage 3 crossing can delay
+the camera until the bank is loaded. On the port's extra cancellation
+paths for relocation or hiding the partner, reset the last submitted
+wall transform as well as the live turn. This keeps stopped redraws
+and checkpoints consistent with the pose after KillEventCamera.
+
+## Kurenai movable light and shadow preview (2026-12-30)
+
+The shared PC shadow preview uses Kurenai's existing native character
+and rigid mesh decoders, poses, scabbard visibility, mounted weapons,
+hair and cloth motion. The lamp uses the unprojected geometry from
+`skin::draw_with_motion` and `skin::draw_weapon`, with the same palette
+and alpha thresholds as the eye. Each light face is cleared on the draw
+after a live model occupies it. This optional host effect is independent
+of the JP projected shadow list, actor updates and gameplay lighting.
+The static maps for the stage lamps, flames and sky remain in use.
+
+## Kurenai partner effects during story scenes (2026-12-30)
+
+Checked 8ba3a030 `src/character/{item_use_recovery,status_time,options}.c`
+and `src/particle/{create_hit,task_render,burning_update,recipe_data,
+texture_recipe_data}.c`. The 0x2712 boost creates five pairs of 34/35
+layers. Its status and poison layers are suppressed during authored
+scenes. In the co-op extension these existing layers and body flames
+pause with the suspended partner. Episode 0 tests use both hero orders,
+a checkpoint during the scene and the page 5 additive sprites from
+recipe 34 to check that a hidden partner emits no aura.
+
+## Kurenai attached effects on sleeping guards (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_activity,effect_lifetime,options,
+poison}.c` and `src/particle/{create_hit,create_hit_task,task_initialize,
+task_set,task_update,task_reset,animation_special,burning_update}.c`.
+Temporary inactivity gives AttacheEffectKill_EndCheck bit 8. The effect
+tasks check 0x10 and 0x20 for owner shutdown and keep reading the model
+while the character is absent from the hit list. Burning bodies have
+their own lifetime and sample eleven bones every fifth update.
+`src/character/{enemy_semimaru_call,semimaru_main,item_use_magic,
+status_time}.c` pass no owner for 0x6e and a character for 0x6f.
+Japanese episode 0 tests cover the smoke after a dart wound, restoring
+a sleeping target, retirement and the flames from an exploding mine.
+`src/character/enemy_lifecycle.c` sets 0x1000000 before removing the
+contact. `src/particle/{kill_blood,create_bone_task}.c` attach four
+layers to that guard. In the episode 34 Survival fixture they stop
+on field 313 and reset on 314, before another guard takes the slot.
+
+## Kurenai scenery outside the active rooms (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{animated_props,background_props,break_object,break_fragment,
+episode_marker,pitfall,rotating_wall}.c. Reuse the live model selection
+and pose for F2 preview. Retain the wheel's separate block-based draw
+test. Respect the tatami and scripted prop conditions, the last intact
+frame at zero durability, the broken replacement and the missing floor
+at pitfall step 3. Fragment tasks already run beyond the room mask.
+
+Checked the models chosen at judgment -1 through 6 for all 37 playable
+episode selectors against the stage SSPs. Check the stage 0 broken
+model after leaving the room, the episode 9 pit, the two camera masks
+and the episode 7 panel while the partner is in a different room.
+
+## Kurenai optional runoff on the fixed map (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/particle/{create_hit,wall_blood,animation_end,task_update,
+recipe_data,texture_recipe_data}.c. Effect 54 emits free billboards
+(type 2), joint-bound spray and a pending ground contact. Pair each
+active type-2 sample retained before tnEffectMove with its new position
+after the move. Types 7 and 8 follow joints. Keep those out of terrain
+queries. Types 126 and 281 already have the surface normal and a
+1.5 cm lift. Reuse the three 16×16 cells for type 126 on GTEX page 4.
+
+Runoff is an optional host effect. Feed these contacts to the shared
+30 Hz blood flow in millimetres using the fixed BOH faces, projectile
+mask 0x60000 and JP ground query. Exclude water and moving objects.
+Clip retained points to visible opaque SMP triangles in each view.
+At the episode 3 gate a smooth 45° ramp sits 17.7 to 31.8 cm above
+the modelled steps. Allow up to 32 cm behind sloping floors and 15 cm
+behind walls. Only the world contacts and live flows go into recordings.
+The shared terrain index and per-camera triangles rebuild on demand.
+
+## Kurenai pickup reservations and retired weapons (2026-12-30)
+
+Checked SLPS-25384 against tenchu-kurenai-decomp 8ba3a03,
+src/character/{item_acquire,player_item_actions,player_item_pickup,
+enemy_eat}.c, src/item/{drop_weapon,drop_weapon_lock,pickup_control,
+task_pool}.c and src/items/{carry_counts,rack_return}.c. The 0x20 lock
+records the taker and action at contact. The inventory update follows
+at motion index 28. DelItemTask unlinks the corpse weapon and preserves
+the category and taker in the free slot. Once another item takes that
+slot the original claimant can no longer collect or destroy its contents.
+
+The JP fixtures cover both players touching the same weapon, removing
+its source during the pickup, restoring the checkpoint and returning
+the item to one rack. A partner aiming a shuriken can reuse that slot,
+or the slot of a guard's meal after the ten-field item purge. Check the
+rice reservation at both enemyEat callbacks and preserve poison timing.
+
+## Kurenai sliding doors in the full-stage camera (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{door,door_motion,door_trigger,door_setup}.c.
+StgDoorObjectDisp gates both motion and drawing with glbStageDispFlag.
+Reuse its model order, including the optional second panel, for F2
+full-stage drawing outside both active masks. Leave normal draw requests,
+the collision group, trigger checks and scene visibility unchanged.
+Episodes 7 and 8 have three pairs and 9 and 10 have four. Extra stages
+25–27 and 36 reuse placements but have no live door groups.
+
+This extends the shared distant_doors setting from window/darkness/view.rs.
+JP normal background masks already cover the visible doors. The extra
+pass runs only in the F2 all-areas view. It keeps the existing Original,
+High and Ultra defaults and F8 restores the active rooms. Check episode
+7 model 2 from Z -950 through a partial slide to -1056.4064, changing
+only the first camera.
+
+## Kurenai co-op target retirement (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{enemy_lifecycle,target,target_checks,player_main}.c.
+enemy_reset clears glbPlayer's lock on the first retirement field.
+Run that check for both heroes, regardless of which hero the enemy
+was pursuing. The HUD still consumes its delayed pointer.
+
+F1 can remove a guard between the previous enemy tick and the next
+player tick. Close its hit entry and corpse registration right away,
+then let enemy_reset release the slot and model on the original fields.
+Defeat publishes zero life before grabs and clashes can replace the
+death action. Episode 0 tests cover both inputs on both controllers
+and the transfer of both locks and gauges to a second guard.
+
+## Kurenai impact directions during turns (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_damage_effects,effect_hit_quake,
+enemy_main,player_main}.c`. The hit direction comes from the attacker's
+object rotation. The earthquake task also copies its target's object
+rotation. Japanese guard 15's second attack hits on field 43 of the
+fixture, when the animated heading differs from stageRotation by
+about 0.054 radians.
+
+## Kurenai armored bear impacts (2026-12-30)
+
+Checked 8ba3a030 `src/character/{bear_death,damage_hit,enemy_damage_effects,
+sequence_events}.c` and `src/motion/bone_queries.c`. A surviving armored
+bear plays enemyDamageSE with its previous damage flags. The source
+object pointer passed for the bone is above 29, so boneGetPosition
+uses bone zero. Japanese definitions 12 and 34 enable this guard in
+motions 84–87 and 92–94. Boss Practice stage 23 covers the first
+strike, the blood-dependent random draw and sparks from a previous
+ordinary attack during a later armored slash.
+
+## Kurenai explosive kunai after target death (2026-12-30)
+
+SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/item/{spread_manager,
+explosive_kunai_flight}.c and src/character/bs04_jump.c. BakuretuKunaiMove
+gets bone 1 from the target model directly. Read both hero models for
+the item pass, even when the character has left the hit list. The
+target remains absent from collisions and keeps its normal death
+sequence. Check the five individual throws at field 80 of the episode
+28 fixture after losing the collision pose on field 71. The living
+target case still checks spread, blast fields and attack identity.
+
+## Kurenai substitutions under item pressure and retry (2026-12-30)
+
+Compare SLPS-25384 and tenchu-kurenai-decomp 8ba3a03,
+src/character/{item_use_substitution,player_substitution,warp}.c,
+src/item/{task_pool,wooden_dummy,wooden_dummy_move,main,delete}.c and
+src/survival/stage_control.c. CmnJob_ItemUseUtusemi keeps a pointer to
+0x2735 until the 0x4000 fade. player_utusemi suspends input until the
+return search finishes and the player task switches back.
+
+Two native extensions can interrupt that lifetime. Shared item pressure
+preserves the other hero’s active dummy through the return search.
+A missing or reassigned task counts as disappeared and its replacement
+receives no fade. With optional supply 36 in Stage Survival, a retry can
+warp a hero before the search runs. Return input control when the warp
+replaces the substitution action. The JP disc fixtures isolate the pool
+and exercise the loss prompt with either lead and either owner.
+
+## Kurenai delayed hit feedback (2026-12-30)
+
+Checked 8ba3a030 `src/character/{attack_ids,damage_work,enemy_damage_helpers,
+enemy_damage_blowoff}.c`. CmnJob_GetDmgItemMother supplies the owner
+for enemyHitPadActuate's player comparison. JP stage 00 checks plant
+a mine, then trigger it with a guard or the other hero while the
+owner awaits substitution. Co-op preserves controller assignment
+even if both players have left the hit list.
+
+## Kurenai optional stains on wounded models (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/enemy_damage_effects.c, src/particle/create_hit.c
+and src/model/{skin_bind,skin_draw,skin_lod}.c. Effect 54 starts tasks
+2, 7 and 8 from one position. Use task 2 once on its setup field and
+respect the game content restriction and practice reset. A delayed
+death burst does not stamp a second wound.
+
+This PC effect follows the shared nearest-face and directed-contact
+rules in tenchu-pc visuals/blood/body.rs. Compute the approach from
+the JP spray yaw, locate the hit on a posed body and transfer the
+two triangle edge coordinates to the corresponding bind triangle.
+Keep a small mark per contact keyed by actor, definition and archive.
+This allows the two views to select different levels of detail,
+including refined geometry, without storing skin data in recordings.
+Use tenchu-assets blood.wgsl and the soft depth falloff in
+visuals/surfaces.rs on the matching body packets. Depth equality
+respects occlusion and the skin texture alpha test. Restrict the
+effect to the base body, excluding separate clothing strips, shape
+parts, attachments, optical camouflage and cutscene actors.
+
+## Kurenai water diffusion (2026-12-30)
+
+This presentation option uses JP tasks 126 and 281 as inputs. See
+tenchu-kurenai-decomp 8ba3a03 src/model/background_{animation,display,
+texture_animation,water}.c and the existing particle, foot and SMP
+ports. Test the actual 1.5 cm floor separation and the footstep water
+attribute, so a bridge over water can retain dry marks. Record only
+the settled location, pool flag, field and sequence number. Project
+on loaded, gently sloping water strips for each camera. Use the shared
+visuals/blood/water.rs diffusion and surfaces/water.rs current projection.
+Scale the primary SMP V offset by two fields per visual step and divide
+by the original image height. Exclude framebuffer waves, oscillation
+and falls from steady drift. No texture or mesh data goes into a save.
+This does not simulate water chemistry or change any combat task.
+
+## Kurenai guard injury alerts (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_status_entry,enemy_master_message,
+enemy_damage_init,enemy_damage_normal,enemy_damage_down,enemy_damage_heat,
+enemy_damage_stand_up,enemy_damage_swim,enemy_damage_upper,
+enemy_damage_blind,enemy_damage_kurami,enemy_damage_konoha}.c`.
+SetStatus_Injudred immediately sends the master's message 12 at alert
+level zero, including on recovery. The JP stage 00 dart check observes
+its 360-field timer and three guards entering search on the next field.
+Lethal and chase-exempt contacts do not send the message.
+
+## Kurenai expired enemy ammunition (2026-12-30)
+
+SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_arrow,
+em15_blowgun,em05_mask,em06_top,bs02_attacks,bs05_bowgun}.c and
+src/item/{behavior_support,task_pool,manager,delete}.c. As for the
+player throws above, changing the callback on a retired slot does not
+relink it. Read the action slot with the current owner before releasing
+a shot or attaching a mask. A replacement allocated to another actor
+keeps its own action, including when a guard and a hero share the pool.
+BS02 still immediately loads the next round. Exercise the six remaining
+cleanup fields with five original windups and with an immediate grapple
+assigned to the freed slot, then run the normal live-shot cases.
+
+## Kurenai damage ownership after death (2026-12-30)
+
+Checked 8ba3a030 `src/character/{life,damage_modifiers,poison,
+enemy_damage_poison,enemy_death,player_lifecycle}.c`. The poison callback
+supplies the stored owner to LifeSet, which compares it with glbPlayer.
+That pointer survives hit-list removal during death and substitution.
+The special Semimaru branch also sets the owner to glbPlayer. The
+SLPS-25384 stage 00 checks compare a blowgun kill with and without
+substitution, for solo and both co-op owners. Substitution's zero-damage
+flash counts as one more hit. A companion kill during the same interval
+awards the stealth points and runs the kaiden roll.
+
+## Kurenai selector and result costumes (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/scene/{character_list,
+character_menus}.c, src/game/{costume,direct}.c, src/model/load_request.c
+and src/menu/{player_select,result_monzen,result_kaiden}.c map saved
+outfits to model archives without changing the two character slots.
+Player Select skips armor. The results exit in direct.c step 203 retains
+scene 2 and the loaded active outfit. Subsequent model requests reuse
+that slot, including armor. Keep the motions and part masks tied to the
+original slot and the texture cache tied to its archive.
+
+The JP disc fixtures set up one missing record from movieCheck in
+src/menu/extras_unlock.c, then visit Player Select, the third layout,
+item select, Kaiden results, a card reload and the gallery film twice.
+A separate temporary armor launch exercises Monzen after restoring a
+checkpoint across costume changes. Both isolate the final battle exit.
+The selector rendering comparison changes both saved outfits while
+retaining the same GPU menu pages.
+
+## Kurenai practice warps during item use (2026-12-30)
+
+F1-only behavior. Move uses Warp::Neutral, then invalidates the current
+hero’s item action tag so that even an immediate second aim runs the JP
+interruption callbacks for old held items, ropes and spread children.
+Compare SLPS-25384 and tenchu-kurenai-decomp 8ba3a03 KaginawaHitCheck,
+HappouManagerRun, MakibisiMasterRun and NinguModelDispRequest. Items
+use their regular drop, refund or removal paths. Other heroes and
+launched ammunition keep their tasks. No changes to story warps.
+
+## Kurenai optional blade coatings (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{damage_work,enemy_damage_effects,weapon_modelled,
+weapon_trail,enemy_death}.c and src/particle/{create_hit,kill_blood}.c.
+Observe effect 54 once via its lead task 2. Use the victim's recorded
+damage source, owner and category to exclude owned projectiles, even
+if a death reaction resets the source. Attribute attack shapes 1 and
+2 to their mounted weapons. After attack closure use the hand flags
+from the JP trails and effect 294. If no hand remains selected for a
+direct cut (types 1 or 2), coat the drawn blades. A delayed death
+burst, an unsourced spray or an item hit alone does not paint a sword.
+
+The coating is a PC effect on the same 19 verified slot 77 weapons as
+reflections. With metal-only off it includes other materials of those
+same mounts. Use tenchu-pc visuals/blood/weapons.rs for wetness,
+gravity, swing shedding and drying, stepping the shared drops every
+two JP fields. Drips start at the tip or the lower strike endpoint.
+Store the liquid state and owner, definition, kind and bone with the
+wound spray. Stowing suspends a coating. A different weapon starts
+clean. Keep meshes and GPU records out of checkpoints.
+
+Reuse tenchu-assets blood.wgsl and the projection and highlight
+attenuation in tenchu-rfd src/gpu/draw.wgsl and tenchu-pc
+renderer/shadows/darkness.wgsl. Transform reconstructed GS fragments
+back to the interpolated mount in millimetres, retaining alpha and
+lighting. The two views share the simulation sample and apply their
+own pose and projection. The shared preset and demo catalog continue
+to supply the same coefficients for their supported games.
+
+## Kurenai enemy poison during area loads (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_main,status,status_time}.c`,
+`src/stage/{display,dynamic_loading,background_stream}.c` and
+`src/task/dispatch.c`. CmnJob_SibireCheck skips a new poison reaction
+while glbStgReadStatus contains bit 4 or SYS_STAGE_LOAD_PAUSE is set.
+The active enemy still reaches its status countdown on the field that
+sets the loading pause. The SLPS-25384 stage 00 checks use event 90 for
+the gate, 105 for a completion wait and 1 for an ordinary prefetch.
+
+## Kurenai projectile hit-stop in co-op (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_damage_helpers,enemy_damage_normal,
+enemy_damage_guard,enemy_death,damage_work}.c` and `src/motion/execute.c`.
+enemyHitSlowSet writes four slow frames to the victim and to a human
+damage owner. A guard supplies only the owner. Each model consumes its
+counter when its own motion advances. Co-op delivers actor writes between
+the two callbacks, so a projectile hitting the first hero affects the
+second hero's next motion advance in that same tick. The SLPS-25384
+fixture checks both orders, pause, a lethal hit with a local death camera,
+a reflected shot, simultaneous throws and a miss.
+
+## Kurenai co-op spread projectiles and slot reuse (2026-12-30)
+
+Compared `HappouManagerRun` in 8ba3a03 `src/item/spread_manager.c`
+with the spread shuriken, loader cleanup and ChangeNinguAction.
+The manager adds one child per field and keeps its original count even
+when a child is retired. Keep the angle index and one jitter draw per
+listed slot. When the other hero has since claimed a slot, leave the new
+item alone. Verified at episode 0 under the six remaining cleanup ticks
+from a repeated lesson. The other hero starts aiming the hook on field 5.
+On field 26 the three live projectiles launch but the hook stays held.
+
+## Kurenai heat shimmer at visible flames (2026-12-30)
+
+Use the SLPS-25384 stage effect flags decoded for Kurenai lighting.
+The original flicker and flame particles still run. Feed the shared
+`renderer/post/heat.rs` with the same selected flame lights, in mm,
+that reach the scenery light grid. The PS2 post pass uses a camera-relative
+forward-Z matrix. Subtract that eye from the emitter before culling
+and projection, keeping the wave phase fixed to the world position.
+Use the weather field clock and the resolved depth for that viewport.
+Check the episode 0 torch room from the second camera, masked out of
+the first with the lamp bank off.
+
+## Kurenai editor move and mounted parts (2026-12-30)
+
+Checked `src/character/{weapon_modelled,weapon_pause,weapon_trail,
+weapon_trail_pause}.c` in 8ba3a03 and SLPS-25384 episodes 0, 1 and 12.
+The normal post-actor task owns the hand matrices and two generations
+of attack segments. A paused draw can retain those matrices indefinitely.
+For the PC editor only, rebuild the pose and mounted parts at the new
+position, keep the existing attachment slots, restart cloth at its
+bind points and discard obsolete trail samples. Start both generations
+of each weapon at the destination. No tick or wind draw. The game’s own
+warp, continuation and scene callbacks keep their usual update order.
+
+## Kurenai optional weapon reflections (2026-12-30)
+
+Checked SLPS-25384 WeaponTable (0x34ff80), slot 77 TgKP geometry
+and texture coordinates against tenchu-kurenai-decomp 8ba3a03
+src/character/{weapon_data,weapon_create,weapon_modelled}.c.
+Each of the 38 rows names its own model. Five have no drawable mesh.
+weaponTask replaces texturePacket[2] except on kind 13. Preserve this
+moving GS highlight. On 19 models the corresponding second page
+isolates blades and projecting tips, 982 source triangles before
+clipping. Use their original mount, packet projection and alpha test.
+Exclude handles, the bowstring, gloves, small fittings and ambiguous
+materials. Rin uses kind 1, Ayame uses a pair of kind 2 mounts.
+
+The F1 overlay reuses tenchu-pc renderer/weather.wgsl and the shadow
+queries in renderer/lighting.wgsl. Reconstruct each facet in world
+space from GS XYQ, with a separate eye vector for each view. Reflect
+the fog horizon and the shared sky gradient, using the scalar stage
+key already used for surface relief unless the optional directional
+light or time cycle replaces it. Indoor lighting uses the BOH cover
+map for ambient sky. The existing sun and lamp maps test the opaque
+SMP materials including cutouts. Moving actors and props do not cast
+new shadows and there are no scene mirror images. No changes to
+character lighting slots, weapon tasks, RNG or stage clocks.
+
+## Kurenai retained blood under moving bodies (2026-12-30)
+
+Compare tenchu-kurenai-decomp 8ba3a03 `src/character/player_carry_corpse.c`
+and `player_carry_carrier.c` with SLPS-25384 episode 0. On motion 0xd4
+the base tracks the carrier while the torso at bone 1 slides across the
+pool, then rises over a metre. Use its ground projection within the
+16 cm half-width of the optional smear. Reject water, large steps, walls
+and a missing floor. Reuse the spacing, shape, distance limits and eight
+contacts from `tenchu-pc/src/visuals/blood/trails.rs`. Retain only the
+anchor and travel distance with other visual marks. Check the first lift,
+the walk away, both views and visual checkpoint formats.
+
+## Kurenai lesson cleanup and held item callbacks (2026-12-30)
+
+Checked 8ba3a030 `src/tutorial/{control,explanation,game,lesson_projectile}.c`,
+`src/item/{manager,main,delete,task_pool,lifecycle,behavior_support,
+grappling_hook_hit}.c` and the `src/character/item_use_*` callbacks for
+aimed and ordinary throws, placement, recovery, grapple, scatter, rope
+snare, blowgun and bamboo gun. The ten-tick Item_AllDelete countdown can
+outlast setup of a repeated lesson in a resident area. DelItemTask
+unlinks the new projectile. ChangeNinguAction later changes only its
+update function, so the actor finishes the throw without putting a new
+projectile on the list. Co-op keeps a replacement belonging to the
+other hero intact. The SLPS-25384 third lesson fixture covers inventory,
+two-way slot reuse, cancellation and a later live shot after restoring
+a checkpoint taken in the empty slot interval.
+
+## Kurenai shared item slots during aiming (2026-12-30)
+
+Checked 8ba3a030 `src/item/{task_pool,initialize,caltrop_manager,
+grappling_hook,rope_projectile}.c` and the `src/character/item_use_*`
+callbacks for grappling hook, rope snare, aimed throw, arrow, bamboo
+gun, cannon and blowgun. GetItemTask marks the oldest eligible item
+at count 124. The actor keeps a pointer to the item while aiming and
+through a hook pull. In co-op one participant allocating new items
+skips the other's held items and live ropes, including when an item
+spawns a child. The original flag mask, threshold, size limit and
+solo order are unchanged. The SLPS-25384 episode 0 test fills the
+pool with 25 caltrop uses during hook aim and flight, a cord cast,
+a shuriken throw and a sticky bomb with its attached fan.
+
+## Kurenai optional wound and death bursts (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 character damage and death effects
+and compare the Japanese episode 3 field sequence. One hit starts task 2
+alongside 7 and 8. One kill starts 6 with 20, 23 and 105 at bone 8.
+Use the first Set callback. Late particles in task 2 can reset its
+duration, so the first visible age can occur on two consecutive fields.
+
+Preserve all original tasks. Anchor the PC wound to the nearest current
+model bone using the hit origin and direction, and the extra
+death burst to bone 8. Reuse tenchu-pc visuals/blood wound emission,
+gush, gravity, per-tick budget and drop geometry at 30 Hz on the recorded
+stage clock. Test the flight segment against the BOH groups and ground.
+Additional droplets stop on contact. The native pool and mark tasks
+remain responsible for ground stains. No simulation RNG or health change.
+
+## Kurenai optional sky lighting and time of day (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{sky_parameters,sky_control,sky_landscape,create_callbacks,
+moon,moon_draw}.c. Of the 39 readable stages, 33 use domes and 21
+have landscape layers. The stage callbacks create 30 moon tasks.
+Replace a visible dome only, respecting both ST04Area ranges and
+keeping the landscape. Keep stage fog in sheltered caves and dome-free
+areas (9, 10, 26, 27, 32, 36). Suppress the original moon when the cycle
+supplies one. Keep the disc layers during story cameras and in Original.
+
+All 39 stages supply a key light. Follow src/model/skin_lighting.c
+and src/lighting/vu_model3.c for the two local lights and the final
+unattenuated direction. The cycle overrides the ambient and final
+lane on exposed skins and their weapon mounts. Use the model bounds
+center, stage shade material, fixed BOH cover and additional episode
+13 / 14 rain bank to preserve indoor light. Leave unlit materials,
+the two selected lamp slots and gameplay light searches alone.
+
+Reuse tenchu-pc visuals/sky, renderer/{sky,sun,shadows}, and the
+tenchu-rfd sky pass with the Kurenai depth format and active sample
+count. Both views derive elapsed minutes from the existing priority
+23000 stage counter. Static opaque SMP casters share one directional
+map covering both views. Preserve vertex hue when lifting the baked
+shade. Keep the JP fog rate and depth and apply the shared horizon
+and directional highlight to enhanced water. These changes are
+optional PC presentation. There is no new gameplay clock or save
+field. The existing shared Modern presets select 22:00.
+
+## Kurenai delayed cord damage in co-op (2026-12-30)
+
+Checked 8ba3a030 `src/character/{damage_work,pl00_cord_victim,life}.c`
+and `src/item/task_pool.c`. The victim records the projectile's
+category and owner on impact. Its motion applies damage at index 280,
+after the projectile slot can be reused. In co-op, if the other
+participant takes that slot, the hit uses the original attacker's
+category and owner. The live replacement and solo allocator retain
+their source behavior. The SLPS-25384 episode 0 fixture verifies a
+held hook in the same slot and one type-7 stealth kill in either order.
+
+## Kurenai cord retraction during assassination pause (2026-12-30)
+
+Checked 8ba3a030 `src/task/{lifecycle,dispatch}.c`,
+`src/character/{pl00_cord_attack,pl00_cord_victim,stealth_presentation,
+stealth_pause,pause}.c` and `src/item/{kumihimo,kumihimo_draw}.c`.
+Among tasks with priority 20000, a later creation runs first.
+The kill's ZanEn acquires a pause before the older cord tasks
+advance. Their pause handlers still read bones 7 and 10 when drawing.
+The SLPS-25384 episode 0 fixture checks the held point count,
+moving anchors and resumption for solo Rin and both co-op orders.
+
+## Kurenai optional bloody footprints (2026-12-30)
+
+Inspect the episode 0 SLPS-25384 JP body pickup with player two and
+tenchu-kurenai-decomp 8ba3a03 src/particle/animation_position.c. Read
+the two ankle positions and the sequence 12 foot events that already
+feed snow and scatter. Retained types 126 and 281 use the inner ellipse
+of the original skewed patch for wet contact. Check the vertical offset
+against its contact plane, including high ankle samples in a running clip.
+
+Reuse tenchu-pc visuals/blood/trails.rs for the inner coverage threshold,
+heel and forefoot sizes, step separation and eight-step attenuation.
+Unlike the source effects, this is optional host presentation. Keep
+world anchors with the retained marks and project separately against
+the same fixed room surfaces as the snow prints. No extra RNG draws.
+
+## Kurenai co-op flash effects (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_clash_effect.c` and the callers
+in `src/character/{enemy_clash_player,enemy_damage_crash,item_use_magic,
+item_use_substitution,pl00_concealment}.c`. Each T-FADE adds a full
+plate immediately and retains its own priority 23000 timer. Co-op
+applies a player action or damage flash to that player's view. Enemy
+and older shared requests still apply to both. Checkpoints preserve
+recipients in task order alongside the existing technique timers.
+The fire scroll uses CreateHitEffect 126 and a quake. A nearby
+player hit into 0x2c receives no T-FADE. SLPS-25384 checks two
+overlapping casts, a substitution, a clash, a fire scroll strike
+and a disguise during the other hero's hook aim.
+
+## Kurenai retained marks on SMP surfaces (2026-12-30)
+
+The source in tenchu-kurenai-decomp 8ba3a03, src/particle/animation_position.c,
+and the SLPS-25384 recipes for types 126 and 281 select the contact plane,
+angle, size and texture. Reuse the existing normal_quad corners. The pool
+parts have unequal diagonals, so each texture coordinate comes from the
+normal to the opposite pair of edges. Undo the 1.5 cm lift before clipping.
+
+Optional PC presentation uses the shared Surfaces stamp clipper on the
+same visible fixed opaque SMP triangles as roof runoff and snow tracks.
+Keep the original placement on missing receivers. Cache per camera and
+room selection, independently of frame count and history. The default
+disc timing and unretained effect path are unchanged.
+
+## Kurenai partner hook at story entry (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_main.c` and
+`src/item/grappling_hook.c`. Starting the cast changes player action
+to 1 and clears camera action. The hook checks userAction before
+drawing the rope. In co-op the suspended hero needs this same
+transition on the first active scene field. The SLPS-25384 episode 0
+fixture enters the boss trigger during a partner hook cast in both
+hero orders and checks retirement before playback and return to play.
+
+## Kurenai optional autumn leaves (2026-12-30)
+
+Inspect the indexed tree cards in SLPS-25384 episodes 5, 6, 15–17,
+21, 23, 24 and 35. 0ztree07 and 0ztree08 give 12 and 11 patches of
+red and gold leaves in the first valley. 6ztree07 has 16 patches in
+the far gorge. 7_zha has nine sparse patches. Group the actual vertices
+as in tenchu-rfd src/model/stage/foliage.rs, with ten-metre cells and
+the square root of the average baked light from window/darkness/impacts.rs.
+Preserve the two dark cells on the outside of the gorge. Exclude the
+00ztree backdrop. 174 of its 186 SMP vertices are below a fixed floor
+by over 25 cm in the first valley.
+
+Reuse tenchu-pc visuals/contact for autumn tint, birth rates, folding,
+flight, fixed surface contacts and fading. The optional leaf stream
+for each patch seeds each 30 Hz step from that patch and the existing
+priority 23000 clock. Rebuild living leaves on a seek and cache one
+sample per second through the rewind window. Both views use the same
+world-space leaves in their active rooms. Precipitation and clear spells
+use their respective wind speeds, including the seeded Random forecast.
+
+These are extra PC effects. Preserve the camera tasks in the supplied
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_environment,
+animation_special,ground_effect}.c and leave the separate menu Momiji
+in src/particle/{momiji,momiji_draw}.c alone. Original, zero density
+and F8 skip the additions. No game RNG or snapshot changes.
+
+## Kurenai optional paired stealth animation (2026-12-30)
+
+Checked 8ba3a03 src/character/player_stealth_{search,check,select_data,
+single}.c. The six glbStelthList0 actions are 4B, 4F, 51, 4D, 53 and
+55 with the adjacent victim actions. The first four are selected by
+relative yaw. Keep the original search and credit it with the source
+score index. A practice override selects only the animation pair and
+its associated camera and event. Use the original obstruction checks
+for the two vertical variants. Preserve native aerial, height-difference
+and two-target cases. The option is separate from T1 and T2 preferences.
+
+The kill credit gate in `life.c` requires the player as damage owner
+and excludes the player as victim. The native co-op equivalent covers
+both heroes on each side, using the `CmnJob_PlayerCheck` control type
+from `src/character/effect_lifetime.c` for the victim. A player killed
+by an item follows the JP accident path, including the enemy accident
+count. Combat kill and evaluation counters stay unchanged.
+
+## Kurenai co-op item camera shakes (2026-12-30)
+
+Checked 8ba3a030 `src/camera/player_quake.c`, `src/particle/create_hit.c`
+and `src/item/{arrow,bomb,mechanical_mouse}.c`. Each CreateQuake compares
+the active eye with its own origin and replaces one task in range. The
+signed attenuation applies through amplitude × 250 inclusive. Co-op
+tests each item request against the other eye once. The extra shake
+uses a copy of the random generator with no Timer 0 contribution. It
+affects the viewport and sky, leaving the existing task, game draws
+and model visibility unchanged. Older inactive and active postcard
+records keep their indices. SLPS-25384 episode 0 checks a distant
+bomb and nearby fire scrolls with either hero casting.
+
+## Kurenai stage foliage detail and variation (2026-12-30)
+
+Inspect the cutout pages, UVs and placements decoded from the supplied
+SLPS-25384 STAGE/*.SMP files. 137 distinct texture names identify grasses,
+flowers, shrubs and tree branches across 30 episode maps. Exact keys matter.
+For example, 0ztree07 in the opening valley of episode 5 contains autumn
+foliage while the same name in episode 15 contains a different silhouette.
+Exclude mixed pages, background tree lines, shadows and ground litter.
+The selected batches all use static textures, GS ALPHA 0x44 and GREATER
+tests with references 0, 8, 64 or 80.
+
+Reuse tenchu-pc visuals/vegetation.rs, botanical.rs and refine.rs for
+the optional PC controls. Geometry uses the original millimetre scale
+of those routines and texel UVs from the decoded page. Carry the source
+triangle offset through each generated vertex. Restore centimetres,
+normalised UVs and the original batch state for drawing. Keep the
+bounds, room filtering, seam omission and VU slicing from the SMP path
+described below for src/model/background_display.c and src/vu/background.vsm
+in tenchu-kurenai-decomp 8ba3a03. Both views reference the same static
+additional vertices. Original and F8 use the untouched strips. Collision,
+AI sight and optional shadow casters continue to use the source geometry.
+
+## Kurenai substitution and warp camera resets (2026-12-30)
+
+Checked 8ba3a030 `src/character/{item_use_substitution,warp}.c`.
+The substitution doll resets the recovering hero's camera interpolation
+with RenewCamPos(0). A warp uses RenewCamPos(1), which also resets
+direction. In co-op each hero issues their own request. Preserve shared
+requests for enemy warps and earlier checkpoint events. The SLPS-25384
+tests compare the other hero's pan to a simultaneous control run
+in episode 0 and verify both resets on a joint episode 5 continue.
+
+## Kurenai F1 destinations between loading triggers (2026-12-30)
+
+Checked SLPS-25384 area and background masks and the model directory
+against tenchu-kurenai-decomp 8ba3a03 src/stage/{display,dynamic_loading,
+background_stream}.c. Direct moves can bypass both prefetch and completion
+strips. Resolve missing banks with the same directory selection used by
+a remote co-op camera. Keep the explicit completion block when present.
+The event 40 revolving wall at EE 0x345cc0 owns the delayed gate load
+at 0x3456a0. Active route and gate tasks retain their transitions.
+An episode 0 teleport into region 18 needs files 6 and 7 in place of
+the courtyard. STG07 keeps its episode-specific file 12 or 13.
+
+## Kurenai snow and puddle contacts (2026-12-30)
+
+Read the JP SLPS-25384 motion command 12 dispatch and
+tenchu-kurenai-decomp 8ba3a03 src/particle/ground_effect.c.
+Both heroes in episode 0 report 30 on the jump field and 3 at
+landing on bone 0, with ankle steps on bones 2 or 3. The optional
+scatter uses the existing Tenchu Native snow and puddle bursts and
+stage weather clock. It stores at most 128 recent contacts, checks
+the BOH rain grid and wind exposure, and clips to visible stage
+surfaces per camera. The strengths and wind response are presentation
+choices. Real water uses its own splash request.
+
+## Kurenai water contacts (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/particle/ground_effect.c,
+requests 139 through 143 and 150, and the SLPS-25384 SSP durations.
+Use the rendered world origin and age of 279, 38, 40, 201 or 39 once
+per splash. Layer 280 and the original expanding rings can accompany
+the same foot command. The optional droplets and rings use Tenchu
+Native’s Contact geometry with field sampling and a local visual seed.
+Episode 0 co-op at BOH attribute 13 checks the second player’s run
+through the original -1580 water plane in both views.
+
+## Kurenai movie controller ownership (2026-12-30)
+
+Compared `tenchu-kurenai-decomp` 8ba3a030 `src/system/frame.c`,
+`src/movie/stream.c`, `src/pad/read.c`, `src/menu/extras_movie.c` and
+`src/process/movie.c`. While readMpeg decodes, its private previous sample
+gates a fresh primary Start after ten decoded pictures. StrMovieClose
+returns to main2 before the next PadRead. Both game ports resume together
+on the returning field, including repeats and releases. The offline host
+also rearms the decoder's Start edge after suppressing held controls.
+
+## Kurenai co-op cameras after hit-list removal (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_death_drowning,enemy_death_loop,
+player_camera_requests}.c`. The dying player requests technique 38
+after CmnJob_HitEntryDelete and technique 41 after the victory pose.
+The camera still targets that player's model. Keep the co-op views
+separate during both requests even after both hit entries are gone.
+The SLPS-25384 episode 0 test uses two deep-water positions and both
+orders of entry.
+
+## Kurenai co-op technique fades (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_camera_requests.c`,
+`enemy_visibility.c`, `src/graphics/{fade_control,fade_draw}.c`
+and `src/model/skin_request.c`. Releasing the technique camera
+starts a fifteen-field black fade. Preserve the global task and
+glbFadeAlpha for gameplay, model submission and transition checks.
+In co-op only the releasing player's view draws that fade. Overlapping
+camera releases advance independently while unpaused. Shared events,
+including BS04 losing his gunner in SLPS-25384 episode 28, still cover
+both views. Save active timers alongside the optional weapon stance
+in world checkpoints, keeping earlier layouts readable.
+
+## Kurenai screen coordinates for cast, characters and props (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/model/{skin_draw,legacy_draw}.c
+and src/cloth/display.c establish the projection inputs for each VU
+program. Apply the camera to the bone × bind matrix before the two-bone
+blend in src/vu/skin.vsm. Preserve its reciprocal W even for the
+SLPS-25384 vertices whose two weights do not sum to 4096. Cloth uses
+the camera directly with its solved world positions.
+
+src/vu/legacy.vsm tests the screen cross and CLIP before FTOI4. Preserve
+the interpolated screen XYZ and Q of the mode 9 replacement fans after
+SCISSOR. All these paths now reach the host with XYZ truncated to the
+GS grid. src/camera/{view,projection}.c takes the depth range from the
+current fog. Normalize Z after truncation to match the existing scene
+depth buffer on both views. Keep world-space positions available to
+geometry consumers. The port uses host f32 arithmetic and the host
+rasterizer for sample coverage.
+
+## Kurenai co-op item selection after disconnect (2026-12-30)
+
+Compared `tenchu-kurenai-decomp` 8ba3a030 `src/pad/clear.c`,
+`src/pad/update.c`, `src/system/frame.c` and `src/items/select_control.c`.
+PadDataClear leaves the raw inventory repeat mask intact and the game
+pauses for primary controller loss. The native co-op partner has a
+separate inventory which ticks during a secondary disconnect. Drop that
+port's stale repeat mask while disconnected, preserving the source's
+primary behavior and both buffered press rings.
+
+## Kurenai retained floor effects (2026-12-30)
+
+Checked 8ba3a03 `src/particle/{wall_blood,ground_effect,kill_blood,
+animation_position,animation_delay,animation_end}.c`. SSP 126 places
+one floor mark with a 500-field lifetime. SSP 281 places four parts
+on independent contact planes and reuses its slot on the pool ring.
+Both project as primitive 9. Capture each plane normal, picture, angle,
+location and visible size from the source sample. The optional host
+history holds the stronger opacity as the original task retires.
+Both cameras project these marks through the same code as live samples.
+No extra particle tasks or random draws. Practice resets and the
+content switch take priority. Reviewed the shared Blood and BloodSnow
+demos and Modern High and Ultra, which already use Modern blood.
+
+## Kurenai Options and card button assignments (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a030 `src/menu/option_config.c`,
+`src/menu/option_controls.c`, `src/character/pad_mapping.c`,
+`src/menu/option_pages.c` and `include/save.h`. The JP menu stores an
+action index per physical button and swaps the displaced action on
+confirmation. For a checksummed image with missing actions the native
+host uses the default assignment until explicitly remapped. The file
+and the card bytes in memory stay intact on inspection. OptionSound
+updates and displays its volume with signed-byte arithmetic.
+
+In `src/save/menu_requests.c` and `src/save/load_menu.c` at 8ba3a03,
+MemCardGameSave snapshots `glbSaveDataGame` in `glbSaveData.game` when
+the dialog opens. On cancel or failure, MemCardGameLoad1000 restores
+that earlier snapshot from its backup at CARD_MENU_DONE. A cancelled
+load on PS2 can therefore discard progress made with auto-save off.
+The PC host keeps the live profile until a load succeeds. The Normal
+ending fixture returns to All Missions on the same slot, rejects a
+locked alternate ending and layout, and compares the new rank after
+cancelling and confirming a manual load. The destination buttons and
+layout limits follow `src/menu/{result_main,mission_select_main}.c`.
+
+`src/menu/mission_select_{init,main,data}.c` uses six rank sprites per
+hero, with the first reserved for rank −1. On imported profiles with a
+valid checksum but a rank outside −1 through 4, use that empty sprite
+as the PC gallery does. The original trusts this index. Inspecting the
+record leaves the rank and card bytes unchanged.
+
+## Kurenai co-op technique cameras (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_camera.c`,
+`player_camera_requests.c`, `pl00_offset_attack.c` and
+`pl01_offset_attack.c`. Ayame stops technique 32 when the throwing
+motion ends. Rin's technique 28 can keep running until her action
+changes. Direct script stops and controller stops retain their
+different fade behavior. Give each co-op stop the same player as the
+camera that requested it. Preserve unscoped events for solo play and
+earlier snapshots. The SLPS-25384 episode 34 test restores a checkpoint
+between the two releases, then compares the resulting game state.
+
+## Kurenai stowed strikes (2026-12-30)
+
+Checked 8ba3a03 `src/character/{pl00_combo,player_combo_branch,
+player_combo_main,player_combo_parameters,sequence_events}.c`. The
+first three SLPS-25384 chain rows at 0x351020 select motions 84–86.
+Bank 70 clips 23, 24 and 26 use attack shapes 7, 3 and 5. The two
+subsequent branches explicitly draw a weapon. The optional Movement
+switch reuses just the unarmed sequence, its cancel windows and sole
+adjustment on the active rig. The equipped weapon and neutral animations
+stay with the hero. As in the RFD borrowed strikes, the selected chain
+survives edits and a checkpoint until the action ends.
+
+## Local input after closing a Kurenai host menu (2026-12-30)
+
+The desktop controls suppress held inputs until release. On the next
+local field a reported press can therefore be new even if the last
+SLPS-25384 sample had the same bit held. Rechecked `tenchu-kurenai-decomp`
+8ba3a030 `src/pad/{update,repeat}.c` and `src/system/frame.c`. The host
+re-arms fresh edges before that sample while preserving release events,
+six-field command history, vibration and both clocks. Room packets keep
+the original uninterrupted sampling path.
+
+## Kurenai optional secondary motion (2026-12-30)
+
+Checked SLPS-25384 TgMD attachment entries, parent bones, bind
+positions and texture coordinates against tenchu-kurenai-decomp
+8ba3a03 src/model/attachment_type.c, attachment_initialize.c,
+attachment_physics.c, skin_draw.c and src/cloth/step.c. The 29
+attachment rigs include 22 sets of hair or fringe, five loose costume
+ties and sashes, the ties on Rin’s hood and a hanging accessory on
+archive 17. Also checked all 28 KCLo panels in archives 39, 41,
+54–56, 63 and 64 directly. These seven assets were absent from the
+initial pattern-zero story rosters I checked.
+
+The optional drawing pass reads the solved attachment and cloth
+velocities. Response adjusts the pull towards rest relative to the
+native solution. Cap extra travel at a quarter link and rotate
+descendants about the solved joint before the original skin weights.
+Keep the first point of each cloth column pinned, retain the link
+lengths and rebuild normals. The breeze uses the shared secondary
+motion phase and the stage field counter. No extra physics ticks,
+random draws or changes to model flags, rigid weapons, BGCLTH, body
+animation or gameplay. Original and F8 retain the native pose.
+Reviewed Modern High and Ultra and the Secondary Motion and Breeze
+demos. Shared presets select 80% extra motion and 20% breeze.
+
+## Kurenai co-op counters and mask grabs (2026-12-30)
+
+Checked 8ba3a030 `src/character/{boss_counter,boss_offsets,guard,
+damage_hit,enemy_offset_start,em05_mask,enemy_think_kill}.c` and
+`src/item/omen.c`. SLPS-25384 definitions 5 and 10 enter the BS08
+counter and use a single damage target for action 0x46. The frontal
+guard flag persists while the counter runs. In co-op, keep the attack
+ID of a second frontal hit but leave the existing receiver in 0x47.
+The episode 25 and 29 fixtures overlap both heroes' swings. Episode
+36 checks EM05 moving the mask to the captive's bone 11, then a
+rescue during the hold or a defeat when the partner takes no action.
+
+## Kurenai primary controller disconnects (2026-12-30)
+
+`tenchu-kurenai-decomp` 8ba3a030 `src/pad/update.c` clears the disconnected
+port on the frame that loses the pad. `src/system/frame.c` tests the
+primary connection on each eligible gameplay frame until reconnection,
+including after a cutscene shift lock. For local multiplayer the native
+host uses PS2 port zero for this decision. A keyboard or touch command
+can also restore the primary connection. The JP pause fixture exercises
+a blocked Start, a persistent disconnect and both ports' resume attempts.
+
+## Kurenai inventory input across local controllers (2026-12-30)
+
+Checked SLPS-25384 and `tenchu-kurenai-decomp` 8ba3a030
+`src/pad/update.c`, `src/menu/item_select_main.c` and
+`src/menu/item_select_cursor.c`. The menu responds to the current
+press on each field. Only the four-field cursor delay reads the six
+recent presses. The native partner page accepts either controller,
+giving the partner precedence for concurrent commands. The JP tables
+move Rin's initial cursor left to item 8 with the starting rack.
+Story decisions and the lead's item page stay with the first player.
+
+## Kurenai optional weapon controls (2026-12-30)
+
+Use the local RFD control and damage rules in
+`crates/tenchu-rfd/src/tools/stow.rs` and the shared Movement sliders.
+Checked the Japanese 8ba3a03 `src/character/{player_initialize,weapon,
+sequence_events}.c` and the remote device in `src/item/haze_guruma_move.c`.
+Use the player's logical guard input. Defer an R3 change until the item
+task has had a chance to use the edge. Draw the equipped mounts or part
+0x80 at presentation time, leaving authored flags and weapon hit shapes
+alone. The stance, guard timing and modifiers are optional offline edits.
+The original rules, including the scripted weapon changes in cutscenes,
+apply with the option disabled.
+
+## Kurenai boss response to an edited defeat (2026-12-30)
+
+Checked 8ba3a030 `src/character/{life,bs04_event,enemy_initialize}.c`.
+BS05's lethal transition sets control bit 0x10. The surviving BS04
+checks that bit before entering action 0x41 and guard mode 46. Use the
+same transition for F1 defeats, keeping hit and kill credit exclusive
+to gameplay damage. The SLPS-25384 episode 28 fixture compares a
+second-player strike with a defeat command on the same field through
+the return of control after motion 0x90.
+
+## Kurenai optional scenery shadows (2026-12-30)
+
+Checked the static SLPS-25384 SMP triangles, alpha thresholds and
+room masks against tenchu-kurenai-decomp 8ba3a03
+src/model/background_display.c and src/stage/light_search.c.
+The PC depth pass uses the original world positions, texture UVs,
+opaque material cutoff and selected static texture at level zero.
+SMP alpha is one at all three corners. Interpolating that constant
+across a point-light eye on GL broke the cutouts on the side faces.
+Use the texture alpha directly. Omit translucent materials, animated
+texture targets, props and actors. Native projected actor shadows
+remain independent. Unselected lights retain the unshadowed path.
+
+Reuse the shared point matrices, regional selection, adaptive face
+size, blocker search and shadow filtering. The movable light takes
+the first slot. The two views alternate choices and share the union
+of their rooms. Cache each depth face while its matrix, size, room
+list, texture override and target allocation remain unchanged. Limit
+the six-face arrays to 192 MiB on native desktop backends and at most
+104 MiB on GL including the packed depth copy and padding. Request the
+shared GL device limits to keep six-layer multiples as texture arrays.
+The existing High and Ultra presets select six and eight shadowed
+lights. Original and F8 bypass the pass. Reviewed the shared point,
+shadow-filter and flame demos.
+
+## Kurenai snow tracks on original stage geometry (2026-12-30)
+
+KMTv motion command 12 in the supplied SLPS-25384 data, decoded against
+tenchu-kurenai-decomp 8ba3a03 src/character/{sequence_events,sequence_foot}.c,
+identifies the walking and running contacts. Episode 0 samples of both heroes
+and the patrolling guard alternate bones 2 and 3. The added snow treatment
+uses the post-motion bone positions and does not consume a particle slot or
+a random sample. The weather clock, burial controls and footprint projection
+come from the existing Tenchu Native weather, footprints and surfaces code.
+Clipping uses the same opaque SMP room strips as roof runoff. The added
+contacts live with the local presentation data in a checkpoint. Peer checks
+continue to use default graphics with no snow data.
+
+## Kurenai grab release during a round retry (2026-12-30)
+
+Checked 8ba3a030 `src/boss_practice/control.c`, `src/survival/enemies.c`
+and `src/character/{enemy_lifecycle,damage_transition}.c`. A pause retry
+can coincide with a pending grab. At retirement step zero the opponent
+leaves the hit list and reports action -1. The victim can still use
+the opponent for the interrupted move's damage transition. Remove the
+pose when step two releases the skin. The SLPS-25384 episode 25 fixture
+uses the actual pause menu and checks release during the fade on each
+controller, followed by a new fight.
+
+## Kurenai blocked rice placement and the pickup icon (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/item/placement.c`,
+`src/character/player_item_pickup.c` and `src/items/{carry_counts,acquired}.c`.
+SLPS-25384 `Player_GetItemSet` at 0x18c5f0 calls `SetAdditionItem`,
+then branches on equality with -1 at 0x18c5fc. A stack at the 25-item
+pickup limit returns zero and still triggers the indicator. The JP
+unlimited carry table allows up to 99 portions of colored rice.
+
+## Kurenai Story pause and both inventories (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/system/frame.c`,
+`src/character/{cutscene_control,player_initialize}.c`,
+`src/game/{costume,direct}.c`, `src/items/carry_initialize.c` and
+`src/process/selection.c`. The JP frame rejects Start for shift results
+2 and 4 through 8. Co-op extends this gate to both visible players.
+The JP fixtures put armor over both saved outfits. Continuing keeps live
+inventory, restarting uses the chosen stacks, and returning to item
+selection reloads the saved rack.
+
+In `src/game/continue.c` case 50 and `src/particle/ground_effect.c`,
+EfKillPracticeBlood raises the stain reset flag when the checkpoint
+warp begins. Declining the prompt bypasses that operation. The EP05
+pitfall and two co-op team defeats exercise that boundary on the JP
+disc.
+
+In `src/game/{control_task,control,episode_events}.c` at 8ba3a03,
+GameCtrlTask also handles pause and dispatches episode control before
+checking SYS_PAUSED. Epidode13CtrlProc can reach case 10 on that path.
+`src/character/start_warp.c` places the lead at SingleStartPos. Native
+co-op repositions the partner on that same field, even when the lead
+is already there. The fixture resumes via the menu while map control
+is disabled, following `src/system/frame.c` and `src/pause/actions.c`.
+The distinct gate transfer in `src/stage/warp_complete.c` still rejoins
+the partner on the field that applies the route's position and heading.
+
+## Kurenai network extra modes (2026-12-30)
+
+The existing room protocol transmits a one-based mission number.
+Reuse the local quick launcher’s validation of the Japanese selectors
+and both heroes. Preserve story and randomizer packets. Extra modes
+read their own supplies from the SLPS-25384 tables. The two-player
+room is volatile and the existing peer clock, input confirmation and
+state comparison remain active through in-place restarts. Training
+instructions use the same lead view as the local Training session.
+
+## Kurenai co-op bowgun support (2026-12-30)
+
+Traced 8ba3a030 `src/character/{bs04_hold,enemy_communication,
+bs05_bowgun}.c`. During rear hold step 3 the holder faces the ally
+and requests support with signal 14. The ally aims at the player
+and fires straight ahead. In co-op, select the held hero for that
+request. The shooter can select the other hero again after release.
+The SLPS-25384 episode 28 check follows both volleys and the next
+target change while the nearer hero stays outside the line of fire.
+
+## Kurenai optional stage lighting (2026-12-30)
+
+Checked SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+src/stage/light_resources.c, light_search.c and light_flicker.c,
+src/lighting/nearest_model.c and setup.c. One capped all-area query
+at the origin in each of 39 stage rows returned 3,202 point candidates.
+The 0x6000 and 0x8400 masks select candle and torch emitters. The
+0x200 andon lanterns and remaining stage lights use the lamp control.
+The fire control includes all 18 transient slots. Take the primary
+colors after the game’s flicker step and skip effects during a game
+pause. The subsequent co-op lamp pass also supplies modulated partner
+colors in place of the initial preset-only fallback.
+
+The opaque scenery pass is a PC enhancement. Convert cm to mm,
+use the 2.5-radius model search limit as the falloff boundary, and
+reuse the shared regional grid, light selection, flame brightness
+and display-space conversion. The 12 m setting preserves that range
+for lamps. Flames and transient effects keep fixed ranges. Sample
+the optional flicker from the saved stage field. The two cameras
+share the same grid with up to 16 sources per cell, including when
+displaying one peer. Sources outside the optional shadow budget
+can shine through walls. The original nearest pair, model shadows,
+darkness checks and random draws are independent of this pass.
+Water retains its own reflection controls. Original and F8 bypass
+the enhancement. Modern High and Ultra already opt into eight
+lights per region. Reviewed the shared lamp, fire and motion demos.
+
+## Kurenai co-op attack contacts in Boss Practice (2026-12-30)
+
+Checked 8ba3a030 `src/character/{damage_hit,attack}.c` cases 11, 12,
+14 and guard 9. A successful grab sets a single target and clears
+both attack slots. Co-op checks contacts for both heroes before
+either can respond. Discard the other hero's queued hit from that
+attacker when the first grab succeeds. The SLPS-25384 fixture uses
+the episode 23 boss's motion 93, both with and without an invulnerable
+lead. Episode 21 checks the regular strike against both heroes.
+
+## Kurenai wall exit facing and the swimming hook drop (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `include/game_character.h` and
+`src/character/{player_attachment,item_use_grappling_hook,item_rope_move,
+player_main}.c`. Wall exit facing and the hook’s body height occupy the
+same float. A water cast that catches less than 100 units above the player
+enters rope step 6 directly. Mirror the shared writes into both existing
+checkpoint fields so release uses the most recent value.
+
+## Kurenai quick launches for extra modes (2026-12-30)
+
+Use the episode selectors in 8ba3a03 src/boss_practice/menu.c,
+src/survival/menu.c and src/tutorial/control.c and the existing Rust
+Request, round controller and tutorial tasks. The PC mode picker and
+CLI create temporary launches without the progression gates. Only
+missions have alternative layouts. The sequence of Survival stages
+follows the selector, with episode 33 after stages 34 to 39.
+
+## Kurenai local co-op in Training (2026-12-30)
+
+Traced the supplied 8ba3a03 src/tutorial/{control,game,lesson_basic,
+lesson_combat,lesson_crawl,lesson_projectile,lesson_respawn}.c and
+the Japanese STG50 lesson warps. The original selector, pages, lesson
+clock, enemy tasks and progress still run once. Reuse the story
+partner's suspend and rejoin at the boundaries of the playable area.
+Apply inventory presets, recovery, carrying restrictions and lock resets
+to each hero. Require both players to be available for exit and combat
+reset. Use the saved marker bounce once per field and project the
+arrows per camera in co-op. Solo keeps its original display task.
+
+## Kurenai optional roof runoff (2026-12-30)
+
+Verified SLPS-25384 episode 3 file 0 and file 5 eaves in the SMP
+meshes against tenchu-kurenai-decomp 8ba3a03 src/model/background_display.c.
+Simplified BOH collision slopes can be metres below the visible roof.
+Use the unprojected opaque faces in each camera’s selected rooms.
+Use the same terrain-height query as the optional rain particles for
+exposure and landings. No animated props or cutout alpha masks enter
+the roof geometry.
+
+Reuse the shared PC runoff slope checks, downhill and free-fall motion,
+350 mm eave clearance, release velocity and impact effects. Trace paths
+once per 10 m tile and keep only the surrounding nine tiles in each view.
+Sample the paths from the saved weather field. Intensity and wetness thin
+the releases at a fixed cadence so a seek can rebuild the same drops
+without a camera history. The 192-drop and 96-eave limits apply per eye.
+Original and F8 bypass runoff. Existing Modern presets and the shared rain
+demo retain their runoff settings.
+
+## Kurenai Semimaru and enemy retirement (2026-12-30)
+
+Traced 8ba3a030 `src/character/{semimaru_main,enemy_near_target,
+enemy_lifecycle,enemy_think_kill}.c`. F1 can release a live opponent
+between the companion's 16-field searches. Clear its identity on
+the final retirement callback. Until the next scheduled search use
+the no-enemy branch of `EnemyTargetNearSerch`, with Ayame's player
+slot and distance. The SLPS-25384 fixture exercises both controllers,
+including immediate reuse of the removed actor ID.
+
+For Semimaru's final bite, checked the same revision's
+`src/collision/{hit_prepare,hit_main,hit_lists}.c` and
+`src/character/{hit_entry,semimaru_task,semimaru_main,enemy_creation,
+enemy_main,damage_hit}.c`. After the attack pass, Semimaru can leave
+the hit list at priority 100 before the guard runs at 9100.
+`EnemyHitDelete` removes the registration but leaves the guard's
+confirmed contact intact. Resolve that hit through the retained actor.
+The episode 0 patrol fixture varies expiry across the three fields
+around impact in solo and both co-op orders. It also restores from
+the dismissal field and summons the same companion again.
+
+## Kurenai local co-op in timed rounds (2026-12-30)
+
+Reference the supplied SLPS-25384 decompilation at 8ba3a03,
+src/boss_practice/control.c and src/survival/{stage_control,boss_control,
+result,score,items}.c. The Japanese game uses one player task and records
+times and points by hero. Tenchu Native runs that setup, lock release,
+recovery and warp for each hero, using the same round clock, enemy
+tasks, music switches and rewards. Defeat of either player ends the
+round. Co-op adds the item values of both bags and skips the solo ranking
+write. The host saves changed stage or costume flags even without a
+ranking. Keep the saved cast separate from the lobby option when loading
+an older solo round from a two-player campaign.
+
+`CalcSurvivalPlayerHasItem` skips the grappling hook and expects every
+remaining item in the five-entry JP value table. Native practice kits
+can supply other items. Apply the same displaced counts and subsequent
+pickups as the Story rack when calculating this bonus. Stage A gives
+both heroes 10019, which remains in Rin's bag during a practice edit.
+Stages A–C use that same smoke bomb for either hero. When an interrupted
+throw drops a recoverable bomb, the pickup retains 10019 for the JP
+score table. Story placements continue to use the other hero's variant.
+See `src/item/drop_move.c` and `src/character/item_acquire.c`.
+
+`src/item/{held,placement}.c` return failed throws and placements through
+`Player_GetItemSet` in `src/character/player_item_pickup.c`, also used by
+`src/character/player_item_actions.c` when a character collects an item.
+Keep that visible count and icon. A practice supply retains its temporary
+status through these paths and enemy drops so it never becomes stock or
+a Survival bonus. Mixed stacks spend the temporary units first.
+
+For guards, `enemyGetItemCheck` uses the category of the object on the
+ground, including the wrapper when the bag receives its contents. See
+`src/character/{enemy_item_check,enemy_status_entry,enemy_master_message}.c`.
+Loose medicine lets a guard try recovery again. Suspicious items notify
+the enemy master even if the guard is already investigating. The episode
+0 fixture uses the original medicine, packaged medicine and smoke bomb
+placements and checks the chase exemption and civilian exclusions.
+
+`CmnJob_HitPointRecovery` at the start of a new attempt restores
+health in all three timed modes. That callback also clears the port's
+optional bleeding. During continuous Boss Survival the handoff ends
+poison and skips full recovery. The JP Stage A partner fixture follows
+`src/character/item_use_recovery.c` for medicine use and the shared
+survival score flags for damage and items.
+
+`src/game/control_task.c` dispatches GameCtrlTaskEx during pause.
+Case 50 of `src/boss_practice/control.c` skips SurvivalTimeCalc and still
+checks the defeated actors. This fixes a tenth of a second at a record
+boundary. `src/survival/result.c` stores six frames per completed tenth.
+Both Survival controllers have separate pause callbacks.
+
+The local Remember item counts option follows the actual reset of
+the bags in `src/boss_practice/control.c` case 503 and the Survival
+controllers' case 0. These callbacks follow the corresponding menu
+decision. Transitions between bosses skip that reset.
+
+## Kurenai camera registration on ledge and item transitions (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{player_camera,player_camera_requests,player_hanging,
+player_ceiling_action,player_attachment,item_use_dispatch,item_use_claws,
+item_use_grappling_hook}.c` and the JP item flags at `0x3506b0`.
+Hanging and ceiling actions register the camera height on their first
+callback, one field after contact. Wall and ceiling throws re-register
+their overrides. A hook used in deep water retains the previous item side
+without requesting either override. Claws register only the heading.
+
+## Kurenai F1 spawn timing (2026-12-30)
+
+Checked the exact enemy count in 8ba3a030 `src/game/episode_events.c`
+and cases 14 and 23 of `src/survival/boss_control.c`. The F1 spawner
+waits through the initial elimination count and the empty-roster boss
+handoff. Before boss survival saves each enemy position it reserves the
+player's checkpoint slot. The extra capacity returns after that callback.
+SLPS-25384 fixtures exercise these boundaries and the second boss.
+
+## Kurenai F1 actor references (2026-12-30)
+
+Reviewed 8ba3a030 `src/game/{episode_events,episode_control,battle_control,
+checkpoints,control_task}.c` and `src/survival/boss_control.c`. F1 removal
+is a native extension. The mission controller still needs the selected
+actors for its first search, active continue points, pursuit, branch
+selection or boss practice checks. Preserve those references while
+needed and leave the explicit defeat action available. SLPS-25384
+fixtures cover the first running field, pursuit failure, practice clear
+and the two expired slots after the three-boss alternate ending.
+
+## Kurenai optional character refinement (2026-12-30)
+
+Reused the Japanese body batches from 8ba3a03 and the SLPS-25384
+character archives. A local pass over 43 distinct skins in episodes
+0–17 inspected 83 base meshes, 202264 point records and 27902 points
+using both bones. The sampled meshes use nonnegative weights totaling
+4096 and draw with the normal-based material. Keep the original path
+for a different weight sum, per-vertex color or fan clipping.
+Use the same GS strip parity and skip flags as the original body pass.
+Winding relative to authored normals varies within a single skin.
+
+Only near body meshes use optional subdivision. Reuse the shared
+visuals/refine Loop masks and visuals/smooth cubic PN contours on
+bind positions. Carry authored normals through the interpolation,
+with lighting smoothed only across matching weights and gentle angles.
+Retain the two original influences at source corners and interpolate
+up to four at new vertices. Evaluate against current pose matrices
+and the live palette. The selected LOD, expressions, cutscene shape
+channels, cloth, props, weapons, shadows and hitboxes stay on the
+original paths. Use the shared Modern High and Ultra settings and
+the existing model refinement and lighting demo controls.
+
+## Kurenai ceiling grip after an item throw (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `include/game_character.h`,
+`src/character/{player_ceiling_action,item_use_dispatch,item_use_throw,
+item_use_throw_types,item_use_scatter}.c` and the JP item flags at
+`0x3506b0`. The ceiling warning phase and item blend duration use the
+same short. Selecting a throw clears the phase. On return to the ceiling
+the previous countdown resumes with the first warning strength. The
+stage 0 fixture checks all five permitted items during low stamina,
+including the resumed camera quakes, grip release and landing.
+
+## Kurenai optional mouse camera (2026-12-30)
+
+Direct display checks against the JP follow and aim tables at
+0x3521a0, 0x3521f0, 0x352250 and 0x3522a0 show the projected center
+moving left with increasing X and down with increasing Y. Direct
+camera modes 0x17 through 0x26 read the left stick. The follow camera
+reads the right. Use the existing digital and analog packet path, with
+movement and bound stick input taking precedence on active axes. Only
+apply mouse motion to the local input before submitting an online pad,
+using the assigned camera. No changes to PS2 acceleration or zoom.
+
+## Kurenai battle transitions in co-op (2026-12-30)
+
+Compared 8ba3a030 `src/game/{episode_control,episode_events,battle_control}.c`
+at each call that tests the lead before entering an event. Preserve
+the distinction between `Player_CutSceneShiftCheck`, the additional
+warp restrictions in `CheckCutSceneShift`, and the separate crawling
+test after elimination. In co-op perform each test for both active
+heroes. SLPS-25384 fixtures exercise the opening battle's 30 HP
+threshold and the stage 15 timeout in the middle of each hero's throw.
+
+## Kurenai co-op shortcut requests (2026-12-30)
+
+Compared the supplied 8ba3a030 `src/stage/warp_request.c`
+`BackFullLoadStatusSet` checks against SLPS-25384 stage 0 route 90.
+Only accept a route with a shared warp point when each active player
+passes the original cutscene and shortcut tests. Preserve the
+request-time check, single-rider gate loads and background prefetch.
+Fixtures exercise a P2 grab, game over and substitution. A lead-only
+request used to cancel the grab or revive P2 without the item.
+
+## Kurenai optional aim alignment (2026-12-30)
+
+Use the 8ba3a03 player camera requests from the Japanese disc.
+The shared F1 option is a local gameplay edit. Apply the port's
+between calculation, as for the aimed projectile turn, to the current
+player's gameplay view. Turn once on L1 press before the eight-field
+delay for ordinary look. For held items wait for the transition into
+0x24, 0x25 or 0x26 so a quick shuriken throw keeps its direction.
+Exclude special stances and side poses. Do not change initial pitch,
+stick offsets, any PS2 camera table or the saved button layout.
+Two opposite views at episode 0 exercise independent headings.
+
+## Kurenai corner throw camera direction (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{player_attachment,player_camera,player_camera_requests,
+item_use_dispatch,item_use_scatter,item_use_throw,item_use_throw_types}.c`,
+`src/items/player_use.c` and the JP item table at `0x3506b0`.
+Player_Attache registers the wall facing against the item action ID as
+soon as the corner throw starts. Both return paths register it again
+for the wall action. The camera follows that facing through sides 1 and
+2. The fixture supplies the corner stop after the slide starts and
+exercises the five inventory entries allowed on a wall.
+
+## Kurenai three-boss scene (2026-12-30)
+
+Traced the supplied 8ba3a030 `src/game/{episode_events,battle_control}.c`
+through the model 31 sleep and alternate warp. Apply `CheckCutSceneShift`
+to each active co-op hero before disabling controls and fading. Keep
+the separate `Player_CutSceneShiftCheck` on the case 10 warp. A
+SLPS-25384 fixture sets the defeat flags on models 32 and 33 while
+each player in turn grabs 31. The grab finishes before hiding 31
+and the disc event releases the boss slots.
+
+## Kurenai optional waterfall detail and spray (2026-12-30)
+
+Checked SLPS-25384 strips, slopes, alpha and stage placement against
+tenchu-kurenai-decomp 8ba3a03 src/model/background_display.c and
+src/model/background_texture_animation.c. The 51water2, 61water2,
+00xwater and 06x_water materials have 84 steep source triangles across
+ten stage rows. The flat pools share some of these draw calls. Preserve
+the upright zzwater light patterns on the walls in episodes 9 and 10.
+
+Reuse the shared PC waterfall slope test, four or eight subdivisions,
+250 mm curve limit, boundary pinning, animated foam and open-edge spray.
+Additional vertices are appended to the static camera mesh. Visibility,
+seam and slicing tests keep the original index ranges. Each eye tests
+the spray against its own scene depth. Partially transparent surfaces
+which leave the depth buffer untouched cannot occlude that spray.
+Changing detail or disabling water replaces the temporary vertex pool.
+Original, F8 and menu artwork remain unchanged. The Modern presets and
+the existing waterfall demos retain their shared settings.
+
+## Kurenai optional water reflections (2026-12-30)
+
+Verified SLPS-25384 SMP textures, alpha equations, animation flags,
+world geometry and UVs against tenchu-kurenai-decomp 8ba3a03
+src/stage/background_stream.c and src/model/background_{animation,
+display,texture_animation,water}.c. The 39 stage rows select 15
+framebuffer-wave batches, nine scrolling cloud reflections over water
+and 52 additional translucent liquid batches. The named surfaces
+include the unflagged episode 3 and 4 variant of the framebuffer model
+used in episodes 22, 33 and 34. Exclude the multiplicative caustic
+sheets, nearby spray and flares, and the base underneath m0anime.
+Matching uses the original material identity even with local artwork.
+Episode 18 has no stage.
+
+F1 Modern water uses the shared renderer’s ripple gradients and
+Fresnel shading in millimetres. Apply the extra sky and key highlights
+to the source color, then use the same PS2 additive or ordinary alpha
+equation, cutoff and depth state. Keep the existing framebuffer water
+mask, scanlines and final composite. Reflective water also samples
+active point lights and the local debug lamp. These are highlights,
+without an extra mirrored scene or new shadow passes. The additional
+flow clock uses the saved stage weather field. Original, F8 and menus
+keep their source appearance. Zero reflection strength disables the
+sky and light highlights independently of waterfall effects. The
+existing Modern presets retain their water settings. The shared water
+and waterfalls demo clips remain on their original missions.
+
+## Kurenai optional hook detail (2026-12-30)
+
+SLPS-25384 WorldItem at base 0x2710 selects the hook resource (JP
+slot 78, model 0). Local disc inspection found 92 lit triangles across
+15 batches, no scissor replacement fans. Reuse the shared smooth::curve
+cubic PN triangles on local coordinates with the open-edge rules from
+visuals/smooth.rs. Limit displacement to 1.8 mm. Preserve texture UVs,
+the material for each face, the item mount, per-view visibility and
+original item lighting. Cache this visual mesh with the stage. Collision
+and shadows still use the game model. Original and F8 skip refinement.
+
+## Kurenai co-op pursuit event (2026-12-30)
+
+Checked the supplied 8ba3a030 `src/game/episode_events.c` step 4
+and `src/character/bs00_patrol_setup.c`. The event camera pauses
+the player while the pursuit target continues to move. Apply the
+original `Player_CutSceneShiftCheck` to each present player before
+entering this event. A grab on the boundary now keeps both sides
+of the throw active. Injuring the target still fails the mission.
+SLPS-25384 checks exercise each owner and both game-over choices.
+
+## Kurenai optional braided grapple line (2026-12-30)
+
+Read the 8ba3a03 JP source in src/item/grappling_hook_draw.c and
+grappling_hook.c. Use the same flight and pull points as the original
+line strip, including the last emitted point in the taut branch.
+The optional mesh uses the existing Return from Darkness braid sweep
+in tenchu-rfd/src/gpu/rope.rs. Both games measure distance in cm.
+Flip Y for the braid light, then restore the original axis for the
+scene pass. Suppress only successfully built hook lines by item ID.
+Character cords and returning weapons keep their own draws. The
+shared Modern presets and rope demo select the same setting.
+
+## Kurenai held grapple while aiming (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/item_use_grappling_hook.c`, `src/item/{held,
+grappling_hook_hit,grappling_hook_launch,display_request}.c` and
+`src/model/{legacy_control,legacy_object,legacy_matrix}.c`.
+KaginawaHitCheck borrows the object's position for a ray from the camera
+target. NinguShake's model translation stays five units along Y on bone 7,
+and updatePositionGameOldMd resolves that local offset against the parent.
+KaginawaSet detaches the model before writing the launch origin.
+
+## Kurenai pursuit and paired room visibility (2026-12-30)
+
+Compared 8ba3a030 `src/character/{enemy_activity,offset_selection,
+bs00_patrol_normal}.c` with the SLPS-25384 episode 3 actor list.
+In co-op the pursuit AI follows P1. During a pair its action callbacks
+run with the participating hero, preserving the ten-field visibility
+hold in `enemyIsActive` for that hero's room. A disc fixture starts
+P2's grab of the pursuit target in block 2 while P1 runs east across
+the rooftop into block 1, then checks the return to P1 pursuit.
+
+## Kurenai optional rain and blizzard haze (2026-12-30)
+
+Use the shared renderer’s six precipitation samples along the viewing
+ray and its night sky opacity. Reconstruct the endpoint in millimetres
+from the winning PS2 lens depth, including camera roll and off-centre
+projection. The scene holds a single depth for overlapping translucent
+layers, consistent with the existing scFogSet read. Reuse per-sample
+masks when MSAA is enabled. This optional pass follows the source fog
+and precedes framebuffer sprites, HUD and pause artwork. It keeps
+working with the source fog disabled. The two directional shelter maps
+are shared by both cameras. Each view computes its own exposure.
+
+Original, Clear, ordinary Snow and F8 do not add haze. Modern presets
+retain their shared settings. The shared weather demos keep their
+existing controls.
+
+## Kurenai recovery from boss throws (2026-12-30)
+
+Compared ordinary and strike receivers in the supplied 8ba3a030
+`src/character/boss_offset_receiver.c`. BS00 and BS04 check the
+attacker's action during the throw. Subsequent local fall and
+`enemyDownStandUp` steps, including BS05 recovery, can run after
+the boss has left the stage. SLPS-25384 tests remove the attacker
+when it resumes AI in episodes 3 and 14 and follow the victim to
+neutral with motions 182, 63, 184 and 62.
+
+## Kurenai gunfire in F1 (2026-12-30)
+
+Reference Japanese decomp 8ba3a03, `src/item/bamboo_gun.c`,
+`bamboo_gun_impact.c`, `cannon.c` and `src/particle/create_hit.c` types
+120–122. The delayed smoke tasks 151 and 159 retain the muzzle point
+and direction after the projectile has moved on. Recover the original
+launch field from their initial delay and countdown. Count 155 as a
+bamboo impact only when it has an owner. The mouse decoy also uses
+155 with no owner. The PC renderer reuses the shared gunfire envelopes,
+light and soft geometry on the 60 Hz task clock. Existing Modern High,
+Ultra and gunfire demos select the shared control.
+
+## Kurenai item requests during holds and pause (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/item/{held,manager,main,
+initialize,lifecycle,delete,display_request,visibility,behavior_support,
+grappling_hook,grappling_hook_launch,enemy_darts,blowgun,blowgun_flight,
+kanasibari_kunai,spread_shuriken,shuriken,rope_projectile}.c` and the
+supplied JP SLPS-25384 ELF. NinguShake's step 3 and 4 branches at
+`0x234190` and `0x2341c8` skip the model request at `0x2343fc`, even when
+interrupted. The initial hand mount and NinguPause may still request the
+samurai shuriken while the shakuhachi dart stays hidden. A flying dart
+uses FukiyaPause to bypass view culling. KaginawaPause calls only the
+rope callback once the grapple launches.
+
+## Kurenai caltrop launch headings (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`include/game_item.h`, `src/item/{caltrop_manager,create_child,create,
+manager,initialize,held,caltrop}.c` and the supplied JP SLPS-25384 ELF.
+MakibisiMasterRun samples one random heading and stores it in the child
+at `0x2742f8`. NinguInit clears that same field (offset `0x5d8`) with
+zero at `0x22c63c` on the held path. MakibisiMove reads it at
+`0x273a28` for the normal throw. Mode 5 drops keep their caller's angle.
+
+## Kurenai rescue from a rear hold (2026-12-30)
+
+In `src/character/bs04_hold.c` (supplied 8ba3a030), victim steps
+2 and 3 track the holder. Once the holder leaves 0x42 the victim
+selects 0xad. Step 4 checks only the local motion end. Episode 14
+disc tests exercise a rescue by each hero with either a lethal
+strike or removal of the staggered holder via F1.
+
+## Kurenai optional wet and snow-covered scenery (2026-12-30)
+
+The PC surface pass uses the same two precipitation maps, weather shader
+and 30 Hz accumulation as the shared renderer and Return from Darkness.
+Kurenai’s camera and SMP coordinates are centimetres. Convert receivers
+and cover to millimetres, including background fans whose projected
+coordinates first need the inverse GS transform. Combine baked vertex
+lighting and optional relief with the shared wet darkening, sky glints,
+puddles, ripples and snow. The extra pass selects opaque SMP terrain.
+Original, F8, actors, menus, translucent draws and the disc water effects
+retain their existing paths. Added reflections use the shared night sky
+response. No new lamp lighting or reflected scene copies are implied.
+GLES samples a 24-bit copy of the shelter depth packed into RGB8 for
+hardware without floating-point color attachments. It still tests
+the regular full depth buffer when rendering the maps.
+
+Checked the SLPS-25384 BOH and THIT records against 8ba3a03
+src/stage/ground_cell.c. Cache fixed BOH projectile surfaces and, on
+episodes 13 and 14, the raised cells in the dedicated precipitation
+grid. The source samples the A, B, C plane across the cell and rejects
+height spans of at least 100 cm. Moving props can hide the ground but
+do not contribute to those static shelter maps.
+
+Both co-op cameras supply the outer map bounds, including on a single
+network display. Seek accumulation from the recorded field count, using
+one forecast walk for skipped 30 Hz steps. A settings change evaluates
+the new weather from stage start. Random dry spells use the original
+shared drying and melting rates. The Modern presets keep their chosen
+weather, detail level and buildup controls. Existing weather demos use
+the same controls in other games.
+
+## Kurenai attachments outside the hit list (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_activity,enemy_death,enemy_death_loop,enemy_lifecycle,
+hit_entry,player_carry_carrier,player_carry_corpse}.c` and
+`src/item/{arrow,decoy_bell,haze_guruma_move,omen,koma_attachment,visibility}.c`.
+Temporary inactivity and death remove the guard's collider while the
+original task retains its model and continues to own attached items.
+Arrow, bell, sticky bomb and mask checks inspect the host's flags,
+including the 0x1000000 retirement flag. Koma reads its target's action
+and drop flags. Keep the host record current on retirement even if the
+hit task has already unregistered it.
+
+## Kurenai removed bodies (2026-12-30)
+
+Checked supplied 8ba3a030 `src/character/{enemy_lifecycle,hit_entry,
+carry_entry,player_carry_carrier,player_carry_corpse}.c` and
+`src/item/object_registry.c`. The carrier waits for the body callback
+to advance past step 0. An F1 removal replaces that callback before
+the enemy's next turn, so the command also deletes the body from
+the pickup list before either player can claim it. The final
+`enemy_reset` step releases the model and its last published pose.
+Retired damage owners remain available for existing projectiles.
+SLPS-25384 checks cover pickup on the removal tick and after retirement.
+
+## Kurenai weapon impact rendering (2026-12-30)
+
+Reference the supplied Japanese decomp at 8ba3a03, in
+`src/character/{death_dispatch,damage_hit,enemy_clash_player}.c` and
+`src/particle/create_hit.c`. Hit types 61 and 62 both start tasks 18
+and 19. Sample the latter's pre-movement origin and remaining time
+against the disc recipe. The optional PC layer reuses Tenchu Native's
+contact bursts and flash geometry, with Kurenai terrain and group
+traces. It does not alter original task state, hit tests or RNG.
+The shared presets and WeaponSparks demo already select these controls.
+
+The episode 5 pit fixture also reaches recovery with each hero while
+`src/character/{abyss_check,enemy_abyss}.c` removes the falling
+guard from contact checks. At the same edge an Ayame throw follows
+`pl01_offset_attack.c` through the fall and `src/game/continue.c`
+through recovery of both players with the guard's body registered once.
+
+## Kurenai arrow contacts with destroyed props (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/collision/{hit_main,hit_lists}.c`,
+`src/stage/{break_object_setup,break_object}.c` and
+`src/item/{manager,arrow,arrow_attachment,arrow_flight}.c`.
+The priority 7000 prop task may shatter and unregister its collider.
+The arrow's attackHitObject persists through the priority 10000 item
+callback. A Japanese stage 0 fixture places ordinary and fire arrow hit
+spheres at an actual breakable and checks the stop and blast positions.
+
+## Kurenai camera sampling for projectile launches (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{item_use_aimed_throw,item_use_blowgun,item_use_fire_arrow}.c`
+and `src/item/{initialize,target_move,target_limit,direction,shuriken_flight,
+blowgun_flight,arrow_flight,cannon,bamboo_gun,decoy_bell,haze_guruma_move}.c`.
+Mode 3 copies the eye when NinguInit completes. Shuriken, darts, cannon
+shots and adhesive throws query the owner's active sight mode as the
+movement callback starts. For a crawl shot this is one field after
+initialization. Both player records retain their exact camera targets so
+the grid walk can start from the focus point, including after a restore.
+
+## Kurenai co-op bowgun warnings (2026-12-30)
+
+In tenchu-kurenai-decomp 8ba3a03 src/item/bowgun.c sends message 6 at
+the top of the bowgun volley. The tactical decision in src/character/
+enemy_communication.c and the combo cancel in bs04_bowgun.c test
+the current glbPlayer position against the same 250-unit horizontal
+radius. The co-op message preserves that hero's identity for 20 fields,
+independent of subsequent AI target selection. In episode 13 the second
+boss was aborting motion 84 even when the five bolts were centred on
+the other hero over 450 units away.
+
+## Kurenai clash recovery (2026-12-30)
+
+The supplied 8ba3a030 `src/character/enemy_clash_player.c` reads the
+opponent through the press tally in step 3. Steps 4–6 use the player's
+motion and inputs. In `enemy_clash_enemy.c` the opponent's position
+is used at entry and its action flags when the contest is unresolved.
+A third-party hit can end the clash with either hero in motion 39.
+Once the two actors have separated, retiring the struck guard must
+leave that motion free to finish. SLPS-25384 tests cover both controller
+orders through step 6 and the return to neutral.
+
+## Kurenai optional weather audio (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/sound/game_volume.c,
+game_voice.c and the SLPS-25384 rain banks. The PC mixer takes the
+applied sound effect master after timed IOP commands. The optional
+sounds consume no PS2 voices, shared game RNG or stream requests.
+Original and F8 keep the disc mix. Authored effects remain active in
+other modes too. The optional loops and delayed thunder use this
+project’s tenchu-audio ambience, thunder and local library, with the
+same gain and exposure rules as the shared Weather settings.
+
+A single directional THIT and BOH listener query uses the lead camera
+in split screen and the displayed player’s camera in a network game.
+The ray includes active moving groups. The forecast and visible strikes
+both use the captured priority 23000 task count. Seek the strike delay
+from that count across host frame batches. Stop optional sounds on
+pause, mute and restore, leaving native pause cues and previews alone.
+Resuming restarts the loops and only future thunder cues. The PC mixer
+does not save individual ambience samples or resume thunder mid-roll.
+
+The Kurenai custom audio editor can opt in to the same generated rain,
+wind and thunder IDs as the other games. A shared row can use the same
+original preview, variants and mute controls. The editor labels its
+cross-game scope, hides the rows by default, and keeps shared assets
+out of Kurenai pack exports even when those rows are visible.
+
+
+## Kurenai co-op placement near scenery (2026-12-30)
+
+The optional second hero uses the Japanese stage's BOH geometry and
+THIT terrain. The existing Search::Nearest projection can report a wall
+up to the full search length away, even on the opposite side of the
+starting point. SLPS-25384 episode 13 returns a wall at 98.04 units
+for all three probes. For travel away from that wall the partner
+placement now also tests the destination with the original ball checks.
+Source reference 8ba3a03 src/collision, BOH_CheckBallMove and the
+terrain ball movement code. The source single-player path is unchanged.
+
+## Kurenai actor edits during fatal throws (2026-12-30)
+
+F1 removal is a host extension. In 8ba3a030
+`src/character/pl00_offset_attack.c` and `pl01_offset_attack.c` the
+paired actions continue to read the victim after applying damage.
+`offset_life.c` can take all remaining HP during this interval. Wall
+alignment may already have ended. Protect these callbacks from F1
+removal through the paired action, then allow ordinary corpse removal.
+The SLPS-25384 fixture holds a two-HP guard with either controller,
+attempts removal on the fatal hit and retires the actor after both
+characters finish their actions.
+
+## Kurenai interrupted ammunition (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_lifecycle,bs02_attacks,bs05_bowgun,em15_blowgun,
+item_use_aimed_throw}.c` and `src/item/{definitions,initialize,main,held,
+behavior_support,lifecycle,delete,display_request}.c`. The shakuhachi
+dart shares held step 3 with the other launcher rounds. This step requests
+deletion on an interrupted action. The hide flag controls the initial
+model request when the round first mounts to the hand. The Japanese
+fixtures distinguish an inactive shooter from a retiring one and check the
+delay through NinguKill while the preceding machine gun shot keeps moving.
+
+## Kurenai co-op overhead bowgun volley (2026-12-30)
+
+At 8ba3a03, src/character/bs05_bowgun.c and src/item/bowgun.c
+BowGunComesDown select the centre after a 60-field ascent using
+glbPlayer stagePosition and the object's animated rotation. The four
+children surround this fixed point. In co-op use the current player
+selected by the shooter's AI at that instant. A missing partner or
+an unrelated target retains the single-player branch. SLPS-25384
+episode 13 exercises both selections and changes target after centring.
+
+## Kurenai reflected projectile ownership (2026-12-30)
+
+The Japanese 8ba3a030 `src/item/behavior_support.c` functions
+`ChangeNinguHanekaesi` and `ChangeNinguTatakiotosi` update the owner
+pointer before changing the item's callback. In `src/character/damage_hit.c`
+guard 8 performs this write before calling `CmnJob_SetDamageWork`.
+Consequently `damage_work.c` sees the defender as the owner, suppressing
+the enemy gauge request for a reflected shot. Guards 11 and 14 use the
+knockdown callback and return immediately after the guard effect.
+The two SLPS-25384 reflection fixtures press Circle one tick before a
+dart or bullet lands, then inspect the damage source, life, owner and
+gauge events before the item task next runs.
+
+## Kurenai item launch headings and enemy aim (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/motion/game.c`,
+`src/item/{target_limit,direction,shuriken_flight,cannon,machine_gun,
+bowgun,arrow_flight,spread_manager,spread_shuriken_flight,spread_bati,
+spread_bowgun,bamboo_gun,blowgun_flight,enemy_darts,rope_projectile_move,
+bomb_move,beehive_move,dango_move,incense_move,flash_move,firecracker_move,
+smoke_move,medicine,target_move,placement,placement_floor,initialize,
+behavior_support,pickup_control,mechanical_mouse,dog_bone,decoy_bell,
+haze_guruma_move,caltrop,explosive_kunai_flight,kanasibari_kunai}.c`.
+The priority 10000 item callbacks use post-animation object rotation
+where specified, including the upper bolt's point over the first player.
+Enemy shuriken and cannon shots with a target also use bone 20 and the
+two-axis aim limiter. Blind shuriken still use model angles. The hook
+caller in `src/character/item_use_grappling_hook.c` replaces the initial
+`src/item/grappling_hook_launch.c` orientation with its saved camera yaw.
+
+## Kurenai hits after a shooter leaves the room (2026-12-30)
+
+On 8ba3a030 the Japanese `src/character/attack_ids.c` returns the item's
+owner or the item itself. `damage_work.c` retains the owner and requests
+its life gauge. The normal, uppercut, spin, heat and poison callbacks
+in `enemy_damage_*.c` keep reading that object after a hit. In particular
+`enemy_damage_normal.c` compares its height against the victim's height
+minus 50. `human_death.c`, `damage_hit.c` and `life.c` also read item
+owners directly for action selection and damage modifiers.
+
+Preserve a departed owner's last character record alongside incapacitated
+actors. Only off-list enemies with live poses can participate in carry or
+other paired actions. Retain the original checkpoint field and map type.
+SLPS-25384 fixtures fire a guard dart and a boss gunshot from 500 units,
+then put the shooter to sleep or remove its task one tick after release.
+They check hit direction, HP loss, the attacker's life gauge, recovery
+and the returning actor's hit-list entry.
+
+## Kurenai blood effects in F1 (2026-12-30)
+
+Kurenai source 8ba3a03, src/particle/create_hit.c, kill_blood.c,
+create_cutscene.c, ground_effect.c and animation_special.c identify
+the hit, blade, kill and scripted bursts, stain 126 and pool 281.
+The Japanese eff_param recipes supply the colors, four pool particles,
+animation and blend passes. Particle slots and timing stay in the
+simulation. The optional presentation follows Tenchu Native's shared
+blood presets, palette and RFD's complementary subtractive tint in
+tenchu-rfd/src/gpu/blood.rs. Both views use the existing Kurenai glyph
+coverage filter for magnification. No artwork is included.
+
+## Kurenai optional weather on the PC (2026-12-30)
+
+This is an opt-in presentation effect. The PS2 environment tasks remain
+the only weather renderer on Original or F8. Alternate modes reuse the
+project’s settings/weather.rs forecast, particle budgets, heading and
+velocity, visuals/weather.rs billboard and splash geometry, storm path
+and tenchu-rfd/src/gpu/particles.wgsl soft coverage. An indexed field
+uses the recorded 60 Hz task counter, half a shared weather step per
+field. This makes each camera, redraw and direct seek independent of
+other viewpoints without recording a particle pool. The shared graphics
+record already includes these settings. Checked the Modern High and Ultra
+quality budgets and the existing weather demos, which target other hosts.
+
+For shelter, checked SLPS-25384 THIT and BOH and tenchu-kurenai-decomp
+8ba3a03 src/stage/ground_cell.c and src/particle/animation_end.c. Scale
+Kurenai centimetres to the shared millimetre space, use the rain-height
+query including the dedicated bank on episodes 13 and 14, and intersect
+the wind line with fixed BOH floor/wall faces (0x60000). Movable objects
+can occlude the rendered particles through depth but do not enter that
+static shelter query. No accumulation, runoff, tracks, weather audio
+replacement or gameplay changes are implied.
+
+## Kurenai blade effects on clash interruptions (2026-12-30)
+
+Recipe 54 in the supplied 8ba3a030 `src/particle/create_hit.c` attaches
+recipe 294 to Ayame's active blades on bones 5 and 7 for resources 5–9.
+In co-op, use the pose of the attacking hero for a direct hit during
+the other hero's clash. Keep the original player lookup when the
+damage did not come directly from a hero. The JP test covers both
+orders, with a single active blade on Ayame's strike.
+
+## Kurenai interruptions by the other hero (2026-12-30)
+
+The Japanese game has one player. In the supplied 8ba3a030
+`src/character/human_death.c` the attacker loses disguise on ordinary
+contact. `enemy_damage_normal.c` and `enemy_damage_helpers.c` address
+the attacker for the hit pulse (0, 100, 18) and slow the source and
+victim for four updates. In the co-op extension an enemy in a weapon
+clash still runs against its original partner even as the other hero
+hits it. Apply the writes to the source before running the next enemy
+task, and translate relative player slots back to controller indices.
+A directed SLPS-25384 clash plus a Square attack from either side
+checks pair release, 35 to 31.5 HP, disguise expiry, motor destination
+and the four ticks of 0.1, 0.2, 0.3, 0.4 motion advance.
+
+## Kurenai paired and body contact headings (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/motion/game.c`,
+`src/character/{collision,enemy_main,enemy_offset_start,boss_offset_start,
+em05_stealth,em11_bite,em13_bite,bs01_strikes,bs04_hold,pl00_aerial_pair,
+enemy_clash_player,player_carry_carrier,pl00_offset_attack,pl01_offset_attack,
+player_stealth_single,weapon_clash}.c`. A pose now retains the post-animation
+object heading separately from stage rotation. Throws, aerial victims, the
+clash handoff, carrying and the enemy collision angle use the corresponding
+source fields. The isolated paired callback test samples a real Japanese
+squat turn at a field where those two headings differ.
+
+## Kurenai co-op paralysis orbit (2026-12-30)
+
+The supplied `src/particle/{create_hit,animation_special,control_flags}.c`
+at 8ba3a030 issues the inner orbit, recipe 92, when the floor effect
+consumes the bind signal. Use the hero identified by the live area
+task at that instant. The spell can catch someone other than its
+initial target. The outer rings still begin at the cast point. The
+episode 15 regression triggers the original caster's 0x35 attack
+with the heroes separated and checks field 60.
+
+## Kurenai precipitation selection and time (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/particle/{create_environment,
+task_set,task_update,animation_begin,animation_end,recipe_data}.c. The
+Japanese disc starts 143 and 144 as falling lines, two instances of 145
+as rain-ground splashes, 253 as lightning and seven instances of 268 as
+bone droplets. The optional draw filter affects only those environmental
+tasks, including the opposite co-op actor’s droplets. Leaf and haze
+emitters and scripted calls using the same recipes retain their draws.
+One presentation counter records priority 23000 weather updates for
+both cameras so playback can seek an alternate field. It never supplies
+a game timer or changes task sampling. Captured alongside the tasks,
+it pauses with them and consumes no random values.
+
+## Kurenai texture reconstruction (2026-12-30)
+
+Reuse `tenchu-assets/src/texture.rs` through `pixels::Image::upscale`.
+As in `tenchu-rfd/src/gpu/resources.rs`, local PNGs match against
+the original pixels before reconstruction, with the adapter texture
+limit checked at each scale. Kurenai scene aliases protect shared
+GTEX UI pages. The original binding stays available to the F8 comparison.
+The shared Reconstruction demo already cycles Scale2x and Scale4x.
+As for RFD, the Modern presets leave the additional memory cost opt-in.
+
+## Kurenai pitched camera attack directions (2026-12-30)
+
+The supplied 8ba3a030 `src/system/frame.c` calls `camSetTarget` before
+`camMakeMatrix`. Follow `src/camera/{aim,angles}.c` for the basis and
+unrolled Euler Y, using the same sum and difference recovery as
+`tenchu-rfd/src/camera/projection/matrix.rs`. Compare
+`src/character/{player_initialize,input_checks,player_combo_branch,
+player_rolling,player_crawl,item_use_grappling_hook}.c`. Movement
+uses the horizontal sight line, while the branch check uses the
+camera's Y angle. With the SLPS-25384 opening preset and facing 1.65,
+Square followed by stick [224,208] branches to Rin's motion 89 or
+Ayame's 91. The opposite-side [54,231] input selects motion 84.
+The fixture checks both openings and their independent walk directions.
+
+## Kurenai airborne counters (2026-12-30)
+
+In the supplied 8ba3a030 decompilation, `src/character/guard_transition.c`
+calls `ChangeDamageProcess` for an airborne attacker. In
+`damage_transition.c` and `damage_work.c` that call writes 0x20c0 to the
+defender's attack flags before the attacker copies them. Apply the same
+sequence when dispatching a counter ahead of the next hit-list update.
+The SLPS-25384 Cross then Square fixture uses both heroines at the same
+spacing against BS04 and checks the airborne hit, the landed deflection
+and recovery. A second airborne case seeds a stale poison bit to ensure
+the prior contact cannot contaminate the counter.
+
+## Kurenai ground departure timing (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{movement_main,collision_floor_dispatch,collision_player_floor,
+collision_enemy_floor,player_rolling,fall,collision_fall,attachment_hold}.c`.
+Losing the ground during a fixed fall changes the next field's floor
+dispatch. A Rin roll fixture on the Japanese disc crosses the edge of
+BOH group 192 in stage 3. Two positions distinguish an early grab from
+a later valid contact with the sloping lip of group 190.
+
+## Kurenai split-area SMP animation clocks (2026-12-30)
+
+In the supplied 8ba3a030 sources, `src/stage/{background_stream,background_display}.c`
+loads the room's file into a slot and queues visible models. The
+`src/model/background_{animation,display,texture_animation,water}.c`
+packet builders advance that slot's texture or redraw a water surface.
+Pausing stops UV motion while water still draws.
+
+For co-op, resolve both directories from the player cells for simulation
+and drawing. Advance each visible file and slot pair once in player
+order. The regular streamer retains its own slots. While the heroes are
+apart, keep a separate clock and water rows for any other visible file
+that reuses a slot. The disc's STG00 files 0 and 3 use slot 9 for
+different materials. Checkpoint both sets of clocks and water rows for
+rewind and rollback. A free camera never requests extra simulation work.
+
+## Kurenai interrupted revolving walls (2026-12-30)
+
+Verified tenchu-kurenai-decomp 8ba3a03 src/stage/{rotating_wall,
+rotating_wall_setup,event_stage03,warp_complete}.c and the SLPS-25384
+wall, event and camera tables. The source wall normally releases control
+after its second camera delay. It cannot advance outside its visibility
+mask. Co-op and actor editing can relocate a rider there before the turn
+finishes. End that rider’s wall when a partner is suspended for a scene
+or rejoined at a warp, and after a successful F1 move. Those operations
+replace the rider’s camera. Let any incoming scene or full stage load
+complete its own control handoff. Uninterrupted turns keep the original
+timing and camera events. JP checks cover episode 10 scene 2 interrupting
+P2 at wall 42, both riders during the stage 3 bank read and the stage 4
+turn, and edits which must leave the task intact.
+
+## Kurenai co-op animal reactions (2026-12-30)
+
+The supplied 8ba3a030 sources in `src/animal/{movement,sequence,steering,chicken}.c`
+and `src/character/warp_checks.c` test one player for proximity, posture and
+the destination of an escape. The co-op extension updates one task for
+either visible area and selects the closer hero, with player one first
+on ties. An idle cat tests both heroes against their individual ranges
+before choosing. The mouse retests the area after its move. All three
+keep one sequence, timer, random stream and set of sounds per task.
+
+## Kurenai shared stage hazards and nearby props (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/stage/{display,light_search,
+light_flicker,light_torch_entry,light_extra_hits,torch_hit,create_callbacks,
+animated_props,drowned_body,drowned_body_drift,episode_gates}.c. The co-op
+extension gives the original lead-view light candidates the first effect
+slots and appends candidates from areas visible only to the second hero.
+The two views share the existing capped emitter banks and rotating attack
+cylinder. Keep the source’s separate stage 3 fixed hit positions. Stage
+effects in newly active rooms can consume RNG in co-op. The subsequent
+co-op lamp pass keeps the lead's actor list and flicker draws intact
+while also lighting the second actor's room.
+
+Use either hero’s stage position to turn the stage 6 waterwheel once and
+either object visibility mask to keep a stage 3 body drifting. JP fixtures
+compare the shared hit cycle and damage across pause and state restore,
+16-slot saturation, the river exit, and the wheel with the lead away.
+In episode 10 the lead’s H event selects scene 2. The gate, ceiling and
+button swap alongside collision groups 4/6 and 5/7 after this scene.
+
+## Kurenai twin boss holds after actor edits (2026-12-30)
+
+`src/character/bs04_hold.c` at 8ba3a030 retains two independent pointers.
+The victim follows the holder while taking damage from a second actor.
+The holder turns toward the last BS05 in the roster. Episode 14/15,
+survival and boss practice layouts all include both actors, as verified
+against the corresponding `src/patrol/*.c` records. In the optional PC
+editor, if the support slot disappears or changes role during the hold,
+take the existing timeout branch and its original 172/173 release
+motions. The co-op AI reads the victim pointer only during the hold.
+The SLPS-25384 fixture spawns the episode 14 pair, removes the support
+actor, checks both release motions and verifies the next target change.
+
+## Kurenai co-op clashes and guard escapes (2026-12-30)
+
+The supplied Japanese decompilation at 8ba3a030, in
+`src/character/{weapon_clash,enemy_clash_player,enemy_clash_enemy,
+offset_selection,offset_escape}.c`, stores one peer per actor. The clash
+and grab selectors change the guard's action before the offset links
+exist. In the native two-player extension, reserve that guard for the
+first pair before the second selector can roll for a clash or change
+the guard's 0x800000 escape bit. One-player selection and the original
+lock writes on out-of-range candidates remain unchanged.
+
+The SLPS-25384 two-controller state fixture exercises simultaneous
+claims against a spawned guard, P2 alone, the Hard-mode escape and
+both heroes' return to neutral.
+
+## Kurenai partner alert and conversation tests (2026-12-30)
+
+Use src/character/{enemy_master_main,enemy_talk_run,warp_checks}.c at
+8ba3a03. Retain the single master and its two talk roles. A conversation
+uses the same strict distance test for either active hero. Clear the
+whole roster for invisibility only if all participating heroes meet
+the original check. This is a co-op extension. The cutscene, whistle
+and practice paths keep the original precedence.
+
+## Kurenai shared sliding panels (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/stage/{door_setup,
+door_trigger,door_motion,door,event_stage03}.c and the SLPS-25384
+event grid, panel and BOH data. The original tests one hero per panel.
+Evaluate that same trigger for each visible hero before advancing the
+single shared panel motion. A story lock or cutscene lock has priority.
+An open request takes precedence over peeking, and a hero holding a
+peek can keep it open when the other leaves. Equal requests use P1’s
+side. This arbitration is a co-op extension. Isolated JP tests cover
+opposite 0x21 and 0x22 event cells at the first stage 3 door, Circle
+during a shared peek from each pad, and the second door’s lock through
+the close delay and two collision transitions in episodes 7 and 8.
+
+## Kurenai surface depth (2026-12-30)
+
+Optional host presentation. Reuse tenchu_assets::relief::mips and
+the Return from Darkness GPU height intersection, with shader parameters
+shared explicitly. Infer height from the active disc or replacement
+texture on eligible opaque stage batches. Keep the baked SMP color.
+Use the stage or debug light to shade local slopes. Vertices clipped by
+the VU path recover eye-relative coordinates by inverting the XYW
+projection. This affects neither visibility tests nor collision.
+
+The F1 switch, strength, demonstration presets and tuning change come
+from Tenchu Native. Record support in the benchmark report so older
+trials retain their sequence.
+
+## Kurenai grapple impact and roof probes (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{collision_floor_dispatch,collision_head,attachment_rope,
+attachment_rope_extra,attachment_hold,hold_roof,item_rope_move}.c`.
+The airborne grapple retries a facing-relative roof probe from bone 4
+after an upward collision and before the forced fall. The control check
+is shared by the anchor, hand, head and ordinary hold probes. An isolated
+episode 1 fixture starts a pull towards BOH group 132 on the Japanese
+disc, covering the sloped roof grab and the blocked fall for both heroes.
+
+## Kurenai performance charts (2026-12-30)
+
+Use the existing desktop Performance history and renderer/timing.rs
+asynchronous readback. Kurenai submits one interleaved GPU workload
+per view. Timestamp each camera in its own command encoder. Sum both
+intervals for split-screen without the host delay between submissions.
+The combined GPU time goes in the shared world_effects column, just
+as in the benchmark report. The interval covers the game HUD and
+post-processing. The host overlay and presentation have their own CPU
+measurements. The diagnostic report retains the last 300 active frames.
+
+## Kurenai selector and results backdrop packets (2026-12-30)
+
+Verified tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,
+result_monzen}.c, src/model/background_display.c and src/vu/background.vsm.
+Keep the original strip bounds and winding from PLSEL.BIN and RESULTS.BIN.
+The two selector layers have 4 and 104 packets (112 and 4,833 triangles).
+The two Monzen layers have 3 and 350 (128 and 14,049 triangles). All four
+supply Q=1 before projection and use TEST 0x7000d.
+PLSEL requests background 1 first, copying NowCamera->eye to its translation.
+Apply this model matrix after each of the three camera products. The stars
+therefore follow the camera, while the second backdrop stays in place.
+Monzen requests background 0 with frame water, then 1 ahead of the cast.
+Use the existing random rows exactly once. Cache static geometry separately
+from moving cast, sprites and overlay panels. Isolated JP checks compare
+the two selector layers during a lateral camera translation, the cast
+over the moon and Monzen with and without water.
+
+## Kurenai presentation between gameplay ticks (2026-12-30)
+
+The F1 switch and affine transform blend come from Tenchu Native's
+existing presentation code. As for Return from Darkness, retain the
+before-tick pose, sample with the host clock and leave the simulation's
+model matrices alone. Reuse the port's _modelDataDisplay, weapon
+mounts, cloth, attachment and shadow transformations. Omit discontinuous
+movement, scripted cameras, story playback and inactive models.
+Both local and confirmed network ticks use the same presentation path.
+The four benchmark scenes sample halfway through the display interval.
+This optional visual setting has no PS2 equivalent.
+
+## Kurenai distant loop gain (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{spatial_initialize,
+spatial_update}.c. ProLogicLoopInit and ProLogicLoopMain retain signed
+attenuation beyond ordinary audible range. The Japanese SLPS_253.84
+instructions at 0x16a320, 0x16a374, 0x16a6f8 and 0x16a74c keep the low
+16 bits after converting the absolute channel gains to integers.
+A fixed camera and moving listener exercise that wrap with the Japanese
+channel 1 item loop, comparing the initial cue and next field of PCM.
+
+The co-op checkpoint uses P2's permanent costume archive throughout
+the temporary model change from tenchu-kurenai-decomp 8ba3a03
+src/character/{item_use_magic,item_disguise_models,status_time}.c. Restore the
+current disguise from the player task. Validate older captures with
+the equipped costume and loaded rig.
+
+## Kurenai fog tint and atmospheric haze (2026-12-30)
+
+Reuse the F1 Post palette, the linear-to-display exponent from
+tenchu-rfd/src/gpu/data.rs and the distance curve in gpu/draw.wgsl.
+Apply it after the Japanese depth eligibility test and rate floor for
+each covered sample. The zero tint setting keeps the stage's current
+fog color. No original draw distances or model requests change.
+
+src/scene/{stage,character_tables,character_list}.c, src/model/skin_bind.c
+and src/cutscene/create_character.c preload the supporting cast in
+character slots 16 and 19. JP EpisodeReadTbl at 0x2b5890 includes every
+story reference to these slots. The bosses in episodes 0, 7 and 8 use
+the same costumes as their scene actors. Story and Preview apply the
+saved gallery selection, while All Missions uses the default outfits.
+Explicit F1 costume choices continue to override that selection.
+
+## Kurenai explicit menu voices and pitch draw order (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/save/{load_menu,save_menu}.c,
+src/sound/{game_queue,game_voice}.c and src/iop/{timed_play,timed_control}.c.
+Card prompts key voice zero directly. The player switch and inventory
+use GetVoice instead, as in src/menu/{player_select,item_select_main,
+item_select_carry}.c. The original all-off mask covers voices 1 to 23.
+
+src/process/startup.c and src/menu/{option_state,option_pages,option_main,
+option_controls}.c supply SetSoundOption ordering. The preview sound
+precedes the gain command. Surround alone only changes spatial panning.
+The Japanese BIN/SP.BIN gives pitch variations of 20 and 100 for effects
+3 and 30. Issue them before item strip and title animation, the priority
+23000 petal task, and the four modelListDisplay draws from src/menu/
+item_select_{background,title}.c, src/particle/{create_cutscene_simple,
+task_create}.c, src/system/frame.c and src/model/list_display.c.
+
+## Kurenai image effects and auto tuning (2026-12-30)
+
+Reuse Tenchu Native renderer/post.rs, renderer/post.wgsl and bloom.wgsl.
+The Kurenai color and depth adapter follows renderer/post/darkness.rs,
+with the Japanese screen and optical effects completed before the new
+pass. The stage clip has reversed depth, a 0.5 cm near plane and coordinates
+in cm. Use the closest covered sample, convert to the shared forward Z and
+scale to mm for the contact radius. Crop to each camera before filtering.
+The source history remains ungraded. The tuner reuses ContactShading and
+PostProcessing, with adapter support recorded for trial replay.
+
+## Kurenai frame-water alpha at shorelines (2026-12-30)
+
+Verified tenchu-kurenai-decomp 8ba3a03 src/model/background_water.c,
+src/graphics/{framebuffer_write,framebuffer_texture,accumulation_texture}.c.
+_make_framewater clears PSMCT32 to transparent black. Its unperturbed
+sprite and jittered rows use TEST 0x3080b. Preserve their sampled alpha
+and leave holes transparent in the reduced image. The final sprite uses
+TEST 0x3c80b. Check filtered alpha against 128 and the framebuffer high
+bit independently. Dry or partially filtered samples that fail the source
+test keep the original model color. The display output stays opaque.
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{options,
+enemy_initialize,player_initialize,semimaru_init}.c and src/game/
+{control_task,starting_settings}.c apply actor part defaults at
+creation, then remove Rin's mask in episodes 1 and 2. Apply the same
+episode rule to the co-op partner. Enemy step 2 starts the eye and
+mouth scripts through src/shape/control.c before selecting a pose.
+src/cutscene/museum_player_create.c uses the bare skin's parts instead.
+
+In the same source, src/cutscene/character_commands.c stores handles
+for the new fixed or attached task, and src/task/lifecycle.c inserts
+newer tasks before older ones of the same priority. Overwriting a
+handle does not retire the first task. In episodes 7 and 8, scene 3,
+track 4 replaces two fixed models on cut 9 and destroys only the
+second pair on cut 10. Prop tasks continue even with their owner hidden.
+
+## Kurenai cinematic camera handoff (2026-12-30)
+
+The optional F1 control follows Tenchu Native's window/darkness/cinematic.rs
+12-tick easing and visuals/stealth_camera.rs shortest orbit. Identify only
+the technique task from the attacker's single and double stealth actions
+0x4b through 0x59 (odd IDs in the supplied Japanese player action table).
+Sample its original lens, quake and roll and use the same read-only stage
+obstruction queries as the game camera. Only the rendering projection changes.
+
+## Kurenai offline music during a host pause (2026-12-30)
+
+Use the existing MusicWhilePaused option from tenchu-pc/src/window.rs
+and window/darkness.rs with their music-only PCM output and independent
+host clock. Kurenai accepts playing mission, boss and tutorial loops in
+live play only. Source references in tenchu-kurenai-decomp 8ba3a03 are
+src/sound/game_bgm.c and src/iop/stream.c. GameBGMCtrl waits for IOP
+status, and BG_Thread services closes and fades at DMA boundaries.
+Keep the game's stream position, effects and pending commands fixed
+while the host is paused. A separate local playhead follows the same
+buffer transfers and replacement rules. Resume keeps that audible
+position until the track ends or a checkpoint is restored. Checkpoints
+and network synchronization use the original game cursor.
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/costume.c,
+src/scene/{character_list,character_request,model_skin}.c and
+src/model/{file_mapping,skin_bind}.c select each player's costume
+archive for the rig and parts mask in the original character slot.
+JP charctbl at 0x2b4a90 maps each hero's costumes to the same motion
+and sequence offsets. Rin's armor adds detail parts at both near
+levels. Ayame's armor changes nine translations. Co-op applies the
+same resource selection independently for each player.
+
+In the gallery, src/cutscene/{select_control,museum_read,
+museum_player_create,museum_player,character_commands}.c in read-only
+tenchu-kurenai-decomp 8ba3a03 select the costume, recreate the weapons
+for track one and toggle them with 0x50/0x51. The museum loop runs the
+same hand transforms as the player weapon task. JP scenes 1 and 13 in
+the unlock list exercise both weapon layouts and the L2 armor override.
+
+## Kurenai offline death hold (2026-12-30)
+
+The Japanese GameCtrlContinueTask in src/game/continue.c and its caller
+in src/game/control.c (tenchu-kurenai-decomp 8ba3a03) place the Normal
+and Hard failure fade at step 100 and a declined Easy continue at 101.
+The optional viewer follows Tenchu Native's RFD death controls. It retains
+the existing world, controller and sound checkpoint for the original fade.
+
+## Kurenai read-only variant selection during audio restores (2026-12-30)
+
+The local F1 replacement library is native host functionality. Reuse
+the last local variant of an active voice or music cue on restore. A
+fresh library with no local choice uses the first clip. Selection state,
+including the user's random generator, advances only on a new playback
+request. The shared mixer keeps its existing selection path for other
+titles. The JP checks exercise episode-specific music and repeated
+restores of a live guard effect, with a clean source timeline for comparison.
+
+## Kurenai profile gain and checkpoint audio choices (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/option_controls.c,
+src/sound/{game_volume,game_initialize,game_queue,resource_load}.c,
+src/character/{enemy_clash_player,enemy_damage_helpers}.c and
+src/game/direct.c. K2SE_SetVolume queues the configured gain, and
+k2se_init discards pending EE commands on a stage bank change. Direct
+PC entry can bypass the first transfer at the title. After the initial
+bank read, queue the profile gain if the mixer still has a different
+master. In-game stage and scene changes retain the EE queue reset.
+
+The local replacement choices use the playing mission's episode and
+the clash mask for voices sharing sound 38 with guard contact. Preserve
+these two selectors in checkpoints so a fresh mixer can reapply local
+rules before the next sample. Music and effect data, paths, preferences
+and library state stay outside the snapshot.
+
+## Kurenai movement layouts and spin shortcut (2026-12-30)
+
+Tenchu Native `tenchu-rfd/src/input.rs` supplies the Circle and guard
+preference behavior. Use the PS2 button permutation from the save card
+for both players. Apply swaps before the game's lock toggle and masks,
+including early and late stealth input, without changing saved mappings.
+The optional ground shortcut requests the 0x35 attack used by commands
+1 and 2 in the supplied `tenchu-kurenai-decomp` 8ba3a03
+`src/character/command.c`. The Japanese attack command table at 0x3477e0
+specifies the two rotations. Preserve their movement facing rule and
+leave the original command history and attack sequence unchanged.
+
+## Kurenai SMP frustum tests and sliced fans (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/camera/{projection,view}.c,
+src/model/background_display.c and src/vu/background.vsm. The Japanese
+SMP packets carry two GIF tags, STQ/control, color, signed positions and
+eight bounding corners. The packet tags select a fan and strip with the
+same ABE setting. Keep the original corner order for replacement fans.
+The decoded 33,893 bounding boxes match the positions of the 1,274,493
+triangles in the supplied SMP files.
+
+Use SetClipMatrix's 512 by 452 frustum with near 16 for packet rejection
+and the 4,000 by 4,000 frustum for triangle slicing. Expand crossing faces
+about their centroid by 1.001, clip in homogeneous Z, Y, X order and
+truncate interpolated color components. Follow the fan back through
+clipToView using src/math/inverse.c (AGE_InvMatPS2) and the current
+viewProjection. Preserve the homogeneous W until the final division,
+then apply FTOI4 and carry Q into rasterization. Keep the cached indices
+only while both frusta, the screen projection including shake, the
+ordered visible rooms and preview mode stay unchanged. No projection
+feeds back into the movement camera, residency or collision.
+
+Each camera uploads its own accepted indices and the new fan vertices
+after a shared pool of SMP vertices. Fans precede each strip. Ordinary
+strips use the raw view-projection matrix in VU order. Truncate absolute
+GS XYZ after the reciprocal multiply and before viewport mapping. Fans
+already carry the packed coordinates. Actors keep the separate host clip
+matrix. Rasterization and interpolation use native GPU precision. Optional
+widescreen widens the two horizontal clip extents. The episode 0 fixture
+compares stage pixels before and after VU slicing at the live mission
+camera, changes aspect and checks repeatability on return.
+
+## Kurenai co-op pickups (2026-12-30)
+
+The optional co-op extension uses the hero variants and exclusions in
+`tenchu-kurenai-decomp` 8ba3a03 `src/item/map_remap.c` for either
+hero at reservation and receipt. The shared item stays in its original
+form through interruptions. Map placements use the lead's variant and
+unfinished throws can drop either hero's items. The generic equipment
+copy also adapts the two armor IDs from the disc item menu. Campaign
+players keep separate item choices.
+
+The body pass in `src/collision/hit_main.c` records one contact per
+object. If both players touch one pickup, keep the first contact on
+the item and let the second player try it only when no other contact
+has taken priority. The first eligible actor locks the item through
+`src/character/item_acquire.c`. The JP fixtures cover arrow capacity,
+duplicate polearms and the hero restrictions on interrupted throws.
+Solo, outgoing attacks, guard contacts and hit priority are unchanged.
+
+In `src/character/{action_tables,damage_hit,
+pl00_cord_attack,pl00_cord_victim}.c` the rope owner's table supplies
+both handlers. The Japanese executable has 0x46 and 0x47 only for Rin
+among the heroes. Episode 2 layout 2 places a wrapped rope at
+(10178.94, -1600, -5567.52). Ayame previously picked it up and lacked
+a receiver callback on contact. JP fixtures exercise both directions
+of pickup, handoff, copied equipment, menu and practice eligibility.
+During a cord hold the victim checks damageOwner for the attacker's
+action. damageSource remains the item and is passed to the life update
+at motion index 280. The guard follows the owner through that update
+even if the other co-op hero steps closer.
+
+## Kurenai co-op entry into story scenes (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03,
+`src/cutscene/player_status.c`, `src/character/player_carry_corpse.c`.
+In local and network co-op the original pending cutscene path (0x200)
+waits for either player's blocking action. Only the lead selects the
+scene. Include the partner's initial carry action before the offset
+link becomes available. The drop animation and corpse registration
+finish while the two actors are still in the same area.
+
+## Kurenai ambient measurements at story and room resume (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{events_lifecycle,
+events_measure,events_update}.c, src/cutscene/{read_stage_sound,
+character_playback}.c and src/stage/{background_stream,warp_complete}.c.
+ResumeSeEvent calls InitMeasCycle immediately. After a scene, the
+player track can still move the listener before SeEventMain runs at
+priority 31000. Room loads instead resume after the direct area warp.
+Both callbacks reset the channel and delay state at the point of the
+request. Only a later audible test updates panning and playback.
+
+In the Japanese disc episode 7 and 8 opening skip fixtures, stage 3
+emitter 23 (sample 3150) is 796 units from the listener at resume and
+402 after the player warp. Its 700-unit radius and 20-unit NTSC step
+exclude four measurements before the first audible field.
+
+## Kurenai flat colors and full-range additive sprites (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/graphics/{primitives,quads}.c,
+src/particle/{draw_basic,task_render,recipe_data}.c,
+src/character/player_clash_effect.c and src/tutorial/display.c.
+Untextured lines, triangles and boxes use the actual RGBAQ RGB bytes.
+Textured packets use 128 as the neutral vertex multiplier. The Japanese
+ELF's eff_param at 0x357b70 includes 31 additive and two subtractive
+recipes whose endpoint alpha exceeds 128.
+
+For ALPHA 0x48 and 0x42, form the signed color increment using the full
+alpha byte and a seven-bit arithmetic shift. WGPU adds or subtracts this
+magnitude from each covered sample. This avoids saturating the multiplier
+at unity. Sampler filtering and the uploaded alpha convention remain
+unchanged. Checked the real T-FADE packet over both mission views and
+read back clipped, textured and untextured color cases.
+
+For ALPHA 0x44, 26 Japanese particle recipes using blend selector 1
+have endpoints above 128. For example, recipe 255 on GTEX page 4 can
+reach 191 after texture modulation. Above 128 the destination term of
+(Cs - Cd) * As / 128 + Cd is negative. For these projected sprites,
+lines and triangles, subtract Cd * (As / 128 - 1) from the portion of
+Cs * As / 128 that fits the attachment. Add the remaining source term
+before the next primitive. The passes share sample coverage and the same
+captured framebuffer when the recipe uses one. The host attachment still
+rounds to normalized bytes between passes. The ordinary alpha range and
+other material families retain their existing hardware blend factors.
+
+## Kurenai optional reinforcement calls (2026-12-30)
+
+Adapted Tenchu Native's `tenchu-rfd/src/enemy/reinforcements.rs` and
+`tenchu-core` Recruitment and ReinforcementCall to the Kurenai roster.
+This is an optional local F1 rule. Eligible original patrol members
+use the port's enemy escape, alert, eye ray and placement paths from
+the supplied Japanese decompilation. In split-screen both heroes must
+be beyond the distance threshold and unable to see the spawn. The
+population cap is the dynamic slot bound in Roster::vacancy. Only
+successful placement consumes the caller's allowance for the alert.
+
+## Kurenai optional guard behavior (2026-12-30)
+
+Reused tenchu-core ai/profiles assignments and the PC behavior UI
+from b483a3ee. Combat choices follow tenchu-rfd enemy/fight/profile
+within the PS2 task decisions. The opt-in rules keep the Japanese
+enemy_battle_input, enemy_behavior_normal, enemy_patrol_control,
+enemy_escape, enemy_attack_weights, enemy_move_select and
+enemy_item_check paths in tenchu-kurenai-decomp 8ba3a03 src/character.
+Limit profiles to guards on the starting roster in modes 17 through
+39 below category 5100, excluding scripts for conversations, sleep
+and story actions. Both sight and the route cursor survive a temporary
+lookout override. Only committed Watchman throws spend one of three
+extra shots. Check the 120 field cooldown, normal item count, direct
+combat decisions, seeded assignment, individual overrides, preset
+reset and restoring between assignment changes. Checkpoint jp-13 adds
+the guard state to the unreleased jp-12 item display records.
+
+## Kurenai item model distances for competing loop requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/item/{loop_sound,main,
+mechanical_mouse,omen,koma_attachment,bee,bee_house,display_request,
+visibility,lifecycle,task_pool}.c and src/model/{legacy_initialize,
+legacy_request,legacy_matrix,legacy_display,legacy_control}.c. On the
+Japanese disc the seven loop sources in ARC/CHARA.BIN slot 78 all use
+KMDv flags 0 and lighting mode 0. Their legacy model records distance
+before clipping and again on display. A mounted model uses its parent's
+root at request time and the constant 10000 on display.
+
+Preserve the recorded distance when the area check fails. Compare the
+cache values at the two item callbacks with strict less-than ordering.
+The JP fixtures release two firecrackers and move one of two mechanical
+mice out of range and back. The loop position follows the previous
+winner until the next Loop_SE_Run. Checkpoints use kurenai-jp-12 for
+the additional model distance, including seeded and co-op sessions.
+
+## Kurenai depth-buffer fog (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/dma/terminate.c, src/camera/view.c and src/graphics/{depth_to_alpha,
+fog_draw,fog_setup,fog_presets,depth_state}.c. scFogSet submits the
+first priority 0 GIF packet. Compute the eight-bit opacity from the
+last model Z and the current camera's fog depth. The rectangles at
+fogRate << 8, 2 and 0x8000 supply the minimum, preserve the clear plane
+and restrict the color blend. Framebuffer-only surfaces receive the
+underlying depth. Shadows, camouflage and water complete before fog.
+Ordinary effects and the HUD come later.
+
+The separate pass reads Depth32Float through an unfilterable float
+binding, as permitted in wgpu-core 24.0.5 src/device/resource.rs.
+The optional MSAA path keeps distinct depth bands at silhouette edges.
+The direct texture reads replace the GS memory swizzle. The RGB blend
+uses the host attachment's rounding. Tests check adjacent depth values,
+the rate clamp, disabled fog, RGB without a depth write, post-fog
+sprites and a mixed-depth pixel at the supported sample counts.
+
+## Kurenai cockpit and cutscene draw order (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/display/effects.c, src/dma/terminate.c, src/graphics/{blur,negate,
+fade_draw,screen_cover,depth_state}.c, src/cutscene/{create,playback,
+screen_draw,curtain,focus_draw}.c. The system track's black board and
+the scripted curtains use GEQUAL and write Z at 0xfffff0 in priority 0.
+The independent scEffectTrim draws two boxes at priority 1 when status
+bit 0 is set and both 0x40 and 0x80 are clear. A cutscene fade queues
+after blur in priority 0. The narration sheet, trim, screen hide and
+subtitles follow. Gameplay queues the fade in priority 1.
+
+The priority 1 gameplay list includes src/hud/{cockpit,player_life_draw,
+enemy_life_task,lockon_draw,sensor_task,sensor_numbers,sensor_fire_task}.c,
+src/items/{list_draw,pickup_draw,cursor_task}.c, src/minimap/draw.c and
+src/character/{item_reticle,player_clash_effect}.c. Draw this after
+screen effects so the cockpit, cursors and map retain their authored
+colors. Checks use gallery entry zero at cut 2 frame 118, including
+the seven glyphs beginning at y=184.5, and a split cockpit over a
+black blur replacement. F1's existing cinematic-bars switch also governs
+the fixed trim. The classification of scripted curtains stays unchanged.
+
+## Kurenai borrowed co-op animation tables (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{motion_control,pl00_offset_victim,pl01_offset_victim,player_carry_corpse}.c
+select sequence, clip and sole from the initiator's targetMotions. A
+released corpse can keep motion 214 through enemyDeadLoop. The native
+two-player extension shares immutable banks, with each hero's base table
+and Semimaru available to the same roster. JP episode 3 lacks bank 70
+without Rin and episode 1 lacks bank 71 without Ayame. Direct throw tests
+alternate callback resources, checking each hero's clip and sole, normal
+recovery and the carried victim through step 6. Both cameras skin the
+resulting pose from the shared display archive.
+
+## Kurenai item loop timing and sound inspection (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/item/{loop_sound,bee_setup,
+bee_house,manager,mechanical_mouse}.c, src/task/dispatch.c and
+src/sound/{spatial_requests,spatial_control,spatial_initialize,spatial_update}.c.
+BeeHouse runs at priority 9150, Loop_SE_Run at 9990 and the item manager
+at 10000. Capture the initial position at the request and update it at
+9990 on subsequent ticks, including the two idle fields before a mouse
+motor stops. The loop callback remains installed as its own pause handler.
+ProLogicLoopMain consumes the stop flag after a system pause.
+
+The Japanese disc fixtures use the moving 0x2736 mouse, a paired bee
+and motor request across both pause gates and an independent preview
+from the resident SOUND/SE_CM.KVB. F1 Sound triggers expose each active
+item loop's channel, common sample number, voice and copied position.
+
+## Kurenai framebuffer sampling order (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/dma/{execute,priority,terminate}.c, src/graphics/{display_list,
+display_list_wrappers}.c, src/model/{list_display,background_water}.c,
+src/stage/moon_draw.c and src/particle/task_render.c. The end of
+the DMA1 chain enables the GIF path after all VIF models. Submit
+group 4 actors including camouflage before the late-stage models,
+then issue the moon and particle sprites after those models and any
+water redraws. Distortion and screen samples now see the completed
+water surface. A GPU test uses a red displaced scanline and an
+alpha-rejected hole to distinguish captures before and after the
+late background on one side of a split target.
+
+## Kurenai co-op partner selection (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{carry_entry,
+player_carry_carrier,player_carry_corpse,pl00_aerial_pair,
+enemy_offset_receiver,enemy_clash_enemy,enemy_assassinate,
+pl00_paralysis}.c. These tasks retain the original damageSource,
+damageTarget and targetMotions. The optional second player uses the
+same tasks. Select that player's context before the first receiver
+tick, even when a different player was the last AI target. The first
+carry claim writes action 0x41 and step zero immediately. The corpse
+list is updated by a later task and becomes available again at step
+six. Do not let a second player replace this pending claim or a
+practice edit remove the partner during pickup. The two-input JP
+fixture exercises pickup, return to the corpse list, simultaneous
+claims and a second drop.
+
+## Kurenai whistle calls and enemy alert (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{pl00_whistle,
+player_attachment,item_use_dispatch,enemy_master_main}.c and
+src/item/{manager,manager_services}.c. All three Whistle_Is_Played
+callers use delay group 4. If the group is idle, k2_randi(3) selects
+common sound 70, 71 or 72 for a 40, 60 or 100 tick delay. The enemy
+master sees the high bit before the item manager clears it. Inventory
+code 0x2739 returns zero and leaves further input handling enabled.
+
+Japanese disc fixtures check Rin’s crouch and wall poses, the reusable
+item with both players, duplicate buffered requests and the alert reset
+on the same tick. The selector uses the existing shared item manager,
+including its checkpointed timers and whistle number.
+
+## Kurenai enemy attack and recovery selections (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{enemy_damage_stand_up,action_tables,enemy_selector_data,boss_motion_tables,
+enemy_motion_tables,motion_control}.c and the Japanese executable provide
+the attack callbacks and recovery rates. Tutorial lesson 3 creates guards
+with mode 54. The unchecked g_EneStandUpRate lookup at 0x34b710 extends
+into alignment bytes for modes 53 and 54. Both bytes are zero on the disc.
+Preserve the random draw before returning to patrol. An isolated tutorial
+knockdown reads mode 54 on tick 159 and resumes patrol on tick 214.
+
+Disc fixtures check the 12 selector aliases, all 158 enemy combo entries
+and the selected clips in the 215 populated attack slots from 0x32 through
+0x41 across canonical enemy definitions. These are direct action fixtures
+with fixed timer samples. They do not exercise every combat choice.
+
+## Kurenai airborne strike pair (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{pl00_aerial_attack,pl00_aerial_pair,motion_control,damage_hit,
+enemy_offset_release,offset_partner}.c connects Rin’s jumping finisher
+to the paired 0x44 and 0x45 callbacks. Keep both non-anchored motion
+selections while airborne, opposite speeds and per-actor landing tests.
+The receiver borrows the attacker’s table until returning to its own
+knockdown. A Japanese disc contact fixture exercises the air-only hit
+in bank 70 clip 84, release mode 7, sequence damage on the receiver,
+camera 31 on the attacker and both stand-up and lethal recovery.
+
+In the same source, src/character/{offset_selection,boss_offset_start}.c
+borrow the receiving model 0x11's action table for OFFSET_SPECIAL.
+The Japanese boss with definition 9 uses 186/187 on a ground grab. A
+simultaneous air strike against that boss still borrows Rin's table via
+damage_hit.c and uses 141/142 then 143/144. Record the table choice at
+grab selection, since both paths have action IDs 0x44 and 0x45. Paired
+disc fixtures check the boss's scripted hold and the jumping collision.
+The ground callback also takes precedence after Ayame's Last Arcana.
+In src/character/{pl01_arcana_victim,offset_selection}.c a surviving
+target keeps the previous targetMotions but gets a new action pointer.
+The disc fixture takes the boss through five hits and recovery before
+grabbing again, selecting bank 17 clip 10 for the receiver.
+
+## Kurenai optional free movement threshold (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/pad/update.c
+computes the largest deflection from 127, with strict thresholds 40 and
+75. Only the optional gait comparison in src/character/player_run.c
+uses a replacement cutoff over the remaining 88 units. Leave the
+analog level and pad bits available to all attack, grab, lock-on and
+swimming code. Use the existing shared Walking slider, with a separate
+Kurenai preference. The normal motion change, speed and slowdown fields
+are unchanged on both sides of the threshold.
+
+## Kurenai gameplay voice allocation and pitch timing (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/model/list_display.c, src/character/{status_time,stealth_presentation,
+stealth_cut,ranbu,xray_motion}.c and src/sound/{game_queue,game_voice,
+spatial_requests,spatial_initialize,events_lifecycle}.c. K2SE_GObjSeOn
+allocates at the actor callback and starts playback on priority 32000.
+K2SE_On_Vol claims its channel and applies pitch immediately, including
+during the priority 23002 portrait effects. Dispatch the remaining
+SeEvent and ProLogic work before the four weapon tint draws.
+
+The Japanese SLPS-25384 fixtures use the supplied BIN/SP.BIN and
+SOUND/SE_CM.KVB. One pairs concealment expiry with the assassination
+cue to check their voice lifetimes. Another checks the display samples
+on either side of a positional pitch draw. These are isolated state
+checks. They do not establish retail device or ordinary-play parity.
+
+## Kurenai sky accumulation (2026-12-30)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/sky_{parameters,patterns,
+control,texture,render}.c, src/graphics/{framebuffer_write,
+accumulation_texture,quads,registers}.c and src/dma/packets.c.
+SkyDomePause builds a 256 by 256 texture from GTEX slot 0 (page 17).
+Clear alpha 1 survives transparent texels. Scrolling stages use ST
+coordinates and the static sprite uses UV endpoints 0 and 0xff0.
+Episodes 3, 4, 22, 33 and 34 add the half-height shifted layer with
+ALPHA=4. Do the signed difference and incoming alpha write on that
+texture, then apply the vertex tint and dome blend once. Both camera
+views can reuse a finished page with matching scroll and artwork.
+The 33 Japanese dome selections checked from the user's disc need
+neither mirrored second-layer coordinates nor the line or star passes.
+GPU fixtures check signed arithmetic, transparent holes, wrap and cache
+reuse. Hardware subtexel rounding remains unverified.
+
+## Kurenai optional scene anti-aliasing (2026-12-30)
+
+The shared F1 sample setting, Modern High and Ultra presets and F8 are
+desktop features. tenchu-rfd/src/gpu/options.rs supplied the adapter
+checks. RFD still checks RGBA8 and Depth24PlusStencil8, while Kurenai
+checks the display format, R8 mask and Depth32Float together. Only
+gameplay and in-engine scene draws use the optional sample planes.
+Original, the HUD, menus, movies, texture copies, reduced captures and
+the final history and presentation targets retain single sampling.
+The Kurenai water, camouflage and shadow tests described below still
+use their own order and source comparisons. Multisampled composites
+use the count or destination bit of each covered sample. The water
+downsample reads the resolved plane. This is an optional desktop
+presentation choice. No emulated gameplay or save data is changed.
+
+## Kurenai optional player bleeding (2026-12-30)
+
+Reuse tenchu-core game/bleeding.rs State for isolated probability,
+refresh, treatment and damage, with the RFD wounds.rs approach to
+fractional HP and an extra selection between real items. The JP
+extension runs the common clock every second active player field.
+Kurenai contact categories and life awards are those used by the
+existing mission/life.rs, items/manager/projectile.rs and player/item.rs
+ports. No retail timer or RNG reads, stock entries, save-card fields or
+network controls were added. The HUD uses new solid shapes and the
+disc-backed number path. This rule is disabled in Original gameplay.
+
+## Kurenai clipped legacy fans (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/legacy.vsm VCTGS_S_LOOP,
+SCISSOR, CLIP_INTER_ZP, INTERPOLATE and DrawScissorPolygon define the
+suppression bits and replacement fan sequence. Homogeneous Z is cut
+first. The projected X and Y cuts interpolate STQ and the untruncated
+colors loaded from SSP and CMDL. src/model/{vu1_fog,vu1_packets,
+vu1_environment}.c supplies the slot-50 depth range, one-pixel inset
+and 0x25d tag. Carry world position times reciprocal W through the
+screen cuts so the resulting vertices use the regular host projection.
+
+## Kurenai action-bound hand shapes (2026-12-30)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 src/character/
+{sequence_events,options,action_control,effect_lifetime}.c distinguishes
+command 52 from ordinary shape changes. Record which hand has a nonzero
+target only for the controlled character. CmnJob_ChangeProcess releases
+these channels with a single-field blend. Apply the reset in order before
+the next clip and again for late movement and paired reactions. On the JP
+disc Rin’s 0x64 ledge catch sets both hands to 1. Ayame’s sets both to
+0. The two hero paths run through the same ledge fixture.
+
+## Kurenai stream transfer volume and state version (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/option_controls.c,
+src/sound/{game_volume,background_control}.c and src/iop/stream.c.
+BG_SetVolume updates the logical volume. BG_Thread applies it to
+the streaming output on the next transfer after the draining check.
+BG_Start and BG_Restart set the output volume directly. Retain both
+volumes in the audio cursor so a checkpoint between the command and
+interrupt resumes with the same samples.
+
+The Kurenai state and recording version is kurenai-jp-10. Check the
+version and existing F7 run identifier before decoding the remaining
+payload. Reuse the shared file checks and trailing data validation.
+The regular campaign save format is unchanged. JP fixtures compare
+the options track on each side of a transfer, cancellation of a pending
+pause and the rejection of old slots and recordings.
+
+## Kurenai legacy winding (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/legacy.vsm uses the MAC
+sign of the screen-space cross product and strip parity for ADC in
+TLGS_LOOP, coloredStrip and VCTGS_S_LOOP. The native projection inverts
+screen Y. Reverse the host index order for these culled batches. Checked
+against the Japanese CHARA vertex normals and episode 0 SSP model 10.
+
+## Kurenai contact expressions (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/damage_work.c
+starts eye and mouth clips 3 and 5 and relaxes both hands. The block
+and paired response paths also apply this operation. npc_normal.c
+triggers mouth animation 0 on the pause after a turn. The initial
+stealth and paralysis poses from player_stealth_check.c,
+enemy_assassinate.c and player_paralysis_check.c use a one-field
+hand blend and disable the animation option on the target. Write these
+when the contact is processed so the next character task cannot clear
+them from the command queue before they reach the model.
+
+## Kurenai vertex colors and primitive suppression (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/vu/{skin,legacy,initialize}.vsm
+and src/lighting/{vu_model3,vu_point}.c provide the VU color ranges, tint
+order, FTOI0 conversion and STQ/packed RGBA output. GS Gouraud colors
+interpolate linearly on the screen. Texture coordinates keep perspective.
+The final FCAND 0x3ffff suppresses an ordinary triangle if any of the
+three CLIP masks is set. Skin compares XYZ after FTOI4/ITOF4. Legacy modes
+5 and 6 use the raw divide and the scale/inverse pair from
+src/model/{vu1_packets,vu1_fog}.c. src/camera/{view,projection}.c sets
+projection depth from the stage fog. The original VIF mode distinguishes
+the separate scissor path in mode 9.
+
+## Kurenai movie return callbacks and narration unlock (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c, src/process/
+{movie,movie_data,narration,interludes,transition,title,selection,result}.c,
+src/menu/{extras_movie,next_time,item_select_create,item_select_main,
+result_create}.c, src/title/request.c, src/episode/staff_roll.c and
+src/sound/game_volume.c. Store the narration unlock on the glbMPEGReq
+field. Resume the current task on the field that returns from MPEG.
+Follow the Japanese logo table terminator, volume reset, credits
+scene read, interlude stop and exit callbacks. The destination process
+sets up its screen one field before creating the menu task.
+
+The common sound bank stays resident. A read polled on the submission
+field can complete immediately. Explicit callbacks still occupy
+separate fields, including the Gallery movie delay before loop 9.
+JP fixtures cover a delayed narration request, skipped movies, both
+Story endings and the co-op item selector's first music request.
+Optical latencies and ordinary gameplay timings remain unverified.
+
+## Kurenai network starting gear (2026-12-30)
+
+The network room is a native extension. Reuse the fresh stock from the
+supplied tenchu-kurenai-decomp 8ba3a03 game and save initializers and the
+withdrawals from src/menu/item_select_carry.c and src/items/rack.c.
+Both JP grids at EE 0x3e1310 allow 1, 3, 4 and 8 in the starting stock.
+The ordinary limits at 0x3e1050 reduce the six rice markers to five.
+Each device repeats the same item screen withdrawals with its own disc
+tables. The alternate lead follows the existing All Missions branch.
+
+## Kurenai title perspective and sprite sampling (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/title/{control,background}.c
+and src/math/vu_projection.c give the camera, fixed-point screen positions,
+strip Q, logo sampling, scroll flags and curtain. src/title/{petal_draw,
+blood_draw,menu_draw}.c and src/dma/{priority,terminate}.c put particles on
+the first list and labels on the second. src/menu/{result_text,result_normal,
+result_rank_draw,ability_background,ability_mist,ability_results_draw}.c
+specify CLAMP=5 for score and ability sprites and repeat for moving mist.
+Only presentation uses the additional vertex Q and sampler choice. A JP
+title fixture checks the projected strips using a temporary gradient and
+checks the 0x4a / 0x54 destination alpha ramp on both halves of the screen.
+
+## Kurenai model groups and GS tests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/model/{list_display,pass_packets,
+shadow_display,skin_pass_packets,skin_draw,legacy_request,cloth_draw}.c
+identify the group-4 boundary, effect cloth and shadow order and GS depth,
+alpha and color-write rules. Groups 0 and 5 use GREATER. Actor ZbuffNormal
+and AlphaIsZero use GEQUAL. AFAIL RGB_ONLY on a non-blended divide packet
+includes zero-alpha texels and preserves both Z and destination alpha.
+src/model/vu1_matrix_initialize.c emits skin and cloth PRIM 0x25c. Legacy
+primitive and divide flags come from SLPS-25384 CHARA, SSP and CMDL packets.
+
+## Kurenai score overlay and destination alpha (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/menu/result_text.c sets the
+0x80 box, 0x01 strip, TEST=0x3c01b and FBA=1 for the score sheets.
+src/graphics/{depth_state,display_list,display_list_wrappers}.c and
+src/dma/{priority,terminate}.c show that the two GIF lists run in priority
+order. In src/menu/result_normal.c the banner, shadow and reveal are on
+list zero with the bars. They precede the mask and text on list one.
+The desktop pass reuses the completed preview depth buffer for the single
+destination bit. The passing text keeps that bit set. No later results
+draw uses the low alpha bits. The mask therefore writes depth alone.
+The PS2 display reads RGB. Desktop presentation sets alpha to opaque
+after all GS feedback, history and sprites. This preserves the alpha
+used by ALPHA=0x54 while keeping it out of the window and F9 PNG.
+A Japanese rank-two fixture verifies the
+diagonal at all pixels on five transitions with both text filters.
+
+## Kurenai pause requests and queued music (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/sound/{background_control,game_bgm}.c and src/iop/stream.c.
+SCP_BGMPause marks the sound server reply as pending. While that
+flag is set, SCP_BGMGetStat returns -1. Leave BGM_CHECK_STREAM
+pending until the transfer interrupt acknowledges the pause or the
+restart command cancels it. This keeps the track number needed for
+restart. A Japanese disc fixture queues a track replacement at the
+pause edge and checks both release paths.
+
+## Kurenai local and network F7 co-op (2026-12-30)
+
+Native extension to the earlier randomizer, room protocol and Kurenai
+challenge setup. Use the same version-one roll and original protagonist
+choice. Each bag uses the same random domains and per-hero compatibility
+filter from randomizer/generate.rs. Both players get the roll's health,
+their own costume selection, independent bags and the same stage and
+patrol decisions. Local parties retain the F6 controls. Network play
+builds a new volatile pair, checks the initial world through the existing
+room checksum and uses the same retry and next-roll messages as T2.
+
+## Kurenai room loading, pause audio and preview banks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/stage/dynamic_loading.c, src/task/dispatch.c, src/pause/selection.c,
+src/iop/{voice_commands,stream}.c and src/sound/{background_control,
+game_bgm}.c. The controller pause toggle sends the pause cue and
+conditionally pauses the current track before task dispatch. Room
+loading only sets the task flags. Sample the switch before dispatch
+for the spatial sound task and again after dispatch for the start of
+a newly opened track.
+
+src/menu/{extras_main,extras_cutscene}.c, src/cutscene/{select_control,
+select_display,museum_control,read_sound,read_stage_sound,system_commands}.c
+and src/sound/resource_load.c supply the Gallery switch order. Keep
+the Gallery player bank until CUTMAN loads the scene bank. The selector
+issues the stop at acceptance and starts its loop again after release.
+The playhouse host has no extra stop or gameplay sound initialization.
+
+JP state fixtures exercise both edges of the load switch with a playing
+track, a pending start and deferred pitch draws. Five Gallery entries
+check the bank and command state on entry and release. Optical and sound
+server transfer delays remain outside these checks.
+
+## Kurenai model light slots (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/model/{list_display,shadow_control,shadow_display,shadow_request,
+skin_initialize,legacy_initialize,legacy_lighting,legacy_matrix}.c and
+src/character/{options,enemy_initialize,weapon_modelled,weapon_pause}.c
+place the priority-9300 weapon copy before the shadow-list search.
+Store both pairs of IDs on the model and resolve them against the current
+light bank. src/lighting/{nearest_model,setup,matrix,vu_point,vu_model3}.c
+and src/stage/light_resources.c give slot ranges and attenuation.
+src/cutscene/{character_playback,character_commands}.c update the initial
+pair. src/animal/{chicken,lifecycle,sequence}.c and src/stage/beniya_spy.c
+distinguish ordinary skin submissions from mode-3 shadow requests.
+src/item/{bee_setup,knuckle_initialize}.c give the respective fourth indices
+of 30 and 0. All prop packets in the Japanese SSP and CMDL directories
+provide vertex colors. They bypass the point-light matrix.
+
+## Kurenai guard visibility and shuriken options (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_item_evasion,
+enemy_target_select,enemy_detect_bodies,enemy_look_range_checks}.c.
+Optional native F1 switches follow the earlier games. For an aimed
+shuriken choose the Hard sidestep branch on eligible fighters. Keep
+the source angle, distance, target, action, definition whitelist and
+random draw. The additional body visibility check uses the same
+object and terrain ray from the eye bone (9) to the current body
+bone (1). The original check still gates discovery. Neither extension
+affects default gameplay or network rooms.
+
+## Kurenai repeat detection damage (2026-12-30)
+
+Optional native setting shared with the prior games via
+tenchu-core::ai::escalation::{Settings, Encounters}. See also RFD's
+enemy/encounters.rs for delayed confirmation and actors/damage.rs for
+floating damage scaling. The SLPS-25384 target selection runs every
+sixteen fields. Only a successful line check against a player can
+supply the remembered target. Patrol state 1 with stage precaution
+at most 1 rearms the guard. Combat state 17 or a level 17 alert
+confirms the same target. Clear on slot reuse and on disabling the
+option. Mission::lose_life uses the credited source of direct and item
+damage after the original difficulty, armor and random calculations.
+No extra draws or movement commands are issued.
+
+## Kurenai rigid requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 include/model_legacy.h and
+src/model/{legacy_initialize,legacy_select,legacy_matrix,legacy_request,
+legacy_display,legacy_control,list_insert,list_display}.c supply the
+TgKP header fields, two transformed box corners, request groups, resource
+keys, clip and distance checks. The runtime reads those fields from
+SLPS-25384 CHARA.BIN, CMDL.BIN and each SSP. src/stage/background_props.c,
+src/cutscene/prop_transform.c, src/item/{manager,display_request,knuckle,
+held}.c and src/character/{weapon_create,weapon_modelled,player_initialize}.c
+select the request path, attachment handling and equal-priority insertion.
+Camera margins for wider presentation affect the displayed view alone.
+
+## Kurenai local co-op equipment (2026-12-30)
+
+SLPS-25384 item select, character stock, equipment and result storage
+use one hero in the original. The second selection is a native co-op
+extension. The same grid, stock limits, armor check and return rules
+apply to each hero’s own rack. Only the lead receives rewards and rank.
+The two choices travel with the host mission request through loading,
+retry and checkpoints.
+
+## Kurenai local replacement artwork (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/scene/character_list.c,
+src/game/costume.c and src/cutscene/create_character.c resolve the
+player model archives. src/model/{character_archive,texture_mapping,
+skin_initialize}.c give the CHARA.BIN layout and K2Tx palette and
+alpha preparation. Use the resolved archive number and original RGBA
+data after the existing JP skin and SMP decoders. In SLPS-25384 the
+17 backgrounds contain 3,390 static and 66 animated texture slots.
+Eight playable costume archives have 32 pages. The other skins supply
+188 pages, including separately decoded alternate palettes. Menu previews
+reuse CHARA.BIN skins while interface pages remain unchanged.
+
+Read src/model/{legacy_initialize,legacy_mapping,background_texture_animation,
+list_display}.c, src/stage/{ground_read,cloth_task}.c, src/cutscene/object_archive.c
+and src/character/weapon_texture.c at the same revision. Read the TEXx table
+once per TgKP directory, including 8 pages in CHARA.BIN archives 77–79,
+24 in the unique SSP directories and 14 in ARC/CMDL.BIN. The SSP also
+contains 16 cloth images. Substitute only the source of the blade sweep
+or animated GS copy and preserve the dimensions and timing of its
+destination. Rebuild those copies on artwork switches, including
+during pause.
+
+For ARC/GTEX.BIN, src/scene/episode.c supplies the common and episode
+tables. src/stage/{sky_texture,sky_landscape,moon_draw}.c select slot
+zero for clouds, the LandscopeTexID arrays for panoramas and the resident
+moon pages. src/particle/{recipe_data,task_render}.c select resident
+pages and use upload slot 3 in episode 33 or slot 5 elsewhere for the
+dust effects. Particle 300 uses slot 9. Keep the original binding available
+when a HUD and a particle share a page. The local catalog has 33 dome,
+20 panorama, 29 moon and 246 effect references, bringing the total to
+4,066 names for 1,981 distinct decoded IDs in the Japanese release.
+Movies, HUD, portraits, text and live framebuffer captures stay separate.
+
+The desktop exporter shares visuals/export.rs with the RFD command.
+Use tenchu-assets pixels::image_id, the version-one pack.json texture
+mapping, checked local folder and archive paths, PNG decoder and pixel
+limits already in visuals/pack. Discovery is local only. Keep the last
+successful pack on a reload error. Source GPU bindings stay available
+for the F8 comparison and unmatched textures. The draw pass selects the
+bindings independently of animation, gameplay, networking and snapshots.
+The export, screenshots and any local substitutions remain private.
+
+## Kurenai character requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c, src/camera/view.c,
+src/model/{view_matrix,skin_request,visibility,skin_visibility_parameters}.c
+and src/math/vu_clip.s specify which field supplies the clip matrix, integer
+comparisons, negative W and the common-plane flags. The eight-corner test
+uses the submitted world bounds. Gallery and scene actors enter with group
+0x802 per src/cutscene/{character_playback,museum_player}.c. The stable group
+and resource order follows src/task/lifecycle.c and src/model/{list_insert,
+list_display}.c with chrIDSortTbl read at 0x2b1620 from SLPS-25384.
+src/model/{shadow_control,shadow_request,shadow_display}.c preserve a
+separate unsorted request list with room for three eligible shadows.
+src/character/{player_initialize,enemy_initialize,player_main,player_crawl,
+player_substitution,enemy_main,semimaru_main}.c and src/model/attachment_packet.c
+distinguish initialization and movement from a submitted pose. The co-op
+extension admits either gameplay camera and advances each accepted model once.
+
+## Kurenai optional forward assist (2026-12-30)
+
+Uses the center-biased distance from this repo's tenchu-rfd/src/actors/
+target/melee/assist.rs. Read-only tenchu-kurenai-decomp 8ba3a03
+src/character/{player_attack,attack_target_checks,pl00_combo,pl01_combo,
+target_checks}.c supply the original turns, branches and target limits.
+Optional host mode uses the game's target and collision tests, including
+the line from the player's mid-height to the opponent's body cylinder.
+Reconsider candidates on each new forward swing. Track through the wind-up
+only. Both JP heroes were checked at the stage 0 start, where the wall
+blocks the farther candidate despite being in range.
+
+## Kurenai gameplay presets (2026-12-30)
+
+Reuse Tenchu Native settings/gameplay.rs for activation, sight, scene
+speed, practice and the reset command. Local host preferences only.
+Reset both players to their equipped armor, retain both item bags and
+skills, and cancel pointer tools. Seeded attempts keep separate combat
+rules and do not change the user's cutscene setting or remembered edits.
+The network campaign has no gameplay preset controls.
+
+## Kurenai pause callbacks and item controls (2026-12-30)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/task/{dispatch,lifecycle}.c,
+src/hud/{cockpit,sensor_task,sensor_numbers,sensor_fire_draw,
+player_life_task,lockon_draw,enemy_life_task}.c, src/items/{select_task,
+select_control,cursor_task,list_draw,pickup_draw}.c and src/character/
+{player_pause,item_reticle,input_checks,player_main,player_crawl}.c.
+Pause callbacks can read changed life and inventory even when their
+timers and input handlers are suspended. The sensor number fade checks
+SYS_PAUSED separately from the player pause count. Event groups suppress
+the ordinary HUD. The priority 11 cursor follows the newer gauges and
+the aiming mark belongs to the player callback.
+
+src/tutorial/control.c, src/boss_practice/control.c and
+src/survival/{stage_control,boss_control}.c clear the lock toggle when
+returning to a lesson or round. Reset both the action bit and the pad
+latch that feeds the next actor update. JP fixtures exercise co-op
+direction repeat versus L2, suspended pickups, the full inventory
+message, the life number and lock release across mode transitions.
+
+## Kurenai texture sampling (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/dma/packets.c sets
+GS TEX1 to 0x61. src/engine/texture_pixels.c diagnoses unsupported
+mip levels and src/model/background_water.c samples the screen at
+level zero. Read the SLPS-25384 STAGE/*.SMP model DMA DIRECT writes
+to register 0x14 in the private disc scan. Across 245 models, 3,390
+packets use 0xf6000000120 and 66 use 0x60. Both use linear magnification
+and linear minification within a level, with MXL=0. Keep that sampling
+and the original GS clamp or repeat, alpha test and RGB-only passes for
+PS2 and F8.
+
+The optional PC filters reuse the sampling choices and closeup shader
+from tenchu-rfd/src/gpu/{resources.rs,magnify.wgsl,draw.wgsl}. Moved
+the straight-alpha mip reducer from gpu/mips.rs to tenchu-assets pixels.
+Opaque AFAIL=RGB_ONLY pages instead use the existing per-channel area
+filter because color still writes at zero alpha. Only static 3D textures
+receive enhanced sampling. Authored animation copies, water, feedback,
+GS masks, HUD, text, menus and movies retain their separate samplers.
+The Gaisen demo catalog already covers distance filtering. Kurenai
+exposes it in F1 and the shared Modern presets.
+
+## Kurenai independent attacks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/enemy_chase.c
+tracks three combatTargets by placement and distance. Local opt-in
+allows a rejected contender to pursue and returns zero from the
+additional shot delay calculation. Update the original three slots
+even when the limit is relaxed, including removal of stale targets,
+so the original checks resume when the preference is turned off.
+The Story, F7 and network paths all default to the source rule.
+
+## Kurenai practice armor and equipment (2026-12-30)
+
+The original outfit sets status bit 0 independently of the host's
+practice options in the Japanese game. Use the initial status captured
+after equip_loadout as the reset value for each local hero. A saved
+practice toggle may add protection. A naturally equipped outfit must
+not teach that toggle to the next mission or to the other games.
+
+## Kurenai local multi-target melee (2026-12-30)
+
+The original pass in tenchu-kurenai-decomp 8ba3a03 src/collision/{hit_task,
+hit_main}.c takes the first player strike contact in sorted order. Keep
+that outgoing contact. As an opt-in host extension, propagate matching
+weapon volumes to additional character targets during actions 0x32
+through 0x37. Each goes through its own incoming-hit and strike-ID checks.
+The ordinary pass, breakable loop, item attacks and network sessions keep
+the original rule. Checked the first Square strike of both JP players
+against two coincident target bodies on the user-supplied disc.
+
+## Kurenai sky tasks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/{create_callbacks,create_data,
+moon,moon_draw,task,display}.c supply the Japanese SLPS-25384 resident positions,
+area checks, page numbers, fixed-point sprite extents and priority before map
+visibility. src/task/lifecycle.c and src/graphics/display_list.c describe equal
+priority insertion and GIF ordering after the VIF pass.
+src/cutscene/select_loading.c and src/stage/sky_control.c switch both backdrop
+tables for the early Beniya gallery cuts. GTEX image data and placement vectors
+are read from the user's disc.
+
+## Kurenai sensor ranges and opening HUD (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/game/{create,direct,system,
+starting_settings}.c, src/task/{dispatch,lifecycle}.c, src/hud/{cockpit,
+player_life_task,player_life_control,sensor_control,sensor_numbers}.c,
+src/character/{player_lifecycle,player_initialize,enemy_master_main,
+enemy_main}.c, src/items/select_task.c and src/cutscene/read_sound.c.
+The new priority 10 through 13 tasks run in the field that releases
+player_init step 6. The first visible HP sample is zero and the gauge
+fills from there. Silent scene openings suppress the initial fill.
+
+For optional native co-op, compare each eligible enemy against both
+players before movement. Use each camera's preceding nearest distance
+with the shared alarm state. Keep the AI's pursuit distance on its
+chosen target. Scene bank changes clear both sets of bars. Added one
+distance to the partner snapshot. The activation and remote-room tests
+use isolated Japanese disc fixtures.
+
+## Kurenai practice cast and equipment (2026-12-30)
+
+The F6 hero override runs the existing All Missions setup, including
+scene skipping when the selected hero differs from the Story assignment.
+See tenchu-kurenai-decomp 8ba3a03 src/game/{direct,selection,costume}.c,
+src/cutscene/character_commands.c and the gallery costume entries in
+src/menu/extras_costume_draw.c. These choices are a native practice
+feature. Store active outfit indices on the quick launch loadout and
+translate to gallery indices for supporting cast members. The regular
+campaign, its unlock flags and the other games' settings are unchanged.
+
+## Kurenai stage cloth and model requests (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/{task,display,cloth_task}.c,
+src/cutscene/{select_loading,select_control}.c and include/stage_cloth.h
+locate the eight SSP directory rows and the area mask used by BGCLTH.
+src/cloth/{data,background_initialize,background_step,packet}.c and
+include/ps2_cloth.h specify BCLo anchor offsets, fixed UVs, eight-point
+columns, order of integration and independent wind samples. The original
+clears only right-column velocities. The port starts both at rest and
+does not emulate prior heap contents. src/model/{cloth_request,cloth_draw,
+vu1_matrix_initialize,list_insert,list_display}.c and src/stage/light_resources.c
+give the page 16 upload, primitive, eye-relative lights and request order.
+The Japanese disc contains 16 entries across six SSP files. No SMP texture
+matches their decoded pages, and no panel has all four corners within a
+world unit of SMP vertices.
+
+src/system/frame.c runs the model list before src/display/effects.c calls
+src/graphics/fade_draw.c. Background, cloth and skin requests and
+src/character/enemy_visibility.c therefore read the previously submitted
+opacity. Hiding the image in the screen effects pass still allows model
+updates and advances the shared RNG.
+
+## Kurenai co-op weather (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/create_environment.c
+defines the repeating episode emitters and seven bone attachments.
+src/particle/{animation_begin,animation_end,task_render,task_update}.c
+place particles ahead of the active camera, test player regions and
+ground attributes, sample the rain height field, then integrate movement
+and wind. src/particle/draw_thunder.c seeds the bolt shape from the
+world X of each strike. src/stage/{regional_wind,wind_task,wind_query}.c
+choose a horizontal limit by player position and add blast vectors
+at the point of use.
+
+The JP game has one camera. The optional second camera shares each fresh
+weather sample and its lifetime, then places it in its own field. Both
+actors' bone splashes are visible from either camera. Extra draws for
+partner leaf motion and surviving bone emitters use a per-tick copy of
+the weather RNG with the latest lead weather timer value, or zero until
+the first such draw. They consume no gameplay samples. The regional wind
+uses the original gust rolls and blast slots, with local speed and
+acceleration for the other region. The checkpoint saves both particle
+fields and the regional motion. Each draw reads the completed tick.
+
+## Kurenai voice bank checks and scene release (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{resource_load,
+game_initialize}.c, src/cutscene/{read_sound,read_stage_sound,final_setup,
+system_commands,lifecycle,select_display}.c, src/menu/{extras_main,
+extras_ability,ability_results_control}.c and src/survival/boss_control.c.
+Preserve each return from the Japanese player, scene and stage bank
+checks. A player bank needs one more callback after submission. Scene
+banks stop effects before reading and need two. Stage banks add a
+separate exchange table transfer and need four. Keep ambient channels
+paused until the last stage callback. Reuse the preceding voice bank
+when a gallery transition carries command 0x72.
+
+These are logical dispatch boundaries with resident data. Bank bytes
+load synchronously in the first callback. Optical and RPC delays remain
+unmodeled, and initial World loading starts after the setup bank checks.
+All 66 scene headers on the supplied Japanese disc have a zero file-level
+reuse byte. Scene waits and voice interruptions, the Gallery explanation,
+result voices and Boss Survival bank switches have isolated disc fixtures.
+
+## Kurenai spatial sound task order and source positions (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/sound/{spatial_requests,
+spatial_initialize,spatial_update,spatial_control,events_lifecycle,
+events_update,game_voice,game_queue}.c, src/task/{lifecycle,dispatch}.c
+and src/system/frame.c. Allocate voices in request order and run the
+ProLogic tasks newest first within priority 32000. Each task keeps its
+starting point through Init, then follows a live object. Use the field's
+incoming view matrix, the updated player height and the five-degree pan
+limit. Defer loop stop to Main. System pauses and event dispatch suppress
+group 3 updates. A player-only pause leaves those updates active.
+
+Followed src/character/{enemy_sound,sequence_events}.c,
+src/animal/{sequence,chicken}.c, src/item/{manager_services,loop_sound}.c,
+src/stage/{beniya_spy,break_object,pitfall,rotating_wall,door_motion}.c and
+src/survival/enemies.c for object versus fixed sources. Pitch, move,
+pause and voice tests exercise the EE queue and the IOP mixer described
+in src/iop/{voice,timed_play,effect_timer}.c. Direct game requests still
+precede the spatial batch. Competing item loops use camera distances to
+body positions, which can differ from the legacy model's cached display
+distances. Bank reads remain synchronous. Checkpoints use kurenai-jp-9
+for the new event and listener state.
+
+## Kurenai menu music gates and movie audio clocks (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/task/{lifecycle,dispatch}.c, src/title/control.c, src/menu/
+{extras_movie,next_time}.c, src/process/{initialize,movie,narration,
+interludes}.c, src/episode/{staff_roll,staff_roll_create}.c,
+src/sound/{game_bgm,background_control}.c and src/iop/effect_timer.c.
+Use the current stream status for the title, Extras and movie transitions,
+including the company logo counter. Process the request field before
+entering MPEG on the next field. Credits and NextTime create their
+priority 15000 tasks after the process and stop the stream in the same
+field. Narration issues its own stop before the 17-field wait.
+
+The IOP voice timers continue during MPEG. Suspend game-side queue
+transfers and voice polls until control returns from the movie player.
+Keep the existing movie PCM output and synchronous bank re-entry. The
+fixtures cover incoming fades, stopping loops for credits and previews,
+menu input gates and a menu cue ending before a skipped movie returns.
+
+## Kurenai queued HP and lock-on display (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/character/{damage_work,
+enemy_damage_helpers,target,target_checks}.c, src/hud/{enemy_life_queue,
+enemy_life_control,lockon_task,lockon_draw}.c, src/camera/player_lifecycle.c
+and src/math/vu_projection.c. Damage callbacks capture HP and poison
+before the next actor runs. When the player takes a hit, DamageWork also
+copies the attacker's life into previousLife. The placement index and
+maximum are stable for the lifetime of the enemy slot.
+
+The priority 11 lock gauge samples the previous root bone, poison
+and view-projection matrix before either enemy movement or the priority
+12000 camera. Store the resulting fixed-point anchor. Both players use
+the same timing, and display scaling leaves the anchor in place. Added
+the sampled values to delayed hit events and lock-gauge checkpoints.
+The Japanese counter and lock fixtures check same-field updates, target
+release, the 32-field decay and widened display placement.
+
+## Kurenai gallery room reads and cut visibility (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{select_data,
+select_display,playback,initialize_playback}.c and
+src/stage/{background_stream,beniya_spy}.c. SLPS-25384
+Episode08Sel01_2Tbl and STG03 route 2 have identical file, block,
+bank, eviction and offset records in episodes 7 and 8. Send museum
+event 0x80 through the same resident model setup, without the
+gameplay shift check, and keep the scene clock stopped until the
+second bank is installed. During the wait the board callback runs
+before the actor cursor advances, leaving glbEventCtrl.cutIndex
+unchanged until the next system update. Use that cursor for the final stage
+room switch in Story and gallery, and retain the task's own cut
+number for curtain tasks.
+
+## Kurenai stage 4 spear trap (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/selection.c maps
+episodes 9 and 10 to stage 4. src/item/{manager,create,initialize,main,
+trap_lance,trap_lance_move,hit_registration,lifecycle}.c specify the
+slot, attack sequence, hit registration, pause, reset and shadow.
+Use SLPS-25384 at 0x3776a0 for the six vectors and distances, and the
+item table and WeaponTable for the legacy mesh and bounding corners.
+src/model/{legacy_initialize,legacy_matrix}.c and src/math/orientation.c
+supply the transformed corners and embedded shaft direction.
+
+In co-op either hero in the narrow region can fire the one shared trap.
+Both must leave the wider region for it to arm. Each view uses its own
+player position for the model request and flat shadow test.
+
+## Kurenai cutscene narration and black boards (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{startup,
+museum_read,narration_resources}.c loads the ending narration card
+from ARC/GTEX.BIN for episodes 16 and 17. Use its original palette
+with k2tex2GsP3 and page 27. src/cutscene/{initialize_playback,
+system_commands,playback,screen_draw}.c submit the card for status
+0x80 and the solid board before advancing the final cut, then once
+more at release. The portable display list uses a black matte under
+the opaque 512 by 448 image to cover wider viewports. The JP disc
+fixture checks both scene 2 timelines from cut 7 frame 516 through
+cut 8 frame 49 and each board callback. No extracted art is stored.
+
+## Kurenai All Missions cutscene equipment (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/{selection,
+starting_settings}.c, src/cutscene/{character_commands,
+character_playback}.c. SetPlayerAllMissionOption runs within
+character command 0x40, before any later same-frame part masks.
+For player ID 0 taking an episode assigned to ID 1 it sets both
+bits of 0x81. The SLPS-25384 actor tracks for episode 0 cut 26
+and episode 9 cut 13 clear bits on opposite sides of this call.
+Test both and the other substitution in episode 1 cut 20 after
+the automatic All Missions skip, before the priority 101 actors.
+
+## Kurenai lighting inspection (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/lighting/{nearest_model,
+matrix,vu_model3}.c supply the enabled point-light predicate, nearest
+pair and per-model falloff already in tenchu-assets. The F1 marker and
+free camera use these candidate lights, including effect sources.
+The optional warm light uses Tenchu Native's shared debug light color
+and controls, scaled to 100 Kurenai units per metre. Its position and
+strength enter the draw list only. The selectable source distance for
+inspection is unrestricted so a camera can find a distant stage light.
+
+## Kurenai weapon trails and blade texture (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{weapon_create,
+weapon_modelled,weapon_pause,weapon_texture,weapon_trail,
+weapon_trail_crossed,weapon_trail_layered,weapon_trail_strip,
+weapon_trail_pause,weapon_trail_quad}.c and src/math/effect_spline.c
+specify the two transformed endpoints, signed history counts, spline
+sampling, projected clipping and layers using GTEX.BIN page 4.
+src/model/{list_display,vu1_texture}.c and src/item/knuckle_initialize.c
+distinguish the page 20 blade override from item attachments. The disc
+supplies CHARA.BIN entry 77, texture 1. src/graphics/{framebuffer_write,
+textured_primitives,quads}.c supply the UV increments and GS blend 0x49,
+whose destination-only color equation still consumes the four random
+corner shades from the display callback.
+
+## Kurenai partner camera fog (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/direct.c calls
+scEffectSetBlurColorGame for the active camera. src/stage/shade_query.c
+chooses the background color at the camera eye or the cutscene override.
+src/graphics/{fog_game,fog_blend}.c select an episode preset and blend
+its fog, blur and defocus values over 60 ticks, ignoring new regions
+while the timer runs.
+
+Local and network co-op reuse that logic for the second camera. The
+shared story camera supplies the same blend to both players during a
+scene. Partner checkpoints include the timer and interpolation channels.
+GPU rendering samples the selected state without driving it.
+
+## Kurenai cutscene and background read interlock (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/cutscene/{resources,
+read_sound,read_stage_sound}.c and src/stage/background_stream.c
+control two independent read flags. The cutscene sets its flag in
+case 0 of the read task. Scheduling a task at the end of a fade
+leaves time for BackMdlCtrlProc case 3 to start an already queued
+prefetch. When the archive is resident, CutReadBinTask also clears
+the flag within its invocation. Preserve the flag on a direct chain
+and the separate music and stage waits on release. A SLPS-25384 test
+queues STG00 event 1 for both entry modes and verifies that neither
+reader remains blocked.
+
+## Kurenai scene music timing and museum voice banks (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/system/frame.c calls
+GameBGMCtrl after the tasks. src/sound/game_bgm.c tracks command
+completion separately from the playing state of the stream. The host
+samples the queued command on the next field, including when the
+music output is muted. src/cutscene/{read_sound,resources,play_start}.c
+distinguish the voice-bank read, title setup, pending command and stream
+start. src/cutscene/{read_stage_sound,final_setup}.c stop the scene voices
+once, then wait for that same controller. src/survival/{stage_control,
+boss_control}.c wait on round restart. src/game/control_task.c and
+src/survival/boss_task.c request the stop after the shutdown flag.
+
+The JP CSelEpisodeTbl entry for gallery unlock 13 selects episode 7,
+scene 2, then scene 6. src/cutscene/{system_commands,read_stage_sound,
+select_display,museum_control}.c carry the bank reuse bit across the
+museum reset. A SLPS-25384 fixture checks both music requests and the
+single bank load. No host device or wall clock governs these waits.
+The scene archives are already resident, so physical optical read
+latencies are outside the comparison.
+
+## Kurenai distant co-op scenery (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/stage/display.c selects
+stageVisibility and backgroundVisibility from the player's map cell.
+src/stage/background_display.c applies the latter to loaded model slots.
+src/stage/{background_stream,dynamic_loading}.c install a file's SMP
+directory in order and reuse slots across distant blocks. The JP disc
+has 115 nonzero cell IDs across the eight distinct story maps.
+
+The original game has one camera. For separated co-op cameras only,
+use the first mask to resolve missing files by their logical block IDs,
+including each file's late models. Keep the original slot mask and
+STG07 variant choice. The extra slots are temporary draw inputs. The
+single map event stream, actor updates, animation and water clocks are
+unchanged. Disc fixtures compare the STG00 split and network views to
+the same rooms with each episode's native files resident.
+
+## Kurenai F1 actor placement (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_creation,
+enemy_initialize,enemy_master_lifecycle,enemy_checks,enemy_patrol_setup}.c
+and src/patrol. Native editor extension following the Return from Darkness
+actor picker. Place a new task in the first vacant slot using an enabled
+JP placement, the loaded definition, its patrol program and the current
+challenge health override. Apply the chosen coordinates and facing before
+initializing its motion, weapon, collision and pose. Perform the already
+resident setup immediately for the paused editor. Ordinary scripted adds
+keep their existing load and activation ticks. Preserve the immutable
+placement index so restoring a checkpoint only needs the original disc.
+
+## Kurenai split-screen effect timing (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/{task_render,
+task_update,task_set,animation_special}.c. Extend the visibility checks
+for shared stage and framebuffer particles and firework lighting to both
+live game cameras. The first view that sees a sprite enables its single
+random draw. Paused particles use the same test without consuming their
+motion or duration. No extra view is used for Playhouse or shared scenes.
+
+## Kurenai controller feedback controls (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/pad/{vibration,update}.c,
+src/menu/option_config.c, src/character/{sequence_events,offset_life,
+player_ceiling_action,player_fall,item_use_claws,enemy_damage_helpers}.c,
+src/{hud/sensor_control,stage/pitfall}.c and
+src/cutscene/{system_commands,read_stage_sound}.c. Associate each original
+request with the caller and distinguish the player and enemy tasks that
+run sequence events. Keep the source motor values, per-port overwrite
+order and pad-read delay. Only the hardware adapter multiplies the
+latched strength by the two local levels. This also covers the controller
+selected for the local participant in a network room.
+
+## Kurenai optical camouflage (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/model/{skin_draw,skin_pass_packets,
+optical_camouflage}.c set the alpha-only skin pass, depth test, the
+cropped 256 by 256 accumulation image, and the destination-alpha test
+that limits its projection to the model. src/graphics/{sprite_strips,
+framebuffer_write,framebuffer_texture,accumulation_texture}.c give the
+integer screen and texture increments, channel gains and offsets.
+The native renderer reuses the shadow count target for the alpha mask
+before shadows. Separate weapon requests retain their own materials.
+
+## Kurenai framebuffer particles (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,
+create_stage,task_render,task_update,draw_framebuffer,framebuffer_geometry,
+draw_distortion_mesh}.c and src/task/dispatch.c specify the draw order,
+visibility test, Timer 0 reads and 6 by 6 corner grid. The projected
+corners retain the original STQ source even when the radial displacement
+changes their screen position. src/graphics/{framebuffer_texture,
+framebuffer_write,accumulation_texture,textured_primitives}.c supply the
+two texture sizes, TEXA and accumulation blend. The PC backend copies
+from the current camera at the point of each request. The active grid
+recipes contain one particle each. None of the Japanese SSP groups 12–14
+sets the flag for task 317, so a focused emitter fixture checks its inset
+rolls and frozen counters.
+
+## Kurenai co-op scroll projectiles and claymores (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/character/{near_target,
+attachment_mine_sight,effect_hit_projectile_create}.c, src/item/claymore.c,
+src/particle/{task_render,task_update,create_hit,create_hit_simple}.c.
+Check both registered players before the existing enemy scan with bone 1,
+the original angle and visibility checks and a single hit-phase advance.
+Use the scroll caster in place of glbPlayer for both projectile 174 and
+the detached impact hit 270. Keep 270's visual task unattached. A live
+second game camera can pass the animation visibility gate. Count each
+particle once, independent of rendered views and diagnostic cameras.
+
+## Kurenai optional mode exit timing (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/tutorial/menu.c, src/pause/actions.c
+and src/{boss_practice/control,survival/stage_control,survival/boss_control}.c
+send the tutorial, practice and survival selector requests to
+gameDirectGame. The product at priority 7000 reports its choice to the next
+priority-150 controller update. Boss survival retires the remaining roster
+and restores the carry flag from src/character/{options,carry_entry}.c
+before leaving. src/process/{tutorial,boss_practice,survival}.c reads
+the completed session and checks each mode's pending record flag.
+
+Direct state fixtures exercise both tutorial destinations, the pause and
+loss paths, boss retirement and a timed survival record. In-place round
+retry remains independent of the full selector exit.
+
+## Kurenai all-areas preview (2026-12-30)
+
+The F1 camera option follows the desktop RFD control. Kurenai already
+uploads each stage’s complete SMP file. The optional preview reuses
+those GPU buffers with separate model and triangle ranges. The Japanese
+directories in 17 files hold 245 models. BackMdlCtrlProc in read-only
+tenchu-kurenai-decomp 8ba3a03 src/stage/background_stream.c installs
+each entry in order, writing slot 12 twice in STG01 file 3.
+src/stage/{event_stage07,event_data,map07}.c selects STG07 file 13 for
+episode ID 17 at event 93 and file 12 in episode ID 16. Both install
+the same slots and block IDs. Current residents take priority over
+the preview. Coincident triangles spanning multiple files in seven
+maps are drawn once, retaining same-file overlays.
+
+## Kurenai game exit timing (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/game/{create,direct,control,system}.c,
+src/system/{frame,hsync}.c and src/process/{initialize,game}.c establish
+the priorities of the exit request, the directgame steps and the next
+process. src/score/timing.c closes the running disclosure interval at
+the start of the exit. src/game/continue.c and src/cutscene/final_setup.c
+suppress the second fade, while src/pause/actions.c requests a regular
+exit for item select and restart. src/character/pause.c resets game-task
+holds. src/camera/{event_create,tech_create}.c distinguish the camera
+kinds used by the stage, event, fade and camera wait in step 200.
+
+The port keeps the loaded world until process handoff. After step 201
+only the display tail runs, retaining the four model highlight samples
+from src/model/list_display.c. The contribution from an in-progress
+Story inventory is returned exactly once. Local co-op shares the stage
+timer and rack and checks both active cameras. The score boundary and
+network restore tests use direct state fixtures on SLPS-25384.
+
+## Kurenai boss area attacks in co-op (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+src/character/{effect_hit_quake,effect_hit_paralysis,effect_hit_paralysis_create}.c.
+EarthQuake_HitSet visits the player slot before the enemy list. Co-op
+extends that check to both registered heroes with the same action mask,
+height and distance tests. KanasibariHit_Run saves its first successful
+player contact through the hold and release, even when attackHitObject
+changes or the attack has already left the collision list. Two additional
+co-op hold states retain the second victim without changing solo states.
+
+## Kurenai co-op defeat and continuation (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/game/{control,continue}.c and
+src/character/{warp_checks,warp,item_use_magic,item_use_substitution}.c.
+The disc checks one character. The native cooperative mode applies
+Player_AliveCheck to both active characters before episode control and
+retains the original single decision, controller zero, penalty and set
+of boss checkpoints. A successful continue runs the poison and warp logic
+for each hero. The second spawn uses the existing co-op placement next
+to the lead even if the lead's coordinates are unchanged.
+
+## Kurenai frame water (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+src/model/{background_display,background_initialize,background_water,
+background_water_parameters,skin_pass_packets,list_insert}.c,
+src/graphics/{framebuffer_texture,accumulation_texture,framebuffer_write,
+textured_primitives}.c and src/menu/{result_monzen,result_monzen_data}.c.
+AlphaIsZero and FBA mark the visible water geometry. The initial sprite
+and randomized scanlines test sampled framebuffer alpha before the final
+sprite tests destination alpha. The PC renderer stores that alpha in the
+shadow-count plane after shadow compositing. It samples only the current
+viewport, preserving the stage’s 128 × 112 and Monzen’s 256 × 224
+accumulation dimensions. Both use the portable frame_water packet rows.
+Monzen requests the two backdrops at sort key zero before the skins.
+Its first backdrop consumes random samples once per visible game tick.
+
+## Kurenai Story re-entry and gallery timing (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/process/{selection,narration}.c
+issues the narration unlock when requesting the movie. The JP
+nmovie_cnv table at 0x2b35c0 selects one flag per mission number.
+src/game/battle_control.c and src/cutscene/playback.c update live
+progress before results. src/pause/actions.c and src/process/transition.c
+keep that progress on restart and title return. src/title/transitions.c
+sets title_flag on entry to Story and src/process/movie.c resets it for
+the title movie.
+
+The branch fixtures set the conditions from src/episode/progression.c
+on two paths covering all 18 episode IDs. src/process/{game,result}.c,
+src/episode/staff_roll.c, src/menu/result_main.c and
+src/menu/{extras_unlock,extras_movie}.c govern credits, rewards,
+autosave and gallery re-entry.
+The JP movie_code_tbl at 0x36d6e0 maps gallery page 31 to stream 55.
+Scenes 3 and 4 in episodes 16 and 17 award the shared gallery scene
+38 and then 39 or 40 before the staff roll. These are direct state
+checks of the transitions, without an ordinary gameplay replay.
+
+## Kurenai menu particles and light (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,option_back,
+option_state,option_main,result_monzen}.c supply the selector wind,
+switch burst, options petals and Monzen torches. src/particle/{create_stage,
+create_hit,create_cutscene_simple,task_create,task_initialize,task_set,
+task_update,task_render,animation_begin,animation_delay,animation_end,
+animation_special,draw_normal_rotated,lens_flare,lens_flare_draw}.c supply
+task order, phase and delay rules, normal updates, shading and projection.
+The Japanese main executable supplies the lens definitions at 0x353d00,
+UV rectangles at 0x353d10, alpha scales at 0x3dd518 and both shared effect
+recipe tables. src/system/frame.c and src/model/list_display.c place the
+four weapon highlight draws after the task callbacks on menu frames too.
+The runtime reads selector, options, results and common menu sheets from
+the disc.
+
+## Kurenai Beniya contact in co-op (2026-12-30)
+
+Kurenai-decomp 8ba3a03 src/stage/{beniya_spy,beniya_spy_setup}.c
+and src/collision/hit_queries.c. Stg07BeniyaSpyDisp checks area visibility,
+body intersection and the lead player’s cutscene state. Co-op extends
+the first two checks to the second visible hero. The first encounter sets
+one placement-specific flag and removes the target from collision. The
+host still handles the scene and its readiness check.
+
+## Kurenai alternate route pickup (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c checks item
+10110 before src/game/direct.c returns remaining stock. The unchecked
+short write in src/items/{rack_return,rack}.c uses glbPlayerItemRack
+at 0x65ee00 plus 2 × 110. On SLPS-25384 it reaches glbPlayerGetItem
+at 0x65eed0 plus 12, the blink counters for the third pickup in
+include/item_inventory.h. Model that word separately from the 100
+persistent rack entries. The six layouts of episodes 7 and 8 in
+ARC/IHAITI.BIN use five wrapped pickups and one direct pickup.
+
+## Kurenai debug teleport and prefetch (2026-12-30)
+
+Kurenai-decomp 8ba3a03 src/stage/{display,dynamic_loading,background_stream}.c.
+MapManDispTask supplies event zero during a pause. AgeDynLoadingCompCheck
+can only release a completion wait on events 100 and above. F1 can bypass
+the grid cells that would have requested those blocks during movement.
+For primary actor teleports only, apply the target cell’s completion pair
+through the existing SMP bank loader and reset its model animations before
+the next map tick. Preserve normal movement, including the source pause
+logic. Verified Japanese grid 1 placements across the four affected maps.
+
+## Kurenai SMP accumulation textures (2026-12-30)
+
+Uses the _make_bgtexanim packet endpoints ported from
+tenchu-kurenai-decomp 8ba3a03 src/model/background_texture_animation.c,
+the TEX1 selection there and the two FRAME formats selected in
+src/graphics/framebuffer_write.c. The second layer keeps the existing
+alpha in the 24-bit target and adds color using the GS fixed-point
+scale. Reversing waves begin with a black, full-alpha clear. The PC
+renderer uses one destination per animated material so a retained
+draw can reuse the game tick’s frame and phase.
+
+## Kurenai Android session (2026-12-30)
+
+The Android launcher uses the same SLPS-25384 title art, pad and save
+table checks as the desktop picker. Launch, Back, the startup watchdog
+and the suspend policy follow Tenchu Native’s existing Return from
+Darkness activity and winit integration. Audio and rewind imports reuse
+the existing Android document picker and local file handlers.
+
+## Kurenai background material tests (2026-12-30)
+
+Read the TEST_1 register in the GIF A+D packet of each DIRECT block of
+the supplied Japanese SMP files. Reuse the PS2 VIF walk in
+tenchu-assets/src/darkness/stages.rs. Across 3,456 texture assignments,
+123 use AFAIL=FB_ONLY with reference 255 and 290 use AFAIL=RGB_ONLY
+with reference 96. The others discard failed pixels at references 0,
+8, 16, 64 or 80. PRIM.ABE stays independent. Kurenai-decomp 8ba3a03
+src/model/{background_initialize,background_animation}.c sets CLAMP
+for both axes except on scrolling materials. src/stage/background_stream.c
+selects ALPHA_1. src/vu/background.vsm uses 128 as the strip alpha.
+
+## Kurenai episode soundtrack selections (2026-12-30)
+
+The shared connected-disc picker can assign a track to any of the
+18 story episodes. Local `kurenai-music.episode-NN.json` preferences
+store the source game and cue number only. A selection affects regular
+mission loops and takes priority over general music shortcuts. Recent
+sound and episode replacement rules still apply. The host releases
+inactive track buffers and never copies connected disc cues into
+sound packs, saves or recordings.
+
+## Kurenai recent sounds and personal packs (2026-12-30)
+
+The F1 Kurenai editor uses tenchu-pc's shared local library, ZIP
+manifest, user file importer and audio preview output. Original effects
+come from the retained ADPCM sample. Music previews use an asynchronous
+read of the selected cue from the connected disc, without adding the
+recording to preferences or the export. The Kurenai export uses only
+personal replacement entries and imported block, clash, mission, boss
+and final shortcuts. It excludes other games, installed packs, linked
+directories, original samples and connected-disc music selections.
+
+## Kurenai boss hand and paralysis effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_body_effect,
+effect_lifetime,bs03_paralysis,effect_hit_paralysis}.c supply the spark
+owner and the signals for the paralysis rings. Followed src/particle/
+{create_hit,create_hit_task,create_bone_task,animation_delay,
+animation_position,animation_end,animation_special,task_update}.c
+for the delayed hand flash, floor placement, hit-triggered orbit and
+cancellation. src/task/{lifecycle,dispatch}.c place the inner ring's
+first callback later in the same update, at priority 23000.
+
+## Kurenai sound library playback (2026-12-30)
+
+The native library follows tenchu-audio's local variant and preview
+model. Cue numbers and the physical sample selected by each Kurenai
+voice come from `src/sound/{game_bgm,background_control}.c` and the
+resident bank tables in tenchu-kurenai-decomp 8ba3a03. The library
+records voice starts after exchange-table remapping, distinguishes
+the two player banks and retains only a shared sample reference or
+music cue ID for preview. Personal episode rules apply to the normal
+loops for story stages 0 through 17. Voice allocation, source phase,
+DMA transitions, game RNG and checkpoint data stay on the disc
+timeline regardless of the chosen variant, volume or mute setting.
+
+## Kurenai item branch in co-op (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c and SLPS-25384
+ARC/IHAITI.BIN layouts 0–2 for episodes 7 and 8 select the story item
+0x277e. It is a container payload in five layouts and a loose item in one.
+The co-op extension checks each player's inventory at the original exit
+decision, with no change to the owner or the saved supply rack.
+
+## Kurenai lettering (2026-12-30)
+
+The optional high-definition text filter reuses Tenchu Native’s
+tenchu-rfd/src/gpu/magnify.wgsl and follows the glyph coverage ramp
+in draw.wgsl. Kurenai’s original glyph calls, sprite tables and GTEX
+font pages select the lettering in each atlas. The filter runs before
+the source vertex color, opacity and GS blending.
+
+## Kurenai Tekagi (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/player_{jump,fall,
+jump_wall,jump_tekagi,tekagi_target}.c and item_use_{dispatch,claws}.c
+select Ayame's claw action directly from an airborne wall probe.
+Preserved the stamina and delayed release counter shared on re-gripping,
+the first eligible kick target from target_{checks,angle}.c and the
+post-normalization vertical clamp in item_use_claws.c. Followed
+src/item/{held,behavior_support}.c and src/particle/create_bone.c
+for the held attachment on bone 7 and the sparks on bone 19.
+
+## Kurenai co-op revolving walls (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/stage/rotating_wall.c, event_stage03.c
+and src/character/player_attachment.c control the contact flags, stage gate
+and turn. The second controller is a native extension. The player holding
+the wall owns the attachment input, rotation and two camera cuts until
+release. Both players share one stage load. Player one wins simultaneous
+contact with the same wall.
+
+## Kurenai desktop framing (2026-12-30)
+
+The optional 16:9 camera follows Tenchu Native’s RFD widescreen framing
+and the existing Kurenai GS projection. The horizontal extension, HUD
+scale and placement are PC display choices. They reuse the Kurenai
+cockpit, panorama and projected indicator coordinates without changing
+the native camera, visibility tests or combat.
+
+## Kurenai desktop audio preferences (2026-12-30)
+
+The F1 editor extends tenchu-pc's existing combat shortcuts, RFD mission
+music picker, local audio importer and PCM preview controls. Kurenai's
+cue labels follow `_GameBgmPlayCtrl` in tenchu-kurenai-decomp 8ba3a03
+`src/title/control.c`, `src/menu/*.c`, `src/game/continue.c`,
+`src/tutorial/control.c`, `src/{survival,boss_practice}/menu.c` and
+the sources described below. Local shortcut assets live in
+`kurenai-sounds.json`. The default mission selection in
+`kurenai-music.json` holds an imported asset or a connected disc and
+cue number. Each music shortcut takes priority over that selection,
+and the original Kurenai stream plays when neither is available. The
+editor and preferences stay outside save, replay and network data.
+
+## Kurenai event lighting (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/stage/{light_control,light_resources}.c
+and src/cutscene/{read_sound,system_commands,lighting,prop_transform}.c
+determine the active lamp indices, the separate particle banks and the
+moving light on a model bone. Followed character_commands.c,
+src/model/{light_settings,shadow_request,skin_draw,skin_lighting}.c and
+src/lighting/nearest_model.c for per-actor ambient and directional slots
+and the two model-space point lights. The Japanese gallery streams use
+ambient slot 1 for their RGB command. The opening gameplay scene checks
+emitter placement independently of gallery playback.
+
+## Kurenai path and sound inspection (2026-12-30)
+
+The F1 overlay reuses Tenchu Native’s debug/trail and the RFD scaled
+sound markers. Emitters are the resident SeEvent channels already
+parsed by audio/ambient. The marker preview reads one copy of the sample
+after the stage exchange table at nominal effect pitch. The orange rings
+read the live enemy master’s four horizontal noise tests including
+frame zero. The overlay is local to desktop and outside simulation state.
+
+## Kurenai local combat and music shortcuts (2026-12-30)
+
+Source cue assignments come from tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_damage_helpers,enemy_damage_guard,guard_transition,
+enemy_clash_player,enemy_clash_enemy}.c`, `src/game/episode_{control,events}.c`,
+`src/boss_practice/control.c`, `src/survival/{stage_control,boss_control}.c`
+and the Japanese executable's `BsTRANING_TBL`. The native shortcut
+extension follows the source-clock substitution approach in
+`tenchu-rfd/src/audio/custom.rs`. The disc voices and streams continue
+to run independently of the user's clips. Guard contact and the clash
+finish share sound 38, distinguished by action 0x4a. The 75 stream
+entries in `BG_POS_TBL` and `BG_SIZE_TBL` use the existing Ps2Pcm loader.
+
+## Kurenai cutscene particle cues (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/cutscene/{character_commands,
+stage_effects}.c map each stage and actor slot to the corresponding
+src/particle/create_cutscene.c call. Followed create_bone_task.c,
+create_hit_task.c, task_{create,set,update,render}.c and
+animation_{delay,position,end,special,setup}.c for attachment, delay,
+drift and expiry. Reused the screen particle projection for the three
+priority-15011 layers. Exercised the 42 Japanese gallery selections and
+checked live player and cast bone attachments, spark teardown, delayed
+smoke and the layered screen effect in episodes 1, 13 and 16.
+
+## Kurenai episode loading (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/scene/episode.c, episode_tables.c,
+src/game/direct.c, loading_layout.c and src/graphics/sprite_texture.c
+supply the per-episode texture references, loading_demo geometry,
+animation counters and fade arithmetic. The native host advances the
+loading page while preparing the mission on a worker. Readiness follows
+the local disc and existing setup ticks. No PS2 drive latency is assumed.
+
+## Kurenai benchmarks (2026-12-30)
+
+The desktop benchmark reuses Tenchu Native’s Gaisen, T2 and RFD benchmark
+controls, reports and measured selection logic. Each workload uses the
+existing Kurenai direct mission, mixer and GPU renderer with Japanese
+disc data. The four camera paths and fixed timer input are reproducible
+host profiling choices. They do not represent captured player inputs or
+original console performance.
+
+## Kurenai weather (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/game/direct.c step 100 and
+src/cutscene/museum_player_create.c invoke CreateEffect. The lists
+and priority come from src/particle/{create_environment,task_create,
+create_bone_task}.c. Followed task_{initialize,set,render,update}.c and
+animation_{begin,position,end,special}.c for region gates, camera-relative
+origins, the seven player anchors, Khaos samples, rain floor lookup,
+wandering normals, wind and fade timers. draw_thunder.c constructs the
+bolt, glow and horizon flash with WidthLine. Its local seed depends
+on each strike's X coordinate. The disc tests also track the resulting
+shared random draws during episode 12 combat.
+
+## Kurenai between-screen save confirmations (2026-12-30)
+
+`src/process/{save,game,result,option,boss_practice,survival,tutorial}.c`
+in tenchu-kurenai-decomp 8ba3a03 gate automatic saves on the option,
+progress flags and gallery release check. The argument passed to
+`MemCardGameSave(1)` does not bypass the new-file or overwrite choice
+in `src/save/save_menu.c`. The portable menu pauses the destination
+screen while the user accepts, cancels or retries. Only the gallery
+retains the five-tick fade per `src/process/initialize.c` and
+`src/graphics/fade_control.c`. The host also delays the next movie.
+Direct runs, temporary rooms and practice seeds keep their isolated
+profiles without prompting for a campaign write.
+
+## Kurenai protagonist names (2026-12-30)
+
+The Japanese selector's left and right name quads identify player 0 as
+凛 (Rin) and player 1 as 彩女 (Ayame). Checked both rendered menu choices
+against tenchu-kurenai-decomp 8ba3a03 src/character/player_create.c,
+Pl00_param at 0x34fda0 (model 0, weapon 1) and Pl01_param at 0x347110
+(model 5, weapon 2) in the supplied SLPS-25384. The descriptive names
+in include/game_player.h are transposed. Keep the original numeric
+indices for saves, costumes, attacks, audio and scripted episode casts.
+
+## Kurenai knuckle equipment (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{player_initialize,
+player_item_pickup,item_use_dispatch,attack}.c and src/item/
+{knuckle,knuckle_initialize}.c. The three equip paths set status bit
+0x100. At weapon update the resident pack supplies table entry 3,
+model archive 77, parent mode 0 on bones 5 and 7. The second attachment
+rotates by pi on Y, independent of the current main weapon.
+The first update mounts the pair. Display follows the owner outside
+cutscenes and stops when the owner retires.
+
+## Kurenai startup card check (2026-12-30)
+
+`src/process/startup.c`, `src/save/{load_menu,menu_requests,message_display}.c`
+and `include/memory_card_menu.h` in tenchu-kurenai-decomp 8ba3a03 govern
+the scene 10 check, card status polling and messages before the company
+logo. Japanese SLPS-25384 supplies the nine MEMCARDJ.BIN sheets. PC
+campaigns use a named native file. A missing file is an empty slot, an
+inaccessible path is unavailable and data damage is reported on load.
+Continuing after a skipped slot suspends automatic writes until an
+explicit successful operation. PS2 card formatting, cluster allocation
+and physical card I/O timing have no direct native counterpart.
+
+## Kurenai sight inspection (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_visibility,
+attachment_eyes,warp_checks}.c and src/math/{direction,vu_vector}.c
+define the target pose, posture, angular limits, range, body overlap
+and visibility tests. The native co-op check queries both players
+without touching flags or distances. The F1 preview samples eye-level
+and vertical arcs and uses the nearest blocking BOH face for display.
+Gameplay retains the original BOH_EyesCheck search and target schedule.
+
+## Kurenai framebuffer effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/display/effects.c, src/system/frame.c,
+src/graphics/{blur,blur_zoom,framebuffer_texture,sprite_strips}.c and
+src/cutscene/system_commands.c set the buffer choice, blend terms and
+order. Track the previous image per layout before desktop overlays,
+using consecutive simulation ticks. A missing frame, changed view,
+resize or scene load uses the current scene as the first input.
+PS2 interlaced field persistence and framebuffer reads of previous UI
+are outside this presentation model. The supplied system tracks use
+77 blur and 66 stage reset commands, with no 0x60 commands.
+
+## Kurenai local co-op sound banks (2026-12-30)
+
+The local co-op extension keeps both player sample banks active using
+the IOP’s `glbAcTbl1P` and `glbAcTbl2P` address ranges from
+`include/iop/effect_play.h` and `src/iop/{effect_timer,timed_play}.c`.
+Both actors use their own 30-entry volume and pitch parameter slice
+following `src/sound/game_voice.c`. The original Japanese game chooses
+one active hero. The partner's voice routing and checkpoint support are
+native extensions. Disc fixtures compare the rendered waveform for the
+same actor in either slot and restore both queued and playing samples.
+
+The same sequence callback and src/particle/{create_bone,create_bone_task,
+animation_end,animation_special}.c control opcodes 31, 35, 36 and 45.
+Opcode 31 takes the life of both effects from the sequence and refreshes
+the spline every tick and the sparks at material rollover. Opcode 45
+spawns a single flash and eight streaks at the captured bone. The disc
+fixture checks motion 83 for selector 0 and 87 for selector 6.
+
+## Kurenai concealment particles, object loops and flashes (2026-12-30)
+
+Used `src/character/{pl00_concealment,player_clash_effect,enemy_clash_player,
+enemy_damage_crash,item_use_substitution,item_use_magic}.c`, and the
+`src/particle/{create_hit,create_hit_task,animation_delay,animation_end,
+animation_position,animation_special,task_update,task_reset}.c` callbacks.
+All six visible cyclone layers update a shared position and velocity.
+Sound 18 follows `src/sound/{spatial_requests,spatial_initialize,
+spatial_update,spatial_control,game_voice}.c`, reserving one voice for
+the lifetime of the first 254 layer. The additive plates retain original
+creation, hold and fade ordering across multiple concurrent tasks.
+
+## Kurenai gameplay depth blur (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/camera/{depth,view}.c computes the
+near and far thresholds with the stage depth scale and gameplay lens.
+src/display/effects.c and src/graphics/{defocus,sprite_strips}.c specify
+band order, offsets and alpha. The GPU draws a snapshot for each shifted
+sprite, clipped to its viewport. Reads within the same sprite do not
+emulate GS framebuffer feedback.
+
+## Kurenai game-over effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/game/{continue,continue_draw}.c
+create stage effect 39 at step 102 and stop it on exit. src/particle/
+{create_stage,animation_delay,animation_end,animation_special,
+draw_billboard_rotated,draw_normal_rotated,task_render}.c define the
+paired 130 and 102 recipes, 26-frame stagger, local Khaos stream and
+the fixed lens for both quads. src/camera/{setup,clip}.c replace the
+initial clip rectangle used by these effects. The particles use display
+list 0, before the slot 100 game-over sheet on display list 1.
+
+## Kurenai practice options (2026-12-30)
+
+These optional rules build on Tenchu Native's Experiment controls. Kurenai
+applies them to its existing native damage, guard sight and activation,
+inventory and results code. The item list uses Japanese SLPS-25384 menu
+and inventory tables, as for F7. Compared tenchu-kurenai-decomp
+8ba3a03 src/character/{enemy_initialize,item_use_dispatch}.c,
+src/menu/item_select_carry.c and src/item/map_remap.c. Keeping edited
+stacks separate from the campaign rack is specific to the native port.
+
+## Kurenai stealth cloth (2026-12-30)
+
+Ayame's wall ability follows `src/character/{player_attachment,status_time,
+sequence_events}.c`, `src/particle/{stealth_cloth,stealth_cloth_calc,
+stealth_cloth_task,stealth_cloth_draw}.c`, `src/animal/movement.c`,
+`src/math/{interpolation,vu_projection}.c` and `src/model/list_display.c`.
+The owner slots, 9×9 cloth, post-release timer and four-slot clip test
+stay on the portable side. The PC host emits the subtractive strip triangles
+immediately before the model group's shadow pass.
+
+## Kurenai cutscene focus (2026-12-30)
+
+The original layer order, depth tests and reduced image dimensions follow
+tenchu-kurenai-decomp 8ba3a03 src/cutscene/{focus,focus_draw,system_commands,
+time_scale}.c, src/graphics/depth_state.c, src/display/effects.c and
+RotTransPersfw1w in src/math/vu_projection.c. Use two depth comparisons
+instead of overwriting the scene alpha channel. Both layers use level 0
+on the supplied disc. No 0x84 motion was found in the story tracks, so
+a synthetic command fixture covers linear and sine movement and teardown.
+
+## Kurenai character sequence particles (2026-12-30)
+
+Followed `src/character/{sequence_events,pl01_hide_run}.c`,
+`src/game/selection.c` and `src/particle/{create_hit,create_bone_task,
+create_bone_burst,animation_position,animation_end,animation_special,
+animation_delay}.c` from the Japanese Kurenai source. The six directional
+blood layers use CreateBoneEffect2, separate from flash effect 59. Dash
+trails and body particles retain their actor's equipped costume on co-op
+characters. Japanese motion fixtures check the texture tint and alpha on
+both protagonists' sidesteps and the paired strike sound and burst layers.
+
+## Kurenai practice seeds (2026-12-30)
+
+The optional mode reuses Tenchu Native's seeded documents, independent
+random streams, tour shuffle, F7 editor and RFD practice pattern. Its
+restrictions are native port choices. Checked the Japanese SLPS-25384
+character, placement, route, item map and menu tables through the existing
+asset readers. Compared tenchu-kurenai-decomp 8ba3a03
+src/character/{enemy_initialize,enemy_patrol_setup,item_use_dispatch}.c,
+src/game/{costume,battle_control,episode_events}.c,
+src/menu/item_select_carry.c and src/item/{create_map,map_remap}.c.
+The normal mission task code consumes the selected profiles, loadout and
+pickup records. No disc assets are included.
+
+## Kurenai sequence masks and controller vibration (2026-12-30)
+
+Used `src/character/{sequence_events,enemy_option_task,effect_lifetime,
+player_ceiling_action,player_fall,enemy_damage_helpers}.c`, the signed
+fields of `include/enemy_utilities.h` and `src/task/{lifecycle,dispatch}.c`
+for temporary model parts, player checks and feedback. Motor timing and
+the menu preview follow `src/pad/{vibration,update}.c` and
+`src/menu/option_config.c`. The cutscene system track and return to play
+follow `src/cutscene/{system_commands,read_stage_sound}.c`. The native
+co-op extension routes the second actor's requests to its own controller.
+Fixtures cover signed part masks, superseded motor values and the warning
+ticks in Ayame's ceiling motion.
+
+## Kurenai pointer tools (2026-12-30)
+
+Follow the shared F1 picking flow. Derive a ray from the active projector
+and letterboxed viewport for each camera. Terrain and BOH use the camera
+line test without reporting a grid exit as a hit. Character picks use
+the signed, offset cylinders from Character::write_contact and the
+current pose. Model height is a negative Y displacement from the base.
+
+## Kurenai actor tools (2026-12-30)
+
+The port’s optional offline tools reuse Player::warp, Enemy::warp and
+the original enemy reset request. Repositioning follows the checkpoint,
+cutscene and cooperative placement code cited below. Ground snap uses
+the player-hit-point floor mask (0x20000) with the loaded height bank.
+Defeat enters action 0x20, as in the source grab release. Actor death,
+enemy counters and objective checks still run in the game tasks. No
+runtime input injection or changes to the original action dispatcher.
+
+## Kurenai follow camera (2026-12-30)
+
+The optional F1 view reuses Tenchu Native’s navigation::Orbit and
+debug::inspection::Scene. It scales the Kurenai stage to millimetres and
+casts the existing camera::follow::line probes, including the BOH masks
+and ground grid exit. Actor orientation follows the same negative-Z
+convention as math::between. The game camera continues to tick normally.
+
+## Kurenai X-ray callbacks (2026-12-30)
+
+The eight layouts reachable from `createXrayDisp` follow
+`src/character/{xray,xray_base,xray_draw,xray_layers,xray_layers_draw,
+xray_motion,xray_motion_second}.c` including mask order, atlas transforms,
+per-phase motion and cue timing. Call sites follow
+`src/character/{em06_top,player_stealth_bonus,sequence_events}.c`. Host
+rendering uses slot 7 of the active disc GTEX bank. Isolated tests cover
+the legacy type fallback, all eight lifetimes, sound cues, delayed layer,
+mask and release. Disc tests exercise the pause through actual motion data.
+
+## Kurenai stage emitters (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 include/{stage_resources,stage_effects}.h
+and src/stage/{effect_resources,effect_types}.c locate effect groups in
+the SSP lights section. Map the authoring IDs using STGEffectTypeIDTbl
+at 0x344e60 in the Japanese executable, retaining group flags and block
+visibility. Read the positions directly from the supplied disc.
+
+src/stage/{task,create_callbacks,light_callbacks,light_flicker,
+light_torch_entry}.c, src/tutorial/create.c and src/cutscene/select_display.c
+create the light banks after SSP setup, refresh anchors in candidate order
+and hide whole bundles outside the stage visibility mask. Preserve the
+stage 01 lamp bank's 64-entry capacity and the overlapping light IDs in
+its final vectors. The two load-time initializers take their timer samples
+before the first active player task in the native resident-resource path.
+
+src/particle/{create_stage,create_stage_task,task_initialize,task_set,
+task_update,task_render,animation_position,animation_end,animation_special,
+visibility_cycle,direction_data}.c define layer duplication, dynamic slot
+indices, ripple origins, per-recipe wind, visibility, cycle timers and
+renewal. Maps 00 through 07 have independent setup draw counts, including
+the hidden slots. Changes to these draws affect the shared camera and
+combat RNG. The disc fixtures check those interactions and the stage 01
+light ID overlap.
+
+## Kurenai foot contacts and water splashes (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{sequence_events,sequence_foot,
+ground_attribute}.c dispatch motion command 12 against the previous model
+distance from src/model/skin_{request,draw}.c. src/particle/{ground_effect,
+create_hit,create_hit_task,create_bone_task}.c select regional dust, fixed
+water planes, splash and owner-relative bone effects. The random-picture
+exclusions and drifting surface normals come from task_initialize.c and
+animation_{position,end,special}.c. The focused disc test reuses Ayame's
+movement clip with controlled ground attributes and camera distances.
+
+## Kurenai Ranbu and stealth particles (2026-12-30)
+
+The SLPS-25384 reader obtains layer IDs, timers, atlas variants, enemy groups
+and X-ray base records from the original executable. Ported
+`src/character/{ranbu,ranbu_setup,ranbu_motion,ranbu_draw,xray,stealth_cut,
+player_stealth_bonus,sequence_events}.c` and the throw callback for
+Rin’s throw-receiver cut. Rendering uses the source NTSC scale from
+`src/camera/setup.c`, angle normalization and polar rotation.
+Indicator, flash and Ranbu particles follow `src/particle/{create_environment,
+create_cutscene_simple,task_create,task_initialize,task_update,task_render,
+animation_delay,animation_end,animation_special,draw_billboard_rotated}.c`
+with the shared 2D projection and particle sampler. Tests cover source
+double-kill sequences, the 30-tick portrait, UV swaps and cue timing.
+
+## Kurenai F1 inspection overlays (2026-12-30)
+
+Reused Tenchu Native’s debug::inspection scene and debug::overlay line
+builder, converting the renderer’s reversed GS depth for line clipping.
+Live shapes come from combat::Hit and Strike, including active slots.
+Stage faces are read from the runtime BOH groups. Height-map triangle
+edges use the active GroundBank selected by Ground::quad, following
+tenchu-kurenai-decomp 8ba3a03 src/stage/event_blocks.c and the ground,
+collision and patrol sources cited below. Route lines connect commands 5
+and 11 from each guard’s active route, with height from the stage grid.
+These are optional diagnostic views and do not alter the simulation.
+
+## Kurenai ambient animals (2026-12-30)
+
+The Japanese executable supplies animal_tbl, animal_set_tbl, np12_mot,
+np04_mot and np07_mot. The game reads placements, escape positions and
+routes through these symbols, with rigs, skins and extra motions from
+ARC/CHARA.BIN. The task logic follows the read-only tenchu-kurenai-decomp
+8ba3a03 src/animal, include/animal_motion.h and src/game/system.c.
+Task creation order and pause handling follow src/task/lifecycle.c and
+dispatch.c. The height probe and model requests use src/collision/
+background_contact_query.inl, src/stage/shade_query.c, src/motion/game.c
+and src/model/skin_{bind,initialize,request}.c. Cat calls enter the guard
+noise list and the moving sounds follow src/sound/spatial_requests.c.
+These animals are separate from combat enemies. Tests use direct mission
+state fixtures.
+
+## Kurenai corpse drops and weapon pickups (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/character/{item_drop,enemy_death_loop,
+item_acquire,player_item_pickup}.c allocate successive inventory drops
+and a separate pickup body for the corpse weapon. src/item/{create,
+initialize,definitions,drop_move,drop_rest,drop_weapon,scroll}.c supply
+the stored-category redirects, mode-five handoff, scroll effect and
+expiry. The weapon task keeps its source through the player's pickup
+animation. Its hit cylinder and the ordinary item tasks share the
+ItemHitChange phase from src/item/manager_services.c.
+
+## Kurenai screen effects (2026-12-30)
+
+Based on tenchu-kurenai-decomp 8ba3a03 src/display/effects.c and
+src/graphics/{negate,blur_zoom}.c. Mode 1 samples a 3 by 1.5 pixel
+inset after the negative, before the screen trim and fade. WGPU uses a
+temporary color target for the active view to avoid reading a render
+attachment being written. This does not model GS feedback within the
+sprite. Negative/zoom RGB, split-view isolation and late overlay order
+are checked through readback.
+
+## Kurenai stealth pauses and sword effects (2026-12-30)
+
+The priority order and active groups follow `src/task/{dispatch,lifecycle}.c`
+and task creation in `src/{game,stage,hud,camera,character,item,survival}`.
+Used `src/character/{pause,stealth_pause,stealth_presentation,player_negate,
+player_stealth_bonus,player_stealth_event,sequence_events,stealth_cut,
+stealth_plate,stealth_cut_sprite}.c`, `src/math/rotation.c` and
+`src/menu/sprite.c` for the death cue, pause acquisition and release,
+negative and zoom blur controls, command dispatch, RNG, timed cues, sprite
+coordinates and held-button skip. The negative and blur framebuffer
+operations remain at the host boundary. A Japanese disc fixture snapshots
+a hit-induced pause, then compares timeout and held-button release.
+
+## Kurenai kaiden HUD (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/character/player_item_pickup.c,
+src/minimap/draw.c, src/tutorial/{control,game}.c and src/particle/
+{create_cutscene_simple,task_create,task_initialize,task_set,task_update,
+task_render,animation_setup,animation_position,animation_repeat,
+animation_special,animation_delay,draw_billboard,draw_normal_velocity,
+draw_value}.c. Reused the verified executable’s eff_param and eff_tex_param
+recipes 297–300, existing tick RNG and sound dispatch. The counter and
+its parallel flashes use the fixed 450-unit lens and 512 by 224 output.
+Co-op maintains the displayed count and lifetime separately for each player.
+
+## Kurenai food impacts (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/item/{definitions,held,egg,target_move,
+drop_rest}.c and src/model/{legacy_select,legacy_object}.c map both egg
+codes to EggStay on bounce, drop, deflection, knockdown and landing.
+The broken model in bank 78 waits on the same availability flag as the
+hive. Food retains its separate held orientation and ordinary movement.
+
+## Kurenai status effects (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,create_hit_task,
+task_data,task_set,task_update,task_render}.c and animation_{delay,
+position,end,special}.c define seven delayed pulse pairs, plus five
+bone pairs for the three power-up combinations and Hitoha. The position
+offset rotates by bone zero while its origin follows the selected bone.
+src/character/{options,poison}.c supply the end predicates. Poison smoke
+restarts on bone eleven. A repeating recipe with a sampled life of zero
+still draws once before register three decrements and reinitializes.
+
+## Kurenai map, objectives and search (2026-12-30)
+
+Ported the priority 25000 task in tenchu-kurenai-decomp 8ba3a03
+src/minimap/{task,control,create,draw,area_alpha,enemy_search,item_search,
+position,goal,background}.c and src/stage/{minimap_callbacks,player_queries}.c.
+The event block, height and mission step choose a background and goals.
+The cursor and radar use the preceding transform, as in the source.
+Marker distances use GetDistance2 in src/math/vu_vector.c, cursor yaw
+uses src/math/rotation.c and ring motion uses the shared k2sinf table.
+The source has a single player. Native co-op runs a separate task per
+local view, sharing the stage and roster. Both tasks are checkpointed.
+
+## Kurenai technique names and player textures (2026-12-30)
+
+Used the same Kurenai decomp revision and disc as the save work below.
+The hero and episode page directories follow `src/scene/episode{,_tables}.c`
+and the indexed K2Tx reader. The registered upload slot and GS page can
+have the same number. Split screen retains a second plaque and Ranbu atlas.
+Ported sequence command 30, segmented reveal, skipped rows, signed alpha
+thresholds, held-button skip and 12.4 vertex and UV coordinates from
+`src/character/{sequence_events,pad_mapping}.c` and
+`src/menu/work_name{,_sprite}.c`. Trim, completion flash and HSync writes
+follow `src/character/{player_stealth_check,player_stealth_event,player_clash_effect}.c`
+and `src/graphics/screen_cover.c`. The host owns framebuffer effects.
+
+## Kurenai fireworks (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/item/fireworks.c and
+src/particle/fireworks{,_tasks,_display,_streak}.c set the rising flare,
+smoke delays, two bursts capped at 100 sparks each, crossing textured
+strips and flat cap. The ten-frame tails retain different first-half
+color interpolation from their heads. src/math/{vu_projection,vu_vector,
+interpolation}.c supply the projection and packed-color conventions.
+When the launch flare is clipped, the EE reads uninitialized light color
+from the stack. This case omits the light pending a retail capture.
+
+## Kurenai map layout reader (2026-12-30)
+
+Read the verified executable’s minimap_tbl at 0x3d0780, pointed-to
+14-byte piece arrays and pcursor at 0x3d0a40. Field types and fixed UVs
+come from tenchu-kurenai-decomp 8ba3a03 include/minimap.h and
+src/minimap/{layout_data,create,background,position}.c. Texture slots
+are resolved against each episode’s GTEX.BIN upload list.
+
+## Kurenai burning actors and ambient interpolation (2026-12-30)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,burning_call,
+burning_create,burning_manager,burning_update,burning_pause,burning_draw}.c
+sets a ten-body limit and refreshes the same actor on repeated ignition.
+Eleven bones each carry six flames. Only the first bright flame consumes
+a bone displacement. The root tests the episode planes from
+src/particle/ground_effect.c to shorten the remaining lifetime in water.
+src/model/{skin_initialize,skin_draw}.c and src/math/interpolation.c
+apply the burn tint to ambient color only, with a 0.2 blend during play
+and direct assignment during scenes. The model retains this color across
+display ticks. Weapons continue using their separate material.
+
+## Kurenai two-player rooms (2026-12-30)
+
+This optional mode reuses Tenchu Native’s confirmed-input sessions, relay
+and local co-op. Each participant opens a temporary campaign at the same
+story episode, layout and difficulty. Player one controls pause and story
+choices. The guest applies the lead device’s live timer reads in order
+at the same game calls. See read-only tenchu-kurenai-decomp 8ba3a03
+src/math/random.c and src/system/{ee_initialize,frame}.c for the COUNT
+register reads, HSync mode and frame reset. The host uses native elapsed
+time, which does not reproduce EE instruction timing. Only pending ticks
+survive for retransmission. Both clients compare checkpoint hashes with
+common graphics metadata and keep their own visual settings. Tests use
+local WebSocket peers, including loss, jitter, a restart and returning
+to two distinct offline games.
+
+## Kurenai manual save and load dialogs (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/{option_state,option_pages}.c,
+src/save/{menu_requests,save_menu,load_menu,message_requests,message_display,
+message_positions}.c, include/memory_card_menu.h and scene/menu_loaders.c.
+Read the 41 message records at SLPS-25384 address 0x2c1300 and the nine
+MEMCARDJ.BIN texture entries at 0x2b7d10. Portable options wait on the card
+task for the choice, retry and result displays. The host answers directory
+checks, reads and writes for the active native campaign. Damaged files are
+preserved. Native slots do not emulate formatting, physical card removal
+or sector transfer delays. Network sessions use separate in-memory slots
+which neither read the local campaign nor stamp local time.
+
+## Kurenai bomb explosion (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/item/bomb.c, src/particle/create_hit.c
+and src/particle/explosion_{call,create}.c keep the item position live
+for four launch ticks. include/explosion_effects.h and the remaining
+src/particle/explosion_*.c routines define nine tasks, fixed lifetime
+slots, light flash, spark-shadow copies and alternating smoke and flame
+draws. The flare-line vectors use both the initial translation and the
+transformed input of src/math/rotation.c. A bomb from episode 0 consumes
+698 timer reads in explosion callbacks, including the final zero-count
+shadow callback, independent of presentation cadence.
+
+## Kurenai desktop state slots and timeline (2026-12-29)
+
+The PC host wraps each portable world and audio checkpoint in a campaign
+record, including both PS2 pad histories, the current save, loadout, pause
+state, timed result and visual settings. Uses the existing Tenchu Native
+savestate envelope and history recorder. The desktop timeline, file
+dialogs and restore/branch controls are shared with Return from Darkness.
+The history retains up to 60 updates per second for the Japanese Kurenai
+executable. Import always enters an isolated practice session. Timer 0
+samples on future live ticks remain host measurements.
+
+## Kurenai active world and mixer snapshots (2026-12-29)
+
+The native checkpoint format uses tenchu-assets::checkpoint::Capture
+and the existing PC recorder, following tenchu-rfd::checkpoint. Restore
+reuses a World loaded from the same SLPS-25384 stage and layout, including
+static motion banks, cutscene program, model directories and placement
+tables. Store the collision changes to group bit 0x10 and door face bit
+0x1000000, then bind partial item loads, object fragments and active
+sound voices to their original data. The mixer reopens stream offsets
+and voice banks on the user's disc. The ISO fixtures compare six native
+sessions after rewind and resumed ticks and compare mixed PCM. These
+are local state consistency checks. No retail timing trace was used.
+
+## Kurenai live score and elapsed time (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/pad/{read,state,cheats,cheat_data}.c,
+src/score/timing.c, src/game/{control,direct,continue}.c and
+src/font/debug_{initialize,text,glyph}.c. The second pad toggles the
+display in the pause menu. PadRead samples total and HSync counter 2
+before the game tasks. Recalculating the score includes an active
+detection. The two 8-pixel lines use the ASCII cells of the first Japanese
+font page and draw even when the regular HUD is hidden.
+
+## Kurenai timed round control and in-place retries (2026-12-29)
+
+Ported the priority-150 callbacks in tenchu-kurenai-decomp 8ba3a03
+src/boss_practice/control.c and src/survival/{stage_control,boss_control,
+state,enemies,boss_models,items}.c. The separate priority-7000 title and
+loss task follows src/survival/{product_task,product_title,result}.c.
+Target attachment, recovery, lock, warp, items and battle checkpoints use
+src/character/{enemy_body_effect,item_use_support,options,input_checks,
+start_warp}.c, src/item/manager.c and src/game/battle_control.c.
+Retries retain the world, camera, scenery and random streams, retire the
+old roster and recreate the appropriate placements. Sound and model
+resources are resident, so disc transfer and BGM device waits do not
+consume emulated ticks. Player and enemy readiness, title presentation,
+event camera and death waits run through the ordinary world scheduler.
+
+## Kurenai particle lights (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/system/frame.c and src/lighting/{setup,
+nearest_model}.c reset the transient lights before task execution and
+include up to 18 effect lights after the static candidates, preserving the
+extra accepted request beyond 17. src/particle/{animation_end,task_update,
+animation_special}.c sets light colors and radii during initialization,
+before the play delay, or after the first active particle moves. Keep the
+per-tick order for both camera views and omit these lights during pause.
+
+## Kurenai shadow buffer (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/model/{list_display,shadow_display}.c
+inserts shadowListDiaplay after cloth at group 4. The host draws projected
+triangles against the preceding scene depth with GEQUAL (TEST 0x5001b).
+src/graphics/{accumulation_texture,framebuffer_write,triangles}.c supplies
+the accumulation target and primitive formats. An R8Unorm target tracks
+the signed intensity changes with ALPHA 0x48 and 0x42. Clearing the PSMCT16S
+alpha bit and sampling with TEXA 0x8030 yields transparent black at zero or
+48/128 black elsewhere. Composite before late scenery and overlays.
+
+## Kurenai session and audio checkpoints (2026-12-29)
+
+Use Tenchu Native's tenchu-assets::checkpoint::Capture interface, the
+record order in tenchu-rfd/src/checkpoint.rs and the PC rewind recorder.
+Keep game options, inventory, pause state, pad history, score counters
+and RNG as portable serde values. Reconstruct music and effect data from
+SLPS-25384 using the bank and block rules credited under Kurenai voice
+and music tasks. Each DMA half records its own origin because resuming
+after a pause can reset playback within a partially consumed buffer.
+The audio fixture compares output after loading a fresh mixer and after
+rewinding an existing mixer while voices, fades and music are active.
+
+## Kurenai character shadow geometry (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 include/{model_file,model_shadow,
+model_shadow_helpers}.h and src/model/shadow_{control,request,volume,
+front,faces}.c describe the shadow meshes in CHARA.BIN, the three group
+3 requests and the order of their signed caps and edges. The fallback
+fan uses 17 of 18 rim samples. src/math/{shadow_matrix,vu_projection}.c
+and SHADOW_CALC in src/vu/resident.vsm define the directional projection,
+Y limit and screen rounding. Request gates and height come from
+src/character/player_main.c and src/cutscene/character_playback.c.
+
+## Kurenai Playhouse (2026-12-29)
+
+The gallery's in-engine scenes follow tenchu-kurenai-decomp 8ba3a03
+src/cutscene/{select_control,select_loading,select_display,museum_read,
+museum_control,read_sound,read_stage_sound,character_commands,system_commands}.c.
+Use the first row with the requested unlock in SLPS-25384 CSelEpisodeTbl
+at 0x34d7d0. CSelEpiPlayer at 0x34e030 agrees with Hero::for_episode for
+episodes 0–17. Read gallery scenery sets through their bank lists. Use
+the episode 7/8 scene 6 list for Episode08Sel01_2Tbl and the special
+episode 16/17 visibility masks during the fourth indexed scene. Museum
+playback shares the director, actors and display updates. Loading is
+synchronous and the release counter does not model disc or BGM latency.
+
+## Kurenai Extras, gallery and rankings (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/extras_*.c,
+src/scene/{menu_loaders,menu_texture_tables}.c, src/graphics/
+{sprite_texture,sprite_offset}.c and src/game/menu.c. Read SLPS-25384
+sprite records at 0x36cf50..0x36d6b4 and the EXTRA.BIN directories at
+0x2b89c0, 0x2b8b00, 0x2b8d10, 0x2b8f20 and 0x2b92c0. The two ability
+index tables also supply the RESULTS.BIN explanation and voice number.
+The portable task handles menu transitions, timed fades and scrolls,
+scores across all layouts, costume changes and the per-page unlock and
+view flags. Page sets are resident while viewing a category. The host
+receives movie, cutscene and save requests and resumes the same menu
+after each.
+
+## Kurenai hit, muzzle and throwable effects (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,animation_delay,
+animation_position,animation_end,animation_special,task_update}.c supplies
+the gunshot layers, initial velocity, smoke spacing, flash, incense and
+weapon sparks. The three firecracker groups start at the call site in
+src/item/firecracker.c with signed arithmetic from src/math/random.c and
+independent src/math/effect_random.c states. Disguise callbacks use the
+two actor smoke requests. Framebuffer distortion and burning use separate
+display routines and are outside these particle primitives.
+
+## Kurenai tutorial process (2026-12-29)
+
+The desktop campaign dispatch, return paths and save flag follow
+tenchu-kurenai-decomp 8ba3a03 src/process/tutorial.c and hero selection
+in src/game/direct.c. Clear hit effects at the lesson transitions in
+src/tutorial/{control,game,lesson_combat}.c with the same pool operation
+as Boss Practice. The desktop host checks the held L1 flag on dispatch,
+without waiting for PS2 setup and I/O frames.
+
+## Kurenai training stage (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/tutorial/{create,resources,
+control,menu,display,explanation,game,line_task,lesson_*,area_data}.c,
+src/survival/enemies.c, src/particle/{momiji,momiji_draw}.c,
+src/character/{options,input_checks,enemy_noise_tutorial}.c,
+src/hud/cockpit.c and src/item/manager.c. The SLPS-25384 TUTORIAL_TEX
+directory selects seven common graphics and eight lesson directories in
+ARC/EXTRA.BIN. Read these textures from the player's disc when entering
+episode 32. Keep one submission tick and one completion tick per lesson
+texture during the explanation, without modelling optical drive delays.
+The stage controller uses the same residency, player warp, hit lists,
+inventory, enemy tasks, sound and save data as regular play. Disc fixtures
+exercise selector navigation, replacement enemies, projectile contacts,
+noise duration, completion rewards and repeat visits. Retail frame timing,
+visual matching remain to be checked.
+
+## Kurenai hit spray and ground marks (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_hit,kill_blood,wall_blood,
+ground_effect}.c gates blood at system restriction four and reserves the
+next eight wall slots and rolling pool indices. Droplets use bone 20,
+the floor or BOH surface normal and the random picture from
+src/particle/animation_{position,delay,end,special}.c. Enemy streak selection
+precedes damage sounds per src/character/effect_lifetime.c and the character
+damage callbacks. These effects update independently of the PC redraw rate.
+
+## Kurenai menu preview compositing (2026-12-29)
+
+The renderer reads Preview and menu backdrop batches from the PC-independent
+game and asset crates. In the supplied tenchu-kurenai-decomp 8ba3a03,
+menu/player_select.c submits the sky centered on the eye, then the roof,
+character and projected light at (10, -4200, 5000). graphics/depth_state.c
+and graphics/textured_primitives.c show that make_ZZset(1,0) tests without
+writing Z, and the sprite inherits the first corner's Z. Drawing that
+sprite in the ordinary 2D layer obscured the selected actor. The depth-tested
+effect path and an occlusion regression cover this case.
+
+## Kurenai three-dimensional menu scenes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/{player_select,
+result_kaiden,result_kaiden_data,result_monzen,result_monzen_data}.c,
+src/scene/{character_menus,character_tables}.c, src/game/direct.c,
+src/model/{skin_initialize,skin_request,skin_draw,skin_lighting}.c,
+src/motion/select.c, src/camera/clip.c and src/lighting/vu_model3.c.
+Load the PLSEL.BIN and RESULTS.BIN backgrounds with the same PS2 MDL
+reader as stage scenery. Use the original character slots, held result
+motions, camera FOV conversion, fixed three-light assignments and
+ambient interpolation. Skin attachments advance during updates, including
+their random draws. The host composites the backdrop batches, posed
+models and overlays. GS blur feedback and additional lens flare and torch
+sprites remain separate.
+
+## Kurenai projectile particles (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/create_{item,item_task,hit_simple,
+hit_task}.c connects item and ground contacts to particle recipes. Attachment
+3 mirrors the item in the display handler and checks src/item/lifecycle.c
+Item_AttacheEffectKillCheck during init and playback. Special restarts,
+trails and damping follow src/particle/animation_{end,repeat,special}.c and
+task_{initialize,set,update}.c. The sixteen slots cap counts above sixteen.
+
+## Kurenai round transitions, pause and prompts (2026-12-29)
+
+The supplied tenchu-kurenai-decomp 8ba3a03 files boss_practice/control.c,
+survival/{product_task,product_title,product_material,stage_control,
+boss_control,result}.c and process/{boss_practice,survival}.c are the
+references for the title and defeat animations, control handoff, event
+camera choice, ranking and save boundary. The host draws the disc's two
+extra texture pages over the round and reuses the native stage for the
+result. Retry currently reloads the world and retains the random stream.
+The original clears specific tasks in place. Its intermediate resource
+loading delays and exact retry state are still under review.
+
+The PC window routes Start, lost-controller events, Japanese glyph pages,
+loading and game-over sheets through the native pause and message tasks.
+Desktop frame stepping and defocus are separate host controls.
+
+## Kurenai pause, mission text and subtitles (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/system/{frame,pause,loading_*}.c,
+src/pause/{actions,control,display,episode_text,menu_data,selection,texture}.c,
+src/game/{continue,continue_draw,enemy_count,episode_events}.c,
+src/graphics/{fade_control,fade_draw,sprite_texture}.c and
+src/sound/effect_control.c. The Japanese controls retain the one-tick
+resume request, menu repeat and first-port disconnect behavior. The
+soft-reset test counts nominal updates and uses the available story and
+stage read flags. EE-specific audio queue failures and hardware timer
+differences need capture comparison. The loading indicator observes stage
+read flags at the start of each update.
+
+Used src/scene/{episode,episode_tables}.c, src/texture/{info,mapping}.c,
+src/font/{debug_initialize,kanji_*,mission_text,wrappers}.c and
+src/cutscene/{initialize_playback,playback,screen_draw,system_commands}.c.
+The 22 JSTR font pages for SLPS-25384 use 4-bit linear indices in separate
+GS nibble lanes. Pause and loading sprites are permanent K2Tx buffers at
+0x313ef0 and 0x2c36f0. Text uses the Japanese glyph indices directly with
+NTSC coordinate truncation. The subtitle list updates only on display
+ticks of the scene system task, including a skip that clears both lines.
+
+## Kurenai movie process transitions (2026-12-29)
+
+The company logos, opening, next-episode previews, narration and staff
+roll use the supplied tenchu-kurenai-decomp 8ba3a03 process/movie.c,
+movie_data.c, narration.c, interludes.c, game.c and result.c plus
+menu/next_time.c and episode/staff_roll.c. Movie rectangles use
+movie/display.c and movie/playback.c. The host suspends other processes
+and mixes the decoded stream in place of ordinary game sound. Device
+read and GS delays remain unmodeled. F6 and the game switcher can enter
+the title directly.
+
+## Kurenai animated particle draws (2026-12-29)
+
+tenchu-kurenai-decomp 8ba3a03 src/particle/task_{render,update}.c draws
+active particles before motion on each logic tick. The pose is retained
+for redraws and split views. Geometry and blend rules use include/effect_render.h,
+src/particle/draw_{billboard*,normal*,line,ground*,basic,triangle}.c
+and src/math/{line_width,effect_spline,spline_sampling}.c. The strips
+repeat their endpoint controls and sample before incrementing the parameter.
+Framebuffer, distortion and special overlays are separate effects.
+
+## Kurenai rope, moving shadows and arrow explosion (2026-12-29)
+
+Projected items follow tenchu-kurenai-decomp 8ba3a03
+src/item/{grappling_hook_draw,rope_packets,rope_projectile,
+rope_projectile_draw,rope_projectile_move,kumihimo_draw,shadow_manager,
+shadow_position,shadow_draw}.c and include/item_rope_draw.h.
+Flares use src/particle/arrow_{pause,fire_draw,smoke_draw,spark_draw}.c.
+The PC renderer passes the projected 12.4 coordinates and GS depth to
+line-list and textured quad draws. GTEX pages 3 to 5 are supplied by
+the scene loader. The arrow spark uses crossed endpoint widths and the
+item shadow keeps the slope adjustments across the 24-entry queue.
+
+## Kurenai desktop tools (2026-12-29)
+
+The F1 pages, campaign file selection, keyboard and gamepad bindings,
+diagnostic export, visual comparison, screenshots and camera controls
+reuse the PC implementations in settings, controls, debug/inspection and
+window/darkness. They are native port features. Camera conversion uses the
+PS2 field height and vertical scale in tenchu-kurenai/src/projection.rs.
+The free view is a drawing override. It leaves the original view used by
+movement, AI and scene visibility alone.
+
+Item detachment and stuck-projectile position updates use mode zero of
+src/motion/bone_queries.c as in src/item/{detach_position,arrow_attachment,
+haze_guruma_attachment,koma_attachment}.c. SLPS-25384 stores motRotMatrix
+at 0x2b1770. Bones outside 0, 1 and 4 through 7 apply this extra rotation
+before multiplying by the item's offset.
+
+## Kurenai movie streams (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/movie/{catalog,playback,lifecycle,
+stream,display,audio}.c, include/{movie,movie_stream}.h and
+src/process/{movie,narration}.c. The SLPS-25384 movie_n table at 0x2c1820
+selects 50 files across 56 entries. PCM uses the same 256-sample channel
+stripes as the game streams. Decode program packs from the supplied disc,
+buffer two pictures and prime the 0x6000-byte audio transfer before display.
+Each picture takes two nominal 60 Hz fields. Decode and read-ahead run
+synchronously, so DMA timing, threading and skip latency can differ on EE.
+
+The portable video decoder follows [ITU-T H.262 (02/2000)](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-H.262-200002-S%21%21PDF-E&lang=e&type=items)
+clauses 6 and 7 and Annex B. It reuses the MDEC scan and AC data in
+tenchu-assets, credited under data/mdec, for the shared run-level codes.
+The supported subset is the frame-coded 4:2:0 video on this disc.
+Validation used the flake's FFmpeg offline on sampled pictures. IDCT
+rounding and color conversion still need comparison to IPU output.
+Images retain both fields at encoded resolution for host presentation.
+
+## Kurenai optional mode selectors (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/{boss_practice,survival}/
+menu{,_draw,_numbers,_mist}.c, src/scene/{menu_loaders,
+menu_texture_tables}.c, src/game/menu.c, src/graphics/{sprite_texture,
+sprite_offset}.c and src/process/title.c. Load the Japanese EXTRA.BIN
+pages and SLPS-25384 sprite tables for costumes, opponents, labels and
+records. Reopen at the retained player, level and opponent while
+preserving the survival selector's difficulty reset, unlock checks,
+blink order, input priority and two distinct stamp distances.
+
+## Kurenai item models (2026-12-29)
+
+The item submissions follow tenchu-kurenai-decomp 8ba3a03
+src/item/{initialize,display_request,visibility,held,shuriken,arrow,
+haze_guruma,haze_guruma_fan,beehive,bee,bee_setup,colored_rice}.c,
+src/character/player_swim_neutral.c and src/model/legacy_matrix.c.
+SLPS-25384 maps item categories through 0x357540 and the weapon table
+at 0x34ff80. Three categories use 0x2774 as a weapon index past the
+38 definitions, so the decoder reads the corresponding executable word.
+TgKP slot 78 model 102 is absent even though the item table names it.
+Colors use the 128-unit modulation scale of mcoldef at 0x2b1030.
+
+## Kurenai round scheduling (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{direct,battle_control}.c,
+src/boss_practice/control.c, src/survival/{stage_control,boss_control,
+boss_models}.c, src/stage/player_control.c and src/character/start_warp.c.
+For the two optional modes, start the round with resident data and
+dispatch active play at game control priority. Hold map control until
+actors are ready, save the ordered boss checkpoints and warp the player
+between encounters. Preserve the third boss's restore check targeting
+the second weapon.
+
+## Kurenai timed round scoring (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/boss_practice/control.c,
+src/survival/{state,score,items,enemies,stage_control,boss_control,
+boss_models,result,result_draw,product_material,digits,hud}.c,
+src/character/{enemy_lifecycle,hit_entry,enemy_death}.c,
+src/game/battle_control.c and src/scene/{episode,episode_tables}.c.
+Read the wave limits, boss groups, score tables, HUD and ranking
+sprites from SLPS-25384 and ARC/EXTRA.BIN. Preserve hit consumption,
+death and retirement ordering, spawn RNG draws, the secret boss time
+threshold, six-frame practice records and score caps through ranking
+and retry selection. Round control here covers active play. Intro
+and finish transitions, loss prompts and streamed boss changes are
+separate.
+
+## Kurenai split-screen host (2026-12-29)
+
+Split-screen is a Tenchu Native extension. SLPS-25384 has one story
+player. The PC adapter uses Tenchu Native's existing physical port
+assignment and bindings to send independent PS2 samples to the two
+actors. Each 4:3 viewport uses that player's sector, camera, visible
+chunks and cockpit against the shared world. Story scenes use the
+lead camera and a single viewport. Menu audio and the World mixer use
+the same sound dispatch for live play and the fixed-count render probe.
+
+## Optional Kurenai two-player missions (2026-12-29)
+
+SLPS-25384 has a single call to CreatePlayer (0x182ba0) in gameDirectGame
+and a single call site for PlayerHitEntry (0x1c00e0), using slot zero.
+See tenchu-kurenai-decomp 8ba3a03 include/game_flow.h,
+src/game/direct.c and src/character/hit_entry.c. Two playable characters
+are a native extension. The player selection and shared-world approach
+follows tenchu-core/src/game/coop.rs, tenchu-core/src/tenchu2/world/coop.rs
+and the separated-player cases in tenchu-rfd/src/runtime/coop/.
+The campaign lead owns the story, warps and continue decisions. The
+other hero has a separate camera, HUD, inventory, contacts and motion.
+Both use the same enemy slots, item manager, stage geometry, score and
+random stream. The co-op disc fixtures exercise separate rooms with
+one enemy update order, shared door collision, scene handoff and pause.
+
+## Kurenai ambient, positional and scene sounds (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/sound/events_* and spatial_*,
+src/math/{scalar,distance}.c, src/game/{system,direct,starting_settings}.c,
+src/item/{manager,loop_sound}.c, src/items/select_control.c,
+src/stage/{background_stream,warp_complete}.c and
+src/cutscene/{read_sound,read_stage_sound,system_commands,character_commands,
+final_setup}.c. The four SeEvent channels use the executable's original
+candidate order, including the early terminator before emitter 42 in stage
+zero. System and cast requests preserve the source order. The later spatial
+sound update records the request order and position before an object can
+move or leave the world. CUTMAN follows the bank checks and music
+controller state. Disc reads remain synchronous.
+
+## Kurenai campaign host (2026-12-29)
+
+The PC process sequence follows tenchu-kurenai-decomp 8ba3a03
+src/process/{game,result,selection,narration,interludes,save}.c,
+src/game/selection.c, src/menu/player_select.c and src/pad/read.c.
+Menus and result pages own PS2 scene textures, use the same fixed field
+coordinates and GS blending as the HUD, and switch art after updates.
+Host storage stands in for the active memory card, with writes disabled
+for direct mission starts. The shared 48 kHz output consumes a block per
+logic tick. The standalone movies, staff roll, tutorial, gallery, practice
+and the selector and rank backgrounds need additional tasks.
+
+## Kurenai results UI (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/menu/result_{sprite,text,text_data,
+font,font_data,buttons,arrows,kaiden,monzen,normal,letters,rank_draw,
+item_data,item_draw,item_sprites}.c, ability_{background,explanation,
+mist,numbers,results_control,results_draw,sprite_data}.c,
+src/graphics/sprite_offset.c and src/particle/momiji{,_draw}.c. Resolve
+the sprite sheets, glyphs, labels and item artwork from SLPS-25384 and
+ARC/{GTEX,RESULTS}.BIN. The score summary, scrolling detail, rank,
+item awards and ability pages use portable screen quads. The slanted
+text wipe clips the corners on the CPU. Character and stage geometry
+for the highest and lowest ranks, framebuffer feedback and per-pixel
+GS destination-alpha tests remain outside this pass.
+
+## Kurenai stage actor and flame hits (2026-12-29)
+
+The episode 16 informant, moving flame and canal tasks follow
+tenchu-kurenai-decomp 8ba3a03 src/stage/{beniya_spy,beniya_spy_setup,
+hit_setup,torch_hit,light_flicker,light_extra_hits,light_torch_entry,
+drowned_body,drowned_body_drift}.c and src/character/simple_warp.c.
+SLPS-25384 provides four starts at 0x3551c0 and three extra flame
+positions at 0x346040. The informant uses model 40 motion 12 and repeats
+motion 13 of bank 68 twice after a hit. Only one cylinder visits the
+positions from the current frame's active torch lights.
+
+## Kurenai initial setup and selectors (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/process/{title,option,
+selection,narration}.c, src/menu/option_*.c, mission_select_*.c,
+player_select*.c, item_select_{data,main,draw,title,pause,background,
+wave,sprites,create}.c, sprite{,_scroll}.c, src/graphics/sprite.c and
+src/texture/animation.c. Read sprite descriptors, cursor grids, mission
+map positions, item coordinates and texture addresses from SLPS-25384.
+Player select reads the clips and camera from ARC/PLSEL.BIN and uses the
+character rigs. Draw stock with the item-select camera and previous-frame
+cursor position. Artwork and sound banks are assumed resident at each
+screen handoff. Scrolling strip parity uses the selector's local tick.
+Player-select background scenery, cutscene effect rendering in the
+selectors and hardware memory-card dialogs remain separate.
+
+## Kurenai voice and music tasks (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/system/frame.c,
+src/sound/{game_bgm,background_control,game_voice,game_queue,game_volume,
+voice_status,game_initialize,resource_load}.c and src/iop/{effect_lifecycle,
+effect_timer,effect_control,timed_control,timed_play,voice_commands,voice,
+stream}.c. Reused the approach from tenchu-audio voice.rs and envelope.rs
+for fractional sample interpolation and the fixed 000f/1fc0 ADSR. The host
+mix uses linear interpolation, immediate key-off and no SPU2 reverb. It
+does not model bus contention, lost RPCs or disc retries. Initial effect
+parameters follow the zero-initialized glbStreoFlag. Timed volume changes
+can still pan these voices. The IOP ring runs on nominal DMA completion
+times independently of how the host submits audio buffers.
+
+## Kurenai sound data (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/process/startup.c,
+src/sound/{resource_load,game_state}.c, src/iop/{files_threads,stream}.c
+and include/iop/stream.h. The Japanese executable supplies KVB and
+exchange table selectors plus the embedded IOP archive offsets and
+lengths. The native SPU ADPCM decoder in tenchu-assets preserves the
+loop markers. Stereo block transfers read 256 signed samples per
+channel in alternating left and right stripes, checked against channel
+continuity on the supplied disc. No samples or stream data are bundled.
+
+## Kurenai object and character task order (2026-12-29)
+
+The combined nominal update follows tenchu-kurenai-decomp 8ba3a03
+src/stage/display.c, src/model/{list_display,skin_request}.c and
+src/scene/character_list.c. Wind samples, lanterns, water clocks and
+clothing advance with the game tasks independently of frame submission.
+The PC prop pass uses the resulting stage poses and drawing flags.
+Animation clocks alone do not yet render the accumulated surfaces.
+
+## Kurenai stage wind (2026-12-29)
+
+The stage wind task uses tenchu-kurenai-decomp 8ba3a03
+src/stage/{wind_create,wind_data,wind_parameters,wind_task,wind_blast,
+wind_query,regional_wind,display}.c. The three SLPS-25384 wind tables at
+0x351230, 0x3513b0 and 0x351490 have 19, 11 and 7 identical rows.
+Selector 39 reads the following data. Its zero interval and negative
+horizontal limit can affect the initial gust before the stage 7 region
+callback. Map procedure slot 5 selects the two regional callbacks at
+0x17b940 and 0x231330. The eight blast slots share the existing item
+explosion events.
+
+## Kurenai moving stage objects (2026-12-29)
+
+Kurenai's independent prop tasks use tenchu-kurenai-decomp 8ba3a03
+src/stage/{create_callbacks,display,background_prop_setup,background_props,
+animated_prop_setup,animated_props,door_setup,door,door_trigger,door_motion,
+rotating_wall_setup,rotating_wall,pitfall_setup,pitfall,episode_marker_setup,
+episode_marker,break_object_setup,break_object,break_fragment}.c and
+src/character/rotate.c. The moving groups and cylinder checks follow
+src/collision/{background_archive_control,hit_queries}.c. Door tests use the
+SLPS-25384 BOH faces and event grid at the first stage 3 sliding door.
+They check that collision remains solid while peeking and returns before
+the panels finish closing. Other disc fixtures exercise the wall camera,
+pitfall, marker and shared fragment fade countdown.
+
+## Kurenai animated backgrounds (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/background_stream.c,
+src/model/background_{animation,initialize,display,texture_animation,
+water,water_parameters}.c and src/menu/result_monzen.c. Visibility
+drives the two scroll modes, pattern tile updates and randomized
+frame-water lines. The water pass still draws random samples while
+paused. All 66 animated models on the Japanese disc have a single
+texture. The output preserves GS pixel endpoints for offscreen
+accumulation. Hosts supply the framebuffer copy, alpha mask and
+composition passes independently of the simulation clock.
+
+## Kurenai desktop gameplay and cockpit (2026-12-29)
+
+Host the portable mission in tenchu-pc using the GameClock, input and
+wgpu conventions of window/darkness.rs, its view and controls.rs from
+Tenchu Native b483a3ee. Use 60 Hz game ticks. See tenchu-kurenai-decomp
+8ba3a03 src/system/{ee_initialize,frame}.c for Timer 0 mode 0x83 and
+the count reset. On the PC the callback samples elapsed host scanline
+periods within each tick. Actual EE counts need a source trace.
+Use the HUD, sky projection, display and scene texture references below
+for the overlay passes. See the later sky accumulation and presentation
+alpha changes above.
+Quick launch reads the campaign profile and uses its controls
+without writing new progress back to the profile.
+
+## Kurenai cockpit and carried items (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/hud/{cockpit,numbers,number_data,
+player_life_*,enemy_life_*,sensor_*,lockon_*}.c, src/items/{display_data,
+list_draw,pickup_draw,full_message,select_*,cursor_*}.c and
+src/character/{item_reticle,enemy_damage_helpers,damage_work}.c. Read
+SLPS-25384 digit and item UVs and the lock-on bone offset. Common GTEX
+pages supply the HUD images, with page zero restored from slot 9.
+
+Preserve priority 12 fire seeing the preceding sensor status, Japanese
+alert glyphs, per-hit life trails, score timing while hidden and item
+cursor delay. The shrinking-item comparison uses a six-bit index against
+a full item ID, and pickup X accumulates across sprites. The original
+full inventory message leaves Z and flags uninitialized. The overlay
+uses ordinary alpha blending for it. A retired slot can no longer
+supply a placement number for that field's queue. PS2 clipping and
+blended output need comparison against gameplay captures.
+
+## Kurenai secondary skeletons and cloth (2026-12-29)
+
+Source tenchu-kurenai-decomp 8ba3a03 src/model/{skin_bind,skin_draw,
+attachment_type,attachment_parameters,attachment_lifecycle,
+attachment_initialize,attachment_matrices,attachment_physics,
+attachment_packet}.c, src/motion/{initialize,update_requests,
+select_offset}.c, src/math/{axis_rotation,interpolation,vu_vector}.c
+and src/cloth/{data,initialize,step,reset,packet,display}.c. Read the
+attachment coefficients from the executable and the KCLo strips from
+TgMD. Reuse motion hierarchy resolution, including the root translation
+quirk. Host ticks supply the wind and Timer 0 samples. Repeated drawing
+does not consume RNG. Camera clipping and submission order are decided
+by the caller.
+
+## Kurenai expression and hand animation (2026-12-29)
+
+Port tenchu-kurenai-decomp 8ba3a03 src/shape/{resources,control,
+animation,prepare,blend_packet,scripts}.c, src/character/{options,
+sequence_events}.c, src/cutscene/{character_commands,voice_mouth}.c and
+src/model/{skin_draw,list_display}.c. Read the executable eye and mouth
+script arrays. On nominal game ticks preserve the post-decrement waits
+and count the second pass for special materials. Only the closest LOD
+mixes the XYZ components of both streams. The second LOD chooses the
+target strictly above one half. The renderer leaves the clocks untouched.
+
+## Kurenai sky and landscape (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/sky_{patterns,parameters,
+grid,canopy,vectors,color,control,texture,render,landscape}.c,
+src/math/{rotation,trig_fraction,vu_projection}.c and include/ps2_hud.h.
+Read the Japanese settings and two ST04 ranges. Recreate the subdivided
+canopy and the nine-ring dome, including color rounding, the separate
+trig implementations and per-strip direction and ClipAll tests. Sky
+geometry includes the rotation and height before projection. Host
+matrix rounding and the original preliminary dome volume check have
+no GS comparison yet. Scroll layers reference GTEX slot 0. The setting
+for episode 38 selects a panorama despite lacking a slot 1 upload.
+
+## Kurenai menu textures and title (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/scene/{menu_loaders,texture_stream,
+texture_memory,menu_texture_tables,character_menus,result,paths}.c and
+src/title/{request,control,menu,menu_draw,menu_art,background,
+background_art,petals,blood,particle_motion,petal_draw,blood_draw}.c.
+Resolve the K2Tx directories from SLPS-25384 and load GTEX, OPTION,
+PLSEL, MISSSEL, ISEL and RESULTS from the mounted disc. Retain individual
+images for the extra texture slots. Read title placement data and strip
+speeds from the executable. The portable menu advances strip movement,
+blends, five-row alpha interpolation, Start behavior and timeout
+independently of drawing. Sound requests assume resident banks and a
+playing title track on the tick after its start request. Screen-space
+overlay quads retain the projected corners of the perspective strips.
+
+## Kurenai post-mission results (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/game/direct.c,
+src/menu/result_{main,kaiden,monzen,normal,contents,letters,rank_draw,
+item_rewards,item_draw,record}.c and src/menu/ability_results_control.c.
+Read the reward lists, stage bonuses, scroll values, threshold and voice
+tables from SLPS-25384 and the three camera sequences from ARC/RESULTS.BIN.
+Unlock abilities during counting. Commit stock after the reward fade and
+points after the destination fade. Stage records use the chosen route and
+the displayed time. The task order follows src/task/{dispatch,lifecycle}.c.
+
+Shared random draws come from the mist, 64 letter tasks, Monzen sun
+and torches, the item lottery and 60 leaves. Used src/particle/{momiji,
+momiji_draw,create_stage,create_stage_task,task_initialize,task_set,
+task_update,animation_setup,animation_position,animation_size,
+animation_special}.c with the existing effect recipes and particle sampler.
+A diagnostic timer that never permits a new slot returns an error after
+65536 rejected draws. Timing assumes resident scenes and sound banks.
+Model, sprite and sound output and particle visibility culling are separate.
+
+## Kurenai scene rendering and offscreen capture (2026-12-29)
+
+Use tenchu-kurenai-decomp 8ba3a03 src/stage/display.c for visibility and
+light timing, src/game/direct.c and src/graphics/{fog_game,fade_draw}.c
+for the screen state, and the VU model, GS material and geometry references
+below. The PC renderer converts the signed 512 by 224 field about (2048,
+2048) to reversed depth, reuses tenchu-pc capture readback, and draws
+resident scene batches and animated skins with wgpu. Alpha-failed character
+texels can write RGB with depth writes disabled. This first pass shades
+per vertex and computes fog from interpolated depth. Separate post-effects,
+stage material animation and per-actor cutscene lighting are incomplete.
+The render command uses a fixed Timer 0 sample of 7 for repeatable stills.
+
+## Kurenai overlay records and texture alpha (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 include/{draw_primitives,scene}.h,
+src/scene/texture_memory.c and src/texture/alpha.c. Reuse the PS2
+K2Tx PSMT8 reader and apply the five Japanese scene palette modes.
+Extra2 uses the scene loader's black tint after integer averaging.
+UI records retain GS modulation, blend registers and strip ordering.
+
+## Kurenai stage and scene models (2026-12-29)
+
+Read the SSP model directory and episode CMDL archives with layouts from
+tenchu-kurenai-decomp 8ba3a03 include/{cutscene_prop,model_legacy}.h,
+src/stage/ground_read.c, src/scene/{episode,episode_tables}.c,
+src/cutscene/{object_archive,prop_lifecycle,prop_transform}.c,
+src/motion/bone_queries.c, src/model/{legacy_initialize,legacy_matrix,
+legacy_mapping,legacy_draw}.c and src/vu/legacy.vsm. VU programs 6 and 9
+use baked floating point RGB, 72 and 63 input slots respectively. Trust
+the VIF stream and object count for KMDv. Episode 19/20 object zero has
+300 at offset eight but submits 1,200 triangles.
+
+## Kurenai SSP lighting, shades and fog (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/{material_maps,shade_query,
+shade_regions,shade_side,shade_height,light_resources,light_search,
+light_flicker}.c, src/lighting/{state,presets,stage,setup,darkness,nearest,
+nearest_model,vu_model3}.c, src/graphics/fog_*.c and depth_to_alpha.c.
+Read the two SSP materials, light groups, shade cells, per-episode camera
+color indices and the SLPS-25384 preset tables. Preserve the overlapping
+shade count at the first region's flags, including adjacent 0xffffffff
+sentinels. Their arithmetic on a host FPU has no VU comparison yet.
+Area filtering retains the displaced candidate's distance. Flicker is
+per slot with caller-supplied random draws, and fog changes use 60 ticks
+of repeated addition. All ten lightSetTable records have empty darkness
+lists. The gameplay darkness query is independent of shade and carries
+its quadrant match between volumes. The renderer is responsible for
+ambient interpolation and mapping scene, effect and moving lights.
+
+## Kurenai stage object placement (2026-12-29)
+
+Use tenchu-kurenai-decomp 8ba3a03 include/stage_{objects,door,break}.h
+and src/stage/{create_callbacks,prop_placements,animated_prop_setup,
+background_prop_setup,door_setup,rotating_wall_setup,pitfall_setup,
+hit_setup,episode_marker,break_object_setup}.c to select the executable
+tables. Preserve callback order, branches by episode and the distinction
+between movement groups and breakable object IDs. The caller owns game
+mode exclusions, collision binding and task state.
+
+## Kurenai story scenes in the game task list (2026-12-29)
+
+Schedule the player and resident cast around CUTMAN, game control, the
+map manager and camera tasks using tenchu-kurenai-decomp 8ba3a03.
+See the references below for the individual scene and game routines.
+Story and All Missions load the episode program and apply the saved
+costumes. Use the camera projection selected by the current scene for
+effects. Disc loads are synchronous and sound requests are still cues.
+
+## Kurenai item selection (2026-12-29)
+
+Ported the menu controls and supply changes from tenchu-kurenai-decomp
+8ba3a03 src/menu/item_select_{create,main,cursor,carry,background,pause,
+title}.c. The cursor starts on cell 31 and reads both six-frame histories
+when the five-count delay expires. Preserve the two wrap searches, carry
+limits, ordering of directional input and Start, and Timer 0 draws for
+the title and 16 strips regardless of rendering. The menu accepts the
+source's command flags directly. PadRead returns none of these flags to
+the menu in this revision, so entry of cheat codes remains separate.
+Scene loads assume resident data. Sprite and model rendering are separate.
+
+## Kurenai streaming and story warps (2026-12-29)
+
+Translated tenchu-kurenai-decomp 8ba3a03 src/stage/{display,basic,
+background_stream,dynamic_loading,load_queue,warp_request,warp_complete,
+event_callbacks,event_stage03,event_stage07,rotating_wall}.c and
+src/character/player_crawl_helpers.c. Resident file reads have no device
+latency. Directory entries still initialize one at a time and a redundant
+read takes the original skip branch. The paused display callback supplies
+event zero as in SLPS-25384 at 0x173130. Dynamic-load pause recovery in
+ordinary play requires verification. Stage gimmicks, door locks and
+landscape changes are exposed separately from the model loader.
+
+## Kurenai campaign and rack (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/title/menu.c, src/process/
+{narration,movie_data,selection,save}.c, src/game/{selection,costume}.c,
+src/episode/staff_roll.c, src/tutorial/{control,game}.c, src/menu/
+{mission_select_init,mission_select_main,extras_create,extras_unlock,
+extras_gallery,extras_movie,extras_selectors,extras_cutscene,extras_costume,
+option_completion,result_record,result_main,item_select_create,
+item_select_carry,item_select_main,item_select_data}.c and src/items/rack.c.
+The 12 story missions group alternate episodes and use the assigned hero
+on layout 0. Survival requires difficulty 1 or 2. The bonus movie checks
+every hero and layout of all 18 episodes at any difficulty. Completion
+uses 429 checks. Time records use displayed tenths converted back to ticks.
+The menu borrows from a working copy of the active character's rack.
+
+Read the verified executable's completion items at 0x36ce90, 0x36cec0
+and 0x36cee0, boss gallery at 0x36d6c0, movie and cutscene codes at
+0x36d6e0 and 0x36d720, and item limits, movement and cells at
+0x3e1050, 0x3e1130, 0x3e11d0, 0x3e1270 and 0x3e1310. No game data
+is added to the source tree.
+
+## Kurenai skinned meshes and legacy models (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/model/{file_mapping,data_mapping,
+texture_mapping,legacy_mapping,legacy_draw,skin_draw,skin_request,
+skin_visibility_parameters,skin_lod,vu1_program,vu1_matrix_initialize,
+attachment_matrices,attachment_packet,skin_pass_packets}.c, src/texture/
+{alpha,tex0_palette,upload_auto}.c, src/character/weapon_modelled.c and
+src/vu/{skin,legacy}.vsm. Read the Japanese ARC/CHARA.BIN directly. Reuse
+the existing RFD K2Tx decoder for each mapped CLUT. In episodes 16 and
+17, src/cutscene/character_commands.c opcode 0x62 selects the second
+CLUT in slot 12 at scene 2, cut 2, frame 1114. Only the first CLUT
+undergoes alpha preparation. The transfer reads both. Slot 61's third
+palette reads into adjacent file data. Six weighted batches upload an
+extra unused pair. Preserve both weights for positions, including the
+twelve nonunit sums, and use the first bone alone for normals.
+
+The draw interface exports source-world geometry, normals, UVs and
+material state. Legacy objects take the owning task's matrix. At this
+point the shape packets use target zero and the attached skeletons use
+their initialized local transforms. Shape clocks, cloth, attachment
+dynamics, the weapon highlight and the host lighting pass are separate.
+
+## Kurenai scenery and stage textures (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/{display,background_display,
+background_stream,beniya_spy}.c, src/model/{list_insert,background_initialize,
+background_display}.c and src/vu/background.vsm. The supplied SMP models
+use the same DMA, VIF, GIF and indexed texture layout as the existing
+tenchu-assets darkness::stages::area decoder. An independent disc walk
+verified Q=1 and ADC control 0 or 2048, all strip and texture counts,
+and both PRIM modes. Keep consecutive triangle order and the GS blend
+equation separate from the model sort group. The host Image alpha
+conversion saturates above 128, including 27 source textures that use
+such values.
+
+The shared and episode GTEX.BIN tables follow src/scene/{episode,
+episode_tables,texture_memory,menu_texture_tables}.c and src/texture/alpha.c.
+Use the existing K2Tx 8-bit decoder and preserve the Normal and Keep
+alpha modes. Loading screens, player equipment and EXTRA.BIN are separate.
+
+## Kurenai background residency (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 include/stage.h and
+src/stage/{initialize,background_read,background_stream,background_memory,
+dynamic_loading}.c. Read each SMP directory from the supplied Japanese
+disc. A load skips the entire operation if its bank already holds the
+requested block. Otherwise it clears explicit model slots and installs
+all entries in file order. Preserve file identity for the two variants
+of stage 07 block 12. The logical load is synchronous and independent
+of geometry and texture decoding.
+
+## Kurenai background load tables (2026-12-29)
+
+Translated stage initialization and model streaming data from
+tenchu-kurenai-decomp 8ba3a03 include/stage{,_events}.h,
+src/stage/{initialize,event_data,background_stream,dynamic_loading}.c
+and src/tutorial/area_data.c. Uses the verified SLPS-25384 program's
+first LOAD segment size (0x364200 bytes at 0x100000, memory size
+0x576f00), including zero-fill for four STGxxDlCHECK_TBL objects beyond
+the initialized data. Reads load lists and evictions by symbol size.
+The arena selectors with firstDynamic 255 retain references to unused
+story lists with files absent in the arena archive.
+
+## Kurenai scene cast and actor commands (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/cutscene/{startup,
+create_character,character_lifecycle,character_playback,character_commands,
+player_init,player,prop_definitions,prop_lifecycle,prop_transform}.c,
+src/character/player_main.c, src/game/{checkpoints,starting_settings}.c and
+src/motion/{select,select_offset}.c. StgCutMdlIDGetTbl (0x34a9c0) and
+StgItemDefProcTbl (0x34a970) are read from SLPS-25384. Only the character
+tasks requested in each cast are run. The fixed and attached props use
+owned state, so the duplicate clear of slot zero after marking both props
+dead leaves no dereferenceable retired handle. Motion selection and hold
+run on skeletal data, independent of skin display. Shape, stage effect
+and voice commands are queued, not yet presented.
+
+## Kurenai story scene playback (2026-12-29)
+
+Ported the Japanese system track, skip and chaining decisions, camera,
+captions, lighting and screen state, curtain motion, resume and judgment
+from tenchu-kurenai-decomp 8ba3a03 src/cutscene/{initialize_playback,
+playback,system_commands,camera_playback,camera_frame,lighting,curtain,
+read_stage_sound,final_setup}.c. Fade modes use src/graphics/fade_control.c
+and fade_wrappers.c. Stage clear timing follows src/game/{direct,
+starting_settings}.c and src/system/hsync.c with nominal ticks. The PC
+disc test covers the ordinary clock and both skip mechanisms, using
+explicit stage-ready signals at the four reachable wait sites per pass.
+Streaming latency, rendering and actual audio playback are separate.
+
+## Kurenai cutscene tracks (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/cutscene/{initial_pointer,
+system_commands,character_commands,camera_playback,character_playback}.c.
+Read the 0x98 waits as absolute frames. Decode inline CAMv samples and
+KMTv clips with the existing motion reader. The final-cut 0x88 path
+does not consume the color word. In story indices 16 and 17, scene 3
+cut 0, track 9 wakes at 202 during a 580-tick cut. The interpreter
+skips three 0xffffffff words and consumes adjacent track 10's hide and
+ambient commands before its wait at 582. Bound this read to the cut.
+
+## Kurenai scene selectors and launch checks (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/stage/{episode_gates,
+create_callbacks,event_blocks}.c, src/game/starting_settings.c and
+src/cutscene/{create,startup,resources,play_start,player_status,lifecycle,
+read_sound}.c. Initial mode keeps the preloaded scene index. Later
+mode 1 stores the selected index before testing the player's readiness.
+Preserve the block-specific default cases, event mask priorities,
+precaution reset, wait flags, map controls and fade. Resource transitions
+currently assume resident data and report music IDs.
+
+## Kurenai story archive and subtitles (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 include/cutscene.h, src/cutscene/
+{resource_tables,resources,title_resources,startup,initialize_playback,
+initial_pointer}.c and the matching disc. Use the executable's
+StgCutDefTbl at 0x34a590 and CutLangTitleTbl at 0x349c60. Read the
+Japanese C00SNE.BIN and T00TD.TCD ranges by episode, preserving model
+order, the per-cut base after the 32-byte EVDv header, sixteen relative
+track pointers and unsigned glyph indices through the 0xffff sentinel.
+The six variant scenes without caption groups are valid.
+
+## Kurenai pursuit event (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{episode_events,continue_draw}.c,
+src/task/{dispatch,lifecycle,system}.c, src/camera/event_*.c and the
+task creation sites for the player, enemy master, enemies, hit manager,
+weapons and items. Episode 4 can suspend ordinary tasks in the middle
+of a tick. The pursuit target and camera use event group 0x80 with
+event number 1. The target stays in that group through its warp, then
+returns to the ordinary schedule. Retain the warning pulse and the
+literal post-fight step 10 versus cleanup case 19.
+
+## Kurenai elimination and three-boss episodes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{episode_events,enemy_count}.c,
+src/hud/cockpit.c and src/character/{start_warp,enemy_master_flags}.c.
+The enemy count uses the initial difficulty mask and waits separately for
+zero health and completed death actions. Retain the indicator countdown,
+including its pause differences. Episode 13 suspends every guard after the
+first three slots. Both endings release those guards and deactivate boss
+checkpoints. Preserve case 6's fallthrough after writing step 100.
+
+## Kurenai story battles and mode timer (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/game/{control,control_task,
+battle_control,checkpoints,episode_data,episode_control,episode_events}.c,
+src/character/{cutscene_control,warp_checks,enemy_body_effect,
+enemy_checks}.c and src/survival/state.c. Search model resources in slot
+order. Preserve setup fallthrough, checkpoint masks, first activation
+effects and the saved battle step. Episode 16 tests life before timeout
+on the last tick. The optional second encounter and the final two
+routes use their own judgment values. Music and effect requests are
+outputs for presentation. Boss status is mission state pending save I/O.
+
+## Kurenai branching routes and boss checkpoints (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/episode/progression.c,
+src/score/counters.c, src/game/{control,battle_control,continue}.c and
+src/character/{warp,enemy_checks,enemy_utility_state}.c. Results latch
+the next episode from the live roster, detection record, inventory and
+death flags. Apply pending enemy checkpoint restores before master and
+enemy updates. Battle restores set life to 0.1 first so the warp uses the
+actor definition's starting life. The nonbattle branch leaves live enemy
+health alone.
+
+## Kurenai technique and event camera tasks (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/camera/{tech,event}_*.c,
+include/{tech,event}_camera.h, src/character/{player_camera,
+player_camera_requests,bs04_event,player_stealth_event}.c and
+src/math/trig_fraction.c. Read TC.BIN and EC.BIN on the user's disc.
+A single priority 11000 script can be replaced by either kind of shot.
+Preserve the shared random draw even for a single candidate, the retry
+order after a blocked start or end, the deferred position on fallback,
+the fourth orbit lane, the last-frame wait and the separate action
+watch and fade in the player controller. The camera reads live models
+after character and weapon updates. Missing actor references are checked.
+
+## Kurenai lock-on selection and gauge (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/{player_main,target,
+target_checks,target_angle,target_turn,player_run,player_swim_lock}.c
+and src/hud/lockon_task.c. Scan the ordered hit list after commands.
+A target at 600 units passes the distance check but cannot replace the
+sector minimum. An acquired lock is valid through 900. Priority 11
+samples the previous tick's published target and holds the last health
+through the 32-step fade. The gauge draw pass remains separate.
+
+## Kurenai camera quakes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/camera/{player_quake,view}.c,
+src/math/axis_rotation.c, src/character/sequence_events.c cases 18 and
+50, src/item/{arrow,bomb,mechanical_mouse}.c and src/particle/create_hit.c.
+A nearby request overwrites the existing shake at the point of creation.
+The fourth argument after the position is horizontal chance. Retain
+negative amplitudes near the cutoff, the calls with a random limit of one,
+the roll countdown and the priority 12000 update before the player view.
+World supplies the camera eye. Standalone missions without an active
+camera omit the task.
+
+## Kurenai player camera (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/player_camera*.c,
+src/camera/player_{initialize,lifecycle,main,collision,vectors,spider_shake}.c,
+include/player_view_camera.h, src/math/rotation.c and
+src/stage/ground_line.c. Resolve both heroes' presets, 39 mode entries,
+13 direct aim limits, stick curves and anchors from SLPS-25384
+0x351520 through 0x352337, checked against player_presets.c and the ELF
+symbol sizes. The 10900 controller uses remapped buttons. The 12000 view
+uses the raw axis levels. Preserve the distinct stored and clipped eye,
+the extra 0x23 mask in direct mode and zoom-dependent sensitivity.
+A failed ground query leaves an attribute byte unspecified and shake
+direction can be read before initialization. Both start at zero here.
+Script and quake cameras and indoor area selection remain separate.
+
+## Kurenai gameplay task order (2026-12-29)
+
+World starts at gameDirectGame step 12 with resident resources. Used
+tenchu-kurenai-decomp 8ba3a03 src/game/{direct,system,starting_settings,
+control_task}.c, src/character/{player_initialize,enemy_creation,
+enemy_initialize,semimaru_task,weapon_create,item_use_arrow}.c,
+src/task/{dispatch,lifecycle}.c, src/collision/hit_task.c,
+src/stage/display.c, src/item/{bee_setup,manager,kumihimo}.c and
+src/system/frame.c. Priority ties use reverse creation order for the
+9100 tasks including actors in their two initialization phases.
+Weapons sample models after the actors, the 9101 bow check and 9150
+bee houses. The frame counter advances once per tick, including pause.
+This integrates the implemented gameplay tasks. The caller still supplies
+view, projection and Timer 0 samples. Stage scripts, other modes and
+transition loading are separate work.
+
+## Kurenai enemy floor and wall probes (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/{movement_main,
+collision_normal,collision_floor_dispatch,collision_enemy_floor,
+ground_wall_dispatch,ground_enemy_move,ground_deep_water,offset_partner}.c,
+include/enemy_character.h and src/stage/ground_vertex_query.c.
+Stationary floor refresh uses the placement number and total count.
+The enemy line query can see 50 units past the collision radius. Only
+the nearer hits adjust movement. The two water probes share a stack
+attribute. A failed second lookup retains the first result. An initial
+miss uses Character.edge_attribute_fallback (zero until verified).
+
+## Kurenai arrow explosions (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 include/arrow_explosion.h,
+src/particle/{create_hit,create_hit_simple,arrow_create,arrow_fire,
+arrow_smoke,arrow_spark}.c and src/task/lifecycle.c. Fire arrow impacts
+and BS04's command 38 slot 4 share the four tasks. Smoke runs after
+sparks and both fire layers. The timer reads happen independently of
+visibility. Particle drawing remains separate.
+
+## Kurenai BS04 ground fire (2026-12-29)
+
+Adapted effect 167 from tenchu-kurenai-decomp 8ba3a03
+src/particle/{create_hit,create_bone_task,animation_position,
+animation_delay,animation_special,animation_repeat,animation_end,
+task_set,task_render,task_update,register}.c. Each 239 or 240 task
+owns a separate category 10126 cylinder. Use the first particle's
+visibility to gate the random choice from the full recipe count,
+after updating particle zero and before advancing the others.
+
+## Kurenai boss sequence particles and sand hit (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/sequence_events.c,
+effect_hit_projectile*.c, src/motion/bone_queries.c, include/effect_task.h
+and src/particle/{create_hit,create_bone_task,task_set,task_update,
+task_render,animation_delay,animation_position,animation_end,
+animation_repeat,animation_special}.c. Command 38 selects boss effects
+157, 164 and 166 here. The second 227 task owns category 10125.
+The countdown aliases the bone number, so delayed particle setup
+resolves the root for an index above 29. The floor layers at priority
+20000 initialize before tasks at 23000. Visibility uses game projection.
+
+## Kurenai shared action routing (2026-12-29)
+
+Checked the SLPS-25384 nonzero action pointers for 44 distinct
+non-player definitions against tenchu-kurenai-decomp 8ba3a03
+src/character/{action_tables,bs07_charge,player_jump_select,
+player_jump_wall,player_swim_normal,enemy_damage_swim}.c. Slot 59
+hex uses Bs07_Ikaku for definition 9. The common water jump slots
+use the player parameter rows, even on a non-player table. Pointer
+presence alone does not show an AI route to the action or guarantee
+a clip on each model.
+
+## Kurenai BS05 bowgun (2026-12-29)
+
+Used tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
+boss_attacks,boss_special,bs05_bowgun}.c, src/item/{bowgun,
+spread_bowgun,spread_projectiles,held,enemy_weapons,definitions,
+target_move}.c and include/spread_flight.h. The back step latches
+the next attack from the second boss's life. Straight and aimed
+bolts check that threshold again when registered. Falling bolts
+target the primary player after the upward timer expires. Children
+enter the ordinary task list one per tick and keep separate IDs.
+
+## Kurenai BS02 attacks (2026-12-29)
+
+Used the user's tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
+bs02_attacks,bs02_gun_direction,boss_attacks,enemy_look_target,weapon}.c,
+src/item/{machine_gun,machine_gun_flight,target_limit,held,definitions,
+spread_projectiles,spread_bati,spread_shuriken,hit_registration}.c and
+include/{machine_gun,spread_flight,game_item}.h. Use the previous
+weapon task's segment for fixed bursts, and bone 20 for limited
+tracking. Bati spin is independent of heading. The sweep origin
+shares work570 with the retained surface normal. Machine gun
+and explosive kunai shot directions occupy work560 instead.
+
+## Kurenai BS04 jump and explosive kunai (2026-12-29)
+
+The dedicated jump row is the SLPS-25384 Bs04_AttackJparam at
+0036d8a0. Used tenchu-kurenai-decomp 8ba3a03 src/character/{bs04_jump,
+player_jump_attack}.c, src/item/{spread_projectiles,spread_manager,
+held,explosive_kunai,explosive_kunai_flight,definitions,bomb_water}.c
+and include/projectile_flight.h. The five blades retain the same
+attack ID through impact. Impact with geometry defers the blast
+through the stay callback. A damage response starts burning directly.
+
+## Kurenai rival chains and rolling throws (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/{action_tables,
+pl00_combo,pl01_combo,bs09_rolling,enemy_utility_items}.c and
+src/items/carry_counts.c. The rival definitions use the same Rin
+or Ayame rows as the corresponding player actions. BS09's direct
+spread uses no inventory slot. The roll probes the requested item
+before spending the secret slot and resolving its actual item ID.
+
+## Kurenai BS04 paired and solo combos (2026-12-29)
+
+Use SLPS-25384 g_Bs04_0Combo_F at 0036d7c0 and g_Bs04_1Combo_F at
+0036d820. Action routing, two sets of chained attacks, warning turns,
+signal lengths and the three solo plans follow the supplied
+tenchu-kurenai-decomp 8ba3a03 src/character/{bs04_combo,
+bs04_combo_second,bs04_bowgun,bs04_decision,enemy_master_flags,
+enemy_decision_data,player_combo_main}.c. Preserve the two distinct
+motion rows that report variant 13 and the first-plan reroll.
+
+## Kurenai BS00 and BS03 combo chains (2026-12-29)
+
+The SLPS-25384 combo rows at 0036ffe0 and 00370090 are identified by
+the user's ELF symbols g_Bs00_Combo_F and g_Bs03_Combo_F. Adapted
+tenchu-kurenai-decomp 8ba3a03 src/character/{bs00_combo,bs03_combo,
+bs00_decision,bs03_decision,enemy_utility_checks,enemy_decision_data,
+player_combo_main,player_combo_parameters}.c and include/{boss_combo,
+boss_decision}.h. Retain the discarded reach roll, impossible masked
+branch, overwritten step choices and variant changes. Directional
+motion substitutions are stored on the actor's queued transition.
+
+## Kurenai special guard and evasive steps (2026-12-29)
+
+The native entries for BS00's dash, strike variants, throw and guard
+phases, BS01's sand and strikes, and BS04's three bowgun avoidance
+motions follow tenchu-kurenai-decomp 8ba3a03 src/character/{bs00_combo,
+bs00_guard,bs01_strikes,bs04_step,player_attack,action_tables}.c. Tests
+use the body motions on the supplied SLPS-25384 disc, including the
+communication-dependent crouch and both guard entry times.
+
+## Kurenai area strikes (2026-12-29)
+
+From tenchu-kurenai-decomp 8ba3a03 src/character/{effect_hit_quake,
+effect_hit_konoha,effect_hit_paralysis,effect_hit_paralysis_create,
+pl00_concealment,sequence_events,bs03_paralysis,attachment_ground}.c,
+src/collision/{object,object_initialize,hit_lists}.c and src/particle/
+{create_hit,control_flags}.c. The quake walk uses the primary player
+and ordered character entries. The EE function also casts non-character
+objects to characters and may sample memory past the object. The port
+does not invent stage positions or action flags for those entries.
+The paralysis effect exposes the control flag separately from rendering.
+
+## Kurenai boss attacks and counters (2026-12-29)
+
+Adapted the action routing and attack steps from tenchu-kurenai-decomp
+8ba3a03 src/character/{action_tables,boss_attacks,boss_counter,boss_special,
+bs07_charge,enemy_hit_branch,enemy_look_target,player_attack,
+player_turn_attack}.c. The disc fixtures exercise motion changes and
+contact-dependent branches. Shock commands and effect tasks are separate
+from the motion handlers.
+
+## Kurenai paralysis technique and kunai (2026-12-29)
+
+Adapted from tenchu-kurenai-decomp 8ba3a03 src/character/{input_checks,
+player_paralysis_check,enemy_stealth_category,attachment_assassination,
+pl00_paralysis,action_tables}.c and src/item/{spread_projectiles,
+spread_manager,held,kanasibari_kunai,definitions}.c. Preserve the guard
+fallback, victim-first wait, paired motion source, 3-child spread on
+bone 5, changed projectile owner, flight time and noise/alert exits.
+Motions and commands come from the user's disc.
+
+## Kurenai Last Arcana reactions (2026-12-29)
+
+The paired motion selection, alternating hits, attacker check and
+surviving and lethal exits follow the user-supplied tenchu-kurenai-decomp
+8ba3a03 src/character/{pl01_arcana,pl01_arcana_victim,pl01_arcana_end,
+damage_hit,action_tables}.c. Use the shared character damage target for
+the attacker's wait check and preserve the separate current target on
+retarget. The timing checks use the user's SLPS-25384 data at test time.
+
+## Kurenai weapon clashes (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/player_main.c,
+weapon_clash.c, attachment_assassination.c, enemy_clash_dispatch.c,
+enemy_clash_player.c, enemy_clash_enemy.c, warp_checks.c and
+player_clash_effect.c. Rust uses ordered combat-list snapshots, a paired
+action response and explicit priority 23000 flash ticks. Tests cover the
+three-unit height threshold, rejected roll, pause, independent press and
+buffer checks, both outcomes and follow-up timing.
+
+## Kurenai ambush and mask counter (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/enemy_stealth_check.c,
+em05_stealth.c, em05_mask.c, enemy_paired_variants.c, action_tables.c,
+motion_control.c, sequence_events.c, src/item/omen.c, visibility.c,
+src/motion/select.c, execute.c, game.c, src/math/inverse.c, src/model/
+load_request.c and src/system/heap.c. Guard 23 wires action 0x4e to a
+strike receiver using motion 189, which SLPS-25384 marks 0xffff. Use
+the anchored bind pose selection including the original matrix reduction.
+SequenceCodeSet uses index -1 here. The high half of the preceding heap
+tag is zero and the low half is uninitialized. Assume a zero low half
+and verify the terminator at byte 32 of sequence bank 28. The resulting
+stalled victim in this fixture needs verification with retail state.
+
+## Kurenai dog and bear bites (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/em11_bite.c,
+em13_bite.c, offset_partner.c, offset_life.c and movement.c. Dog escape
+rolls use the original unclamped cycle index. SLPS-25384 symbol
+glbDogReleaseTbl at 0x37a400 has seven rows. The port reads signed
+halfwords from the disc through index 256, where even the last remaining
+effort column guarantees release. This keeps the out-of-table behavior
+without unchecked host memory access. Fixtures include forced rolls through
+the ninth row index, bear holds and a strike-triggered bite.
+
+## Kurenai paired BS04 hold (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/bs04_hold.c,
+boss_offsets.c, enemy_look_angle.c, enemy_master_flags.c,
+enemy_damage_helpers.c, damage_hit.c, src/math/distance.c,
+src/motion/game.c, src/pad/update.c and include/game_character.h.
+Rust uses the fresh analog-inclusive pad bits before command remapping,
+follows the last BS05 slot, preserves the full camera action field and
+propagates hit animation changes between actors. Tests exercise timed and
+shortened release and damage by the second boss.
+
+## Kurenai boss throws and strike counters (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03 src/character/boss_offset_start.c,
+boss_offset_receiver.c, boss_offsets.c, bs01_strikes.c, offset_life.c,
+offset_selection.c, enemy_damage_helpers.c, damage_hit.c and fall.c.
+Rust receives paired strikes via the hit handler and uses the alternate
+motion owner on the BS07 special grab. Disc fixtures cover forced
+reversals, classified strike contacts, interruption and recovery.
+
+## Kurenai guard throws and reversals (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/
+enemy_offset_start.c, enemy_offset_receiver.c, enemy_paired_variants.c,
+boss_offsets.c, em01_throw.c, em05_mask.c, em15_blowgun.c, bs01_strikes.c,
+player_camera_requests.c, action_tables.c, enemy_normal_run.c,
+enemy_lock_run.c, damage_hit.c, offset_selection.c and fall.c. Scalar Rust
+ports of common paired action handlers, with attacker and receiver dispatch
+from the SLPS-25384 tables. Disc fixtures force reversals and follow both
+characters through release, knockdown, escape or neutral recovery.
+
+## Kurenai hero grabs and escape (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_offset_{attack,victim}.c,
+pl01_offset_{attack,victim}.c, pl00_pair_range.c, offset_escape.c,
+enemy_offset_{start,release}.c, enemy_damage_guard.c, damage_transition.c,
+enemy_item_check.c and action_tables.c. Included the two recovery callbacks,
+the angle comparison with an unreachable upper bound, Ayame's extra phase
+increment and Rin's two command gates. The sequence and action can both
+deal damage during one grab.
+
+## Kurenai grab selection and paired sequence events (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/input_checks.c,
+offset_{checks,selection,entry,life}.c, player_neutral.c, player_run_input.c,
+player_step.c, attachment_assassination.c, damage_categories.c and
+sequence_events.c commands 8, 11 and 49. Player and enemy selection share
+the geometry, restrictions and assignments. Retained early candidate flag
+writes. The unusual survival reversal branch leaves two C locals unassigned
+for player-controlled enemy categories. Rust reports that condition explicitly.
+It does not occur in the regular hero fixtures.
+
+## Kurenai body carrying (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/player_create.c,
+options.c, carry_entry.c, player_carry_{carrier,corpse,checks}.c,
+player_squat_{move,neutral}.c, attachment_assassination.c and status.c.
+Stored noncombat positions and skeletons for dead actors, separately from
+hit targets. Ported carry permission, pickup, memory invalidation, fixed
+turn and walking, release, interruption and return to the death loop.
+
+## Kurenai stealth controls (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/stealth_checks.c,
+player_{neutral,run_input,squat_move,squat_neutral,step,rolling,jump_attack}.c,
+pl01_hide_run.c and enemy_damage_stand_up.c. Player input now checks the
+ordered stealth targets before a down attack. The airborne check can start a
+kill while returning false to the movement routine. Direct tests use the
+existing pad and character tasks with and without alert and the save option.
+
+## Kurenai double stealth actions (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/pl00_stealth.c,
+pl01_stealth.c, player_stealth_multiple.c, player_stealth_bonus.c,
+enemy_stealth_multiple.c and src/motion/translation.c. Ported the second
+victim's wait, turns, frame-zero vertical offset, both reward windows,
+cancellation and the character-specific follow-up motions. Ranbu requests
+carry the victim definition and phase-specific index. The uninitialized
+wait argument in later C phases is only consulted in step zero.
+
+## Kurenai single stealth actions (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/action_tables.c,
+pl00_stealth.c, pl01_stealth.c, player_stealth_{single,bonus,cancel,cancel_set}.c,
+enemy_stealth_{extra,jump}.c, include/enemy_stealth_damage.h, attachment_ground.c,
+player_main.c, offset_partner.c and src/motion/game.c. Ported the six action
+pairs per player, victim table switches, fall timing, cancellation and bonus
+input phases. Camera, X-ray and negative image requests remain events. Disc
+tests exercise the action states directly on a map with one guard.
+
+## Kurenai paired movement (2026-12-29)
+
+Reference tenchu-kurenai-decomp 8ba3a03, src/character/movement_main.c,
+movement_offset.c, movement_pair_collision.c, offset_partner.c,
+ground_direct_check.c, ground_round.c and effect_lifetime.c. Rust reuses
+the terrain and BOH probes and sends the second actor its translation or
+release before the next task. The two sweeps use different origins and
+different thresholds. The first direct-face correction depends on actor
+separation. Near faces depend on the swept radius.
+
+## Kurenai stealth entry and event (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/player_stealth_{check,
+select_data,event}.c, enemy_assassinate.c, cutscene_control.c and
+src/score/counters.c. Victims are removed from further targeting before
+their character tasks receive the paired action. The priority 9 event
+records blur, trim, flash and camera requests. Entry fixtures cover
+bonus eligibility, points, prior score flags and interrupted cleanup.
+Action triggers and animation are separate work.
+
+## Kurenai stealth kill search (2026-12-29)
+
+Ported tenchu-kurenai-decomp 8ba3a03 src/character/player_stealth_search.c,
+the second search in player_stealth_check.c, attachment_assassination.c,
+enemy_stealth_category.c and src/particle/{create_environment,
+animation_special,create_cutscene_simple}.c for the indicator and bonus
+timer. Uses ordered live poses and BOH queries. Disc tests include both
+heroes and a synthetic wall isolating the retained aerial landing flag.
+The indicator updates separately so hiding the HUD does not pause timing.
+
+## Kurenai tailing mission (2026-12-29)
+
+Added the three separate mission patrol tables at g_pBs00PT_Root
+(0x36ffc8) in SLPS-25384. Ported route handling, normal movement,
+sight, noises and failure responses from tenchu-kurenai-decomp 8ba3a03
+src/character/bs00_patrol.c and bs00_patrol_{setup,normal,status,field,
+responses,routes}.c. Reused the ordinary patrol geometry and turn checks.
+Disc fixtures exercise the three nearest searches, separate cursors,
+immediate branches and detection. Mission scripting is separate.
+
+## Kurenai civilian AI (2026-12-29)
+
+Adapted tenchu-kurenai-decomp 8ba3a03 src/character/npc_{normal,alarm,
+reactions,escape}.c, enemy_look_{away,range_checks}.c, movement.c and
+enemy_decision_data.c to guard modes 40–43. Retained the overwritten
+pause roll, absolute-heading clamp, squared distance thresholds and
+opposite close-range decisions for wounded civilians. The invalid
+escape-step debug print and model tint are outside the supported paths.
+
+## Kurenai partner loss and play stop (2026-12-29)
+
+Ported the BS04 crouch and partner loss event from tenchu-kurenai-decomp
+8ba3a03 src/character/bs04_event.c, action_tables.c, enemy_master_flags.c
+and enemy_master_main.c. The disc test exercises life loss, the lock,
+animation and camera/effect requests, normal release and early action
+replacement. A missing play-stop owner reports an error in place of the
+original invalid dereference. Camera rendering and audio remain separate.
+
+## Kurenai Semimaru task (2026-12-29)
+
+Ported the separate companion lifecycle and shared character update from
+tenchu-kurenai-decomp 8ba3a03 src/character/player_{initialize,create}.c,
+semimaru_{task,init,main}.c, enemy_semimaru_call.c and command.c. The
+priority 100 task participates in collision but does not occupy an enemy
+slot. Disc fixtures use Ayame's bone item, full timer expiry, repeated call,
+sleep and offscreen removal. No emulated play trace was available.
+
+## Kurenai companion decisions (2026-12-29)
+
+Ported follow, rest, wake, wall turns, combat entry and lost-target waits
+from tenchu-kurenai-decomp 8ba3a03 src/character/friend_{chase,status}.c,
+enemy_decision_{data,table_change}.c and src/math/vu_vector.c. Exercised
+the decisions with the 49/44 character and existing Em11 actions in
+isolated roster slots before connecting the separate summon task.
+
+## Kurenai alert changes (2026-12-29)
+
+Ported the state dispatch and search transitions from tenchu-kurenai-decomp
+8ba3a03 src/character/enemy_decision_{data,table_change,kill_range}.c,
+enemy_behavior_{alert,precaution,sound,touch}.c, boss_behavior.c,
+bs04_event.c, enemy_look_target_range_check.c and enemy_combo.c. The
+shared pursuit path distinguishes a boss's search from losing a target
+during combat. Disc fixtures cover alert expiry, noise, contact, injury,
+reacquisition and the BS04 event request. The event itself remains separate.
+
+## Kurenai pursuit around hazards and patrol limits (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03,
+`src/character/enemy_think_precaution.c`, `enemy_decision_kill_range.c`,
+`enemy_think_kill.c`, `enemy_wall_action.c`, `enemy_escape_wall.c`,
+`enemy_utility_checks.c` and `include/enemy_character.h`. Port the
+shared caution movement routine and call it from combat outside
+attack range. Reuse existing ledge, hazard, line-of-sight, wall,
+jump, turning, and wait logic. Keep the patrol anchor angle exception,
+distinct search timers, early returns and overlapping wall registers.
+
+## Kurenai enemy masks and spinning tops (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{em05_mask,em06_top,offset_life,damage_modifiers,damage_hit,player_death}.c`,
+`src/item/{enemy_darts,held,initialize,delete,hit_registration,manager_services,definitions,omen,koma,koma_attachment}.c`
+and `include/game_character.h`. Preserve the active mask bit, timed mask
+detachment and attack ID changes, top release paths, paired damage,
+escape input weights and enemy escape draw. Rumble and X-ray requests
+are events. The action-bound mask used during the paired grab remains
+part of the pending grab work.
+
+## Kurenai enemy bows and blowguns (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_arrow.c`,
+`em15_blowgun.c`, `src/item/{target_limit,target_move,arrow_flight,enemy_darts,blowgun_flight,blowgun,bamboo_gun_impact,definitions}.c`,
+`src/math/{direction,rotation}.c` and `include/{game_character,enemy_character}.h`.
+Preserve variant-specific action dispatch, shot delays, motion event vs
+fractional release, separate yaw rotations, bone 20 for direction and
+bones 26 or 9 for arrow distance, including the zero-limit random draw.
+Use the most recently stored character bone matrices.
+
+## Kurenai poisoned rice pickup and consumption (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/{enemy_main,item_acquire,item_acquire_checks,enemy_eat,item_use_support,poison,enemy_damage_dango}.c`,
+`include/game_character.h` and `src/item/{pickup_control,held,behavior_support,direction,physics,dango}.c`.
+Resolve live character owners during the item task. Preserve the original
+owner before reserving a rice ball, the different kick timing before and
+after an interrupted pickup and the two eating thresholds. In
+`src/character/{action_tables,enemy_damage_poison}.c` Em11 (selector 32)
+assigns enemyPoisonDamage to both 0x26 and 0x2b. It keeps the attacker
+and applies base damage 3. The other eaters use enemyDangoSibire,
+ownerless base damage 5 and the longer recovery. A disc pickup fixture
+checks both reactions with selectors 32 and 33 sharing the same clips.
+
+## Kurenai guard attacks, kicks and dog actions (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/action_tables.c`,
+`enemy_{combo,special_attacks,step,step_wrappers,look_target}.c`,
+`offset_{enemy_check,selection}.c`, `player_{attack,hit_cancel,turn_attack,rolling,rolling_select}.c`,
+`em11_dog.c`, `em14_kicks.c` and `include/game_character.h`. Match
+step wrappers by executable callback. Factor the shared fixed-fall
+attack, keep distinct hit-branch and hit-cancel state, unconditional
+side-step draws, the roll into action 0x36, the extra movement on the
+kick braking tick and the dog leap's quadratic vertical displacement.
+
+## Kurenai enemy combo decisions and motion branches (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/` files
+`enemy_{combo,combo_data,combo_chains,hit_branch,think_combo,think_actions,think_dispatch,decision_data}.c`,
+`em{04,06,09,14}_combo.c`, `bs08_combo.c`, `player_{combo_parameters,combo_main,attack_search,dash_attack}.c`,
+`attack_target_checks.c`, `effect_lifetime.c` and `include/enemy_character.h`.
+Match definitions to the action symbols and read g_Em*_Combo_F motion
+tables and the Bs08 chain from SLPS-25384. Reuse the fixed-fall combo
+routine. Keep the enemy-only target, contact delay, variant, repeated
+input, hit and guard branches, shared patrol words and cancel windows.
+Custom boss and friend decision callbacks remain separate work.
+
+## Kurenai combat movement and attack selection (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_think_kill.c`,
+`enemy_random_select.c`, `enemy_turn_move.c`, `enemy_move_select.c`,
+`enemy_utility_checks.c`, `enemy_boss_attack_select.c`, `enemy_escape_think.c`,
+`enemy_escape.c`, `enemy_attack_weights.c`, `bs02_run.c`,
+`include/enemy_decision.h` and `src/item/{initialize,delete}.c`. Resolve
+the guard mode weight tables and the character's separate action indices
+on the disc. Preserve failed selections, phase comparisons, danger checks
+and Timer 0 draw order. The check for kind 0x2769 currently uses the live
+item list pending its enemy projectile task and active-kind latch.
+
+## Kurenai combat pursuit slots and evasion (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_chase.c`,
+`enemy_think_kill.c`, `enemy_decision_kill_range.c`, `enemy_item_evasion.c`,
+`enemy_target_select.c`, `enemy_communication.c`, `enemy_master_flags.c`,
+`warp_checks.c` and `bs04_event.c`. Keep slot insertion order, placement
+identity, stale distance replacement, shot delay, the LOS memory reset,
+and the inclusive chance comparisons. Camera flags are explicit inputs
+pending the camera task. Only the first part of combat decisions through
+entering attack range is included here.
+
+## Kurenai combat steps and airborne actions (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_step.c`,
+`bs00_combo.c`, `enemy_jump_select.c`, `enemy_jump_data.c`,
+`enemy_main.c`, `enemy_think_actions.c`, `jump_orbit.c`,
+`player_initialize.c`, `player_jump.c`, `player_jump_cancel.c`,
+`player_jump_attack.c`, `player_fall.c`, `player_hanging.c`,
+`collision_hang_clearance.c` and `target_turn.c`. Read glb_enemyJparam at
+0x3499c0. Verified dispatch by definition ID against the ELF symbols.
+Use the shared jump orbit with separate launch flags, voice, attack
+trigger and landing checks. The special Bs04 kunai attack still needs
+its projectile task.
+
+## Kurenai battle commands and grab entry (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/action_tables.c`,
+`enemy_battle_neutral.c`, `bs00_combo.c`, `enemy_battle_input.c`,
+`enemy_action_input.c`, `enemy_active.c`, `enemy_attack_input.c`,
+`enemy_battle_turn.c`, `enemy_lock_run.c`, `enemy_normal_run.c`,
+`offset_enemy_check.c`, `offset_selection.c`, `offset_entry.c`,
+`damage_categories.c` and `attachment_assassination.c`. Checked the
+SLPS-25384 function symbols for neutral selection by definition ID.
+The battle turn changes clips without recomputing the signed speed.
+Guard grabs select target motion banks and can override action routines
+without changing IDs. This covers entry against the primary player.
+
+## Kurenai investigations and sight confirmation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_think_chase.c`,
+`enemy_decision_wall_angle.c`, `enemy_behavior_bait.c`,
+`enemy_behavior_incense.c`, `enemy_behavior_noise.c`, `enemy_behavior_sign.c`,
+`enemy_behavior_field.c`, `enemy_decision_data.c` and `include/enemy_timing.h`.
+Preserve the pursuit radius restrictions, different turn origins for
+maze and patrol probes, bait abandonment and the two separate field
+timers. Confirmation decrements on all levels, while the initial wait
+only decrements above easy. Confirmation issues the battle input and
+detection event. Combat decisions follow in a separate state.
+
+## Kurenai guard perception and wandering (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_decision_data.c`,
+`enemy_patrol_control.c`, `enemy_behavior_status.c`, `enemy_behavior_normal.c`,
+`enemy_wall_face.c`, `enemy_behavior_distractions.c`, `enemy_behavior_fireworks.c`,
+`enemy_detect_bodies.c`, `enemy_detect_items.c`, `enemy_look_range_checks.c`,
+`enemy_noise.c`, `enemy_look_target.c`, `enemy_sight_line.c`,
+`damage_categories.c` and `bs00_patrol_status.c`. Keep the distinction
+between patrol and free movement for the order of evidence checks, the
+32-bit corpse memory keyed by placement, the unwrapped angular difference
+and the overwritten random duration. _WallFaceCheck with no output
+position discards BOH hits. Reacting to a sighting and chasing a target
+are subsequent decision states.
+
+## Kurenai patrol execution and conversation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_character.h`,
+`include/enemy_talk.h`, `src/character/enemy_main.c`, `enemy_think_dispatch.c`,
+`enemy_decision_table_change.c`, `enemy_patrol_control.c`, `enemy_utility_items.c`,
+`enemy_look_angle.c`, `movement.c`, `enemy_master_lifecycle.c`,
+`enemy_master_main.c`, `enemy_talk_setup.c`, `enemy_talk_run.c`,
+`src/math/distance.c` and `vu_vector.c`. Guard commands run before the
+action and motion update. SLPS-25384 g_TalkEventData at 0x34c6b0 contains
+40 definitions, with separate streams per participant. Use the Japanese
+60 Hz duration conversion and emit sound IDs and stops. The patrol
+execution tests exercise the master, two 9100 tasks and interruption.
+Other behavior dispatch and alert decisions are separate work.
+
+## Kurenai guard navigation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_patrol_control.c`,
+`enemy_patrol_steps.c`, `enemy_danger_zone.c`, `enemy_jump_wall.c`,
+`enemy_ground_probe.c`, `enemy_escape_wall.c`, `enemy_wall_action.c`,
+`enemy_look_angle.c` and `src/stage/pitfall_regions.c`. Keep the delta
+returned by a missed ground-height ray, horizontal displacement of the
+second jump ray and the two turns during the wall probe. If terrain
+leaves the hazard attribute unwritten, the local byte is an explicit
+input on the guard state, initialized to zero pending runtime traces.
+
+## Kurenai patrol script setup (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_patrol.h`,
+`src/character/enemy_decision_table_change.c`, `enemy_patrol_setup.c`,
+`enemy_patrol_control.c` and `enemy_look_angle.c`. Route sizes remain
+the ELF symbol lengths. PatrolPosNearCheck scans to flag 2, so seven
+unterminated symbols also read subsequent records up to that flag from
+the verified executable. Preserve strict height tests, random samples
+for each immediate jump, and X halfwords used as counters keyed by
+executable address. The counters currently live for one mission.
+
+## Kurenai guard idle, walking and turning (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_active.c`,
+`enemy_action_input.c`, `enemy_idle_input.c`, `enemy_patrol.c`,
+`enemy_patrol_neutral.c`, `enemy_stealth_check.c`, `offset_partner.c`,
+`attachment_assassination.c` and `action_control.c`. Preserve enemy
+command priority, walk versus run flags, the movement tick before a
+stop, distraction and idle animation states, and secret item remapping.
+The stealth initiation sets paired actions 0x4d/0x4e. Those actions and
+the jump and attack follow-ups still need their respective handlers.
+Use the shared status-time halfword for the tailing timeout.
+
+## Kurenai target perception (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_main.c`,
+`enemy_target_select.c`, `enemy_visibility.c`, `enemy_near_target.c`,
+`enemy_look_face.c`, `enemy_look_target_range_check.c`, `bs00_patrol_setup.c`,
+`warp_checks.c`, `src/graphics/fade_draw.c`, and
+`src/math/{direction,orientation,vu_vector}.c`. Keep the staggered
+16-tick phase, prior lock, horizontal and vertical angle comparisons,
+posture and disguise masks, terrain and BOH eye check and the ally
+search's linear distance versus squared range. The guard-mode 45
+distance and injury check raises the special-end flag. Scripted
+judgment transitions and actual mission ending remain separate.
+
+## Kurenai cord attack and victim (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/damage_hit.c`
+case 13, `pl00_cord_attack.c`, `pl00_cord_victim.c`, `motion_control.c`,
+`enemy_main.c`, `enemy_activity.c`, `player_camera_requests.c`,
+`enemy_damage_stand_up.c`, `damage_modifiers.c`, `src/item/task_pool.c`,
+`kumihimo.c` and `kumihimo_draw.c`. The victim uses the attacker's motion
+and sole tables. Resolve late damage from the item slot even after unlink,
+and shorten the two display cords from opposite ends. Enemy reaction ticks
+share the player motion, status, reaction and collision code. Only modeled
+actions can run. Neutral patrol, sensing and autonomous combat are separate.
+
+## Kurenai enemy manager and map activity (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_control.h`,
+`src/character/enemy_master_{main,message,flags}.c`, `enemy_utility_state.c`,
+`enemy_activity.c`, `enemy_noise.c`, `stealth_checks.c`, `sequence_events.c`,
+`player_fall.c`, `src/stage/{display,shade_query}.c` and
+`src/item/object_registry.c`. Read the three timing rows at 0x34d340.
+Gameplay uses map block visibility and a ten-tick hold, independent
+of render submission. Preserve the final-slot registry shift, ordered
+four-slot noise search, group masks, alert expiry and score gates.
+Talk events and the play-stop owner still need to join the manager tick.
+
+## Kurenai enemy creation (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_creation.c`,
+`enemy_initialize.c`, `enemy_master_lifecycle.c`, `enemy_checks.c`,
+`enemy_utility_items.c`, `hit_entry.c`, `weapon.c`, `options.c`,
+`src/items/carry_counts.c` and `src/task/lifecycle.c`. The verified
+executable supplies secret item counts at 0x34caa0. Preserve random
+draws before filtering, later additions, the explicit model-ready gate,
+the extra tick before contact, and zero-count inventory entries. Actor
+IDs use a separate slot range from item tasks. Face shapes, lights,
+shadows, and real model streaming still require presentation integration.
+
+## Kurenai actor placements and patrols (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/enemy_lifecycle.h`,
+`enemy_patrol.h`, `patrol_data.h`, `src/character/enemy_selector_data.c`,
+`enemy_creation.c`, `enemy_initialize.c` and `src/patrol/`.
+Read initial counts at 0x3cffe0 and pointers at 0x3d00e0. The verified
+executable retains ELF object sizes in its symbol table at file offset
+0x38a720. Use those sizes for late spawns, null and duplicate route entries
+and scripts without an end flag. Preserve row 19's null pointer and task
+count, row 18's full test layout and the actors added after survival begins.
+
+## Kurenai character definitions (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,
+`include/enemy_decision.h`, `src/character/character_definitions.c`,
+`enemy_selector_data.c`, `enemy_attack_weights.c` and the motion and
+action tables. Read 58 pointers at 0x34aaf0 and 53 guard-mode pointers
+at 0x34b630 from the verified executable. Preserve aliases, signed counts
+and 263/264 motion table lengths. The archive audit identifies five actual
+out-of-range references, (5,148..149) and (11/13/14,131), without indexing
+a missing clip. `src/motion/select.c`, `select_blend.c` and
+`src/character/sequence.c` treat those indices differently.
+
+The dispatch audit of 2026-12-30 followed `src/character/item_rope_move.c`,
+`item_use_grappling_hook.c`, `enemy_patrol_neutral.c`,
+`enemy_patrol_control.c`, `enemy_behavior_incense.c` and `enemy_idle_input.c`.
+Slot 131 is a player grappling-hook transition. No enemy item choice uses
+the hook. Slots 148 and 149 are sleep and wake. Actor 5 uses guard mode 4
+without a patrol in episode IDs 15, 29 and 33, bypassing the normal guard
+incense test. Its unused test layout 18 reserve has a patrol and can
+request slot 148 if deliberately spawned on incense. That unsupported
+selection still fails explicitly. No replacement clip is assigned.
+
+## Kurenai returning spikes and snare (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/player_turn_attack.c`,
+`item_use_iron_caltrops.c`, `item_use_rope_snare.c`, `rope_snare_hit.c`,
+`damage_item.c`, `src/item/target_limit.c`, `rope_projectile*.c`,
+`grappling_hook.c`, `task_pool.c`, `held.c`, `include/game_item.h` and
+`include/rope_projectile.h`. Shared outward curve, signed return timing
+and obstruction distance including the grid remainder. The return on a
+first-tick hit can read a prior slot's target height. Preserve the work
+vector across reuse for the implemented rope, sweep and direction writes.
+The initial vector defaults to zero since the task allocation does not clear it.
+Fixtures stop at paired attack dispatch. Pause-only rope drawing is pending.
+
+## Kurenai cannon and bamboo gun (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_cannon.c`,
+`item_use_bamboo_gun.c`, `src/item/cannon.c`, `cannon_explosion.c`,
+`bamboo_gun.c`, `bamboo_gun_impact.c`, `held.c`, `definitions.c` and
+`include/projectile_flight.h`. Japanese task timings include the cannon
+body's staggered contact checks and shared bomb damage timer. The bamboo
+projectile travels on its own attack volume. The tests also force equipment
+normally excluded from Ayame's stage placements.
+
+## Kurenai arrows (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_arrow.c`,
+`item_use_fire_arrow.c`, `src/item/arrow.c`, `arrow_flight.c`,
+`arrow_attachment.c`, `held.c`, `initialize.c`, `delete.c` and
+`include/projectile_flight.h`. The temporary bow restores at priority 9101
+before weapon updates. Arrow impacts use the outgoing attack contact and
+negative nearest-bone offset. The model follows the target beginning on the
+next update. The fire arrow's blast clears owner immunity. The isolated disc
+fixtures exercise player-owned launches. Enemy aiming still needs live actors.
+
+## Kurenai melee equipment (2026-12-29)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_weapons.c`,
+`player_motion_tables.c`, `motion_control.c`, `weapon.c` and `action_control.c`.
+Resolve the current animation and sequence once on selection. Sole indexing
+uses the live table even during an equipment change. Read both lance tables
+from the verified executable at 0x34f490 and 0x346990, with the shared
+0x34fb00 transition blends also selected by Ayame on changing back to swords.
+The isolated two-swing fixtures use the player's original disc resources.
+
+## Kurenai fire scroll hit effects (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/particle/{create_hit,
+create_hit_simple,create_hit_task,task_initialize,task_set,task_render,
+task_update,task_reset,animation_setup,animation_position,animation_size,
+animation_material,animation_end,animation_repeat,animation_special,
+register,move}.c, src/{math/vector_animation,texture/animation,
+texture/material_animation}.c, src/character/effect_hit_projectile*.c,
+effect_lifetime.c and src/task/{lifecycle,dispatch}.c. Follow the newer
+first ordering within one priority for spawned particles and swarms. At
+23000 run types 174, 176, 177, 179, 180 and 269 through 272 for the fire
+scroll. Run the 23001 hits even when the camera rejects animation. The
+second attack ends after nine active updates or parent deletion. The
+caller supplies original camera projection and wind. Fixtures use no
+wind, full-screen centered 450 focal length and COUNT zero. Global
+weather, blasts, effect pool pressure and other recipes remain separate.
+
+## Kurenai particle definitions and projection (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, include/{effect_parameters,
+texture_animation}.h, src/camera/{aim,setup,view,projection,clip}.c,
+src/vu/resident.vsm projectPosition, src/math/vu_projection.c RPSCA1 and
+src/particle/{task_render,draw_billboard,draw_billboard_rotated}.c.
+Read the two 355-row arrays at SLPS_253.84 0x357b70 and 0x3ddf90.
+Project against the nominal Japanese viewport using supplied eye and
+target. RPSCA1 compares the pre-divide W after vftoi0, leaves Z out of
+the mask, and truncates XY at four fractional bits. The signed rotated
+extent tests can accept a billboard after a half turn. SDK camera
+matrix rounding, zoom, shake, roll and split views need later checks.
+
+## Kurenai disguise and magic item actions (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/character/{item_disguise_models,
+item_use_magic,status_time}.c, src/model/skin_bind.c and src/item/{held,
+definitions}.c. Read 41 four-way model choices at SLPS_253.84 0x34fc50,
+including unused zero slots. Keep the separate activation, smoke, model
+switch and restoration ticks. In src/model/{skin_reinitialize,skin_draw}.c
+the in-place swap retains accumulated ambient light and sets level of
+detail zero for the switch tick. src/character/player_main.c returns to
+distance-based selection on the next tick. Continue to assume the
+selected character skins are already resident. The Karyu release emits
+effect 126 for a separate particle task.
+
+## Kurenai beehives (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, include/beehive.h, src/item/
+{beehive,beehive_move,bee_setup,bee_house,bee,bee_flight,delete}.c and
+src/character/{near_target,item_use_throw_types}.c. Run separate swarm
+tasks at priority 9150 before the item list. Four children share a
+1200-tick timer, but the decrement precedes collision registration and
+only 1199 attacking ticks occur. Retain the reversed fourth child sway,
+ordered player-first target search, fade patterns, and the global latch
+cleared by deletion of any hive. The isolated two-throw fixtures use a
+placed living target and Timer 0 COUNT of zero.
+
+## Kurenai firecrackers and incense (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/item/{firecracker,
+firecracker_move,incense,incense_move,manager_services,dango_move}.c and
+src/character/{item_use_throw_types,enemy_detect_items}.c. Preserve the
+eight-slot incense list's first-shortest eviction, strict <300-unit
+distance and DangoMove on broken support. The firecracker keeps its loop
+request through expiry. An active attack can survive the final step if
+the delete request preempts ItemHitChange. Both tick alignments occur
+in the two hero fixtures.
+
+## Kurenai support probes (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/item/{breakable_support,
+manager,physics,target_move}.c and Item_OnBreakObjectHitCheck callers
+in the individual item tasks. The first 21st check in list order owns
+the pass. Retain the 40-unit sweep position even without a ground hit.
+The generic fall starts at +1 vertically. Bell support loss specifically
+selects HazeGurumaBaund. The paired loose shuriken fixture removes the
+support by setting up empty space above the stage. Destructible stage
+object scheduling remains separate.
+
+## Kurenai sticky explosives (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/character/item_use_aimed_throw.c,
+src/item/{haze_guruma,haze_guruma_move,haze_guruma_fan,haze_guruma_attachment,
+initialize,drop_move,display_request,visibility}.c, src/model/legacy_{object,
+matrix}.c, include/stage.h and src/stage/{shade_query,display,event_blocks,
+event_query}.c. Resolve object visibility with the first event grid and the
+mask pointer at StageInit + 48 from SLPS_253.84. Use the current primary
+character block pending map task scheduling. A visible attached model
+writes its parent-transformed position back before the remote callback,
+even with no PC frame. Retain the local offset for subsequent requests.
+The fan runs its own RNG and lifetime. Fixtures use a controlled R3 edge,
+a distant camera, a moving host, and a surface offset after a rebound.
+
+## Kurenai decoy bell (2026-12-29)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/character/item_use_bell.c,
+src/item/{decoy_bell,decoy_bell_bounce,held,haze_guruma_attachment,direction,
+blowgun_flight,manager_services}.c, src/model/skin_initialize.c and
+src/math/{direction,vu_vector}.c. Retain the earliest of equal squared
+distances across bones 8 through 26. Reuse the current collision pose for
+claymore checks too. A floor bell leaves the hit list but still advances
+its phase. A host changes the single noise origin. Destructible supports
+await the object tasks. Both disc rigs exercised against a placed target
+and against the stage in isolated fixtures.
+
+## Kurenai blowgun and samurai projectiles (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_{aimed_throw,blowgun}.c, src/item/{held,blowgun,blowgun_collision,
+blowgun_flight,enemy_darts,definitions,target_move}.c and
+include/projectile_flight.h. Darts delay speed decay until after the
+first half-wave. The samurai check preserves NaN for a horizontal shot.
+The tube and dart have distinct task and interruption states. Standing,
+crawl, cancel and level-shot tests use the supplied SLPS-25384 data.
+Nonplayer targeting and sight camera control are pending.
+
+## Kurenai caltrops (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_scatter.c and src/item/{caltrop,caltrop_manager,delete,held,
+create,hit_registration}.c. Four separately identified spikes spawn on
+alternate ticks. Their enclosing attack cylinder is recalculated when
+membership changes. The combat pass already looks up each individual
+spike after that test. Both player rigs exercise a miss inside the bounds,
+one hit and removal, recalculation and full task-list cleanup.
+
+## Kurenai spread shuriken (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_scatter.c, src/item/{spread_manager,spread_shuriken,
+spread_shuriken_flight,blowgun_collision,blowgun_flight,held,task_pool}.c,
+include/{spread_flight,projectile_flight}.h and src/system/frame.c.
+The task creates one blade per update and shares its attack ID across
+all eight. The original frame parity test delays some impact effects.
+Mission total_count currently advances with the item pass and starts at
+zero, pending integration with the global frame loop. A missing terrain
+attribute defaults to zero. Pool exhaustion retries child creation instead
+of dereferencing an absent allocation.
+
+## Kurenai aimed throws and shuriken (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+{item_use_aimed_throw,item_use_support,player_crawl_helpers,damage_hit}.c,
+src/item/{initialize,target_limit,target_move,shuriken,shuriken_flight,
+shuriken_impact,grappling_hook,definitions}.c and src/math/orientation.c.
+Aim advances by grid cells from the view target before testing BOH. The
+first shuriken sweep skips vertical drift, reflection retains arc phase,
+knockdown resets horizontal speed and the grounded pickup has a distinct
+body radius. Player-view input is supplied explicitly. Tests use both
+heroes, a crawl passage and isolated damage/guard fixtures.
+
+## Kurenai wind-up mouse steering and fuse (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_placed.c and src/item/{placement,placement_floor,mechanical_mouse,
+mechanical_mouse_water,mouse_collision,ground_round,object_hit,delete}.c.
+The terrain round query shares character wall projection and extrema. The
+mouse uses its own BOH probes, steering, twice-decremented ground fuse,
+airborne pause and burning attack. The unassigned terrain attribute on
+a missed grid probe defaults to zero. Disc fixtures exercise steering
+over a drop, release, failed placement and ignition beside the owner.
+
+## Kurenai planted items and fireworks (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+{item_use_placed,player_item_pickup,attachment_mine_sight,near_target,
+ground_altitude}.c, src/item/{placement,placement_floor,placement_wall,
+colored_rice,colored_rice_stay,mine,claymore,fireworks,manager_services,
+bomb,initialize,caltrop,definitions}.c. The player action and item callbacks
+share the inventory refund path. Claymore sensing uses the character's
+bone 1, height limits, sector edge distance and BOH occlusion. Fireworks
+preserve the reversed phase gate and distinct shock and obstruction origins.
+Launch and burst events await visual effects. Off-grid placement defaults
+the untouched terrain attribute to zero.
+
+## Kurenai poisoned rice and dog bone (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/item/{dango,
+dango_hit,dango_move,dango_water,dog_bone,object_registry,hit_registration,
+pickup_control,delete,drop_move}.c, src/character/{item_use_throw_types,
+enemy_detect_items,enemy_look_range_checks,enemy_sight_line,enemy_semimaru_call}.c
+and src/math/{distance,vu_vector}.c. Rice registration bypasses attack ID
+allocation and preserves the source's removal mask and final-slot shift.
+Invalid negative list indices are bounded. Dog bones use the owner object
+position on release. A registered Semimaru slot sets the flags and timer
+and queues the summon for the character task. Motion, AI and rendering for
+the summoned actor remain pending.
+
+## Kurenai thrown explosives, flash and smoke (2026-12-29)
+
+Reference: user-provided tenchu-kurenai-decomp 8ba3a03, src/character/
+item_use_{throw,throw_types,support}.c and src/item/{initialize,held,
+behavior_support,direction,physics,definitions,manager_services,drop_move,
+drop_rest,object_hit,hit_registration,bomb,bomb_fuse,bomb_move,bomb_water,
+flash,flash_move,smoke,smoke_move}.c. The Rust item manager runs the
+post-movement fuse and smoke callbacks even with no presentation. Includes
+the explosive's overwritten initial vertical speed, rotating flash cylinder
+and original hit phase counter. Wind, quake, sounds, effects and messages
+are requests. Tests run individual actions on both SLPS-25384 hero rigs
+with controlled Timer 0 samples and a contact fixture.
+
+## Kurenai grappling hook (2026-12-29)
+
+Adapted from `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{item_use_grappling_hook,item_use_support,item_reticle,
+item_rope_move,target_angle,ground_probe,attachment_rope,attachment_rope_extra}.c`,
+`src/item/{grappling_hook,grappling_hook_hit,grappling_hook_launch,
+grappling_hook_draw,held,lifecycle}.c`, and `src/math/{direction,orientation}.c`.
+The aim and launch rays share the grid and object probe but have different
+origins. Preserve the curved head's previous-position test, settling delay,
+and the pull's extra ledge checks. The strip uses the source's point
+order and is sampled without advancing the simulation. Disc fixtures
+supply a fixed camera, exercise release, cancellation and a water miss
+and take both heroes onto an episode 0 roof. Camera control and rendering
+of the reticle, hook, line and effects are still pending.
+
+## Kurenai item layout and pickup (2026-12-29)
+
+Reference `tenchu-kurenai-decomp` at `8ba3a03`, `include/item_map.h`,
+`src/item/{map_loader,map_remap,create_map,manager,task_pool,initialize,
+behavior_support,drop_rest,pickup_control,drop_weapon_lock}.c`,
+`src/character/{player_episode,player_main,player_crawl,player_crawl_helpers,
+item_acquire,item_acquire_checks,damage_categories,player_item_actions,
+player_item_pickup}.c` and `src/items/acquired.c`. Read ARC/IHAITI.BIN
+from the user disc. The placement task draws for random contents and
+exclusive stack limits before filtering by hero and initial stock.
+Use the ordinary contact list and the source category gate, even when
+it excludes categories with cases in the pickup handler. Tests cover all
+150 selectors, 54 populated lists, 287 records, the first seven spawns
+for both heroes, full inventory, interruption and a relocated crawl pickup.
+Breakable floors, enemy pickups, dropped weapon tasks, knuckle meshes and
+the visual message and effect consumers are separate work.
+
+## Kurenai item selection and recovery (2026-12-29)
+
+Adapted from `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{item_use_dispatch,item_use_recovery,item_use_recovery_types,
+item_use_support,player_neutral,player_run_input,player_squat_neutral,
+player_squat_move,player_attachment,player_ceiling_action,player_crawl_action,
+player_swim_neutral}.c`, `src/items/player_use.c` and
+`src/item/{create,initialize,held,behavior_support,detach_position,direction,
+medicine,medicine_water,physics,drop_move,drop_rest,drop_collision}.c`.
+Process selection and the first action step during the same update.
+Held bottles use the owner's bone matrix. Retain first-flight offset
+differences on interruption, both sine terms in the bounce velocity, and
+the distinct water and empty bottle timers. Disc tests cover six usable
+items, simultaneous motion bits on Ayame, and interruptions. Other item
+families still need their action handlers. The owner passed to the item
+task is currently the player. Stage overrides, attachment cameras,
+breakable floors, knuckle models and rendering are pending.
+
+## Kurenai swimming and drowning (2026-12-29)
+
+Reference tree `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{water_checks,ground_attribute,player_main,player_jump_select,
+player_swim_helpers,player_swim_neutral,player_swim_normal,player_swim_lock,
+collision_normal,collision_swim_wall,enemy_damage_swim,enemy_death_drowning,
+enemy_damage_poison}.c` and `src/item/{initialize,definitions,held}.c`.
+The swim callbacks are separate from the action number. Preserve both
+floor material queries, slow-stroke lookahead, the fast exit, and the
+opposite death voice test for swim damage. When neither lookahead surface
+writes the attribute byte, its original stack value is unknown. The
+explicit input `swim_attribute_fallback` defaults to zero. The snorkel
+task follows the dive motion. Its mesh and attachment still need drawing.
+Disc fixtures exercise the first map's bank and deep water with both
+heroes, the two jump types, damage recovery, fatal hits and drowning.
+
+## Kurenai pitfalls, checkpoint warps and story continue task (2026-12-29)
+
+Ported from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/stage/{player_queries,pitfall_regions,rebirth,display,player_control}.c`,
+`src/character/{abyss_check,enemy_abyss,attachment_ground,warp,warp_checks,
+player_main,player_crawl,action_control}.c`,
+`src/game/{control_task,control,checkpoints,continue}.c`,
+`include/{stage,game_control}.h` and `src/graphics/fade_{control,draw}.c`.
+The stage 06 aliases use separate limit and rebirth indices. All reads
+are bounded to the verified executable, including the three rebirth
+indices outside the ordinary ten points. Advance fades in simulation.
+The story task exposes menu state, audio and effect requests, boss
+checkpoint requests and exits. Episode scripts, extra modes, boss
+actors, the outer process, drawing and audio are separate work.
+Episode 5 fixtures exercise both heroes from the strict pit threshold
+to the next controllable frame. Other fixtures cover both exit choices.
+
+## Kurenai heavy hits and wall impacts (2026-12-29)
+
+Based on the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/enemy_damage_{upper,upper_landing,super_upper,pull,
+crash,crash_move,movement,init}.c`, `src/character/motion_control.c`,
+`src/math/{distance,vu_vector}.c`, `src/motion/translation.c`,
+`src/model/skin_initialize.c` and `include/motion_data.h`. Preserve
+whole-radian heading truncation, two moves in one successive uppercut
+tick, the pull height divisor and the 26-key stride plus one key in
+the rebound test for the 27-bone rig. Disc cases include both wall
+impact orientations and both heroes at the initial stage position.
+
+## Kurenai status effects (2026-12-29)
+
+Adapted from the user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{status,status_time,poison,damage_modifiers,
+damage_sight,player_main,motion_control}.c`, the `enemy_damage_`
+routines for poison, dango, burn, heat, freeze, blind, kurami
+and konoha and `include/enemy_damage_status.h`. At EE 0x1da610
+the airborne dango case passes an uninitialized blend register.
+The anchored path in CmnJob_ChangeMotion ignores this argument.
+The freeze counter is a signed byte, including its negative wrap.
+Skin changes follow `src/model/{skin_bind,skin_reinitialize}.c`
+and `src/motion/initialize.c` for bone parent and translation changes.
+Assume the player skin and textures are resident. Skin rendering,
+cloth release and attachment and shape work remain pending.
+Timer and strike fixtures exercise both protagonists, including
+the two stages of disguise expiry and the delayed death in water.
+
+## Kurenai launches, knockdowns and standing up (2026-12-29)
+
+The user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/enemy_damage_{init,helpers,blowoff,blowoff_landing,
+spin,ceiling,movement,down,stand_up}.c`, `enemy_look_{target,range}.c`,
+`motion_control.c`, `movement.c`, `action_tables.c` and
+`src/math/{distance,direction}.c` supply the state transitions,
+frame comparisons, orbit and angle rules. The guard mode table is read
+from the disc at EE 0x34b710. In particular spin keeps the old command
+angle, rise is applied before terminal speed clamping, and reaching
+the held motion's last frame starts the down timer. Disc fixtures on
+both player rigs cover standing and rolling, a spin, a ceiling fall and
+a fatal follow-up. The target search still needs the stealth kill path.
+Enemy scheduling and real capture comparisons remain open.
+
+## Kurenai substitution and item tasks (2026-12-29)
+
+Adapted from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{item_use_substitution,item_use_warp_search,
+attachment_substitution_warp,item_acquire_checks,player_substitution,
+world_position,ground_round,ground_wall_line,target_angle}.c`,
+`src/item/{manager,manager_services,create,initialize,main,delete,
+lifecycle,definitions,hit_registration,wooden_dummy,wooden_dummy_move,
+physics,caltrop}.c`, `include/wooden_dummy.h` and the model initializers.
+The dummy's draw callback changes attack scheduling and expiry and
+therefore runs at item task priority even without drawing. A missed
+background query leaves a contact count unassigned in the original.
+The corrections are zero in that case, so the rejection test is false
+for every count. Model readiness is a task input. Only the dummy runs
+in the pool so far. Map, sound and trap tasks and other item procedures
+remain open.
+
+## Kurenai item sweeps and surface sounds (2026-12-29)
+
+Based on the user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/item/{cave,collision,terrain,direction,physics,definitions}.c`,
+`include/item_physics.h` and `src/character/{player_initialize,
+player_initialize_data,ground_attribute,enemy_sound,sequence_events}.c`.
+Use the 114 world item records, stage attribute and foot sound tables
+from the original disc. Ground calls for thrown items index attributes
+with the full byte, so the table view includes the next bytes of the
+verified image. Kept the X then Z sweep order, the side contact ground
+bit on Z, the ceiling response and early exit on leaving the grid.
+Material noises and sound IDs are queued for later AI and audio work.
+The disc test supplies a vertical trajectory at the episode 0 start,
+separate from any player throw action.
+
+## Kurenai death, drops and victory checks (2026-12-29)
+
+Reference: supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{enemy_death,enemy_death_loop,enemy_item_check,
+enemy_master_win,item_use_magic,item_drop}.c`,
+`src/game/starting_settings.c` and the player technique camera request.
+Ported actions 0x20 and 0x21, motion and hit-list timing, enemy counts,
+death effects, corpse and drop requests, the delayed substitution check
+and win pose selection. The fixture uses both player rigs, including
+a nonprimary actor for drop checks, without simulating a live enemy.
+The substitution action, physical drops, corpse handling, technique
+camera playback and mission result transitions are separate work.
+
+## Kurenai carried items and racks (2026-12-29)
+
+Source: supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`include/{game_flow,carried_items,item_inventory,save}.h`,
+`src/items/{acquired,carry_counts,carry_initialize,carry_presets,carry_remove,
+player_use,enemy_use,rack,rack_return}.c`, `src/game/costume.c`,
+`src/character/player_initialize.c`, `src/survival/items.c`,
+`src/tutorial/lesson_data.c` and `src/boss_practice/control.c`.
+Load the 111 item definitions and starting selections from SLPS-25384.
+Preserve byte arithmetic, slot shifting including the stale tail, double
+armor selection, first matching restriction, deferred stage actions and
+the omission of slot zero on rack return. The invalid missing-item enemy
+search stops with an error at the end of the seven slots, as does returning
+an empty list to the rack. No out-of-bounds reads into unrelated state.
+Stock conversion is separate from persistent files. The menu, in-game
+cursor, item actors and attachment of knuckle models remain to be wired.
+
+## Kurenai guard and light damage actions (2026-12-29)
+
+Ported from the supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{action_tables,player_main,player_item_deflection,enemy_damage_guard,
+enemy_damage_normal,enemy_damage_init,enemy_damage_helpers,enemy_status_entry,
+enemy_damage_effects,enemy_sound,enemy_selector_data,sequence_events}.c`.
+The player task now receives mission state and samples the gameplay timer
+at the random draws, including voice variants and cut sounds. The
+Japanese disc supplies both voice tables and the 23 sound groups.
+Uninitialized vectors reused by the original effect code are recorded as
+absent until a trace can establish their values. Effects, audio and other
+tasks' reactions are requests. The direct fixtures for both heroes check
+seven reactions through their return to neutral, including movement,
+motion end, life loss and the number of RNG calls. Heavy damage, death,
+other status actions and game-wide task scheduling remain separate work.
+
+## Kurenai contact damage dispatch (2026-12-29)
+
+Adapted from the user's `tenchu-kurenai-decomp` at `8ba3a03`,
+`src/character/{damage_hit,damage_work,damage_item,damage_sight,damage_transition,
+guard_transition,death_dispatch,player_death,human_death,dog_death,bear_death,
+attachment_eyes,attachment_assassination,attack_ids,damage_modifiers,poison,
+enemy_damage_helpers}.c`, `src/math/{direction,distance}.c` and
+`src/collision/background_results.c`. The damage check selects the action and
+records its source, owner and target. Paired writes and item, sound, gauge,
+shape and effect requests use object IDs. The bear sound request retains the
+source ID because the retail caller supplies a pointer in the bone register.
+Only mode 1 of the assassination obstruction test is used here. The stationary
+target fixture uses a player rig and an explicit Timer 0 sample of zero.
+Live task scheduling, reaction playback, item tasks and presentation remain
+separate work.
+
+## Kurenai guard decisions (2026-12-29)
+
+Reference: supplied `tenchu-kurenai-decomp` at `8ba3a03`,
+`include/game_character.h`, `include/character_enemy_rates.h` and
+`src/character/{player_main,player_crawl,guard_window,status,status_time,guard,damage_categories,enemy_think_guard,player_episode,enemy_rate_data}.c`.
+Player guard and cling limits and the 40 episode and three difficulty
+reaction triples come from the verified Japanese executable at load.
+Scalar logic covers durability, receive window, front arc, special checks,
+survival override, boosts, and conditional Timer 0 draws. Motion 0x75
+breaks out of the special switch without enabling a guard. The decision
+alone does not dispatch a contact, reflect an item or play a reaction.
+
+## Kurenai life, kill attribution and mission score (2026-12-29)
+
+Based on tenchu-kurenai-decomp `8ba3a03` from the user's workspace
+(unchanged since `7ad678e` for these files),
+`src/character/{attack,attack_ids,damage_hit,damage_categories,
+damage_modifiers,enemy_stealth_category,life,kaiden_reward}.c`,
+`src/score/{counters,result,timing}.c` and
+`include/{game_character,enemy_character,score,player_evaluation}.h`.
+The three-entry attack ID history precedes guard and damage checks.
+Damage and Kaiden reward consume individual Timer 0 samples. There
+are separate counters for result points and player evaluation.
+The sixth scroll increments a halfword over two flags. Live totals
+charge active detection time before that interval reaches the display.
+
+In the high shuriken stealth test, the retail code stores X and Z
+at 0x1e775c and 0x1e776c, then clears W and X. No write to Y was
+found. The simulation exposes the previous stack value as
+`shuriken_facing_y`, initially zero pending a runtime trace. Tests
+cover kill ownership, the two RNG calls for an eligible stealth kill,
+damage suppression, ID reuse, rank arithmetic and timer boundaries.
+Reaction dispatch, live mission timing and result presentation remain
+separate from these calculations.
+
+## Kurenai hit tests and contact order (2026-12-29)
+
+Adapted from the supplied tenchu-kurenai-decomp at `7ad678e`,
+`src/collision/{hit_dispatch,hit_shapes,hit_segments,hit_lists,
+hit_queries,hit_task,hit_prepare,hit_main,hit_caltrops,object}.c`,
+`src/math/{line_geometry,vu_vector,distance,direction}.c`,
+`src/character/{hit_entry,collision,collision_priority,
+collision_response,player_main,player_crawl}.c` and
+`include/{game_object,game_character,hit_shape_ops,ps2_vector}.h`.
+The hit task precedes player logic. Registered records hold the
+preceding attack shapes and body. Only player slot zero participates
+in this pass. Enemy lists retain the original one-pass or heap order,
+including the unusual child index. The attack gates for enemy pairs
+inspect the first slot twice. Reversed endpoint tests, vector/box
+argument alias, one-way and owner filtering, four caltrop children
+and the definition 49 priority exception are intentional.
+
+Tests include the partially sorted early-out, overlapping breakables,
+slot asymmetry, grazing, signed projection and effects of pushing.
+The disc fixture uses a stationary target and real motion commands,
+with contact on four consecutive ticks for Rin and one for Ayame.
+It checks the contact records only. Damage, spawning and the live
+task loop are pending. The math uses the portable scalar operations
+also used for stage queries and awaits hardware comparison.
+
+## Kurenai ground attacks and specials (2026-12-29)
+
+The user's tenchu-kurenai-decomp `7ad678e` provides
+`src/character/{action_tables,pl00_combo,pl01_combo,player_combo_branch,
+player_combo_main,player_combo_parameters,player_attack,player_turn_attack,
+player_dash_attack,player_down_attack,player_squat_attack,player_hit_cancel,
+player_attack_search,player_attack_search_sub,player_target_search,
+attack_target_checks,target_checks,damage_angle,damage_categories,
+player_neutral,player_run_input,player_step,player_squat_neutral,
+player_squat_move,pl01_hide_run,pl00_aerial_attack,pl01_arcana,
+pl01_arcana_search}.c` and `src/math/direction.c`. Combo motion IDs,
+cancel frames, end frames and blends come from the SLPS-25384 tables at
+0x351020, 0x350fd0 and 0x351050. The combo state remembers an early
+request, lets later inputs replace it and checks the current frame
+after any chain transition. Targeting distinguishes stage and object
+positions and tests a downed target's facing only after choosing it.
+
+Isolated tests use both heroes' motion data and cover attack branching,
+step cancellation, spear timing, special moves, target order, aiming
+and the first Last Arcana input window. These tests provide opponent
+state and the chain hit flag explicitly. Attack contact, damage,
+stealth priority, equipment motion overrides and follow-up item use
+are pending. No ordinary-play comparison yet.
+
+## Kurenai weapon tasks and attack registration (2026-12-29)
+
+Adapted from the user's tenchu-kurenai-decomp `7ad678e`,
+`src/character/{attack,attack_ids,effect_lifetime,sequence_events,
+player_initialize,player_main,weapon,weapon_create,weapon_lifecycle,
+weapon_modelled,weapon_unmodelled,weapon_hit}.c`,
+`src/{collision/object,math/interpolation,model/legacy_matrix,
+motion/bone_queries,motion/orientation_parameter,motion/matrices}.c`.
+WeaponTable is read from SLPS-25384 at 0x34ff80. Each actor owns two
+hit slots sharing the most recently activated damage, flags and ID.
+The player task registers hits before the later weapon tasks advance
+their transforms. Weapon effects end on action change.
+
+Checked the retail MIPS instructions in the supplied executable. The
+unprototyped calls in weaponHitParamSet pass a promoted weight in a3
+(0x1cef08) but MimeTrans uses f12 (0x12d710). On the ordinary player
+path motionUpdateBone loads the model scale into f12 at 0x14403c.
+A radius argument replaces it after each vector, sphere or cylinder.
+At normal scale this samples the tip. A reduced-scale fixture checks
+slot ordering. This is static analysis, pending runtime comparison.
+
+Additional tests exercise dual activation, attack counter wrap, the
+difference between the two heroes' late jump attacks, landing across
+a motion change, trail state, and restoration. Hit registration does
+not yet resolve inter-actor contact or damage. Model-resource task
+waits, weapon drawing and spline rendering are pending.
+
+## Kurenai crouch abilities (2026-12-29)
+
+Reference is the user's tenchu-kurenai-decomp at `7ad678e` in
+`src/character/{super_stealth,player_special_checks,player_squat_move,
+player_squat_neutral,pl00_whistle,pl00_concealment,pl01_search,
+pl01_hide_run,status_time,player_main,player_crawl}.c` and
+`include/{game_character,save}.h`. Player state accepts the per-hero
+save mask, including the four slots with different meanings by hero.
+The Japanese dash uses 30 frames before braking and the shared
+air steering counter. Rin's status starts on a motion command,
+blocks attack input and expires after passing through zero.
+
+Tests on the Japanese start cover the crouching whistle request,
+Ayame's search state and release, dash, braking and roll transition,
+Rin's concealment effects, input and expiry. Save file I/O, whistle
+audio, decoy hit task, map and effect output and interactions with
+other actors remain separate work.
+
+## Kurenai ceiling hold (2026-12-29)
+
+Adapted from tenchu-kurenai-decomp `7ad678e` in the user's workspace,
+`src/character/{collision_ceiling_attach,collision_ceiling_wall,
+collision_normal,collision_floor_dispatch,player_ceiling_action,
+player_initialize,status,player_main,motion_control}.c` and
+`include/application.h`. The ceiling action uses unanchored motion
+selection, terrain and object correction at the model's overhead
+height, separate edge probes and Japanese stamina timing. The two
+warning phases can request camera shake twice during one update.
+
+A fixture using Ayame and a stage 0 ceiling compares the ability and
+precaution gates, manual drop, stamina exhaustion and recharging on
+landing. Rumble and camera requests await output integration. Item use
+while hanging and hardware comparison remain to be done.
+
+## Kurenai attachment to walls (2026-12-29)
+
+Reference is tenchu-kurenai-decomp `7ad678e` from the user's workspace,
+`src/character/{attachment_dispatch,attachment_check,attachment_move,
+attachment_direct_easy,attachment_direct_extra,attachment_direct_ground,
+ground_wall_line,ground_round,ground_probe,collision_normal,
+player_attachment,player_attachment_helpers,player_special_checks,
+player_neutral,player_run_input,player_guard_pose,player_squat_move,
+player_rolling}.c`, `src/stage/ground_line_adaptive.c` and
+`include/{game_character,player_hanging}.h`. Entry selects a normal then
+checks each shoulder. The second terrain clearance starts at the actor.
+Movement reuses the old wall plane on an open trailing shoulder and
+tracks corner state, turn cooldown, camera heading, stage gimmick holds,
+whistle and stealth cloth motion states. The item manager must consume
+whistle requests and handle sound delay and RNG. Item use and camera
+presentation are pending.
+
+Tests exercise both hero rigs in isolation at the east entrance of
+the episode 0 tunnel. A standing approach selects the adjacent wall
+first. The traversal test therefore starts crouched. The wall fixtures
+cover both lateral directions, blocked travel, letting go, rolling
+off and Rin's whistle request. No hardware comparison or complete
+corner and special ability coverage is claimed.
+
+## Kurenai crawl regions and movement (2026-12-29)
+
+Reference is the supplied tenchu-kurenai-decomp `7ad678e`, in
+`src/stage/{map00,map03,map04,map07,map50,region_data,crawl_regions,
+event_blocks,event_query,player_queries}.c` and
+`src/character/{player_squat_move,player_crawl,player_crawl_checks,
+player_crawl_helpers,player_crawl_action,player_main}.c`. The loader
+uses the verified SLPS-25384 stage procedure slot at offset 28 and
+reads each 28-byte region record from the player's disc. The stage 3
+procedure also serves selector 25. Event grid 1 uses the same floor
+and inclusive edge indexing as the existing Area reader.
+
+The scalar player retains the shared ledge and crawl anchor, four-frame
+entry count after initial detection, unsnapped stage position during
+entry, separate control path inside the corridor, and action 12 during
+exit. The voice target helper always returns null in the reference.
+Fixtures cover both directions in episode 0, the episode 2 judgment
+gate and differing stage 7 entrances by episode. Stage load, cutscene,
+judgment and primary player state are caller inputs. Item use and
+other actor interactions are pending.
+
+## Kurenai evasive actions (2026-12-29)
+
+Based on the supplied tenchu-kurenai-decomp `7ad678e`,
+`src/character/{player_squat_neutral,player_squat_move,player_squat_turn,
+player_step,player_rolling,player_rolling_select,fall,collision_normal,
+collision_squat_wall,collision_cave,ground_round,movement,player_main,
+status,status_time,target_turn,player_jump_attack,sequence_events}.c`
+and `include/game_character.h`. The port uses shared step and run speed,
+sequence and roll damping, and the same fall state for leaving the floor
+mid-motion. Crouch movement uses separate X and Z clearance tests. Step
+and roll choose different sides at the four diagonal boundaries.
+
+Both heroes use disc motions in the episode 0 isolated fixtures. Tested
+crouched movement, the turn, all four steps and rolls, crouch cancellation
+and return to standing. No actor, attack or environmental interaction
+is inferred. Crawl and wall attachment, item, stealth and ability checks
+are pending. Offset status tracks the prohibition timer only.
+
+## Kurenai ledge movement (2026-12-29)
+
+Based on the supplied tenchu-kurenai-decomp `7ad678e`,
+`include/{game_character,player_hang_probes}.h`,
+`src/character/{attachment_hold,hold_roof,hold_normal,hold_optional,
+hold_square,hang_ground,hang_ground_x,hang_ground_z,hang_ground_wall,
+hang_space,ground_flags,target_angle,player_hanging,player_hanging_angle,
+player_hanging_turn,attachment_hanging_floor,attachment_hanging_move,
+collision_hang_floor,collision_hang_clearance,hanging_height,
+collision_floor_dispatch,ground_wall_dispatch,world_position}.c` and
+`src/collision/{background_results,background_copy}.c`. The Rust probes
+preserve direct versus near hit priority, signed axis ordering with a
+shared terrain probe, interpolated edge heights and the wider stage 3
+side probe. The Japanese hanging height offset returns zero.
+
+Isolated tests cover slope and climb clearance, plus catches, pull-ups,
+two side directions, release and loss of support on episode 0 terrain
+using both player rigs. They do not exercise a retail replay, all roof
+types or a grapple. The camera task still needs to consume the height.
+
+## Kurenai airborne player updates (2026-12-29)
+
+Based on the supplied tenchu-kurenai-decomp `7ad678e`, specifically
+`include/game_character.h` and `src/character/{player_jump_select,
+player_jump,player_jump_wall,attachment_triangle_jump,player_jump_attack,
+player_jump_cancel,jump_orbit,player_fall,movement_main,collision_normal,
+ground_wall_dispatch,collision_sky_wall,collision_floor_dispatch,
+collision_fall,collision_head,collision_ceiling_attach,world_position,
+motion_control,action_tables}.c`. Rust uses the disc jump profiles and
+the speed and angle shared with sequence commands. The sky wall pass
+keeps the repeated lower contact contribution, upper and lower probe
+order, ceiling correction and aerial push limit. Ground and object
+contacts preserve the distinct landing and steep face paths.
+
+Isolated tests cover both player rigs in episode 0, including standing,
+running and second jumps, attack animation and two fall heights. The
+fixtures record native timing. They do not validate retail play or combat
+outcomes. Hooks for holding ledges, rope movement, ceiling actions after
+selection, actor contact, stealth and effects still need integration.
+
+## Kurenai grounded locomotion (2026-12-29)
+
+Uses the user-supplied tenchu-kurenai-decomp `7ad678e`. The original
+selection and action branches are in `src/character/{action_tables,
+player_initialize,player_main,input_checks,command,action_control,
+player_neutral,player_guard_pose,player_run,player_run_input,target_turn,
+movement,motion_control,sequence_events,world_position}.c`. See also
+`src/motion/{sole_height,sole_offset}.c` and `src/collision/object.c`.
+The direction table, capped initial turn, run-mode delay, independent
+lock-on and camera headings, idle timer and guard release are Japanese
+timing. Motion events apply movement, damping, part masks, guard bits
+and cloth flags, with other effects queued for consumers. The initial
+base rig is the first present detail entry. The later entry on shared
+motions covers the default pose fallback and the Survival and enemy
+sole-offset exceptions.
+
+The isolated player task covers standing, guard, walking, running and
+lock-on movement. The caller supplies camera and target state. The fixtures
+use the original pad reader, episode 0 floor and two hero definitions.
+They exclude other actors, interactive stage objects, items, attachment,
+damage and the higher-priority stealth and offset checks. No unsupported
+action is advanced by substituting a grounded animation.
+
+## Kurenai gameplay motion (2026-12-29)
+
+Reference is the supplied tenchu-kurenai-decomp `7ad678e`, specifically
+`src/motion/{initialize,select,select_blend,execute,game,blend,
+blend_initialize,bone_queries,matrices,update_requests,speed_parameters}.c`,
+`src/model/{skin_initialize,skin_request,bounds}.c`,
+`src/math/{direction,interpolation,quaternion,vu_matrix}.c`,
+`src/math/rotation.cpp`, `src/vu/resident.vsm` and
+`src/character/{sequence,sequence_events}.c`. Compared the earlier
+`tenchu-rfd/src/model/motion` implementation for clock behavior.
+The Rust state keeps the Kurenai key layout, VU0 product ordering,
+27 bones and two extra joints, partial pose updates, blend delays, root
+motion, slow frames, action sequence cursor and loop/hold distinction.
+The clock runs with Japanese game timing. The simulation performs the
+bounds updates at the original model request step.
+
+The initializer reads a second row even on the 45 single-sample entries.
+The next header or padding is read within the validated motion bank. The
+per-tick path uses the zero frame. The disc fixture checks playback duration
+and finite matrices for all 1,841 entries, including motion-only banks
+exercised on the first rig, and footstep timing across two loops on the
+two player rigs. It does not compare a hardware pose trace. Host sin, cos,
+acos, atan2 and float arithmetic may differ from EE and VU results.
+Parented props, undriven bind poses, cross-rig sole correction and the
+rendering of skin packets require additional work.
+
+## Kurenai character parts (2026-12-29)
+
+TgMD presence bits and their initial values use tenchu-kurenai-decomp
+8ba3a03 include/model_file.h and src/model/{file_mapping,skin_bind}.c.
+The count for each shape channel precedes the missing-detail fallback.
+Both initial binding and model changes restore that slot's parts mask.
+
+## Kurenai character banks (2026-12-29)
+
+The supplied tenchu-kurenai-decomp `7ad678e` provides `charctbl`
+at 0x2b4a90, `include/{model_loading,model_file,model_data,model_bones,
+motion_data,motion_sequence,game_character}.h`, the model load task and
+skin initializer, `src/motion/{directory,select,execute}.c`, and
+`src/character/{sequence,sequence_events}.c`. The Rust loader reads the
+81 resource slots in ARC/CHARA.BIN. Slots can share byte ranges. Across
+the slots the user image contains 129 KMDs skeletons, 1,841 clip entries,
+1,808 present sequences and 9,289 commands. Each TgMT index includes
+both directory words. Single-sample KMTv records encode -1 and 1 in
+the length fields. The 27-key rows use a different layout from the
+earlier games in `darkness/motions/ps2.rs`. The table contains 64-bit
+sequence masks. Opcode 51 inherits the preceding command length within
+a call. All four occurrences on the Japanese disc advance by eight bytes.
+
+Audit counts skeletons and timed records and resolves both player motion
+lists. Optional meshes, model packets, textures, skin deformation, TgKP
+accessories and execution of the decoded commands remain separate work.
+
+## Kurenai standing player collision (2026-12-29)
+
+The reference is tenchu-kurenai-decomp `7ad678e`, supplied by the user.
+The new `tenchu-kurenai/src/character` modules use the physical fields
+from `include/{game_character,player_ground_vector}.h`, the position,
+body cylinder and life setup in `src/character/player_initialize.c`
+and `src/collision/object_initialize.c`, and the action counters from
+`src/character/action_control.c`. The source update order comes from
+`src/character/{movement_main,collision_normal,ground_push,
+ground_wall_dispatch,ground_player_move,ground_extra,ground_wall,
+ground_wall_hit,ground_wall_out,ground_round,collision_floor_dispatch,
+collision_player_floor,ground_flags,ground_attribute}.c`.
+
+The current path covers unpaired standing movement on the Japanese disc.
+Wall queries use the wider margin even for the player. The floor probe
+uses the player margin. Ground contact position can differ from the height
+used for correction. The C caller can read an unwritten material byte
+outside the grid. The port retains the previous type there. Action 0x19
+is selected on walking off an edge. Airborne, attached, crouched, paired
+and swimming motion use other paths. Animation and actor interactions
+still have to provide the inputs to this step.
+
+## Kurenai background object collision and player ground (2026-12-29)
+
+The user-supplied tenchu-kurenai-decomp at `7ad678e` provides
+`src/game/{selection,direct}.c`, the BOH layouts in
+`include/background_collision*.h`, and the archive control, data and load
+code in `src/collision/background_archive_*.c`. The loader shares the
+checked RFD group directory reader, then decodes the Kurenai face
+coefficients and bounding spheres. The selected archives have flat
+directories. The port rejects a nonzero spatial tree root. Episode 19 has
+a background entry but no stage selection. Episode 20 selects BOH bank 8.
+The original archives have 28 repeated-vertex triangles with a specific
+NaN coefficient pattern (2 in bank 2, 10 in bank 5, 16 in bank 7). Keep
+the bits and directory indices intact. Host float comparisons reject
+their projections. PS2 behavior on those faces remains unverified.
+
+The queries follow `src/collision/background_{bounds,group_search,
+query_eye,query_nearest,query_wrappers,face,copy,results,plane,ball}.c`,
+`background_{intersections,contact_query}.inl`,
+`include/{background_intersection_helpers,ps2_normalize}.h` and the
+VU0 BOH routines in `src/vu/resident.vsm`. Rust preserves packed plane
+coefficients, the one-normal offset, separate line and perpendicular
+contacts, query-specific edge margins, directory ordering and the
+recomputed result normal. Rounding near thresholds still needs comparison
+on PS2. Group movement and destruction depend on the stage object updates.
+
+Player floor height, ground sight steps and the overhead hit probe follow
+`src/character/{ground_altitude,ground_probe}.c`, using the final loaded
+grid spacing from `src/stage/ground_read.c`. The player uses a different
+steep-cell test and material corner from the general height query.
+
+## Kurenai player data, input and random streams (2026-12-29)
+
+Reference is the user-supplied tenchu-kurenai-decomp `924c6d4`. The Rust
+loaders in `tenchu-assets/src/kurenai/{input,player}.rs` use the verified
+ELF data at `cmd_tbl`, `glb_BasicCommandList`, `Pl00_param`, `Pl01_param` and
+`glb_playerJparam`. Action addresses indicate availability only. The
+layouts and indexing follow `include/{cheat,player_control,game_character}.h`,
+`src/game/selection.c` and the character definition, action, player motion,
+neutral blend and jump tables under `src/character/`.
+
+The simulation follows `src/pad/{initialize,update,clear,read,repeat,
+vibration,cheats,cheat_data}.c` and `src/character/{pad_mapping,player_main,
+command_data,key_command,command}.c`. Connected samples start at the
+successful controller-read boundary with active-high PS2 buttons. Digital
+and analog press rings retain six frames, including across PadDataClear.
+Per-button menu repeats and whole-mask repeats use separate timers.
+The character recognizer looks back from the preceding frame and gives
+buffered Square priority. Charging emits six frames beginning one tick
+after release. The port returns matches to the caller. The effects of
+commands and menu codes still depend on their respective game states.
+
+`src/math/{random,effect_random,direction,scalar,sine_table}.c` and
+`include/game_math.h` supply the arithmetic. Gameplay random draws take an
+explicit Timer 0 COUNT sample, retaining all 32 state bits and wrapping
+signed products. Effect seeds are independent. The sine table retains the
+original f32 accumulation order and one-turn correction. Rust's sin and
+atan2 stand in for the SDK functions. Hardware timing and exact SDK
+transcendental results remain unverified.
+
+## Kurenai save data and options (2026-12-29)
+
+Used the user-supplied tenchu-kurenai-decomp 8ba3a03, include/save.h,
+src/save/{defaults,state,requests,request_data,checksum,read,write,
+menu_requests,time}.c and src/menu/{option_main,option_controls,
+option_config}.c. The SLPS-25384 data file BISLPS-25384Kurenai has
+0x1174 bytes with version 1100. Its XOR covers bytes 0..0x1170,
+excluding the reserved halfword and the checksum. The ISO fixture
+checks a new campaign against glbSaveDataDef at 0x2c0180 before
+the checksum is written.
+
+The PC adapter uses Tenchu Native's campaign catalog, atomic file
+replacement and a host local BCD clock. It accepts individual extracted
+data files. Icons, card images, card formatting and hardware messages
+remain outside this adapter. No save or disc data is bundled.
+
+## Kurenai disc and ground (2026-12-29)
+
+The user-supplied Japanese Kurenai decomp at `0a13a59af` is the source for
+this port. Its `config/images.json`, the original ELF program headers and
+symbol table identify SLPS-25384 and the data layout. The file-backed LOAD
+segment begins at offset 0x80 for 0x100000, as in WoH. The port checks the
+executable digest before reading its data. There is no execution of original
+code or build dependency on the decomp. Checked the earlier PS1 references
+(tenchu-decomp-glitch-research `05b3cf5a0`, tenchu-decomp `78c1d9725` and
+tenchu-viewer `677cdc1`) for these formats and found no Kurenai implementation.
+The existing ISO/ReadAt path, PS2 address mapping and signed event cells
+come from Tenchu Native `b483a3ee`. RFD's strict grid validation is retained.
+Kurenai accepts a zero floor height on single-floor grids.
+
+- `src/stage/{initialize,selectors,map*,background_read,background_stream,
+  ground_read,event_blocks,event_query}.c` and `include/stage{,_resources}.h`
+  describe the three independent stage tables, initial SMP blocks, SSP
+  event grids and K2V banks. The THIT height array is indirect here. The
+  position at `SingleStartPos` follows `src/character/player_episode.c`,
+  `player_initialize.c` and `player_initialize_data.c`. Stage row 18 is
+  null. Row 20 uses start 18. An occupied row need not be a story mission.
+- `src/stage/ground_{select,cell,vectors,vertex_query,height,line,
+  line_adaptive,sphere,trace_data}.c`, `include/{ps2_vector,stage_ground_vector}.h`
+  and `src/math/{direction,vu_vector}.c` supply the queries in
+  `tenchu-kurenai/src/ground.rs`. The height test uses the first three
+  vertices, even on the far side of the diagonal. The fourth vertex
+  participates in line checks. Height and quad queries return attributes
+  from different corners. Both line tests advance in 20-unit steps and
+  report an out-of-grid sample separately from a surface hit.
+
+Tests cover source boundaries and decoded retail data. Host f32 operations
+have not been compared bit-for-bit to the PS2 FPU and VU. These checks
+do not cover object collision, actor movement or ordinary play.
+
 ## RFD extra-mission source inventory (2026-12-26)
 
 `tenchu-rfd/src/extra/catalog.rs` uses the existing disc readers rather than

@@ -905,7 +905,7 @@ impl Application {
                     .as_ref()
                     .and_then(|v| v.nearest_lamp(game, self.debug.eye(game)))
                     .ok_or("No lantern emitters found in this mission")?;
-                self.debug.focus_light(game, &source)?;
+                self.debug.focus_position(game, source.light.position)?;
                 self.settings.graphics.lighting.markers = true;
                 self.menu.notice = format!(
                     "{} at {:.0?}",

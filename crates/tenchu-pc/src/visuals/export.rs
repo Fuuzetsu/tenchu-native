@@ -72,6 +72,22 @@ pub fn export_rfd(
     directory: &Path,
 ) -> Result<()> {
     tenchu_rfd::verify(disc)?;
+    export_artwork("RFD", directory, |export| {
+        tenchu_assets::darkness::texture::for_each_dds(disc, &mut *export)?;
+        for character in tenchu_assets::darkness::characters::load(disc)? {
+            for (slot, image) in character.textures.into_iter().enumerate() {
+                export(&format!("M.CON/{}/slot-{slot}", character.id), image)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+pub(crate) fn export_artwork(
+    game: &str,
+    directory: &Path,
+    visit: impl FnOnce(&mut dyn FnMut(&str, tenchu_assets::pixels::Image) -> Result<()>) -> Result<()>,
+) -> Result<()> {
     prepare(directory)?;
     let mut textures = BTreeMap::<String, Vec<String>>::new();
     let mut export = |name: &str, image: tenchu_assets::pixels::Image| {
@@ -83,16 +99,11 @@ pub fn export_rfd(
         names.push(name.to_owned());
         Ok(())
     };
-    tenchu_assets::darkness::texture::for_each_dds(disc, &mut export)?;
-    for character in tenchu_assets::darkness::characters::load(disc)? {
-        for (slot, image) in character.textures.into_iter().enumerate() {
-            export(&format!("M.CON/{}/slot-{slot}", character.id), image)?;
-        }
-    }
+    visit(&mut export)?;
     let catalog = serde_json::to_vec_pretty(&serde_json::json!({"version":1,"textures":textures}))
         .map_err(|e| e.to_string())?;
     fs::write(directory.join("catalog.json"), catalog).map_err(|e| e.to_string())?;
-    // Keep the starter pack empty so the entire Xbox disc doesn't get
+    // Keep the starter pack empty so the entire disc doesn't get
     // decoded at launch. Add only the overrides that have been edited.
     fs::write(
         directory.join("pack.json"),
@@ -100,7 +111,7 @@ pub fn export_rfd(
     )
     .map_err(|e| e.to_string())?;
     println!(
-        "Exported {} distinct RFD textures to {}",
+        "Exported {} distinct {game} textures to {}",
         textures.len(),
         directory.display()
     );

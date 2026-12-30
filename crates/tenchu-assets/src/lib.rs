@@ -16,6 +16,7 @@ pub mod font;
 pub mod frontend;
 pub mod game;
 pub mod hud;
+pub mod kurenai;
 pub mod misc;
 pub mod model;
 pub mod motion;

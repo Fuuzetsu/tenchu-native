@@ -14,6 +14,7 @@ pub enum Title {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 impl Title {
@@ -22,6 +23,7 @@ impl Title {
             Self::Gaisen => "Tenchu 1",
             Self::Tenchu2 => "Tenchu 2",
             Self::Darkness => "Return from Darkness",
+            Self::Kurenai => "Tenchu Kurenai",
         }
     }
 
@@ -31,10 +33,17 @@ impl Title {
         }
         if let Some(run) = &configuration.randomizer {
             run.document.validate_format()?;
-            if self != Self::Tenchu2 || run.document.source()? != crate::randomizer::Source::Tenchu2
-            {
+            use crate::randomizer::Source;
+            if !matches!(
+                (self, run.document.source()?),
+                (Self::Tenchu2, Source::Tenchu2) | (Self::Kurenai, Source::Kurenai)
+            ) {
                 return Err("The randomizer must match the room's game".into());
             }
+        }
+        if self == Self::Kurenai {
+            configuration.kurenai_request()?;
+            configuration.kurenai_equipment()?;
         }
         if self == Self::Darkness {
             configuration.rfd_coop_stage()?;
@@ -82,6 +91,15 @@ pub struct Configuration {
     pub coop: tenchu_core::game::coop::Rules,
 }
 
+const GAISEN_INVENTORY: [u8; 20] = [
+    255, 10, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+#[path = "kurenai_bag.rs"]
+mod kurenai_bag;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use kurenai_bag::KurenaiEquipment;
+
 impl Default for Configuration {
     fn default() -> Self {
         Self {
@@ -93,9 +111,7 @@ impl Default for Configuration {
             seed: 1,
             delay: 1,
             prediction: 12,
-            inventory: [
-                255, 10, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            ],
+            inventory: GAISEN_INVENTORY,
             simulation: Default::default(),
             coop: Default::default(),
             arena: Default::default(),
@@ -104,6 +120,37 @@ impl Default for Configuration {
 }
 
 impl Configuration {
+    pub(crate) fn kurenai_request(&self) -> Result<tenchu_kurenai::menu::Request> {
+        use tenchu_assets::kurenai::player::Hero;
+        use tenchu_core::ai::Difficulty;
+        use tenchu_kurenai::{menu::Request, mission::GameMode};
+
+        let zero_based = |id: usize| id.checked_sub(1).and_then(|i| u8::try_from(i).ok());
+        let episode = zero_based(self.options.mission).ok_or("Invalid Kurenai stage.")?;
+        let layout = zero_based(self.options.layout).ok_or("Invalid Kurenai layout.")?;
+        let lead = match self.options.character {
+            0 => None,
+            1 => Some(Hero::Rin),
+            2 => Some(Hero::Ayame),
+            _ => return Err("Choose the default hero, Rin or Ayame.".into()),
+        };
+        let mut request = Request::quick(episode, layout, lead)?;
+        if episode >= 21 && self.randomizer.is_some() {
+            return Err("Kurenai randomizer rooms use story missions.".into());
+        }
+        request.difficulty = match self.options.difficulty {
+            Difficulty::Easy => 0,
+            Difficulty::Normal => 1,
+            Difficulty::Hard => 2,
+        };
+        if matches!(request.mode, GameMode::Survival | GameMode::Tutorial)
+            && request.difficulty != 1
+        {
+            return Err("Kurenai Survival and Training use Normal difficulty.".into());
+        }
+        Ok(request)
+    }
+
     /// RFD uses the shared mission field for a disc co-op stage ID. The
     /// original two-pad menu and expanded arena rooms keep the default.
     pub fn rfd_coop_stage(&self) -> Result<Option<u8>> {

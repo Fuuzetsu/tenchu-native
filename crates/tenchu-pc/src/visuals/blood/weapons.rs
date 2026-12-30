@@ -8,6 +8,13 @@ const COATING_LIMIT: usize = 128;
 struct Coating {
     vertices: Vec<Vertex>,
     tip: Vec3,
+    film: WeaponFilm,
+}
+
+/// Per-weapon state independent of the renderer and the source mesh.
+/// Mounted Kurenai weapons already have world-space endpoints.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct WeaponFilm {
     previous: Vec3,
     flow: Vec3,
     previous_flow: Vec3,
@@ -16,8 +23,69 @@ struct Coating {
     hit: u64,
 }
 
-impl Coating {
-    fn sample(&self, settings: &settings::Blood, alpha: f32) -> (f32, f32, Vec3) {
+impl WeaponFilm {
+    pub(crate) fn new(position: Vec3) -> Self {
+        Self {
+            previous: position,
+            flow: Vec3::ZERO,
+            previous_flow: Vec3::ZERO,
+            amount: 0.,
+            wet: 0.,
+            hit: 0,
+        }
+    }
+
+    pub(crate) fn stain(&mut self, tick: u64) {
+        self.amount = (self.amount + 0.7).min(1.);
+        self.wet = 1.;
+        self.hit = tick;
+    }
+
+    fn advance(
+        &mut self,
+        tick: u64,
+        attacking: bool,
+        (r, position): (glam::Mat3, Vec3),
+        drops: &mut Vec<Drop>,
+        settings: &settings::Blood,
+        lowest: impl FnOnce() -> Vec3,
+    ) {
+        let velocity = position - self.previous;
+        self.previous = position;
+        self.wet = (self.wet - 1.0 / 1800.0).max(0.0);
+        self.previous_flow = self.flow;
+        let flow = f32::from(settings.weapon_flow.min(200)) / 100.0;
+        if flow > 0.0 && self.wet > 0.0 && r.determinant().abs() >= 0.0001 {
+            self.flow += r.inverse() * Vec3::Y * (8.0 * flow * self.wet);
+        }
+        if self.amount <= 0.08 || self.wet == 0.0 || drops.len() >= drop_limit(settings) {
+            return;
+        }
+        let swing = attacking && velocity.length() > 75.0 && velocity.length() < 1500.0;
+        let drip_interval = (60.0 / (1.0 + flow)).round() as u64;
+        if swing && tick.is_multiple_of(2) || tick.is_multiple_of(drip_interval) {
+            let position = if flow > 0.0 && !swing {
+                lowest()
+            } else {
+                position
+            };
+            let speed = if swing {
+                velocity.clamp_length_max(160.0) * 0.6
+            } else {
+                Vec3::Y * 8.0
+            };
+            drops.push(Drop {
+                previous: position,
+                position,
+                velocity: speed,
+                life: 90,
+                kind: DropKind::Weapon,
+            });
+            self.amount = (self.amount - if swing { 0.055 } else { 0.008 } * self.wet).max(0.08);
+        }
+    }
+
+    pub(crate) fn sample(&self, settings: &settings::Blood, alpha: f32) -> (f32, f32, Vec3) {
         let flow = self.previous_flow.lerp(self.flow, alpha.clamp(0., 1.));
         let wet = if settings.weapon_flow == 0 {
             0.
@@ -203,18 +271,10 @@ impl Weapons {
             entry.insert(Coating {
                 vertices,
                 tip,
-                previous: pose.rotation * tip + pose.translation,
-                flow: Vec3::ZERO,
-                previous_flow: Vec3::ZERO,
-                amount: 0.0,
-                wet: 0.0,
-                hit: tick,
+                film: WeaponFilm::new(pose.rotation * tip + pose.translation),
             });
         }
-        let coating = self.coatings.get_mut(&key).unwrap();
-        coating.amount = (coating.amount + 0.7).min(1.0);
-        coating.wet = 1.0;
-        coating.hit = tick;
+        self.coatings.get_mut(&key).unwrap().film.stain(tick);
     }
 
     fn advance(
@@ -237,47 +297,23 @@ impl Weapons {
                 translation: offset,
             } = matrix.into();
             let position = r * c.tip + offset;
-            let velocity = position - c.previous;
-            c.previous = position;
-            c.wet = (c.wet - 1.0 / 1800.0).max(0.0);
-            c.previous_flow = c.flow;
-            let flow = f32::from(settings.weapon_flow.min(200)) / 100.0;
-            if flow > 0.0 && c.wet > 0.0 && r.determinant().abs() >= 0.0001 {
-                c.flow += r.inverse() * Vec3::Y * (8.0 * flow * c.wet);
-            }
-            if c.amount <= 0.08 || c.wet == 0.0 || drops.len() >= drop_limit(settings) {
-                return true;
-            }
-            let swing = attacking && velocity.length() > 75.0 && velocity.length() < 1500.0;
-            let drip_interval = (60.0 / (1.0 + flow)).round() as u64;
-            if swing && tick.is_multiple_of(2) || tick.is_multiple_of(drip_interval) {
-                let position = if flow > 0.0 && !swing {
+            c.film
+                .advance(tick, attacking, (r, position), drops, settings, || {
                     c.vertices
                         .iter()
                         .map(|v| r * Vec3::from(v.position) + offset)
                         .max_by(|a, b| a.y.total_cmp(&b.y))
                         .unwrap_or(position)
-                } else {
-                    position
-                };
-                let speed = if swing {
-                    velocity.clamp_length_max(160.0) * 0.6
-                } else {
-                    Vec3::Y * 8.0
-                };
-                drops.push(Drop {
-                    previous: position,
-                    position,
-                    velocity: speed,
-                    life: 90,
-                    kind: DropKind::Weapon,
                 });
-                c.amount = (c.amount - if swing { 0.055 } else { 0.008 } * c.wet).max(0.08);
-            }
             true
         });
         while self.coatings.len() > COATING_LIMIT {
-            let oldest = *self.coatings.iter().min_by_key(|(_, c)| c.hit).unwrap().0;
+            let oldest = *self
+                .coatings
+                .iter()
+                .min_by_key(|(_, c)| c.film.hit)
+                .unwrap()
+                .0;
             self.coatings.remove(&oldest);
         }
     }
@@ -297,7 +333,7 @@ impl Weapons {
                 rotation: r,
                 translation: offset,
             } = matrix.into();
-            let (amount, wet, flow) = coating.sample(settings, alpha);
+            let (amount, wet, flow) = coating.film.sample(settings, alpha);
             out.extend(coating.vertices.iter().map(|v| {
                 let normal = Vec3::from(v.normal).normalize_or_zero();
                 let tangent = flow - normal * flow.dot(normal);
@@ -323,11 +359,31 @@ impl Weapons {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Blood {
+    pub(crate) fn step_mounted_weapon(
+        &mut self,
+        film: &mut WeaponFilm,
+        tick: u64,
+        attacking: bool,
+        rotation: glam::Mat3,
+        [base, tip]: [Vec3; 2],
+    ) {
+        film.advance(
+            tick,
+            attacking,
+            (rotation, tip),
+            &mut self.drops,
+            &self.settings,
+            || {
+                if base.y > tip.y { base } else { tip }
+            },
+        );
+    }
+
     pub(crate) fn weapon_coating(&self, key: Part, alpha: f32) -> Option<(f32, f32, Vec3)> {
         self.weapons
             .coatings
             .get(&key)
-            .map(|c| c.sample(&self.settings, alpha))
+            .map(|c| c.film.sample(&self.settings, alpha))
     }
 
     pub(crate) fn weapon_parts(&self) -> impl Iterator<Item = Part> + '_ {
@@ -369,6 +425,28 @@ impl Blood {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coating_preserves_the_original_postcard_field_order() {
+        let vertices = Vec::<Vertex>::new();
+        let legacy = (
+            &vertices,
+            Vec3::X,
+            Vec3::Y,
+            Vec3::Z,
+            Vec3::ZERO,
+            0.7f32,
+            1f32,
+            17u64,
+        );
+        let bytes = postcard::to_allocvec(&legacy).unwrap();
+        let coating: Coating = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(coating.tip, Vec3::X);
+        assert_eq!(coating.film.previous, Vec3::Y);
+        assert_eq!(coating.film.flow, Vec3::Z);
+        assert_eq!(coating.film.hit, 17);
+        assert_eq!(postcard::to_allocvec(&coating).unwrap(), bytes);
+    }
 
     #[test]
     #[ignore = "requires TENCHU_DISC and TENCHU2_DISC; imported blades accept coatings without staining sheaths or unarmed accessories"]
@@ -879,7 +957,7 @@ mod tests {
                     &graphics.blood,
                 );
             }
-            let amount = |w: &Weapons| w.coatings.values().map(|c| c.amount).sum::<f32>();
+            let amount = |w: &Weapons| w.coatings.values().map(|c| c.film.amount).sum::<f32>();
             assert!(amount(&moving) < amount(&idle) * 0.5);
             assert!(moving_drops.len() > idle_drops.len() * 3);
             assert_eq!(
@@ -908,7 +986,8 @@ mod tests {
             assert!(!flow_drops.is_empty());
             for (part, coating) in &flowing.coatings {
                 let matrix = transforms[part];
-                let world_flow = rotation(matrix) * (coating.flow - idle.coatings[part].flow);
+                let world_flow =
+                    rotation(matrix) * (coating.film.flow - idle.coatings[part].film.flow);
                 assert!(world_flow.y > 0.0 && world_flow.x.abs() < 0.1 && world_flow.z.abs() < 0.1);
                 let bottom = coating
                     .vertices
@@ -916,7 +995,7 @@ mod tests {
                     .map(|v| rotation(matrix) * Vec3::from(v.position) + translation(matrix))
                     .max_by(|a, b| a.y.total_cmp(&b.y))
                     .unwrap();
-                if idle.coatings[part].amount > 0.08 && idle.coatings[part].wet > 0.0 {
+                if idle.coatings[part].film.amount > 0.08 && idle.coatings[part].film.wet > 0.0 {
                     assert!(
                         flow_drops
                             .iter()
@@ -934,12 +1013,12 @@ mod tests {
                     .all(|v| v.color.iter().all(|n| n.is_finite()))
             );
             for coating in flowing.coatings.values_mut() {
-                coating.wet = 0.0;
+                coating.film.wet = 0.0;
             }
             let dry = flowing
                 .coatings
                 .iter()
-                .map(|(&key, c)| (key, c.flow))
+                .map(|(&key, c)| (key, c.film.flow))
                 .collect::<BTreeMap<_, _>>();
             flow_drops.clear();
             game.tick += 60;
@@ -952,7 +1031,12 @@ mod tests {
                 &flow_settings,
             );
             assert!(flow_drops.is_empty());
-            assert!(flowing.coatings.iter().all(|(key, c)| dry[key] == c.flow));
+            assert!(
+                flowing
+                    .coatings
+                    .iter()
+                    .all(|(key, c)| dry[key] == c.film.flow)
+            );
             let mut vertices = Vec::new();
             moving.append(&mut vertices, &transforms, &graphics.blood, 0.5);
             assert!(!vertices.is_empty());

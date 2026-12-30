@@ -615,6 +615,7 @@ impl Application {
             let target = match self.session.action {
                 Some(Action::Quit) => Some(Destination::Gaisen),
                 Some(Action::DarknessTitle) => Some(Destination::Darkness),
+                Some(Action::KurenaiTitle) => Some(Destination::Kurenai),
                 _ if input.buttons & 0x20 != 0 => Some(Destination::Darkness),
                 _ if input.buttons & 0x80 != 0 => Some(Destination::Gaisen),
                 _ => None,

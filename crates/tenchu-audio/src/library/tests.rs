@@ -252,6 +252,26 @@ fn variant_choices_do_not_repeat_and_cycle_order_is_stable() {
 }
 
 #[test]
+fn resuming_a_variant_leaves_the_next_play_unchanged() {
+    let value = |selection: Option<Replacement>| selection.unwrap().clip.unwrap().frames[0][0];
+    for selection in [Selection::Cycle, Selection::Random, Selection::First] {
+        let mut entry = rule((1..=4).map(|n| clip(n, 10)).collect());
+        entry.selection = selection;
+        let mut library = Library::default();
+        library.install(true, [("test".into(), entry)].into());
+        let mut continuous = library.isolated_playback();
+        assert_eq!(value(library.current("test")), 1);
+        for _ in 0..16 {
+            let next = value(continuous.choose("test"));
+            assert_eq!(value(library.choose("test")), next);
+            for _ in 0..3 {
+                assert_eq!(value(library.current("test")), next);
+            }
+        }
+    }
+}
+
+#[test]
 fn replacement_streams_keep_source_duration_pause_seek_and_live_restore_position() {
     let library = shared();
     let source = clip(4000, 8000);

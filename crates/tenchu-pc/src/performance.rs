@@ -54,6 +54,7 @@ pub(super) struct DrawTimes {
 
 #[derive(Default)]
 pub(super) struct Performance {
+    combined_gpu: bool,
     cpu: VecDeque<CpuFrame>,
     gameplay: VecDeque<CpuFrame>,
     pending_cpu: Option<CpuFrame>,
@@ -65,6 +66,14 @@ pub(super) struct Performance {
 }
 
 impl Performance {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn combined_gpu() -> Self {
+        Self {
+            combined_gpu: true,
+            ..Default::default()
+        }
+    }
+
     pub fn diagnostic_snapshot(&self) -> serde_json::Value {
         let (average, p95) = stats(self.cpu.iter().map(|f| f.interval));
         let rows = |frames: &VecDeque<CpuFrame>| {
@@ -93,7 +102,11 @@ impl Performance {
             "gpu_scene_columns": SCENE_COLUMNS,
             "gpu_scene": self.scene,
             "gpu_scene_note": "Breakdown of world_effects, not additional GPU time. Surface lighting is included in each draw. Empty without in-pass timestamp support.",
-            "gpu_note": "Asynchronous samples; not aligned with CPU rows. Empty when GPU profiling is off or unsupported.",
+            "gpu_note": if self.combined_gpu {
+                "World effects includes all GPU work in both views, including shadows, post-processing and HUD. Samples are asynchronous. Empty when GPU profiling is off or unsupported."
+            } else {
+                "Asynchronous samples; not aligned with CPU rows. Empty when GPU profiling is off or unsupported."
+            },
         })
     }
 
@@ -201,7 +214,12 @@ impl Performance {
                 );
                 ui.weak("Event loop + other includes compositor pacing, scheduling and untimed host work.");
                 ui.separator();
-                if gpu_supported {
+                if gpu_supported && self.combined_gpu {
+                    let gpu: Vec<_> = self.gpu.iter().map(|v| [v[1]]).collect();
+                    chart(ui, &gpu, None);
+                    legend(ui, "gpu", &["GPU frame"], &gpu);
+                    ui.weak("GPU time includes both views, shadows, effects and HUD. Samples exclude F1, presentation and the gap between cameras.");
+                } else if gpu_supported {
                     let gpu: Vec<_> = self.gpu.iter().copied().collect();
                     let (average, p95) = stats(gpu.iter().map(|v| v.iter().sum()));
                     ui.label(format!(

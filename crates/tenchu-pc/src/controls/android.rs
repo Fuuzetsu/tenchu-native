@@ -39,20 +39,39 @@ impl Info {
         from_source(self.sources, GAMEPAD) || from_source(self.sources, JOYSTICK)
     }
 
+    fn range(&self, index: usize) -> Option<&Range> {
+        self.ranges
+            .iter()
+            .find(|r| r.axis == AXES[index])
+            .filter(|r| r.min.is_finite() && r.max.is_finite() && r.max > r.min)
+    }
+
+    fn right_stick(&self) -> [usize; 2] {
+        // Prefer Z/RZ, but an isolated Z can be an unsigned control.
+        // Use a complete RX/RY pair before falling back to a partial pair.
+        for pair in [[2, 3], [4, 5]] {
+            if pair.into_iter().all(|i| self.range(i).is_some()) {
+                return pair;
+            }
+        }
+        if self.ranges.is_empty() || self.range(2).is_some() {
+            [2, 3]
+        } else {
+            [4, 5]
+        }
+    }
+
     fn axis(&self, index: usize, value: f32, trigger: bool) -> f32 {
         if !value.is_finite() {
             return 0.0;
         }
-        let Some(range) = self.ranges.iter().find(|r| r.axis == AXES[index]) else {
+        let Some(range) = self.range(index) else {
             return if self.ranges.is_empty() {
                 value.clamp(if trigger { 0.0 } else { -1.0 }, 1.0)
             } else {
                 0.0
             };
         };
-        if !range.min.is_finite() || !range.max.is_finite() || range.max <= range.min {
-            return 0.0;
-        }
         let center = if trigger {
             range.min
         } else {
@@ -100,6 +119,7 @@ struct State {
     devices: BTreeMap<usize, Controller>,
     events: VecDeque<Event>,
     focused: bool,
+    ps2: bool,
 }
 
 impl State {
@@ -212,13 +232,7 @@ impl State {
         let controller = self.devices.get_mut(&id).unwrap();
         if let Some(values) = values {
             let axis = |i, trigger| controller.info.axis(i, values[i], trigger);
-            let right = if controller.info.ranges.iter().any(|r| r.axis == AXES[2])
-                || controller.info.ranges.is_empty()
-            {
-                [2, 3]
-            } else {
-                [4, 5]
-            };
+            let right = controller.info.right_stick();
             controller.motion.axes = [
                 axis(0, false),
                 -axis(1, false),
@@ -255,7 +269,7 @@ impl State {
         let after = controller.sample();
         if !self.focused {
             controller.wait_for_neutral = true;
-        } else if after.buttons == 0 && after.axes.iter().all(|v| v.abs() <= 0.05) {
+        } else if after.buttons == 0 && !super::axes_active(&after.axes, self.ps2) {
             controller.wait_for_neutral = false;
         }
         if !self.focused || controller.wait_for_neutral {
@@ -287,7 +301,7 @@ impl State {
         for id in self.devices.keys().copied().collect::<Vec<_>>() {
             let controller = self.devices.get_mut(&id).unwrap();
             controller.wait_for_neutral = controller.reading.buttons != 0
-                || controller.reading.axes.iter().any(|v| v.abs() > 0.05);
+                || super::axes_active(&controller.reading.axes, self.ps2);
             self.event(id, Change::Suppressed);
         }
     }
@@ -313,10 +327,10 @@ pub(super) struct Backend {
 
 impl Backend {
     #[cfg(target_os = "android")]
-    pub fn new() -> Self {
-        Self {
-            state: shared().clone(),
-        }
+    pub fn new(ps2: bool) -> Self {
+        let state = shared().clone();
+        state.lock().unwrap().ps2 = ps2;
+        Self { state }
     }
 
     pub fn next_event(&mut self) -> Option<Event> {

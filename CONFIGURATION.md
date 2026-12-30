@@ -1,7 +1,9 @@
 # Settings and native inspection tools
 
 For the Xbox game, see [Return from Darkness](docs/rfd.md) for F1 tools,
-controller ports, state slots, rewind and practice.
+controller ports, state slots, rewind and practice. For the Japanese PS2
+game, see [Kurenai desktop tools and saves](docs/kurenai.md#desktop-tools-and-saves)
+and [English menu guide](docs/kurenai.md#english-menu-guide).
 
 Fresh installs use **Modern Low**; existing preferences are kept. Original
 remains the original-presentation reference. See [performance and presets](docs/performance.md)
@@ -17,12 +19,13 @@ tint, light strength, angle, exposure, temperature and volume without input.
 
 ## Game at startup
 
-**F1 → General → Game at startup** applies to all three games on desktop
+**F1 → General → Game at startup** applies to all four games on desktop
 and Android. **Last played** is the default. Choose **Ask every time** to
 show the game chooser whenever more than one game is playable. The setting
 is stored as `ask_which_game` in `settings.json` and is independent of your
-campaign saves. On desktop, you can still open a disc directly to skip the
-chooser.
+campaign saves. On desktop, open a disc directly to skip the chooser or
+use `tenchu-native play-kurenai --quick` to open the Kurenai practice
+launcher even if you played another game last.
 
 ## Deliverables
 

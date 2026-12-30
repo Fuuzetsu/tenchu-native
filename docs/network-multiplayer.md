@@ -10,6 +10,7 @@ checks. Each device runs the game locally.
 | Shinobi Gaisen | Shared missions and arena games with a camera per player | Desktop, Android and browser |
 | Japanese Tenchu 2 | Two-player co-op in a mission area with a camera per player | Desktop and Android |
 | [Return from Darkness](rfd.md) | Two-player Co-op or Versus with a separate full-screen camera on each device | Desktop and Android |
+| [Tenchu Kurenai](kurenai.md#network-co-op) | Story missions, Boss Practice, Survival and Training | Desktop and Android preview |
 
 Use one player per device or game process. Rooms reject players who open a
 different game or build. Version 0.76.0 uses protocol 10. Upgrade a standalone
@@ -29,7 +30,7 @@ Pick a name in the network panel.
    **Join a friend** and choose **Join by code**. On Android, tap the invite
    field, paste into the native editor and tap **Apply**, then **Join by code**.
    Only the host needs to accept incoming TCP connections.
-4. In Tenchu 2 or RFD, wait for both players and select **Start together**.
+4. In Tenchu 2, RFD or Kurenai, wait for both players and select **Start together**.
    In Gaisen, pick a mission or arena mode and select **Start mission for
    everyone**. Anyone in the room can start the game.
 
@@ -78,21 +79,63 @@ connects outward to the relay. Use a private room code and trusted players.
 ## Randomized co-op
 
 1. On each machine, connect the same game discs in F6, including the same
-   editions for imported maps and guards. Open Gaisen or native Japanese T2
-   on every machine.
+   editions for imported maps and guards. Open the same game on each
+   device. Gaisen, Japanese T2 and Japanese Kurenai support shared rolls.
 2. The host starts a [randomizer run](randomizer.md#choose-games-for-each-pool)
    in F7 and creates a room through **F1 → General → Network multiplayer**.
    Guests join normally. The room shows the seed, roll number and fingerprint.
 3. Start together. Each device rebuilds the roll locally and checks the
    starting state with the other players. The room shares rules, seed and
    exclusions. Disc data and offline saves stay on each device.
-4. Use **Retry mission together** (T1) or **Restart together** (T2) to replay
+4. Use **Retry mission together** (T1) or **Restart together** (T2 or Kurenai) to replay
    the same start. **Next roll together** advances the shared roll, including
    on imported maps with no mission ending. Leaving restores the offline game.
 
 Gaisen uses co-op mission rules. T2 shares one area at a time. For a regular
 room, end the offline randomizer before hosting. RFD's own split-screen
 multiplayer still follows its original menu.
+
+## Tenchu Kurenai
+
+Both players need the Japanese SLPS-25384 disc. Choose a mission or
+extra mode in the room. For episodes 0 to 17, choose a layout and difficulty. Under **Player 1**, choose
+**Story** to use the episode’s usual hero or select Rin or Ayame. Changing
+the lead to the other hero uses the All Missions cutscene skips. Player two
+takes the other hero. Player one controls pause and story choices.
+Each device shows its own camera during gameplay. Story scenes use one
+camera for both players.
+
+Select outfits for Rin and Ayame below **Player 1**. The room starts
+with your F6 selections if you host from a quick launch. Changing the lead
+keeps each hero’s outfit. Armor reduces damage. F7 rooms use the outfits
+from the roll.
+
+For missions, either player can expand **Starting items** and use **Add
+supply** to fill both bags. Each hero carries a grappling hook and up to
+seven items of five types. The list shows supplies that fit in that hero’s
+bag, including the rope snare for Rin and fire arrows for Ayame. Use **−**
+and **+** to adjust counts. Changing the lead keeps each hero’s choices.
+When you host from F6 practice, the room starts with that mission’s
+original bag choices. Retry restores both bags. Room stock is separate
+from your campaign.
+
+The extra modes follow the [same stage numbers as F6](kurenai.md).
+Pick Rin or Ayame for player one. Boss Practice lets you set the difficulty.
+Survival and Training use Normal. Each player receives the supplies for
+that stage or lesson. In Training, player one chooses the lesson. Both
+players see the same instruction pages before their cameras separate.
+Timed rounds share their clock and end when either hero is defeated.
+
+Host from [an active F7 run](randomizer.md#kurenai-on-the-japanese-ps2-disc)
+to share a seeded episode. Player one gets the rolled hero. Player two
+takes the other hero with a separate bag. Guests can join directly from
+the game without importing a seed.
+
+Kurenai waits for confirmed controls and shares the host’s timer samples
+so both machines make the same random draws. The default input delay is
+four ticks at 60 Hz. Open F1 during play to restart together or leave the
+room. Your offline session resumes when you leave. Room progress stays
+out of campaign saves.
 
 ## Tenchu 2 and Return from Darkness
 

@@ -150,7 +150,7 @@ fn combine(op: u32, tex: vec4f, color: vec4f) -> vec4f {
     }
     let du = dpdx(f.uv);
     let dv = dpdy(f.uv);
-    let depth = relief(f, du, dv);
+    let depth = relief(f.uv, f.world, du, dv, draw.relief.xyz, draw.world_from_clip[3].xyz, overlay, overlay_sampler);
     var t = textureSample(image, image_sampler, f.uv);
     var t1 = textureSample(overlay, overlay_sampler, f.uv1);
     if draw.relief.x > 0.0 {

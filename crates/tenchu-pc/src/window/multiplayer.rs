@@ -132,7 +132,11 @@ impl Multiplayer {
             name: settings.network_name.clone(),
             configuration: Configuration {
                 players: 2,
-                delay: if title == Title::Darkness { 4 } else { 2 },
+                delay: if matches!(title, Title::Darkness | Title::Kurenai) {
+                    4
+                } else {
+                    2
+                },
                 ..Default::default()
             },
             ..Default::default()

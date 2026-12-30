@@ -66,24 +66,62 @@ impl Contact {
                 if snow_material && contact.hit.flags & render_mesh::SNOW != 0
                     || weather.snow > 0.03 && exposed
                 {
-                    self.burst(
-                        Kind::Snow,
-                        p - Vec3::Y * 15.0,
-                        25.0 * strength,
-                        (6.0 * strength) as usize,
-                        [0.82, 0.86, 0.92],
-                    );
+                    self.weather_burst(p, strength, true);
                 } else if weather.puddles > 0.04 && weather.wet > 0.2 && exposed {
-                    self.burst(
-                        Kind::Drop,
-                        p - Vec3::Y * 8.0,
-                        30.0 * strength,
-                        (4.0 * strength) as usize,
-                        [0.57, 0.72, 0.85],
-                    );
-                    self.ripple(p, strength * 0.6);
+                    self.weather_burst(p, strength, false);
                 }
             }
         }
+    }
+
+    fn weather_burst(&mut self, position: Vec3, strength: f32, snow: bool) {
+        if snow {
+            self.burst(
+                Kind::Snow,
+                position - Vec3::Y * 15.0,
+                25.0 * strength,
+                (6.0 * strength) as usize,
+                [0.82, 0.86, 0.92],
+            );
+        } else {
+            self.burst(
+                Kind::Drop,
+                position - Vec3::Y * 8.0,
+                30.0 * strength,
+                (4.0 * strength) as usize,
+                [0.57, 0.72, 0.85],
+            );
+            self.ripple(position, strength * 0.6);
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn sample_scatter(
+        &mut self,
+        floor: &Surfaces,
+        position: Vec3,
+        fields: u32,
+        strength: f32,
+        snow: bool,
+        wind: Vec3,
+    ) {
+        let first = self.particles.len();
+        let ring = self.rings.len();
+        self.seed_at(position);
+        self.weather_burst(position, strength, snow);
+        if let Some(r) = self.rings.get_mut(ring) {
+            r.age = fields as f32 / 60.;
+        }
+        let gravity = if snow { 2. } else { 7. };
+        self.sample_flight(
+            first,
+            fields,
+            Vec3::Y * gravity + wind * 0.015,
+            |from, to| {
+                floor
+                    .cast_excluding(from, to, render_mesh::FOLIAGE)
+                    .is_some()
+            },
+        );
     }
 }

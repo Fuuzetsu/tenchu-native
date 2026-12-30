@@ -1,5 +1,7 @@
 use super::*;
 use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) mod native;
 mod recording;
 
 #[derive(Default)]

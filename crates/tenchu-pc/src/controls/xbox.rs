@@ -39,8 +39,11 @@ fn buttons(bits: u32) -> u16 {
 
 #[derive(Default)]
 pub(super) struct Ports {
-    pads: [Pad; 4],
+    pub(super) pads: [Pad; 4],
+    pub(super) ps2: bool,
+    pub(super) ps2_disconnected: bool,
     keyboard_first: bool,
+    previous_holds: std::collections::HashMap<usize, backend::Reading>,
 }
 
 impl Ports {
@@ -54,6 +57,8 @@ impl Ports {
 
     pub(super) fn reset(&mut self) {
         self.pads = Default::default();
+        self.previous_holds.clear();
+        self.ps2_disconnected = false;
     }
 
     fn reserve_keyboard(&mut self, reserve: bool) {
@@ -61,6 +66,7 @@ impl Ports {
             return;
         }
         self.keyboard_first = reserve;
+        self.ps2_disconnected = false;
         if reserve {
             self.pads.rotate_right(1);
             self.pads[0] = Pad::default();
@@ -73,6 +79,9 @@ impl Ports {
     pub(super) fn suppress(&mut self) {
         for pad in &mut self.pads {
             pad.suppress();
+            if self.ps2 {
+                pad.release_axes(true);
+            }
         }
     }
 
@@ -88,6 +97,9 @@ impl Ports {
         if matches!(event.change, Change::Disconnected) {
             if let Some(i) = slot {
                 self.pads[i].disconnect(id);
+                if self.ps2 && i == 0 {
+                    self.ps2_disconnected = true;
+                }
             }
             return;
         }
@@ -114,27 +126,118 @@ impl Ports {
             }
             None => return,
         };
+        self.sample(index, id, reading, bindings, focused);
+    }
+
+    // The binding editor suppresses the old logical masks. Derive the new
+    // masks from the same held physical inputs before resuming either port.
+    pub(super) fn rebind(&mut self, bindings: &Bindings, devices: &[backend::Device]) {
+        for device in devices {
+            if let Some(index) = self.pads.iter().position(|p| p.active == Some(device.id)) {
+                self.sample(index, device.id, device.reading, bindings, false);
+            }
+        }
+    }
+
+    pub(super) fn select(
+        &mut self,
+        primary: Option<usize>,
+        devices: &[backend::Device],
+        bindings: &Bindings,
+    ) {
+        for device in devices {
+            let reading = device.reading;
+            if primary == Some(device.id) {
+                self.sample(
+                    usize::from(self.keyboard_first),
+                    device.id,
+                    reading,
+                    bindings,
+                    false,
+                );
+            } else {
+                self.defer_holds(device.id, reading);
+            }
+        }
+    }
+
+    fn defer_holds(&mut self, id: usize, reading: backend::Reading) {
+        if reading.buttons != 0 || axes_active(&reading.axes, true) {
+            self.previous_holds.insert(id, reading);
+        }
+    }
+
+    // An automatic slot has no Pad yet. Track releases by device, even
+    // before a fresh press chooses the slot, and leave other inputs live.
+    pub(super) fn mask_previous_holds(&mut self, event: &mut Event, focused: bool) {
+        if self.ps2 && !focused && !self.pads.iter().any(|p| p.active == Some(event.id)) {
+            self.defer_holds(event.id, event.reading);
+        }
+        let Some(held) = self.previous_holds.get_mut(&event.id) else {
+            return;
+        };
+        held.buttons &= event.reading.buttons;
+        event.reading.buttons &= !held.buttons;
+        if matches!(event.change, Change::Button(b, true) if held.pressed(b)) {
+            event.change = Change::Other;
+        }
+        for (previous, current) in held
+            .axes
+            .chunks_exact_mut(2)
+            .zip(event.reading.axes.chunks_exact_mut(2))
+        {
+            if axes_active(previous, true) && axes_active(current, true) {
+                current.fill(0.);
+            } else {
+                previous.fill(0.);
+            }
+        }
+        if matches!(event.change, Change::Disconnected)
+            || (held.buttons == 0 && held.axes == [0.; 4])
+        {
+            self.previous_holds.remove(&event.id);
+        }
+    }
+
+    fn sample(
+        &mut self,
+        index: usize,
+        id: usize,
+        reading: backend::Reading,
+        bindings: &Bindings,
+        focused: bool,
+    ) {
+        if index == 0 {
+            self.ps2_disconnected = false;
+        }
         let pad = &mut self.pads[index];
         pad.active = Some(id);
         pad.axes = reading.axes;
-        for (blocked, axes) in pad.axes_blocked.iter_mut().zip(pad.axes.chunks_exact(2)) {
-            *blocked &= axes.iter().any(|v| v.abs() > 0.05);
-        }
         pad.stick = std::array::from_fn(|i| direction(pad.axes[i], pad.stick[i]));
         let directions = u32::from(input::UP | input::DOWN | input::LEFT | input::RIGHT);
         let held = bindings.controller(|b| reading.pressed(b), pad.stick) & !directions
-            | bindings.controller(|b| reading.pressed(b), [0; 4]) & directions;
-        let mut bits = buttons(held);
-        if reading.pressed(Button::RightThumb)
+            | if self.ps2 {
+                super::kurenai::direction_buttons(bindings, |b| reading.pressed(b))
+            } else {
+                bindings.controller(|b| reading.pressed(b), [0; 4]) & directions
+            };
+        let right_thumb = reading.pressed(Button::RightThumb)
             && bindings.0[&Target::Sheathe].controller == [None; 2]
             && !bindings.0.values().any(|row| {
                 row.controller
                     .contains(&Some(PadInput::Button(Button::RightThumb)))
-            })
-        {
-            bits |= Xbox::RIGHT_THUMB;
+            });
+        if self.ps2 {
+            let bits = held | if right_thumb { u32::from(SHEATHE) } else { 0 };
+            pad.sample(id, bits, focused);
+        } else {
+            let mut bits = buttons(held);
+            if right_thumb {
+                bits |= Xbox::RIGHT_THUMB;
+            }
+            pad.sample(id, u32::from(bits) | (held & bindings::BANDAGE), focused);
         }
-        pad.sample(id, u32::from(bits) | (held & bindings::BANDAGE), focused);
+        pad.release_axes(self.ps2);
     }
 }
 
@@ -188,6 +291,10 @@ impl Controls {
                 }
             }
         });
+        if ports.ps2 {
+            ui.weak("Movement keys control the left stick. Arrow keys and D-pad bindings select items. Keyboard Walk reduces stick travel. Hold R1 and press L3 for an unlocked concealment skill. Use Circle to confirm in Japanese menus.");
+            return;
+        }
         ui.weak("Movement keys control the left stick. [ and ] select items; the numeric keypad also controls the D-pad. These D-pad bindings are separate from movement. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
     }
 
@@ -282,7 +389,7 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
         Walk => "Left thumb",
         Sheathe => "Right thumb",
         Bandage => "Use bandage (optional)",
-        NextStyle => return None,
+        NextStyle | KurenaiL3 | LookUp | LookDown | LookLeft | LookRight => return None,
     })
 }
 
@@ -323,10 +430,13 @@ mod tests {
     fn existing_bindings_gain_item_keys_without_overwriting_custom_keys() {
         let mut old = Bindings::default();
         old.0.retain(|target, _| !target.xbox_only());
+        old.bind_key(Target::Circle, 0, KeyCode::Home).unwrap();
         old.bind_key(Target::Square, 0, KeyCode::BracketLeft)
             .unwrap();
         let loaded = Bindings::decode(&serde_json::to_vec(&old).unwrap()).unwrap();
         assert_eq!(loaded.key(KeyCode::BracketLeft), u32::from(input::SQUARE));
+        assert_eq!(loaded.key(KeyCode::Home), u32::from(input::CIRCLE));
+        assert_eq!(loaded.key(KeyCode::End), Target::LookDown.description().1);
         assert_eq!(
             loaded.key(KeyCode::Numpad4),
             Target::DpadLeft.description().1

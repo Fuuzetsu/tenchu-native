@@ -245,6 +245,8 @@ pub enum Item {
     VibrationAction(RumbleAction),
     #[cfg(not(target_arch = "wasm32"))]
     RfdVibration(tenchu_rfd::Pulse),
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiVibration(tenchu_kurenai::input::Pulse),
     Reset,
     Fog,
     FogDistance,
@@ -378,6 +380,21 @@ pub enum Item {
     Sharpen,
     FogTint,
     Haze,
+    KurenaiCharacterShadows,
+    KurenaiPlayerPools,
+    KurenaiWidescreen,
+    KurenaiSplit,
+    KurenaiPartnerMarker,
+    KurenaiMenuGuide,
+    KurenaiRepeatJumps,
+    KurenaiBody(usize),
+    KurenaiWeapon(usize),
+    KurenaiVoice(usize),
+    KurenaiAllAreas,
+    KurenaiHudSize,
+    KurenaiPlayer,
+    KurenaiHealth,
+    KurenaiSkills,
 }
 
 impl Item {
@@ -394,6 +411,7 @@ impl Item {
                 | Self::SaveState
                 | Self::LoadState
                 | Self::Rewind
+                | Self::KurenaiHealth
                 | Self::GiveItems
                 | Self::ClearItems
                 | Self::ClearBlood
@@ -433,6 +451,7 @@ pub struct Row {
 #[derive(Default)]
 pub struct Menu {
     pub enemy_replacements: crate::enemy_replacements::Editor,
+    pub kurenai_patrols: crate::enemy_replacements::kurenai::Editor,
     pub(crate) combat_sounds: crate::audio::replacements::Editor,
     pub weather_preview_seconds: u16,
     pub campaigns: crate::campaign_saves::Manager,
@@ -468,6 +487,57 @@ fn on(value: bool) -> String {
     if value { "On" } else { "Off" }.into()
 }
 
+// Player appearance uses archive slots. F6 selects equipment separately.
+pub(crate) const KURENAI_BODIES: [(Option<u16>, &str); 9] = [
+    (None, "Equipped outfit"),
+    (Some(0), "Rin · Original"),
+    (Some(1), "Rin · Alternate 1"),
+    (Some(2), "Rin · Armor"),
+    (Some(5), "Ayame · Original"),
+    (Some(6), "Ayame · Alternate 1"),
+    (Some(7), "Ayame · Armor"),
+    (Some(8), "Ayame · Alternate 2"),
+    (Some(9), "Ayame · Alternate 3"),
+];
+
+// Japanese weapon kinds with the grip at the origin and the blade on Z.
+// Kind 4 duplicates 2. Bows, spears and wrist mounts use different grips.
+pub(crate) const KURENAI_WEAPONS: [(Option<u16>, &str); 15] = [
+    (None, "Equipped weapon"),
+    (Some(0), "Hidden"),
+    (Some(1), "Rin’s sword"),
+    (Some(2), "Ayame’s short blade"),
+    (Some(17), "Dagger"),
+    (Some(23), "Short blade"),
+    (Some(33), "Tasseled blade"),
+    (Some(34), "Short sword"),
+    (Some(9), "Long sword"),
+    (Some(10), "Curved sword"),
+    (Some(11), "Curved sword with guard"),
+    (Some(14), "Cane sword"),
+    (Some(15), "Straight sword"),
+    (Some(18), "Long katana"),
+    (Some(21), "Katana"),
+];
+
+pub(crate) const KURENAI_VOICES: [&str; 2] = ["Rin", "Ayame"];
+
+pub(crate) fn kurenai_outfits(
+    hero: tenchu_assets::kurenai::player::Hero,
+) -> &'static [&'static str] {
+    const LABELS: &[&str] = &[
+        "Original",
+        "Alternate 1",
+        "Armor",
+        "Alternate 2",
+        "Alternate 3",
+    ];
+    match hero {
+        tenchu_assets::kurenai::player::Hero::Rin => &LABELS[..3],
+        tenchu_assets::kurenai::player::Hero::Ayame => LABELS,
+    }
+}
+
 pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
     rows_for(super::runtime::Runtime::Gaisen, page, s, d, paused)
 }
@@ -480,6 +550,14 @@ pub(super) fn rfd_voice(index: usize) -> String {
     }
 }
 
+pub(super) fn sample_label(samples: u32) -> String {
+    if samples == 1 {
+        "Off".into()
+    } else {
+        format!("{samples}x")
+    }
+}
+
 pub fn rows_for(
     runtime: super::runtime::Runtime,
     page: Page,
@@ -489,25 +567,36 @@ pub fn rows_for(
 ) -> Vec<Row> {
     let bleeding = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_bleeding
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_bleeding(s, d)
     } else {
         s.bleeding
     };
     let escalation = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_damage_escalation
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_options(s, d).damage_escalation
     } else {
         s.damage_escalation
     };
     let behavior = if runtime == super::runtime::Runtime::Darkness {
         s.rfd_behavior
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_options(s, d).behavior
     } else {
         s.behavior_profiles
     };
     let (call, limit) = if runtime == super::runtime::Runtime::Darkness {
         (s.rfd_reinforcement_call, s.rfd_reinforcement_limit)
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        let opts = super::gameplay::kurenai_options(s, d);
+        (opts.reinforcement_call, opts.reinforcement_limit)
     } else {
         (s.reinforcement_call, s.reinforcement_limit)
     };
     let xbox = runtime == super::runtime::Runtime::Darkness;
+    let ps2_actions = (runtime == super::runtime::Runtime::Kurenai)
+        .then(|| super::gameplay::kurenai_options(s, d).actions);
     let executions = if xbox {
         s.rfd_executions
     } else {
@@ -518,8 +607,20 @@ pub fn rows_for(
     } else {
         s.dismemberment
     };
-    let sheath = if xbox { s.rfd_sheathing } else { s.sheathing };
-    let walking = if xbox { s.rfd_walking } else { s.walking };
+    let sheath = if xbox {
+        s.rfd_sheathing
+    } else if let Some(actions) = ps2_actions {
+        actions.sheathing.controls
+    } else {
+        s.sheathing
+    };
+    let walking = if xbox {
+        s.rfd_walking
+    } else if runtime == super::runtime::Runtime::Kurenai {
+        super::gameplay::kurenai_walking(s, d)
+    } else {
+        s.walking
+    };
     let gameplay = || {
         let preset =
             super::gameplay::current_for(runtime, s, d).map(|i| &super::gameplay::PRESETS[i]);
@@ -876,6 +977,12 @@ pub fn rows_for(
                         tenchu_core::input::CircleAction::Crouch => "Crouch",
                         tenchu_core::input::CircleAction::Guard => "Block / grab",
                     }
+                } else if let Some(actions) = ps2_actions {
+                    match actions.circle {
+                        tenchu_core::input::CircleAction::Moveset => "PS2 layout",
+                        tenchu_core::input::CircleAction::Crouch => "Crouch",
+                        tenchu_core::input::CircleAction::Guard => "Block / grab",
+                    }
                 } else {
                     s.circle_action.name()
                 }
@@ -886,11 +993,15 @@ pub fn rows_for(
                 Item::GuardControls,
                 if xbox {
                     "R1 (Black) guard / grab"
+                } else if ps2_actions.is_some() {
+                    "R1 guard / grab"
                 } else {
                     "R1 guard / dash / roll"
                 },
                 on(if xbox {
                     s.rfd_guard_controls
+                } else if let Some(actions) = ps2_actions {
+                    actions.r1_guard
                 } else {
                     s.guard_controls
                 }),
@@ -899,7 +1010,13 @@ pub fn rows_for(
             (
                 Item::GuardDraw,
                 "Guard stance draws weapon",
-                on(if xbox { s.rfd_guard_draw } else { s.guard_draw }),
+                on(if xbox {
+                    s.rfd_guard_draw
+                } else if let Some(a) = ps2_actions {
+                    a.sheathing.guard_draw
+                } else {
+                    s.guard_draw
+                }),
                 "With optional T1 R1 guard controls, automatically draw a sheathed weapon. Off keeps it sheathed; enable Allow unarmed blocking to block without drawing. The Circle block/dodge scheme keeps the selected moveset's stance without automatically drawing.",
             ),
             (
@@ -907,6 +1024,8 @@ pub fn rows_for(
                 "Allow unarmed blocking",
                 on(if xbox {
                     s.rfd_unarmed_guard
+                } else if let Some(a) = ps2_actions {
+                    a.sheathing.unarmed_guard
                 } else {
                     s.unarmed_guard
                 }),
@@ -923,6 +1042,8 @@ pub fn rows_for(
                 "Back + attack special",
                 on(if xbox {
                     s.rfd_back_special
+                } else if let Some(actions) = ps2_actions {
+                    actions.back_special
                 } else {
                     s.back_special
                 }),
@@ -931,15 +1052,30 @@ pub fn rows_for(
             (
                 Item::StealthChoice,
                 "Stealth-kill animation",
-                match s.stealth_choice {
-                    tenchu_core::game::executions::StealthChoice::Approach => "By approach",
-                    tenchu_core::game::executions::StealthChoice::Front => "Front",
-                    tenchu_core::game::executions::StealthChoice::Back => "Back",
-                    tenchu_core::game::executions::StealthChoice::Right => "Right",
-                    tenchu_core::game::executions::StealthChoice::Left => "Left",
-                    tenchu_core::game::executions::StealthChoice::Falling => "T2 · From above",
-                    tenchu_core::game::executions::StealthChoice::Crouching => "T2 · Crouch",
-                    tenchu_core::game::executions::StealthChoice::Drawing => "T2 · Draw counter",
+                if let Some(actions) = ps2_actions {
+                    use tenchu_kurenai::practice::StealthStyle::*;
+                    match actions.stealth_style {
+                        Approach => "By approach",
+                        Front => "Front",
+                        Back => "Back",
+                        Right => "Right",
+                        Left => "Left",
+                        FromAbove => "From above",
+                        Uneven => "Uneven ground",
+                    }
+                } else {
+                    match s.stealth_choice {
+                        tenchu_core::game::executions::StealthChoice::Approach => "By approach",
+                        tenchu_core::game::executions::StealthChoice::Front => "Front",
+                        tenchu_core::game::executions::StealthChoice::Back => "Back",
+                        tenchu_core::game::executions::StealthChoice::Right => "Right",
+                        tenchu_core::game::executions::StealthChoice::Left => "Left",
+                        tenchu_core::game::executions::StealthChoice::Falling => "T2 · From above",
+                        tenchu_core::game::executions::StealthChoice::Crouching => "T2 · Crouch",
+                        tenchu_core::game::executions::StealthChoice::Drawing => {
+                            "T2 · Draw counter"
+                        }
+                    }
                 }
                 .into(),
                 "Choose a paired animation for an eligible solo kill. T2 styles require native T2 or Import T2 stealth kills. From above selects the animation on a grounded target. T1 pairs fall back to the approach direction if a T2 style is selected. Native special situations take priority. Overrides disable T1 recording and TRIAL records.",
@@ -954,11 +1090,15 @@ pub fn rows_for(
                 Item::CameraRelative,
                 if xbox {
                     "Orbit camera controls"
+                } else if ps2_actions.is_some() {
+                    "Mouse camera"
                 } else {
                     "Camera-relative controls"
                 },
                 on(if xbox {
                     s.rfd_camera_relative
+                } else if ps2_actions.is_some() {
+                    s.kurenai_mouse_camera
                 } else {
                     s.navigation.camera_relative
                 }),
@@ -969,6 +1109,8 @@ pub fn rows_for(
                 "Start aiming toward camera",
                 on(if xbox {
                     s.rfd_align_aim
+                } else if let Some(actions) = ps2_actions {
+                    actions.align_aim
                 } else {
                     s.navigation.align_aim
                 }),
@@ -1037,6 +1179,17 @@ pub fn rows_for(
                         help,
                     )
                 }));
+            } else if runtime == super::runtime::Runtime::Kurenai {
+                #[cfg(not(target_arch = "wasm32"))]
+                rows.extend(tenchu_kurenai::input::Pulse::ALL.map(|pulse| {
+                    let (label, help) = super::vibration::kurenai_description(pulse);
+                    (
+                        Item::KurenaiVibration(pulse),
+                        label,
+                        format!("{}%", s.vibration.kurenai_intensity(pulse)),
+                        help,
+                    )
+                }));
             } else {
                 rows.extend(RumbleAction::ALL.map(|action| {
                     let (label, help) = super::vibration::description(action);
@@ -1095,7 +1248,11 @@ pub fn rows_for(
             ),
             (
                 Item::FallingLeaves,
-                "Falling petals / leaves",
+                if runtime == super::runtime::Runtime::Kurenai {
+                    "Falling autumn leaves"
+                } else {
+                    "Falling petals / leaves"
+                },
                 on(s.graphics.effects.leaves),
                 "Seasonal foliage drifts from tagged tree canopies, settles briefly, then fades. Wind redirects it.",
             ),
@@ -1128,6 +1285,18 @@ pub fn rows_for(
                     on(s.experiment.reduce_item_counts),
                     "Spend items normally until the next stage or retry. Turn off to hold edited counts at their saved values during play. Untouched items always work normally.",
                 ));
+            }
+            if runtime == super::runtime::Runtime::Kurenai {
+                if d.kurenai.seeded {
+                    rows.clear();
+                }
+                rows.push((
+                    Item::KurenaiHealth,
+                    "Refill health",
+                    "Refill".into(),
+                    "Restore the selected living player's current health to their maximum.",
+                ));
+                rows.push((Item::KurenaiSkills,"All techniques",on(d.kurenai.skills),"Temporarily unlock the selected hero's native techniques for this mission. Story progress and the save card stay unchanged."));
             }
             rows.extend([
                 (
@@ -1408,7 +1577,11 @@ pub fn rows_for(
                 (
                     Item::WeatherDistance,
                     "Particle distance",
-                    format!("{}k units", weather.distance),
+                    if runtime == super::runtime::Runtime::Kurenai {
+                        format!("{} m", weather.distance)
+                    } else {
+                        format!("{}k units", weather.distance)
+                    },
                     "Near and distant precipitation share a bounded particle budget. Ground snow/wetness covers the whole stage independently.",
                 ),
                 (
@@ -1756,12 +1929,21 @@ pub fn rows_for(
                 s.graphics.blood.death.label().into(),
                 "Off, Original, Original HD with smoother retail patterns, or a Modern pool. Appears after death and landing. Changing style clears existing death pools only.",
             ),
-            (
-                Item::BloodPlayerDeath,
-                "Death pool beneath player",
-                on(s.graphics.blood.player_death),
-                "Apply the selected death pool style to the player too. Retail only has enemy pools.",
-            ),
+            if runtime == super::runtime::Runtime::Kurenai {
+                (
+                    Item::KurenaiPlayerPools,
+                    "Death pools beneath heroes",
+                    on(s.graphics.blood.kurenai_player_pools),
+                    "Show the original four-part pools beneath either fallen hero using the selected style. Turn off to hide them. Enemy pools and hit spray are independent.",
+                )
+            } else {
+                (
+                    Item::BloodPlayerDeath,
+                    "Death pool beneath player",
+                    on(s.graphics.blood.player_death),
+                    "Apply the selected death pool style to the player too. Retail only has enemy pools.",
+                )
+            },
             (
                 Item::BloodDeathSize,
                 "Death pool size",
@@ -1929,6 +2111,57 @@ pub fn rows_for(
                 "Remove cosmetic stains and stop current bleeding without changing health.",
             ),
         ],
+        Page::PlayerModel if runtime == super::runtime::Runtime::Kurenai => {
+            let choice = |items: &[(Option<u16>, &str)], selected| {
+                items
+                    .iter()
+                    .find(|(id, _)| *id == selected)
+                    .unwrap_or(&items[0])
+                    .1
+                    .to_owned()
+            };
+            let body = "Change the local player model. Moves, armor protection, disguises and story scenes follow the game. F8 shows the equipped outfit.";
+            let voice = "Choose the voice for this hero’s actions on this device. Individual sound replacements take priority. Dialogue and narration are unchanged.";
+            let weapon = "Change or hide drawn blades on this device. Ayame uses the same model in both hands. Reach, damage and trails follow the equipped weapon. F8 restores its appearance.";
+            vec![
+                (
+                    Item::KurenaiBody(0),
+                    "Rin model",
+                    choice(&KURENAI_BODIES, s.kurenai_bodies[0]),
+                    body,
+                ),
+                (
+                    Item::KurenaiBody(1),
+                    "Ayame model",
+                    choice(&KURENAI_BODIES, s.kurenai_bodies[1]),
+                    body,
+                ),
+                (
+                    Item::KurenaiWeapon(0),
+                    "Rin weapon",
+                    choice(&KURENAI_WEAPONS, s.kurenai_weapons[0]),
+                    weapon,
+                ),
+                (
+                    Item::KurenaiWeapon(1),
+                    "Ayame weapons",
+                    choice(&KURENAI_WEAPONS, s.kurenai_weapons[1]),
+                    weapon,
+                ),
+                (
+                    Item::KurenaiVoice(0),
+                    "Rin voice",
+                    KURENAI_VOICES[s.kurenai_voices[0] as usize].into(),
+                    voice,
+                ),
+                (
+                    Item::KurenaiVoice(1),
+                    "Ayame voice",
+                    KURENAI_VOICES[s.kurenai_voices[1] as usize].into(),
+                    voice,
+                ),
+            ]
+        }
         Page::PlayerModel if xbox => {
             let body = "Choose a body from a connected disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
             let moveset = "Applies on the next mission load. Versus fighters use their own moves and equipment. Some lack hero actions. Imported styles use source poses and melee power with RFD movement, hit windows and combos. F8 keeps the moveset.";
@@ -2553,7 +2786,11 @@ pub fn rows_for(
             ),
             (
                 Item::DistantDoors,
-                "Distant scenery without fog",
+                if runtime == super::runtime::Runtime::Kurenai {
+                    "Distant scenery"
+                } else {
+                    "Distant scenery without fog"
+                },
                 on(s.graphics.distant_doors),
                 "Show doors, training signs and other scenery beyond retail range when fog is disabled or extended. Collision and activation stay unchanged. Off restores retail drawing.",
             ),
@@ -2578,16 +2815,7 @@ pub fn rows_for(
             (
                 Item::Filtering,
                 "Texture filtering",
-                [
-                    "Nearest",
-                    "Bilinear",
-                    "Trilinear",
-                    "2x aniso",
-                    "4x aniso",
-                    "8x aniso",
-                    "16x aniso",
-                ][usize::from(s.graphics.filtering())]
-                .into(),
+                runtime.filters()[usize::from(s.graphics.filtering())].into(),
                 "Mipmaps reduce shimmer; aniso keeps detail.",
             ),
             (
@@ -2617,11 +2845,7 @@ pub fn rows_for(
             (
                 Item::Antialiasing,
                 "Edge anti-aliasing",
-                if s.graphics.samples == 1 {
-                    "Off".into()
-                } else {
-                    format!("{}x", s.graphics.samples)
-                },
+                sample_label(s.graphics.samples),
                 "MSAA: only modes supported by this GPU.",
             ),
         ],
@@ -2888,16 +3112,22 @@ pub fn rows_for(
             (
                 Item::KeepEnemiesActive,
                 "Keep all enemies active",
-                on(s.keep_enemies_active),
+                on(if runtime == super::runtime::Runtime::Kurenai {
+                    super::gameplay::kurenai_options(s, d).keep_active
+                } else {
+                    s.keep_enemies_active
+                }),
                 "GAMEPLAY EDIT: distant enemies keep thinking and patrolling. Each placed guard can call once per alert; recruits cannot call. Reinforcements need terrain cover. Ends recording.",
             ),
             (
                 Item::IndependentAttacks,
                 "Independent enemy attacks",
-                on(if runtime == super::runtime::Runtime::Darkness {
-                    s.rfd_independent_attacks
-                } else {
-                    s.independent_attacks
+                on(match runtime {
+                    super::runtime::Runtime::Darkness => s.rfd_independent_attacks,
+                    super::runtime::Runtime::Kurenai => {
+                        super::gameplay::kurenai_options(s, d).independent_attacks
+                    }
+                    _ => s.independent_attacks,
                 }),
                 "GAMEPLAY EDIT: each enemy uses its own attack cooldown instead of sharing a timer. More enemies can attack together; individual attack speed is unchanged. Ends recording.",
             ),
@@ -2910,20 +3140,24 @@ pub fn rows_for(
             (
                 Item::MultiTargetAttacks,
                 "Multi-target player attacks",
-                on(if runtime == super::runtime::Runtime::Darkness {
-                    s.rfd_multi_target_attacks
-                } else {
-                    s.multi_target_attacks
+                on(match runtime {
+                    super::runtime::Runtime::Darkness => s.rfd_multi_target_attacks,
+                    super::runtime::Runtime::Kurenai => {
+                        super::gameplay::kurenai_options(s, d).multi_target
+                    }
+                    _ => s.multi_target_attacks,
                 }),
                 "New melee swings can hit several targets, once per target with each weapon hitbox. Keeps normal damage, blocking, weapon clashes and terrain checks. Items and enemy attacks are unchanged. Gameplay option; disables input recording and TRIAL records.",
             ),
             (
                 Item::AttackAssist,
                 "Forward melee assist",
-                on(if runtime == super::runtime::Runtime::Darkness {
-                    s.rfd_attack_assist
-                } else {
-                    s.attack_assist
+                on(match runtime {
+                    super::runtime::Runtime::Darkness => s.rfd_attack_assist,
+                    super::runtime::Runtime::Kurenai => {
+                        super::gameplay::kurenai_options(s, d).attack_assist
+                    }
+                    _ => s.attack_assist,
                 }),
                 "Prefer a nearby enemy in front with a clear terrain path, then retain it through a combo. Turns smoothly during the original wind-up only; no extra reach, damage or hit time. Stealth kills, ranged attacks and backward attacks stay original. Gameplay option; off by default.",
             ),
@@ -2932,6 +3166,8 @@ pub fn rows_for(
                 "Strict corpse visibility",
                 on(if runtime == super::runtime::Runtime::Darkness {
                     s.rfd_strict_corpse_sight
+                } else if runtime == super::runtime::Runtime::Kurenai {
+                    super::gameplay::kurenai_options(s, d).strict_corpse_sight
                 } else {
                     s.strict_corpse_sight
                 }),
@@ -2942,6 +3178,8 @@ pub fn rows_for(
                 "Quick shuriken evasion",
                 on(if runtime == super::runtime::Runtime::Darkness {
                     s.rfd_quick_shuriken_dodge
+                } else if runtime == super::runtime::Runtime::Kurenai {
+                    super::gameplay::kurenai_options(s, d).quick_shuriken_dodge
                 } else {
                     s.quick_shuriken_dodge
                 }),
@@ -3058,7 +3296,13 @@ pub fn rows_for(
                 ),
                 (
                     Item::ShadowPreview,
-                    "Preview model shadows",
+                    if runtime == super::runtime::Runtime::Kurenai
+                        && d.kurenai.shadow_preview.is_some()
+                    {
+                        "End shadow preview"
+                    } else {
+                        "Preview model shadows"
+                    },
                     "Enter".into(),
                     "Lit player, dark ambient, blob shadows off.",
                 ),
@@ -3099,7 +3343,11 @@ pub fn rows_for(
                 (
                     Item::LightRadius,
                     "Light radius",
-                    format!("{}k", light.radius),
+                    if runtime == super::runtime::Runtime::Kurenai {
+                        format!("{} m", light.radius)
+                    } else {
+                        format!("{}k", light.radius)
+                    },
                     "World units; larger radius softens falloff.",
                 ),
                 (
@@ -3213,6 +3461,14 @@ pub fn rows_for(
             ]
         }
     };
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Camera {
+        entries.insert(1, (
+            Item::KurenaiAllAreas,
+            "Always load all areas",
+            on(s.kurenai_all_areas),
+            "Show the whole stage with the F2 free camera. Animations and effects stay frozen in unloaded areas. Actors, collision and triggers still follow the players. F8 restores normal scenery.",
+        ));
+    }
     if xbox && page == Page::Camera {
         entries.insert(1, (
             Item::RfdAllAreas,
@@ -3227,6 +3483,139 @@ pub fn rows_for(
             "Aspect ratio",
             if s.rfd_widescreen { "16:9" } else { "4:3" }.into(),
             "16:9 shows more of the world on each side. Keeps the HUD in proportion. Title screens, movies and F8 retro view stay at 4:3.",
+        ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Camera {
+        let nav = &s.navigation;
+        entries.extend([
+            (Item::MouseSensitivity, "Orbit mouse sensitivity", format!("{}%", nav.mouse_sensitivity),
+                "Adjust mouse rotation while following an actor. Shared with the other games’ orbit cameras."),
+            (Item::StickSensitivity, "Orbit stick sensitivity", format!("{}%", nav.stick_sensitivity),
+                "Adjust how fast the right stick orbits the selected actor."),
+            (Item::StickDeadzone, "Orbit stick deadzone", format!("{}%", nav.deadzone),
+                "Ignore small stick movements when following an actor. Kurenai’s own controls retain the PS2 thresholds."),
+            (Item::InvertCameraY, "Invert vertical orbit", on(nav.invert_y),
+                "Reverse vertical mouse and right-stick movement when following an actor."),
+            (Item::RecenterOrbit, "Recenter behind actor", "Recenter".into(),
+                "Face the same direction as the actor you are following. You can also middle-click or press the right stick."),
+        ]);
+    }
+    if runtime == super::runtime::Runtime::Kurenai
+        && d.kurenai.coop
+        && matches!(
+            page,
+            Page::Experiment | Page::Actor | Page::Bleeding | Page::Lighting
+        )
+    {
+        entries.insert(0, (
+            Item::KurenaiPlayer,
+            "Practice player",
+            format!("{} · {}", d.kurenai.player + 1, ["Rin", "Ayame"][d.kurenai.hero]),
+            "Choose whose position, light, bag, health and techniques to edit. God mode and Never noticed apply to both players.",
+        ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Actor {
+        entries.push((
+            Item::ClickTeleport,
+            "Click to teleport",
+            on(d.click_teleport),
+            "Move the practice player to each selected surface.",
+        ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && matches!(page, Page::Sky | Page::Time) {
+        for (item, label, value, _) in &mut entries {
+            match item {
+                Item::Shadows => *label = "Sky shadows",
+                Item::DirectionalRadius => {
+                    *value = format!("{} m", s.graphics.lighting.directional.radius)
+                }
+                Item::FogTint if s.graphics.post.fog_tint == 0 => *value = "Disc".into(),
+                _ => {}
+            }
+        }
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Lighting {
+        entries.retain(|row| row.0 != Item::Shadows);
+        for (item, label, _, _) in &mut entries {
+            match item {
+                Item::LightRadius => *label = "Lamp / movable light radius",
+                Item::LampLights => *label = "Lamp / lantern lights",
+                Item::FlameMotion => *label = "Flame flicker",
+                Item::ShadowCount => *label = "Shadowed scenery lights",
+                Item::LightSourceSize => *label = "Emitter radius (mm)",
+                _ => {}
+            }
+        }
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::ImageEffects {
+        let post = &s.graphics.post;
+        entries.push((
+            Item::FogTint,
+            "Distance fog color",
+            ["Disc", "Night blue", "Warm dusk", "Gray mist"][post.fog_tint as usize].into(),
+            "Choose the stage’s original fog or a tint for distant surfaces. Requires fog and image effects.",
+        ));
+        entries.push((
+            Item::Haze,
+            "Atmospheric haze",
+            format!("{}%",post.haze),
+            "Increase fog between near and distant surfaces. Fog distance and the visibility of enemies stay unchanged. Requires fog and image effects.",
+        ));
+    }
+    if let Some(actions) = ps2_actions
+        && page == Page::Movement
+    {
+        entries.push((
+            Item::KurenaiRepeatJumps,
+            "Repeat air jumps",
+            on(actions.repeat_jumps),
+            "Press Jump again during a second jump to keep climbing. Each jump needs a fresh press after takeoff. Replaces wall kicks and wall runs while enabled. Local play only.",
+        ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::General {
+        entries.insert(0, (
+            Item::KurenaiMenuGuide,
+            "English menu guide",
+            on(s.kurenai_menu_guide),
+            "Show the current choice and PS2 buttons in English. Read mission objectives at Mission Select and during pause. The Japanese artwork, dialogue and controls stay unchanged.",
+        ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {
+        entries.push((
+            Item::KurenaiWidescreen,
+            "Aspect ratio",
+            if s.kurenai_widescreen { "16:9" } else { "4:3" }.into(),
+            "16:9 reveals more scenery on each side of the player. Menus, movies, story scenes and the F8 comparison retain 4:3 framing.",
+        ));
+        entries.push((
+            Item::KurenaiSplit,
+            "Local split screen",
+            s.kurenai_split.label().into(),
+            "Place player one on the left or on top. Auto fit chooses the layout with the larger picture for each player. Shared scenes and online play use one view.",
+        ));
+        entries.push((
+            Item::SharpText,
+            "High-definition text",
+            on(s.sharp_text),
+            "Sharpen disc lettering in subtitles, pause objectives, HUD numbers and selected menu labels. F8 restores the original edges.",
+        ));
+        entries.push((
+            Item::KurenaiPartnerMarker,
+            "Partner on map",
+            on(s.kurenai_partner_marker),
+            "Show a blue arrow for your partner’s position and facing on the same map page. Your own arrow stays red. Applies to local and network co-op.",
+        ));
+        entries.push((
+            Item::KurenaiHudSize,
+            "HUD size",
+            format!("{}%", s.kurenai_hud_size),
+            "Resize health bars, the alert gauge and inventory for both players. Target indicators stay on the subject. F8 restores 100%.",
+        ));
+        entries.push((
+            Item::KurenaiCharacterShadows,
+            "PS2 character shadows",
+            on(s.graphics.kurenai_shadows()),
+            "Project the original shadows beneath heroes and other characters. Sky and lamp shadows have their own controls.",
         ));
     }
     if xbox && page == Page::Simulation {
@@ -3265,6 +3654,10 @@ pub fn rows_for(
     entries
         .into_iter()
         .filter(|(item, _, _, _)| {
+            if runtime == super::runtime::Runtime::Kurenai {
+                return !(page == Page::Assets && *item == Item::SharpText)
+                    && runtime.unavailable(*item).is_none();
+            }
             runtime != super::runtime::Runtime::Darkness
                 || !matches!(page, Page::PersistentEffects | Page::Movement)
                 || runtime.unavailable(*item).is_none()

@@ -9,6 +9,7 @@ pub enum Game {
     T1,
     T2,
     T3,
+    Kurenai,
 }
 
 impl Game {
@@ -19,6 +20,7 @@ impl Game {
             Self::T1 => "T1",
             Self::T2 => "T2",
             Self::T3 => "T3",
+            Self::Kurenai => "Kurenai",
         }
     }
 }
@@ -41,7 +43,9 @@ impl Sources {
 
 impl Entry {
     pub fn game(&self) -> Game {
-        if self.id.starts_with("tenchu2:") || self.id.starts_with("tenchu2-jp:") {
+        if self.id.starts_with("kurenai:") {
+            Game::Kurenai
+        } else if self.id.starts_with("tenchu2:") || self.id.starts_with("tenchu2-jp:") {
             Game::T2
         } else if self.id.starts_with("rfd:")
             || self.id.starts_with("rfd/")
@@ -67,6 +71,7 @@ impl Source {
     pub fn game(self) -> Game {
         match self {
             Self::Gaisen => Game::T1,
+            Self::Kurenai => Game::Kurenai,
             Self::Tenchu2 => Game::T2,
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => Game::T3,
@@ -74,7 +79,9 @@ impl Source {
     }
 
     pub fn stage_game(self, stage: usize) -> Game {
-        if self.darkness() || stage >= RFD {
+        if self == Self::Kurenai {
+            Game::Kurenai
+        } else if self.darkness() || stage >= RFD {
             Game::T3
         } else if stage >= T2_JP || self == Self::Tenchu2 && stage < 100 {
             Game::T2
@@ -88,6 +95,9 @@ impl Source {
     }
 
     pub(super) fn default_enemies(self, game: Game) -> bool {
+        if self == Self::Kurenai || game == Game::Kurenai {
+            return self.game() == game;
+        }
         self.darkness() == (game == Game::T3)
     }
 
@@ -98,6 +108,7 @@ impl Source {
         // Hook, potion, shuriken, caltrops, grenade, smoke bomb, mine, both
         // rice types and fire breath are shared. Extra matches are pairwise.
         match (self.game(), game) {
+            (Kurenai, _) | (_, Kurenai) => self.game() == game,
             (T1, T2) => matches!(item, 0..=10 | 17 | 19),
             (T1, T3) => matches!(item,0..=8 | 11 | 15..=17),
             (T2, T1) => matches!(item,0 | 1 | 4..=7 | 10..=12 | 17..=20),

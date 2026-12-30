@@ -231,7 +231,8 @@ impl Controls {
         let result = if kind == Kind::Android {
             #[cfg(target_os = "android")]
             {
-                self.android = Some(super::android::Backend::new());
+                let ps2 = self.xbox.as_ref().is_some_and(|ports| ports.ps2);
+                self.android = Some(super::android::Backend::new(ps2));
                 Ok(())
             }
             #[cfg(not(target_os = "android"))]
@@ -278,16 +279,20 @@ impl Controls {
 
     pub(super) fn select_device(&mut self, id: Option<usize>) {
         self.stop_rumble();
+        let devices = self.devices();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(ports) = &mut self.xbox {
             ports.reset();
+            if ports.ps2 {
+                ports.select(id, &devices, &self.bindings);
+            }
         }
         self.selected_device = id;
         self.pad = Pad {
             active: id,
             ..Pad::default()
         };
-        if let Some(reading) = self.current_reading() {
+        if let Some(reading) = self.current_reading(&devices) {
             self.pad.axes = reading.axes;
             self.pad.stick = reading.axes.map(|v| super::direction(v, 0));
             self.pad.raw = self
@@ -323,9 +328,9 @@ impl Controls {
         }).collect()
     }
 
-    pub(super) fn current_reading(&self) -> Option<Reading> {
-        self.devices()
-            .into_iter()
+    pub(super) fn current_reading(&self, devices: &[Device]) -> Option<Reading> {
+        devices
+            .iter()
             .find(|d| Some(d.id) == self.pad.active)
             .map(|d| d.reading)
     }

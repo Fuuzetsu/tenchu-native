@@ -12,17 +12,40 @@ pub(crate) mod chooser;
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n\nFor PlayStation games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
+const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the full PS2 ISO. For PlayStation 1 games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 impl Destination {
-    const ALL: [Self; 3] = [Self::Gaisen, Self::Tenchu2, Self::Darkness];
+    const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Gaisen => "Shinobi Gaisen",
+            Self::Tenchu2 => "Tenchu 2",
+            Self::Darkness => "Return from Darkness",
+            Self::Kurenai => "Tenchu Kurenai",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn pick_disc(self) -> Option<PathBuf> {
+        FileDialog::new()
+            .set_title(match self {
+                Self::Kurenai => "Select Tenchu Kurenai · Japanese PS2 SLPS-25384",
+                Self::Darkness => "Select Return from Darkness · Xbox ISO or XISO",
+                Self::Tenchu2 => "Select Tenchu 2 · Japanese SLPS-030.40",
+                Self::Gaisen => "Select Shinobi Gaisen · SLPS-019.01",
+            })
+            .add_filter("Game disc or archive", source::DISC_EXTENSIONS)
+            .pick_file()
+    }
 
     pub(crate) fn last_played() -> Option<Self> {
         let bytes = storage::read(&UserFile::LaunchTitle.path().ok()?).ok()?;
@@ -41,6 +64,7 @@ impl Destination {
     pub(crate) fn registered(self) -> Option<PathBuf> {
         match self {
             Self::Gaisen => registered_path(&UserFile::LastDisc.path().ok()?),
+            Self::Kurenai => registered_path(&UserFile::Kurenai.path().ok()?),
             Self::Darkness => registered_path(&UserFile::Darkness.path().ok()?),
             Self::Tenchu2 => crate::tenchu2::menu::known_discs()
                 .into_iter()
@@ -54,6 +78,7 @@ impl Destination {
             Self::Gaisen => "disc-path",
             Self::Tenchu2 => "tenchu2-japan-path",
             Self::Darkness => "darkness-path",
+            Self::Kurenai => "kurenai-path",
         }
     }
 
@@ -69,6 +94,7 @@ impl Destination {
             Self::Gaisen => b"gaisen",
             Self::Tenchu2 => b"tenchu2",
             Self::Darkness => b"rfd",
+            Self::Kurenai => b"kurenai",
         }
     }
 }
@@ -77,6 +103,7 @@ pub enum Game {
     Gaisen(Box<Assets>),
     Tenchu2(tenchu_assets::disc::Disc<source::DiscSource>),
     Darkness(tenchu_assets::disc::Disc<source::DiscSource>),
+    Kurenai(Box<tenchu_kurenai::Assets<source::DiscSource>>),
 }
 
 impl Game {
@@ -85,6 +112,7 @@ impl Game {
             Self::Gaisen(_) => Destination::Gaisen,
             Self::Tenchu2(_) => Destination::Tenchu2,
             Self::Darkness(_) => Destination::Darkness,
+            Self::Kurenai(_) => Destination::Kurenai,
         }
     }
 }
@@ -93,12 +121,37 @@ pub fn open_game(path: &Path) -> Result<Game> {
     load_game(path).map_err(|error| format!("{error}\n\n{DISC_HELP}"))
 }
 
+fn open_kurenai(
+    disc: tenchu_assets::disc::Disc<source::DiscSource>,
+) -> Result<Box<tenchu_kurenai::Assets<source::DiscSource>>> {
+    let assets = tenchu_kurenai::Assets::open(disc)?;
+    assets.menu_art(tenchu_assets::kurenai::menu::Screen::Title)?;
+    assets.input_tables()?;
+    assets.save_tables()?;
+    Ok(Box::new(assets))
+}
+
+pub(crate) fn is_kurenai(disc: &tenchu_assets::disc::Disc<source::DiscSource>) -> bool {
+    disc.find("SLPS_253.84").is_ok()
+}
+
+pub(crate) fn connect_kurenai(
+    path: &Path,
+    disc: tenchu_assets::disc::Disc<source::DiscSource>,
+) -> Result<()> {
+    open_kurenai(disc)?;
+    register(path, Destination::Kurenai)
+}
+
 fn load_game(path: &Path) -> Result<Game> {
     let load = || {
         let disc = source::open_disc(path)?;
         if disc.is_xbox() {
             tenchu_rfd::verify(&disc)?;
             return Ok(Game::Darkness(disc));
+        }
+        if is_kurenai(&disc) {
+            return Ok(Game::Kurenai(open_kurenai(disc)?));
         }
         if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
             return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());
@@ -123,7 +176,9 @@ fn load_game(path: &Path) -> Result<Game> {
 pub fn open(path: &Path) -> Result<Assets> {
     match open_game(path)? {
         Game::Gaisen(game) => Ok(*game),
-        Game::Darkness(_) | Game::Tenchu2(_) => Err("Select Shinobi Gaisen for this mode".into()),
+        Game::Darkness(_) | Game::Tenchu2(_) | Game::Kurenai(_) => {
+            Err("Select Shinobi Gaisen for this mode".into())
+        }
     }
 }
 
@@ -137,6 +192,7 @@ pub(crate) fn remember(path: &Path, title: Destination) {
 fn register(path: &Path, title: Destination) -> Result<()> {
     match title {
         Destination::Gaisen => save_path(&UserFile::LastDisc.path()?, path)?,
+        Destination::Kurenai => save_path(&UserFile::Kurenai.path()?, path)?,
         Destination::Darkness => save_path(&UserFile::Darkness.path()?, path)?,
         Destination::Tenchu2 => {
             let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
@@ -180,7 +236,7 @@ pub(crate) fn select(
                 recovered,
             )
         },
-        choose,
+        |problem| choose(DiscRequest::Any(problem)),
     )
 }
 
@@ -237,7 +293,7 @@ pub(crate) fn android_games(root: &Path) -> Vec<Destination> {
         candidates,
         preferences().0,
         |title, path| {
-            if title == Destination::Darkness {
+            if matches!(title, Destination::Darkness | Destination::Kurenai) {
                 open_registered(title, path)?;
             }
             Ok(())
@@ -281,12 +337,17 @@ fn available_games<T>(
     games
 }
 
+enum DiscRequest<'a> {
+    Any(Option<&'a str>),
+    Connect(Destination),
+}
+
 fn previous_or_choose<T>(
     candidates: impl IntoIterator<Item = (Destination, PathBuf)>,
     preferred: Option<Destination>,
     open: impl Fn(Destination, &Path) -> Result<T>,
     pick: impl FnOnce(&[Destination]) -> Result<Option<Destination>>,
-    choose: impl FnOnce(Option<&str>) -> Result<Option<(PathBuf, T)>>,
+    choose: impl FnOnce(DiscRequest<'_>) -> Result<Option<(PathBuf, T)>>,
     recovered: impl FnOnce(&str, &Path),
 ) -> Result<Option<(PathBuf, T)>> {
     let mut errors = Vec::new();
@@ -300,7 +361,9 @@ fn previous_or_choose<T>(
                 .map(|(_, e)| e)
                 .collect::<Vec<_>>()
                 .join("\n\n");
-            choose((!errors.is_empty()).then_some(errors.as_str()))
+            choose(DiscRequest::Any(
+                (!errors.is_empty()).then_some(errors.as_str()),
+            ))
         }
         1 => {
             let (_, path, game) = games.pop().unwrap();
@@ -311,10 +374,14 @@ fn previous_or_choose<T>(
         }
         _ => {
             let titles: Vec<_> = games.iter().map(|(title, ..)| *title).collect();
-            let selection = pick(&titles)?;
-            Ok(games
-                .into_iter()
-                .find_map(|(title, path, game)| (Some(title) == selection).then_some((path, game))))
+            let Some(selection) = pick(&titles)? else {
+                return Ok(None);
+            };
+            if let Some((_, path, game)) = games.into_iter().find(|(title, ..)| *title == selection)
+            {
+                return Ok(Some((path, game)));
+            }
+            choose(DiscRequest::Connect(selection))
         }
     }
 }
@@ -358,7 +425,24 @@ fn registered_path(saved: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "android"))]
-fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
+fn choose(request: DiscRequest<'_>) -> Result<Option<(PathBuf, Game)>> {
+    let problem = match request {
+        DiscRequest::Connect(title) => {
+            while let Some(path) = title.pick_disc() {
+                match open_game(&path) {
+                    Ok(game) if game.destination() == title => return Ok(Some((path, game))),
+                    Ok(other) => show_error(&format!(
+                        "Found {}. Select the disc for {} or cancel.",
+                        other.destination().name(),
+                        title.name()
+                    )),
+                    Err(error) => show_error(&error),
+                }
+            }
+            return Ok(None);
+        }
+        DiscRequest::Any(problem) => problem,
+    };
     eprintln!("{DISC_HELP}\n\nCommand line: tenchu-native play '/path/to/game.cue'");
     if cfg!(target_os = "linux")
         && std::env::var_os("DISPLAY").is_none()
@@ -369,7 +453,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
     MessageDialog::new()
         .set_title("Tenchu Native — game disc required")
         .set_description(match problem {
-            Some(error) => format!("{error}\n\nChoose a different Gaisen or Japanese Tenchu 2 CUE, or a Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
+            Some(error) => format!("{error}\n\nChoose a different Gaisen or Japanese Tenchu 2 CUE, Japanese Kurenai ISO or Return from Darkness ISO or XISO. Cancelling keeps your saved paths."),
             None => DISC_HELP.to_owned()
         })
         .show();
@@ -387,7 +471,7 @@ fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
             Err(error) => {
                 eprintln!("{error}");
                 show_error(&error);
-                title = "Disc unsupported or damaged — select a Gaisen or Japanese Tenchu 2 CUE, or an Xbox ISO or XISO";
+                title = "Disc unsupported or damaged — select a Gaisen or Japanese Tenchu 2 CUE, Japanese Kurenai ISO or Xbox ISO or XISO";
             }
         }
     }
@@ -406,8 +490,14 @@ pub fn show_error(error: &str) {
 mod tests;
 
 #[cfg(target_os = "android")]
-fn choose(_: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
-    Err("Import a disc from the Android launcher before starting the game".into())
+fn choose(request: DiscRequest<'_>) -> Result<Option<(PathBuf, Game)>> {
+    let detail = match request {
+        DiscRequest::Any(error) => error.unwrap_or("No usable game disc"),
+        DiscRequest::Connect(title) => title.name(),
+    };
+    Err(format!(
+        "{detail}. Import a disc from the Android launcher before starting the game"
+    ))
 }
 #[cfg(target_os = "android")]
 pub fn show_error(error: &str) {

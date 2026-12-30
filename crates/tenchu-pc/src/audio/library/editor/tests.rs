@@ -251,3 +251,196 @@ fn rfd_music_preview_uses_the_playing_disc_and_can_be_cancelled() -> Result<()> 
     assert_eq!(clip.frames.len(), track.end as usize * 48);
     Ok(())
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn kurenai_pack_exports_only_personal_targets_and_shortcuts() -> Result<()> {
+    use super::super::tests::{asset, entries};
+    use tenchu_audio::library::kurenai;
+    let mut editor = Editor::default();
+    editor.set_kurenai("private/source.iso".into());
+    editor.kurenai.as_mut().unwrap().shared_weather = true;
+    editor.kurenai_shortcuts([
+        (kurenai::BLOCK, &Some(asset(1900))),
+        (kurenai::CLASH, &None),
+    ]);
+    editor.preferences.entries = entries();
+    let episode = kurenai::episode(3);
+    editor.preferences.entries.insert(
+        episode.clone(),
+        Entry {
+            label: "My episode music".into(),
+            variants: vec![asset(-7000)],
+            ..Entry::default()
+        },
+    );
+    editor.preferences.packs.push(Pack {
+        name: "Linked archive".into(),
+        enabled: true,
+        directory: None,
+        entries: BTreeMap::from([(
+            kurenai::music(38),
+            Entry {
+                variants: vec![asset(4200)],
+                ..Entry::default()
+            },
+        )]),
+    });
+    editor.effective = editor.preferences.effective().0;
+    editor.original = Some(Original::KurenaiMusic(55));
+    let bytes = editor.pack_bytes()?;
+    let restored = pack::from_zip(&bytes)?;
+    assert_eq!(restored.entries.len(), 2);
+    assert_eq!(restored.entries[&episode].label, "My episode music");
+    assert_eq!(
+        restored.entries[kurenai::BLOCK].variants[0].id(),
+        asset(1900).id()
+    );
+    let zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    assert_eq!(zip.len(), 3);
+    assert!(zip.file_names().all(|s| !s.unwrap().contains("private")));
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires an isolated TENCHU_SOUND_LIBRARY"]
+fn kurenai_library_import_keeps_other_games_and_previews_episode_variants() -> Result<()> {
+    use super::super::tests::{asset, entries};
+    use tenchu_audio::library::kurenai;
+    std::env::var_os("TENCHU_SOUND_LIBRARY").expect("Use isolated sound preferences");
+    let original = Preferences {
+        entries: entries(),
+        ..Default::default()
+    };
+    original.install()?;
+    let mut editor = Editor::default();
+    editor.set_kurenai("unused.iso".into());
+    editor.open();
+    let episode = kurenai::episode(17);
+    let zipped = pack::export(
+        &BTreeMap::from([(
+            episode.clone(),
+            Entry {
+                label: "Episode variant".into(),
+                variants: vec![asset(1500)],
+                ..Entry::default()
+            },
+        )]),
+        "Personal music",
+    )?;
+    editor.import_bytes(true, "music.zip".into(), zipped)?;
+    editor.selected = Some(episode.clone());
+    editor.refresh_selection();
+    let (output, commands) = Output::recording();
+    editor.action(Event::Variant(0), Some(&output))?;
+    assert!(matches!(
+        commands.try_recv().unwrap(),
+        Command::ReplacementPreview(_, 1., true)
+    ));
+    let mut shared = runtime().lock().unwrap().choose(&episode).unwrap();
+    assert!(shared.clip.take().is_some());
+    editor.action(Event::PackEnabled(0, false), None)?;
+    assert!(runtime().lock().unwrap().choose(&episode).is_none());
+    editor.action(Event::PackEnabled(0, true), None)?;
+    let saved = Preferences::load().0;
+    assert_eq!(
+        serde_json::to_value(&saved.entries).unwrap(),
+        serde_json::to_value(&original.entries).unwrap()
+    );
+    let ctx = egui::Context::default();
+    let draw = |editor: &mut Editor| {
+        let mut visible = String::new();
+        for _ in 0..3 {
+            visible = labels(ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    editor.show(ui, false);
+                });
+            }));
+        }
+        visible
+    };
+    let visible = draw(&mut editor);
+    assert!(visible.contains("Episode 17 · Mission 12B music"));
+    assert!(visible.contains("Episode variant"));
+    assert!(!visible.contains("Rain under the roof"));
+    assert!(!visible.contains("Actions only"));
+    assert!(visible.contains("Show shared weather"));
+
+    let mut mixer = tenchu_audio::Mixer::new(48000);
+    mixer.set_library(runtime());
+    mixer.ambience(tenchu_audio::Ambience {
+        rain: 1.,
+        wind: 1.,
+        exposure: 1.,
+    });
+    editor.kurenai.as_mut().unwrap().shared_weather = true;
+    editor.query = "weather".into();
+    editor.selected = Some("generated:rain".into());
+    editor.refresh_selection();
+    let visible = draw(&mut editor);
+    assert!(visible.contains("Rain under the roof"));
+    assert!(visible.contains("Wind"));
+    assert!(visible.contains("apply to all games"));
+    editor.action(Event::Original, Some(&output))?;
+    let Command::Clip(original, _, _, true) = commands.try_recv().unwrap() else {
+        panic!("Missing original rain preview")
+    };
+    assert!(original.frames.iter().any(|s| *s != [0, 0]));
+    editor.action(Event::Variant(0), Some(&output))?;
+    assert!(matches!(
+        commands.try_recv().unwrap(),
+        Command::ReplacementPreview(_, 0.7, false)
+    ));
+    editor.kurenai.as_mut().unwrap().shared_weather = false;
+    assert!(!draw(&mut editor).contains("Rain under the roof"));
+    assert!(editor.selected.is_none() && editor.original.is_none());
+    let before = read(&UserFile::SoundLibrary.path()?, STORE_BYTES).unwrap();
+    assert!(
+        editor
+            .import_bytes(true, "broken.zip".into(), vec![1; 8])
+            .is_err()
+    );
+    assert_eq!(
+        read(&UserFile::SoundLibrary.path()?, STORE_BYTES).unwrap(),
+        before
+    );
+    editor.action(Event::RemovePack(0), None)?;
+    assert!(runtime().lock().unwrap().choose(&episode).is_none());
+    Preferences::default().install()?;
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_original_music_preview_loads_on_demand_and_stops() -> Result<()> {
+    use std::time::{Duration, Instant};
+    let mut editor = Editor::default();
+    editor.set_kurenai(std::env::var_os("TENCHU_KURENAI_DISC").unwrap().into());
+    editor.original = Some(Original::KurenaiMusic(55));
+    let (output, commands) = Output::recording();
+    editor.action(Event::Original, Some(&output))?;
+    assert!(editor.loading.is_some());
+    editor.action(Event::Stop, Some(&output))?;
+    assert!(editor.loading.is_none());
+    editor.action(Event::Original, Some(&output))?;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let loader = editor.loading.take().unwrap();
+    let (track, _) = loop {
+        if let Some(result) = loader.poll() {
+            break result?;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    editor.action(Event::Music(track), Some(&output))?;
+    let Some(Command::OriginalPreview(Original::Stream(clip))) = commands.try_iter().last() else {
+        panic!("Missing original preview");
+    };
+    assert_eq!(clip.rate, 48000);
+    assert!(!clip.frames.is_empty());
+    assert!(editor.preferences.entries.is_empty());
+    assert!(editor.preferences.packs.is_empty());
+    Ok(())
+}

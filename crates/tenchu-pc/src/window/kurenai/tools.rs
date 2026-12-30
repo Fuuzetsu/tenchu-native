@@ -360,6 +360,9 @@ impl Session {
                     1
                 };
                 launcher.move_row(by);
+                if launcher.row == RETRY && self.campaign.world().is_none() {
+                    launcher.move_row(by);
+                }
             }
             Action::Left => launcher.change(-1),
             Action::Right => launcher.change(1),
@@ -423,112 +426,152 @@ impl Session {
         let Some(launcher) = &mut self.launcher else {
             return;
         };
-        let r = launcher.request;
+        let can_retry = self.campaign.world().is_some();
+        let action = launcher.show(ctx, can_retry, self.notice.as_deref());
+        if let Some(a) = action {
+            self.launch_action(a);
+        }
+    }
+}
+
+impl Launcher {
+    fn show(
+        &mut self,
+        ctx: &egui::Context,
+        can_retry: bool,
+        notice: Option<&str>,
+    ) -> Option<Action> {
+        let r = self.request;
         let mut action = None;
+        let screen = ctx.screen_rect();
+        let width = (screen.width() - 40.).clamp(228., 414.);
+        let height = (screen.height() - 72.).max(120.);
         egui::Window::new("Kurenai · Quick launch")
             .id("kurenai-launcher".into())
             .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
             .collapsible(false)
             .resizable(false)
-            .vscroll(true)
-            .max_height((ctx.screen_rect().height() - 72.).max(120.))
+            .default_size([width, height])
+            .max_size([width, height])
             .show(ctx, |ui| {
-                ui.set_min_width(335.);
-                if launcher.supply.is_some() {
-                    launcher.pack_ui(ui);
+                ui.set_width(width);
+                if self.supply.is_some() {
+                    egui::ScrollArea::vertical()
+                        .id_salt("supplies")
+                        .max_height(height)
+                        .show(ui, |ui| self.pack_ui(ui));
                     return;
                 }
-                ui.label("Start a practice session or choose players for the title screen.");
-                ui.weak("Practice leaves campaign progress unchanged.");
-                ui.separator();
-                egui::Grid::new("launch-fields")
-                    .min_row_height(33.)
-                    .spacing([10., 6.])
+                let footer = if can_retry { 139. } else { 106. };
+                egui::ScrollArea::vertical()
+                    .id_salt("stages")
+                    .max_height((height - footer).max(42.))
                     .show(ui, |ui| {
-                        for (i, (name, text)) in [
-                            (
-                                "Mode",
-                                match r.mode {
-                                    GameMode::BossPractice => "Boss Practice",
-                                    GameMode::Survival => "Survival",
-                                    GameMode::Tutorial => "Training",
-                                    _ => "Missions",
+                        ui.label("Practice leaves campaign progress unchanged.");
+                        ui.separator();
+                        let gap = if width < 340. { 4. } else { 9. };
+                        let value_width = (ui.available_width() - 160. - gap * 3.).max(84.);
+                        egui::Grid::new("launch-fields")
+                            .min_row_height(33.)
+                            .spacing([gap, 6.])
+                            .show(ui, |ui| {
+                                for (i, (name, text)) in [
+                                    (
+                                        "Mode",
+                                        match r.mode {
+                                            GameMode::BossPractice => "Boss Practice",
+                                            GameMode::Survival => "Survival",
+                                            GameMode::Tutorial => "Training",
+                                            _ => "Missions",
+                                        }
+                                        .to_string(),
+                                    ),
+                                    ("Stage", stage_label(r.episode)),
+                                    ("Layout", (r.layout + 1).to_string()),
+                                    (
+                                        "Difficulty",
+                                        ["Easy", "Normal", "Hard"][r.difficulty as usize]
+                                            .to_string(),
+                                    ),
+                                    (
+                                        "Players",
+                                        match self.players {
+                                            Players::Solo => "Single player",
+                                            Players::Keyboard => "Keys / touch + pad",
+                                            Players::Controllers => "Two controllers",
+                                        }
+                                        .to_string(),
+                                    ),
+                                    (
+                                        "Play as",
+                                        if self.lead.is_none() && r.episode < 18 {
+                                            format!("Story · {:?}", r.hero)
+                                        } else {
+                                            format!("{:?}", r.hero)
+                                        },
+                                    ),
+                                    ("Rin outfit", self.outfit(Hero::Rin)),
+                                    ("Ayame outfit", self.outfit(Hero::Ayame)),
+                                ]
+                                .into_iter()
+                                .enumerate()
+                                {
+                                    if !self.available(i) {
+                                        continue;
+                                    }
+                                    let row = ui.selectable_label(self.row == i, name);
+                                    if self.scroll && self.row == i {
+                                        row.scroll_to_me(None);
+                                    }
+                                    if row.clicked() {
+                                        self.row = i;
+                                    }
+                                    for (label, by) in [("◀", -1), (text.as_str(), 1), ("▶", 1)]
+                                    {
+                                        if ui
+                                            .add_sized(
+                                                [
+                                                    if label == text { value_width } else { 28. },
+                                                    27.,
+                                                ],
+                                                egui::Button::new(label),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.row = i;
+                                            self.change(by);
+                                        }
+                                    }
+                                    ui.end_row();
                                 }
-                                .to_string(),
-                            ),
-                            ("Stage", stage_label(r.episode)),
-                            ("Layout", (r.layout + 1).to_string()),
-                            (
-                                "Difficulty",
-                                ["Easy", "Normal", "Hard"][r.difficulty as usize].to_string(),
-                            ),
-                            (
-                                "Players",
-                                match launcher.players {
-                                    Players::Solo => "Single player",
-                                    Players::Keyboard => "Keys / touch + pad",
-                                    Players::Controllers => "Two controllers",
-                                }
-                                .to_string(),
-                            ),
-                            (
-                                "Play as",
-                                if launcher.lead.is_none() && r.episode < 18 {
-                                    format!("Story · {:?}", r.hero)
-                                } else {
-                                    format!("{:?}", r.hero)
-                                },
-                            ),
-                            ("Rin outfit", launcher.outfit(Hero::Rin)),
-                            ("Ayame outfit", launcher.outfit(Hero::Ayame)),
-                        ]
-                        .into_iter()
-                        .enumerate()
-                        {
-                            if !launcher.available(i) {
+                            });
+                        for i in [FIRST_BAG, SECOND_BAG] {
+                            if !self.available(i) {
                                 continue;
                             }
-                            let row = ui.selectable_label(launcher.row == i, name);
-                            if launcher.scroll && launcher.row == i {
-                                row.scroll_to_me(None);
+                            let hero = self.bag_hero(i);
+                            let n = self.bags[hero as usize].items().len();
+                            let button = ui.add(
+                                egui::Button::new(format!("{hero:?} supplies · {n}/7"))
+                                    .selected(self.row == i)
+                                    .min_size(egui::vec2(ui.available_width(), 30.)),
+                            );
+                            if self.scroll && self.row == i {
+                                button.scroll_to_me(None);
                             }
-                            if row.clicked() {
-                                launcher.row = i;
+                            if button.clicked() {
+                                self.row = i;
+                                action = Some(Action::Confirm);
                             }
-                            for (label, by) in [("◀", -1), (text.as_str(), 1), ("▶", 1)] {
-                                if ui
-                                    .add_sized(
-                                        [if label == text { 184. } else { 28. }, 27.],
-                                        egui::Button::new(label),
-                                    )
-                                    .clicked()
-                                {
-                                    launcher.row = i;
-                                    launcher.change(by);
-                                }
-                            }
-                            ui.end_row();
+                        }
+
+                        if r.mode == GameMode::AllMissions {
+                            ui.weak("The other hero uses All Missions scene skips.");
+                        }
+                        if let Some(message) = notice {
+                            ui.label(message);
                         }
                     });
-                for i in [FIRST_BAG, SECOND_BAG] {
-                    if !launcher.available(i) {
-                        continue;
-                    }
-                    let hero = launcher.bag_hero(i);
-                    let n = launcher.bags[hero as usize].items().len();
-                    let button = ui.add(
-                        egui::Button::new(format!("{hero:?} supplies · {n}/7"))
-                            .selected(launcher.row == i)
-                            .min_size(egui::vec2(ui.available_width(), 30.)),
-                    );
-                    if launcher.scroll && launcher.row == i {
-                        button.scroll_to_me(None);
-                    }
-                    if button.clicked() {
-                        launcher.row = i;
-                        action = Some(Action::Confirm);
-                    }
-                }
                 ui.separator();
                 for (i, name) in [
                     (
@@ -543,34 +586,27 @@ impl Session {
                     (RETRY, "Retry current session"),
                     (TITLE, "Go to title with selected players"),
                 ] {
-                    let button = ui.add_enabled(
-                        i != RETRY || self.campaign.world().is_some(),
+                    if i == RETRY && !can_retry {
+                        continue;
+                    }
+                    let button = ui.add(
                         egui::Button::new(name)
-                            .selected(launcher.row == i)
+                            .selected(self.row == i)
                             .min_size(egui::vec2(ui.available_width(), 30.)),
                     );
-                    if launcher.scroll && launcher.row == i {
-                        button.scroll_to_me(None);
-                    }
                     if button.clicked() {
-                        launcher.row = i;
+                        self.row = i;
                         action = Some(Action::Confirm);
                     }
                 }
-                launcher.scroll = false;
-                if r.mode == GameMode::AllMissions {
-                    ui.weak("The other hero uses All Missions scene skips.");
-                }
-                if let Some(message) = &self.notice {
-                    ui.label(message);
-                }
-                ui.weak("Arrow keys select and change · Enter starts · Esc closes");
+                self.scroll = false;
+                ui.weak("Arrow keys adjust · Enter selects · Esc closes");
             });
-        if let Some(a) = action {
-            self.launch_action(a);
-        }
+        action
     }
+}
 
+impl Session {
     fn rows(&self) -> Vec<Row> {
         settings::menu::rows_for(
             RUNTIME,
@@ -1135,6 +1171,66 @@ mod tests {
     use super::super::{Campaign, Disc, Storage, Store};
     use super::*;
     use tenchu_kurenai::world::Phase;
+
+    #[test]
+    fn kurenai_quick_launch_keeps_actions_visible_in_the_two_player_layout() {
+        let mut launcher = Launcher {
+            request: Request::quick(17, 2, None).unwrap(),
+            players: Players::Keyboard,
+            lead: None,
+            costumes: [None; 2],
+            bags: Default::default(),
+            supply: None,
+            row: STAGE,
+            scroll: false,
+        };
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        for [width, height] in [[1024., 768.], [640., 360.], [320., 640.], [1280., 720.]] {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+            for can_retry in [false, true] {
+                let mut visible = Vec::new();
+                for _ in 0..5 {
+                    let out = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(screen),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            assert!(launcher.show(ctx, can_retry, None).is_none());
+                        },
+                    );
+                    visible.clear();
+                    for shape in out.shapes {
+                        if let egui::Shape::Text(text) = shape.shape {
+                            let rect = text.visual_bounding_rect();
+                            if screen
+                                .intersect(shape.clip_rect)
+                                .expand(1.)
+                                .contains_rect(rect)
+                            {
+                                visible.push(text.galley.job.text.clone());
+                            }
+                        }
+                    }
+                }
+                let has = |label: &str| visible.iter().any(|s| s == label);
+                assert!(
+                    has("Launch practice mission") && has("Go to title with selected players"),
+                    "{screen:?} {visible:?}"
+                );
+                assert_eq!(has("Retry current session"), can_retry);
+                if width >= 1024. {
+                    assert!(
+                        has("Episode 17 · Mission 12B")
+                            && has("Rin supplies · 0/7")
+                            && has("Ayame supplies · 0/7"),
+                        "{screen:?} {visible:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn kurenai_extra_mode_navigation() {

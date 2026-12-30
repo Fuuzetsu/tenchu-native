@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Keep Kurenai's practice and title buttons visible when both co-op bags are
+  shown or the window is short. Skip the retry row until a session is running.
+
 - Kurenai’s F7 randomizer and F1 audio lists now match the episode
   numbers in F6 and the command line. The launcher, window title and
   rooms distinguish mission branches such as 3A and 3B. Existing

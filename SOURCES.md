@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai projectile mounts on inactive actors (2026-12-30)
+
+Checked 8ba3a030 `src/character/enemy_activity.c` and
+`src/item/{held,visibility,arrow_attachment,haze_guruma_attachment,haze_guruma_move}.c`.
+Keep the parent model when a held or attached item references it,
+including contacts already recorded before enemyIsActive unlinks the
+guard. The item task still calls modelMotherSetOld and NinguDispCheck,
+and HazeGurumaBurning takes the detonation center from the parent bone.
+Checked the arrow release field after sleep, decoy and remote bomb
+contacts on entry to sleep, a remote blast in co-op and reactivation.
+
 ## Kurenai input during round transitions (2026-12-30)
 
 Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03

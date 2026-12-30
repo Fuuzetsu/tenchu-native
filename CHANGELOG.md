@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Arrows and Haze Guruma charges now stay attached when a Kurenai
+  guard leaves the active area. R3 detonates the charge at the guard’s
+  position, and a returning archer can finish the shot.
+
 - Kurenai now ignores new pause and reset requests during Survival
   and Boss Practice transitions. Resetting at Time Up could previously
   discard a pending record.

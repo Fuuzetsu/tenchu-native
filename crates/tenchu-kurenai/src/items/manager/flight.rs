@@ -32,6 +32,10 @@ impl Item {
         matches!(self.code, 0x2711 | 0x2712 | 0x2744 | 0x2724)
     }
 
+    pub(super) fn hidden_round(&self) -> bool {
+        matches!(self.code, 0x2717 | 0x271b | 0x2747 | 0x276c..=0x2771)
+    }
+
     pub(super) fn held(&mut self, ctx: &mut Update) {
         let c = &ctx.owner.actor;
         // Steps 3 and 4 return before NinguModelDispRequest, even on interruption.
@@ -49,8 +53,8 @@ impl Item {
                 self.visible = true;
                 return;
             }
-            if matches!(self.code, 0x2717 | 0x271b | 0x2747 | 0x276b..=0x2771) {
-                if self.code != 0x276b {
+            if self.hidden_round() || self.code == 0x276b {
+                if self.hidden_round() {
                     self.body.flags |= 0x8000;
                 }
                 self.step = 3;

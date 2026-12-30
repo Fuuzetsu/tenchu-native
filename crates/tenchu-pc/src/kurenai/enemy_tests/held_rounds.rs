@@ -1,20 +1,87 @@
 use super::*;
+use tenchu_kurenai::{items::Rack, world::World};
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_held_round_pause() {
-    use tenchu_kurenai::{items::Rack, world::World};
-    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
-    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
-    let mut w = World::load(
-        &assets,
+fn firing_range(assets: &Assets<impl ReadAt>) -> World {
+    World::load(
+        assets,
         Hero::Ayame,
         0,
         Mission::new(0, 1),
         0,
         &Rack::from_save([-1; 100]),
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_held_arrow_while_inactive() -> Result<()> {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = firing_range(&assets);
+    (w.player, w.mission, w.roster) =
+        attacking_guard(&assets, &w.stage, &mut w.data, 16, 0x34, 500.);
+    w.player.tick(
+        &w.data,
+        &w.stage,
+        &Default::default(),
+        Default::default(),
+        &mut w.mission,
+        &mut || 0,
+    )?;
+    let mut shot = None;
+    for t in 0..=96 {
+        let inactive = (1..=10).contains(&t);
+        w.roster.get_mut(1).unwrap().state.sleep = inactive;
+        w.roster.tick_enemy(
+            1,
+            &w.data,
+            &w.stage,
+            &mut w.player,
+            &mut w.mission,
+            &mut || 0,
+        )?;
+        w.mission.tick_items_with_roster(
+            &w.stage,
+            &w.data,
+            &mut w.player,
+            Some(&mut w.roster),
+            &mut || 0,
+        )?;
+        let archer = &w.roster.get(1).unwrap().unit;
+        let id = *shot.get_or_insert_with(|| archer.item.held.unwrap());
+        let item = w.mission.items.item(id).unwrap();
+        assert_eq!(
+            w.mission.combat.object(Some(archer.actor.id)).is_none(),
+            inactive
+        );
+        if inactive {
+            let pos = w.player.actor.position;
+            let displayed = w.item_models(pos, pos).find(|m| m.id == id).unwrap();
+            assert!(displayed.mounted);
+            let world = archer
+                .model
+                .mount_matrix(item.attached_bone)
+                .transform_point3(item.body.position);
+            assert!(displayed.matrix.w_axis.truncate().distance(world) < 0.001);
+            assert!(!w.item_models(Vec3::ZERO, Vec3::ZERO).any(|m| m.id == id));
+        } else if t == 96 {
+            assert_eq!(item.owner, Some(archer.actor.id));
+            assert!(item.body.velocity.z < -19.);
+        } else if t > 10 {
+            assert_ne!(item.body.flags & 0x1000, 0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_held_round_pause() {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = firing_range(&assets);
     for (selector, action, code) in [(36, 0x61, 0x276b), (37, 0x34, 0x2770)] {
         (w.player, w.mission, w.roster) =
             attacking_guard(&assets, &w.stage, &mut w.data, selector, action, 500.);

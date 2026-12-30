@@ -2,11 +2,11 @@ use super::{
     Hit, Pad, Port, Vec3, World, active_guard, load, place_hero, position_for_carry, step,
 };
 use tenchu_kurenai::{
-    input::{CIRCLE, R1},
+    input::{CIRCLE, R1, R3},
     world::ActorEdit,
 };
 
-fn attached(code: i16) -> (World, usize, usize) {
+fn attached(code: i16, sleep_before_item: bool) -> (World, usize, usize) {
     let mut w = load(0, false);
     for _ in 0..12 {
         step(&mut w, &Port::default());
@@ -43,6 +43,15 @@ fn attached(code: i16) -> (World, usize, usize) {
         object.hit_confirmed = 0;
     }
     m.items.item_mut(shot).unwrap().body.position = point;
+    if sleep_before_item {
+        // The enemy callback runs between the hit and item callbacks.
+        let slot = id - 0x100;
+        w.roster.get_mut(slot).unwrap().state.sleep = true;
+        w.roster
+            .tick_enemy(slot, &w.data, &w.stage, &mut w.player, m, &mut || 7)
+            .unwrap();
+        assert!(m.combat.object(Some(id)).is_none());
+    }
     m.tick_items_with_roster(
         &w.stage,
         &w.data,
@@ -234,9 +243,70 @@ fn kurenai_disc_attached_weapons_after_warp() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_pending_attachment() {
+    for code in [0x2765, 0x271a, 0x272f] {
+        let (mut w, id, shot) = attached(code, true);
+        step(&mut w, &Port::default());
+        assert!(w.mission.combat.object(Some(id)).is_none());
+        verify(&w, id, shot);
+        w.roster.get_mut(id - 0x100).unwrap().state.sleep = false;
+        step(&mut w, &Port::default());
+        assert!(w.mission.combat.object(Some(id)).is_some());
+        verify(&w, id, shot);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_remote_charge_during_sleep() {
+    let (mut w, id, shot) = attached(0x272f, false);
+    let guard = w.roster.get_mut(id - 0x100).unwrap();
+    let pos = guard.unit.actor.position;
+    let life = guard.unit.actor.life;
+    let point = guard
+        .unit
+        .model
+        .bone_position(w.mission.items.item(shot).unwrap().attached_bone);
+    guard.state.sleep = true;
+    let mut lead = Port::default();
+    let idle = Port::default();
+    for t in 0..=85 {
+        if t == 78 {
+            place_hero(&mut w, 1, pos + Vec3::X * 45., 0.);
+        }
+        lead.update(Pad {
+            buttons: if t == 80 { R3 } else { 0 },
+            ..Default::default()
+        });
+        w.tick_coop([&lead, &idle], [Default::default(); 2], &mut || 7)
+            .unwrap();
+        assert!(w.mission.combat.object(Some(id)).is_none());
+        if t == 0 {
+            verify(&w, id, shot);
+            assert!(w.item_models(pos, pos).any(|o| o.id == shot && o.mounted));
+        }
+        if t == 84 {
+            let hit = w.mission.combat.object(Some(shot)).unwrap().strike.hits[0];
+            assert_eq!(
+                hit,
+                Hit::Sphere {
+                    center: point,
+                    radius: 120.
+                }
+            );
+        }
+    }
+    // The bomb is mounted on the sleeping guard. The guard itself
+    // has no hit entry, but the nearby hero is in range of the blast.
+    assert_eq!(w.roster.get(id - 0x100).unwrap().unit.actor.life, life);
+    assert!((w.partner.unwrap().player.actor.life - 68.409).abs() < 0.001);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_attached_projectiles() {
     for code in [0x2765, 0x271a, 0x272f] {
-        let (mut w, id, shot) = attached(code);
+        let (mut w, id, shot) = attached(code, false);
         let slot = id - 0x100;
         let neutral = Port::default();
         step(&mut w, &neutral);

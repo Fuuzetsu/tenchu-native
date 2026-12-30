@@ -41,9 +41,10 @@ impl Enemy {
         } else if c.flags & 0x4000 == 0 {
             c.flags |= 0x4000;
             if c.action_flags2 & 0x1000 == 0 {
-                // enemyIsActive unlinks the contact. A grab still holds a
-                // pointer to that actor and reads its last model transform.
-                c.unlink_contact(&mut m.combat, false, paired);
+                // enemyIsActive unlinks the contact. A grab or attached item
+                // can still read this actor's last model transform.
+                let retained = paired || m.items.uses_model(&m.combat, c.id);
+                c.unlink_contact(&mut m.combat, false, retained);
                 c.flags |= 0x2000;
             } else if c.behavior_state == 0 && c.category < 9000 {
                 m.combat.corpses.delete(c.id);

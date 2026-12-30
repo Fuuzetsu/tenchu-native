@@ -1,8 +1,30 @@
-use super::{DEEP_WATER, GROUND, Hit, HitEvent, Item, State, Update, Vec3};
+use super::{Combat, DEEP_WATER, GROUND, Hit, HitEvent, Item, Manager, State, Update, Vec3};
 use crate::math::{normalized, wrap};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 pub(super) const END_HOST: u64 = 0x40801000000;
+
+impl Manager {
+    pub(crate) fn uses_model(&self, combat: &Combat, actor: usize) -> bool {
+        // NinguShake can install the hand link after the enemy has gone
+        // inactive. Likewise the hit task runs before the enemy callback,
+        // but ArrowObjectHitCheck and HazeGurumaObjectHitCheck run later.
+        self.items.iter().any(|item| match item.state {
+            State::Initialize | State::Held | State::Spread => {
+                item.owner == Some(actor) && !item.hidden_round()
+            }
+            _ => item.mount().is_some_and(|(parent, _)| parent == actor),
+        }) || combat.targets.iter().any(|contact| match contact.category {
+            0x2765 => contact.strike.hit_object == Some(actor),
+            0x271b | 0x272f => {
+                contact.hit_confirmed == 0
+                    && contact.last_hit == Some(actor)
+                    && contact.owner != Some(actor)
+            }
+            _ => false,
+        })
+    }
+}
 
 impl Item {
     fn attach_contact(&mut self, ctx: &mut Update) -> bool {
@@ -12,7 +34,11 @@ impl Item {
         if contact.hit_confirmed != 0 || contact.last_hit == self.owner {
             return false;
         }
-        let Some(target) = ctx.combat.object(contact.last_hit).filter(|o| o.human()) else {
+        let Some(target) = contact
+            .last_hit
+            .and_then(|id| ctx.combat.partner(id))
+            .filter(|o| o.human())
+        else {
             return false;
         };
         let p = self.body.position;

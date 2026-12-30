@@ -105,6 +105,11 @@ takes the other hero. Player one controls pause and story choices.
 Each device shows its own camera during gameplay. Story scenes use one
 camera for both players.
 
+Select outfits for Rin and Ayame below **Player 1**. The room starts
+with your F6 selections if you host from a quick launch. Changing the lead
+keeps each hero’s outfit. Armor reduces damage. F7 rooms use the outfits
+from the roll.
+
 For missions, either player can expand **Starting items** and adjust both bags. Each
 hero has a grappling hook and room for up to seven healing potions,
 shuriken, caltrops and colored rice in total. Starting stock is separate

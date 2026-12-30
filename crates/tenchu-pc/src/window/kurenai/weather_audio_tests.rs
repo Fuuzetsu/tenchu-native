@@ -32,7 +32,7 @@ fn kurenai_disc_weather_audio_follows_local_camera_and_master() -> Result<()> {
             hero: tenchu_assets::kurenai::player::Hero::for_episode(13).unwrap(),
             ..Default::default()
         },
-        [[0; 10]; 2],
+        Default::default(),
     )?;
     let world = campaign.world_mut().unwrap();
     world.story = None;

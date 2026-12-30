@@ -297,7 +297,26 @@ mod tests {
             assert!(Title::Kurenai.validate(&config).is_err());
         }
         config.options = story;
-        assert_eq!(config.kurenai_bags()?, [[0; 10]; 2]);
+        assert_eq!(config.kurenai_equipment()?, Default::default());
+        for rin in 0..=2 {
+            for ayame in 0..=4 {
+                let mut equipment = config.kurenai_equipment()?;
+                equipment.outfits = [rin, ayame];
+                equipment.bags[0][3] = 5;
+                equipment.bags[1][8] = 5;
+                config.set_kurenai_equipment(equipment);
+                Title::Kurenai.validate(&config)?;
+                let encoded = crate::netplay::protocol::encode(&config)?;
+                let decoded = crate::netplay::protocol::decode::<Configuration>(&encoded)?;
+                assert_eq!(decoded.kurenai_equipment()?, equipment);
+            }
+        }
+        for (id, value) in [(9, 3), (19, 5)] {
+            config.inventory.fill(0);
+            config.inventory[id] = value;
+            assert!(Title::Kurenai.validate(&config).is_err());
+        }
+        config.inventory.fill(0);
         config.options.character = 3;
         assert!(Title::Kurenai.validate(&config).is_err());
         config.options.character = 0;

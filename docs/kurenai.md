@@ -195,8 +195,9 @@ paired move, wait for it to finish before leaving or resetting.
 Both players need matching builds and their own Japanese disc. Open
 **F1 → General → Network multiplayer** to host or join a room. Either
 player can choose a mission, Boss Practice, Survival, Boss Survival
-or Training and select a lead hero. Extra modes use the stage’s starting
-equipment. Player one controls the lesson selector and results.
+or Training and select a lead hero. Choose an outfit for Rin and Ayame
+in the room. Armor reduces damage, just as it does in F6. Extra modes
+use the stage’s starting supplies. Player one controls the lesson selector and results.
 
 For a mission, choose a layout and difficulty. Expand **Starting items** to pack each bag, up to seven supplies
 plus a grappling hook per player. Retry restores those choices.

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai network rooms let you pick Rin’s and Ayame’s outfits.
+  Armor reduces damage. A restart keeps both choices.
+
 - Continuing on Easy in Kurenai now clears blood from the previous
   attempt in solo and co-op.
 

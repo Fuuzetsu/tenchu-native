@@ -477,6 +477,22 @@ fn on(value: bool) -> String {
     if value { "On" } else { "Off" }.into()
 }
 
+pub(crate) fn kurenai_outfits(
+    hero: tenchu_assets::kurenai::player::Hero,
+) -> &'static [&'static str] {
+    const LABELS: &[&str] = &[
+        "Original",
+        "Alternate 1",
+        "Armor",
+        "Alternate 2",
+        "Alternate 3",
+    ];
+    match hero {
+        tenchu_assets::kurenai::player::Hero::Rin => &LABELS[..3],
+        tenchu_assets::kurenai::player::Hero::Ayame => LABELS,
+    }
+}
+
 pub fn rows(page: Page, s: &Settings, d: &Debug, paused: bool) -> Vec<Row> {
     rows_for(super::runtime::Runtime::Gaisen, page, s, d, paused)
 }

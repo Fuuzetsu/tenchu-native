@@ -123,18 +123,24 @@ impl Campaign {
         Ok(game)
     }
 
-    pub(super) fn for_network(&self, request: Request, bags: [[u8; 10]; 2]) -> Result<Self> {
+    pub(super) fn for_network(
+        &self,
+        request: Request,
+        equipment: crate::netplay::protocol::KurenaiEquipment,
+    ) -> Result<Self> {
         let mut room = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, true)?;
+        let outfits = equipment.outfits.map(|n| (n != 0).then_some(n));
         if matches!(
             request.mode,
             GameMode::BossPractice | GameMode::Survival | GameMode::Tutorial
         ) {
-            room.launch(request, true)?;
+            room.launch_with_costumes(request, true, outfits)?;
             return Ok(room);
         }
         let mut lead = room.save.loadout(request.hero);
+        lead.practice_costumes = outfits;
         let mut other = room.save.loadout(request.hero.other());
-        for (bag, counts) in [&mut lead, &mut other].into_iter().zip(bags) {
+        for (bag, counts) in [&mut lead, &mut other].into_iter().zip(equipment.bags) {
             for (id, count) in counts.into_iter().enumerate() {
                 for _ in 0..count {
                     bag.take(

@@ -57,7 +57,14 @@ impl Session {
     pub(super) fn open_room(&mut self) {
         self.panel.open = false;
         let mut room = Multiplayer::two_player(Title::Kurenai, &self.settings);
-        room.configuration.inventory.fill(0);
+        let mut equipment = crate::netplay::protocol::KurenaiEquipment::default();
+        if self.campaign.challenge.is_none() {
+            equipment.outfits = self
+                .campaign
+                .practice_costumes()
+                .map(Option::unwrap_or_default);
+        }
+        room.configuration.set_kurenai_equipment(equipment);
         room.configuration.randomizer = self
             .campaign
             .challenge
@@ -141,7 +148,8 @@ impl Session {
                 let plan = run.kurenai(&self.campaign.randomizer_catalog()?)?;
                 self.campaign.challenge_with_players(plan, true)?
             } else {
-                self.campaign.for_network(request, config.kurenai_bags()?)?
+                self.campaign
+                    .for_network(request, config.kurenai_equipment()?)?
             };
             let digest = checksum(&room, &Pads::default())?;
             Ok(((room, slot), digest))

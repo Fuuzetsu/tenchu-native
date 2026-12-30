@@ -94,6 +94,11 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
         config.inventory[14] = 2;
         config.inventory[18] = 5;
     }
+    if !seeded {
+        let mut equipment = config.kurenai_equipment()?;
+        equipment.outfits = [2, 4];
+        config.set_kurenai_equipment(equipment);
+    }
     let (_relay, clients) = pair(
         Title::Kurenai,
         config,
@@ -151,6 +156,25 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
                     assert_eq!(s.network_view(), Some(slot));
                     assert!(s.campaign.world().unwrap().partner.is_some());
                     let request = s.campaign.quick_request();
+                    if !seeded {
+                        let w = s.campaign.world().unwrap();
+                        let p = w.partner.as_ref().unwrap();
+                        let (rin, ayame) = if request.hero == Hero::Rin {
+                            (&w.player, &p.player)
+                        } else {
+                            (&p.player, &w.player)
+                        };
+                        assert_eq!(s.campaign.practice_costumes(), [Some(2), Some(4)]);
+                        assert_eq!(w.mission.costumes, [0, 3]);
+                        let archives = if request.hero == Hero::Rin {
+                            [2, 9]
+                        } else {
+                            [9, 2]
+                        };
+                        assert_eq!([w.display.player_archive, p.archive()], archives);
+                        assert_eq!(rin.actor.status & 1, 1);
+                        assert_eq!(ayame.actor.status & 1, 0);
+                    }
                     if seeded {
                         let seed = s.campaign.challenge.as_ref().unwrap();
                         assert_eq!(seed.run.round, round as u32);

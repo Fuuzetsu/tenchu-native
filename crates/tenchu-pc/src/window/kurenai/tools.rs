@@ -126,7 +126,12 @@ impl Launcher {
             RIN | AYAME => {
                 let i = self.row - RIN;
                 let list = [None, Some(0), Some(1), Some(2), Some(3), Some(4)];
-                let n = if i == Hero::Rin as usize { 4 } else { 6 };
+                let hero = if self.row == RIN {
+                    Hero::Rin
+                } else {
+                    Hero::Ayame
+                };
+                let n = 1 + settings::menu::kurenai_outfits(hero).len();
                 self.costumes[i] = settings::edit::cycle(self.costumes[i], &list[..n], by);
             }
             _ => (),
@@ -134,13 +139,11 @@ impl Launcher {
     }
 
     fn outfit(&self, hero: Hero) -> String {
-        match self.costumes[hero as usize] {
-            None => "Campaign".into(),
-            Some(0) => "Original".into(),
-            Some(1) => "Alternate 1".into(),
-            Some(2) => "Armor".into(),
-            Some(n) => format!("Alternate {}", n - 1),
-        }
+        self.costumes[hero as usize]
+            .and_then(|n| settings::menu::kurenai_outfits(hero).get(usize::from(n)))
+            .copied()
+            .unwrap_or("Campaign")
+            .into()
     }
 }
 

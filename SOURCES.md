@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai online outfit selection (2026-12-30)
+
+Use the native quick launch costume selection with the Japanese active
+indices from 8ba3a03 src/game/selection.c and the character model banks.
+The original outfit is active 0, armor is 2, and Ayame also has 3 and 4.
+Apply the existing damage status and story cast conversion with a fresh
+co-op campaign on each peer. The room payload uses unassigned inventory
+bytes 9 and 19 for Rin and Ayame respectively. Supplies stay with each
+player. Seeded launches retain the roll’s costume choices.
+
 ## Kurenai traversal during co-op wall turns (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

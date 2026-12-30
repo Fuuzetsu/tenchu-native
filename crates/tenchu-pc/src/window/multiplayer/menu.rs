@@ -191,7 +191,6 @@ impl Multiplayer {
 }
 
 fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
-    use crate::{netplay::protocol::KURENAI_SUPPLIES, randomizer::Source};
     use tenchu_assets::kurenai::player::Hero;
     let extra = configuration.options.mission > 18;
     if extra && configuration.options.character == 0 {
@@ -206,18 +205,46 @@ fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
             ui.selectable_value(&mut configuration.options.character, value, name);
         }
     });
-    if extra {
-        ui.weak("Both heroes use the stage’s starting equipment.");
-        return;
-    }
-    let (Ok(request), Ok(mut bags)) = (
-        configuration.kurenai_request(),
-        configuration.kurenai_bags(),
-    ) else {
+    let Ok(mut equipment) = configuration.kurenai_equipment() else {
         return;
     };
-    let lead = request.hero;
-    if Hero::for_episode((configuration.options.mission - 1) as u8) != Some(lead) {
+    let before = equipment;
+    ui.horizontal_wrapped(|ui| {
+        for hero in [Hero::Rin, Hero::Ayame] {
+            let choice = &mut equipment.outfits[hero as usize];
+            let list = crate::settings::menu::kurenai_outfits(hero);
+            ui.label(format!("{hero:?}"));
+            egui::ComboBox::from_id_salt(("kurenai-outfit", hero as u8))
+                .selected_text(list[usize::from(*choice)])
+                .show_ui(ui, |ui| {
+                    for (id, label) in list.iter().enumerate() {
+                        ui.selectable_value(choice, id as u8, *label);
+                    }
+                });
+        }
+    });
+    if equipment.outfits.contains(&2) {
+        ui.weak("Armor reduces damage.");
+    }
+    if extra {
+        ui.weak("Both heroes use the stage’s starting supplies.");
+    } else if let Ok(request) = configuration.kurenai_request() {
+        kurenai_bags(ui, request.hero, request.episode, &mut equipment.bags);
+    }
+    if equipment != before {
+        configuration.set_kurenai_equipment(equipment);
+    }
+}
+
+fn kurenai_bags(
+    ui: &mut egui::Ui,
+    lead: tenchu_assets::kurenai::player::Hero,
+    episode: u8,
+    bags: &mut [[u8; 9]; 2],
+) {
+    use crate::{netplay::protocol::KURENAI_SUPPLIES, randomizer::Source};
+    use tenchu_assets::kurenai::player::Hero;
+    if Hero::for_episode(episode) != Some(lead) {
         ui.weak("The other hero uses All Missions scene skips.");
     }
     let used = bags.each_ref().map(|bag| bag.iter().sum::<u8>());
@@ -235,7 +262,7 @@ fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
             ui.end_row();
             for (id, max) in KURENAI_SUPPLIES {
                 ui.label(Source::Kurenai.item_names()[id]);
-                for bag in &mut bags {
+                for bag in bags.iter_mut() {
                     let free = 7 - bag.iter().sum::<u8>();
                     let limit = max.min(bag[id] + free);
                     ui.horizontal(|ui| {
@@ -253,9 +280,8 @@ fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
             }
         });
         if ui.button("Clear both bags").clicked() {
-            bags = Default::default();
+            *bags = Default::default();
         }
-        configuration.inventory.copy_from_slice(bags.as_flattened());
     });
 }
 

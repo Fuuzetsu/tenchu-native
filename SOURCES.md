@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai grab release during a round retry (2026-12-30)
+
+Checked 8ba3a030 `src/boss_practice/control.c`, `src/survival/enemies.c`
+and `src/character/{enemy_lifecycle,damage_transition}.c`. A pause retry
+can coincide with a pending grab. At retirement step zero the opponent
+leaves the hit list and reports action -1. The victim can still use
+the opponent for the interrupted move's damage transition. Remove the
+pose when step two releases the skin. The SLPS-25384 episode 25 fixture
+uses the actual pause menu and checks release during the fade on each
+controller, followed by a new fight.
+
 ## Kurenai blocked rice placement and the pickup icon (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/item/placement.c`,

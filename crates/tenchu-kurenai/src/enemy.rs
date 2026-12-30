@@ -344,8 +344,7 @@ impl Roster {
                     // Release the old identity before this slot can be reused.
                     dog.unit.actor.target = None;
                 }
-                // A settled body continues publishing its pose off the hit
-                // list until enemy_reset releases the skin.
+                // End both corpse and paired reads when enemy_reset releases the skin.
                 m.combat.poses.remove(&c.id);
                 return Ok(());
             }

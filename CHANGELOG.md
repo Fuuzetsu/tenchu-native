@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a Kurenai restart error when a boss grabbed either hero during
+  the fade after confirming Retry.
+
 - When a blocked item placement returns supplies to a full Kurenai
   inventory, the player now sees the pickup icon.
 

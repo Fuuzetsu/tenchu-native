@@ -136,11 +136,15 @@ impl Combat {
     }
 
     pub(crate) fn partner(&self, id: usize) -> Option<&Opponent> {
-        self.object(Some(id)).or_else(|| self.corpse(id))
+        self.object(Some(id)).or_else(|| self.retained(id))
     }
 
     pub(crate) fn corpse(&self, id: usize) -> Option<&Opponent> {
-        // Only dead enemies continue publishing poses outside the hit list.
+        self.retained(id).filter(|c| c.life < 1.)
+    }
+
+    fn retained(&self, id: usize) -> Option<&Opponent> {
+        // Death and retirement keep the model longer than the hit entry.
         self.poses.get(&id)?;
         self.off_list.get(&id)
     }
@@ -162,7 +166,7 @@ impl Combat {
     }
 
     pub(crate) fn partner_mut(&mut self, id: usize) -> Option<&mut Opponent> {
-        if self.corpse(id).is_some() {
+        if self.retained(id).is_some() {
             self.off_list.get_mut(&id)
         } else {
             self.object_mut(Some(id))

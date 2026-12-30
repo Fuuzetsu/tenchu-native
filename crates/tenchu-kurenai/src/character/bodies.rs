@@ -45,7 +45,11 @@ impl Character {
             return;
         }
         self.action_flags2 |= 0x1000;
-        combat.poses.remove(&self.id);
+        // enemy_reset unlinks the hit entry before it releases the model.
+        // A paired player can still read the retiring actor during that gap.
+        if player || self.action_flags2 & 0x1000000 == 0 {
+            combat.poses.remove(&self.id);
+        }
         let removed = if player {
             combat.players[0].take()
         } else {

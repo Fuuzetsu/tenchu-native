@@ -1,4 +1,4 @@
-use super::{Assets, Hero, Mission, Port, Vec3, World, place_hero, step};
+use super::{Assets, Control, Hero, Mission, Pad, Port, Vec3, World, place_hero, step};
 use tenchu_kurenai::{math::wrap, mission::GameMode, results::RoundStatus, save::Save};
 
 fn arena(episode: u8) -> World {
@@ -111,4 +111,58 @@ fn kurenai_disc_coop_boss_bowgun_support() {
     }
     assert_eq!(hits, [171, 186, 201, 338, 353, 368]);
     assert_eq!(w.player.actor.life, 100.);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, DOWN, START},
+        pause::{Action, Pause},
+    };
+    for victim in 0..2 {
+        let mut w = arena(25);
+        face_boss(&mut w, victim, 164.);
+        let idle = Port::default();
+        for _ in 0..93 {
+            step(&mut w, &idle);
+        }
+        let mut menu = Pause::default();
+        let mut port = Port::default();
+        // This field can still pause. The pending strike will land as
+        // soon as the confirmed retry gives control back to the world.
+        for buttons in [START, DOWN, CIRCLE, 0, CIRCLE] {
+            port.update(Pad {
+                buttons,
+                ..Pad::default()
+            });
+            assert_eq!(menu.tick(&mut w, &port, true), None);
+            assert!(w.mission.game.paused);
+            w.tick_coop([&port, &idle], [Control::default(); 2], &mut || 7)
+                .unwrap();
+        }
+        port.update(Pad::default());
+        assert_eq!(menu.tick(&mut w, &port, true), Some(Action::RestartRound));
+        w.restart_round(true).unwrap();
+        let boss = w.roster.get(0).unwrap().unit.actor.id;
+        for t in 93..=355 {
+            step(&mut w, &idle);
+            let c = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor][victim];
+            match t {
+                93 => assert_eq!(c.action, 0x45),
+                125 => {
+                    assert_eq!(w.roster.get(0).unwrap().unit.actor.action, -1);
+                    assert!(w.mission.combat.target(Some(boss)).is_none());
+                    assert!(w.mission.combat.poses.contains_key(&boss));
+                }
+                126 => assert_eq!((c.action, c.offset_partner), (0x2c, None)),
+                127 => assert!(!w.mission.combat.poses.contains_key(&boss)),
+                _ => (),
+            }
+        }
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+        for c in [&w.player.actor, &w.partner.as_ref().unwrap().player.actor] {
+            assert_eq!((c.life, c.offset_partner), (100., None));
+        }
+    }
 }

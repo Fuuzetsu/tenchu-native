@@ -14,6 +14,10 @@ use tenchu_assets::{ReadAt, Result, kurenai::player::Hero};
 pub struct Story {
     pub director: Director,
     pub cast: Cast,
+    // Camera 7 and the level camera each retain their most recent
+    // margins. None selects the stage preset on the next camera change.
+    #[serde(skip)]
+    pub(crate) inactive_margins: Option<[f32; 2]>,
 }
 
 impl Story {
@@ -23,6 +27,7 @@ impl Story {
         Ok(Self {
             director: Director::new(program, m)?,
             cast,
+            inactive_margins: None,
         })
     }
 

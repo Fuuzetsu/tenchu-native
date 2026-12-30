@@ -132,6 +132,34 @@ impl Display {
         })
     }
 
+    // CutReadSeTask and CutReadStageSeTask switch the active camera.
+    // The blur timer is shared and writes only to the active pair of
+    // margins, after the commands from the current cut have run.
+    pub(super) fn scene_fog(&mut self, story: &mut Story, switched: bool) -> bool {
+        let screen = &mut story.director.playback.screen;
+        let reset = std::mem::take(&mut screen.stage_fog);
+        if reset {
+            self.fog = FogState::new(&self.environment);
+            story.inactive_margins = None;
+        } else if switched {
+            let f = self.environment.fog_color(0);
+            let initial = [f.far_defocus, f.near_defocus];
+            let now = &mut self.fog.current;
+            let old = [now.far_defocus, now.near_defocus];
+            [now.far_defocus, now.near_defocus] = story.inactive_margins.unwrap_or(initial);
+            story.inactive_margins = (old != initial).then_some(old);
+        }
+        if std::mem::take(&mut screen.clear_margins) {
+            self.fog.current.far_defocus = 0.;
+            self.fog.current.near_defocus = 0.;
+        }
+        if let Some(alpha) = screen.blur.take() {
+            self.fog.current.blur[3] = alpha;
+            self.fog.current.effects = screen.effects;
+        }
+        reset || switched
+    }
+
     pub fn archive(&self, resource: u16) -> u16 {
         match resource {
             0 if self.player_archive < 5 => self.player_archive,

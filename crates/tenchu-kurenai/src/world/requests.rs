@@ -16,6 +16,7 @@ pub enum SkinActor {
 }
 
 pub(super) struct Views {
+    pub(super) scene: bool,
     main: Projection,
     second: Option<Projection>,
 }
@@ -46,6 +47,7 @@ impl World {
             .map_or_else(|| self.camera.focal(), |p| p.focal_length);
         let depth = self.display.fog.current.depth;
         Views {
+            scene: self.mission.game.cutscene_status & 1 != 0,
             main: Projection::camera_depth(view, focal, center, roll, depth),
             second: self
                 .partner

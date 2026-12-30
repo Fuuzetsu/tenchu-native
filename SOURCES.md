@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai scene lens handoff (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/cutscene/{read_sound,read_stage_sound,system_commands}.c`,
+`src/graphics/{fog_setup,fog_blend,fog_update,defocus}.c`,
+`src/camera/{view,depth}.c`, `src/system/frame.c` and
+`src/display/effects.c`. All 66 JP scenes have the 0x53 clear and the
+0x52 preset reset. The former affects camera 7 once. The latter resets
+all cameras and the blend timer. When the timer is still running,
+blurParaChg writes new margins to whichever camera is active at
+the end of the field. The other camera retains its previous pair.
+Chained scenes retain camera 7, as do shared scenes in co-op.
+
+The PC uses the same presented eye and target for its scene projection
+and lens bands. As for gameplay, the displayed pose follows the current
+state. The original makes its camera matrix before the actor tasks.
+The JP opening in EP7 keeps its margins clear. EP6 blurs the distant
+scaffolding at field 735. EP16 retains partially blended margins
+across a return to play.
+
+The postcard story tags 0 and 1 still read the previous optional story
+state. Older saves retain the active fog and initialize the unrecorded
+camera from the stage preset. Tag 2 stores the inactive pair when it
+differs from that preset and requires a reader supporting the new tag.
+
 ## Kurenai boss victory poses after player death (2026-12-30)
 
 Checked 8ba3a030 `src/game/starting_settings.c` and

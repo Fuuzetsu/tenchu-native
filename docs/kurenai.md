@@ -845,6 +845,10 @@ Likewise, a state with a projectile still in flight after its shooter
 disappears can contain extra health bar data. Older builds cannot read
 those new entries. Older captures without the data keep the earlier
 behavior for shots already in flight.
+States can now keep the focus distances for both the gameplay and
+cutscene cameras. Older builds cannot load states with the extra
+camera data. When loading an older state, the inactive camera starts
+with the stage defaults.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

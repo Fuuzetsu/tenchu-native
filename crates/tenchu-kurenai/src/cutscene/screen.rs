@@ -11,6 +11,8 @@ pub struct Screen {
     pub negate: bool,
     pub background: u16,
     pub stage_fog: bool,
+    #[serde(skip)]
+    pub(crate) clear_margins: bool,
     pub ambient: Option<Vec3>,
     pub lights: Vec<Light>,
     pub extra: Vec<Light>,
@@ -67,10 +69,11 @@ impl Screen {
             }
             0x52 => {
                 self.stage_fog = true;
+                self.clear_margins = false;
                 self.blur = None;
             }
             0x60 => self.negate = slot != 0,
-            0x53 => (), // This camera always uses zero near/far margins.
+            0x53 => self.clear_margins = true,
             0x55 => self.ambient = Some(vector(w)),
             0x65 => {
                 self.lights.clear();

@@ -46,6 +46,32 @@ enum Equipment<R> {
     },
 }
 
+// Preserve the None/Some tags of earlier snapshots. A camera whose
+// margins have never diverged from the stage default needs no payload.
+#[derive(serde::Serialize, serde::Deserialize)]
+enum StoryState<S> {
+    Empty,
+    Stage(S),
+    Camera(S, [f32; 2]),
+}
+
+fn read_story<'de, D: serde::Deserializer<'de>>(
+    decoder: D,
+) -> std::result::Result<Option<Story>, D::Error> {
+    use serde::Deserialize;
+    Ok(match StoryState::<Story>::deserialize(decoder)? {
+        StoryState::Empty => None,
+        StoryState::Stage(s) => Some(s),
+        StoryState::Camera(mut s, margins) => {
+            if !margins.into_iter().all(f32::is_finite) {
+                return Err(serde::de::Error::custom("Invalid Kurenai camera margins"));
+            }
+            s.inactive_margins = Some(margins);
+            Some(s)
+        }
+    })
+}
+
 #[derive(serde::Deserialize)]
 pub struct WorldSnapshot {
     key: Identity,
@@ -55,6 +81,7 @@ pub struct WorldSnapshot {
     objects: crate::objects::Objects,
     animals: crate::animal::Animals,
     streaming: Streaming,
+    #[serde(deserialize_with = "read_story")]
     story: Option<Story>,
     camera: Camera,
     sound_view: Option<(glam::Vec3, glam::Mat4)>,
@@ -237,7 +264,14 @@ impl World {
         out.value(&self.objects)?;
         out.value(&self.animals)?;
         out.value(&self.streaming)?;
-        out.value(&self.story)?;
+        let story = match &self.story {
+            None => StoryState::Empty,
+            Some(s) => match s.inactive_margins {
+                Some(margins) => StoryState::Camera(s, margins),
+                None => StoryState::Stage(s),
+            },
+        };
+        out.value(&story)?;
         out.value(&self.camera)?;
         out.value(&self.sound_view)?;
         out.value(&self.mission)?;

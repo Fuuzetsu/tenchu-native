@@ -1163,11 +1163,10 @@ impl Graphics {
                             .as_ref()
                             .is_some_and(|s| s.director.playback.screen.negate)),
                 zoom_alpha: stealth.blur(),
-                defocus: if game.cutscene_status & 1 != 0
-                    || self.options.collision_only
-                    || camera.is_some()
-                {
+                defocus: if self.options.collision_only || camera.is_some() {
                     [0.; 4]
+                } else if in_scene {
+                    view.defocus(sky.0, fog, false)
                 } else {
                     let subject = partner.map_or(&world.camera, |p| &p.camera);
                     view.defocus(subject.view(), fog, world.gameplay())

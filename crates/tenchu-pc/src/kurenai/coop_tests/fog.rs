@@ -120,10 +120,22 @@ fn kurenai_disc_fog_handoff_to_scene_camera() -> Result<()> {
     for coop in [false, true] {
         let mut w = party(16, true, 0, Hero::for_episode(16).unwrap(), coop);
         let mut port = Port::default();
+        let mut held = None;
         for t in 0..100 {
             port.digital.held = if t == 13 { START } else { 0 };
             advance(&mut w, 0, &port)?;
+            if t == 28 {
+                // Last field of the sound read. The preceding cut reset
+                // both lenses, then started the slot-one blend again.
+                assert_ne!(w.mission.game.cutscene_status & 1, 0);
+                held = Some(w.display.fog.current.far_defocus);
+            }
         }
+        let held = held.unwrap();
+        assert_eq!(held, 937.4997);
+        assert_eq!(w.display.fog.current.far_defocus, 750.);
+        let outside = world_state(&w)?;
+        w.restore(outside.decode::<WorldSnapshot>()?)?;
         assert_eq!(w.mission.game.judgment, 1);
         assert_eq!(w.display.fog.current.rate, 32);
         assert_eq!(
@@ -149,9 +161,13 @@ fn kurenai_disc_fog_handoff_to_scene_camera() -> Result<()> {
         assert_eq!(d.scene, 5);
         assert!(matches!(d.phase, Phase::ReadCutBank(_)));
         assert_eq!(d.playback.screen.background, 0);
+        assert_eq!(w.display.fog.current.far_defocus, held);
         let saved = world_state(&w)?;
+        let mut margin = held;
         for expected in [31, 30, 30, 29] {
             advance(&mut w, 0, &port)?;
+            margin += (1000. - held) * (1. / 60.);
+            assert_eq!(w.display.fog.current.far_defocus, margin);
             assert_eq!(w.display.fog.current.rate, expected);
             assert_eq!(fog(&w), w.display.fog.current);
         }

@@ -959,16 +959,11 @@ impl World {
         let paused = m.game.paused;
         m.tick_clash_flash(paused || m.game.player_pauses != 0, m.game.shutdown());
         if let Some(story) = story {
-            let screen = &mut story.director.playback.screen;
-            if std::mem::take(&mut screen.stage_fog) {
-                display.fog = crate::scenery::FogState::new(&display.environment);
-                if let Some(p) = partner.as_deref_mut() {
-                    p.fog = display.fog;
-                }
-            }
-            if let Some(alpha) = screen.blur.take() {
-                display.fog.current.blur[3] = alpha;
-                display.fog.current.effects = screen.effects;
+            let switched = views.scene != (m.game.cutscene_status & 1 != 0);
+            if display.scene_fog(story, switched)
+                && let Some(p) = partner.as_deref_mut()
+            {
+                p.fog = display.fog;
             }
         }
         if blend {

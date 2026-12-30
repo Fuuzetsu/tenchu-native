@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps the gameplay and story cameras’ focus distances
+  separate across cutscenes and restores both from new savestates.
+  In co-op, both players can see the boss’s victory pose when one
+  hero falls just after the other.
+
 - Kurenai bosses now play the victory pose and camera after defeating
   a hero. The surviving partner can interrupt the pose in co-op.
 

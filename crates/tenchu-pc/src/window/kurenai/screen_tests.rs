@@ -86,6 +86,55 @@ pub(super) fn check_views(
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_scene_lens() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1024, 768]);
+    for (episode, ticks) in [(7, 90), (6, 735)] {
+        let hero = Hero::for_episode(episode).unwrap();
+        let mut w =
+            save.loadout(hero)
+                .load_world(&assets, 0, Mission::new(episode.into(), 1), &save)?;
+        for _ in 0..ticks {
+            w.tick(&Default::default(), Default::default(), &mut || 7)?;
+        }
+        assert_ne!(w.mission.game.cutscene_status & 1, 0);
+        let seed = w.mission.random;
+        let fog = w.display.fog.current;
+        // Both openings clear camera 7 on frame zero. Only EP6 had
+        // a regional blend in flight, restoring the far bands.
+        if episode == 7 {
+            assert_eq!([fog.far_defocus, fog.near_defocus], [0., 0.]);
+            continue;
+        }
+        assert_eq!([fog.far_defocus, fog.near_defocus], [900., -10.]);
+        let clear = {
+            w.display.fog.current.far_defocus = 0.;
+            draw(&mut g, &assets, &w, &target, "scene-lens-off")?
+        };
+        w.display.fog.current = fog;
+        let focused = draw(&mut g, &assets, &w, &target, "scene-lens-on")?;
+        // The far bands cross the scaffolding and tree on the right.
+        // The player in front of them stays sharp.
+        let changed = |x: usize, y: usize| {
+            let i = (y * 1024 + x) * 4;
+            clear[i..i + 4] != focused[i..i + 4]
+        };
+        assert!((348..496).all(|y| (448..500).all(|x| !changed(x, y))));
+        let count: usize = (160..460)
+            .map(|y| (720..980).filter(|&x| changed(x, y)).count())
+            .sum();
+        assert!(count > 500, "{count}");
+        assert!(focused == draw(&mut g, &assets, &w, &target, "")?);
+        assert_eq!(w.mission.random, seed);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
 fn kurenai_disc_hud_and_cinema_priority() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;

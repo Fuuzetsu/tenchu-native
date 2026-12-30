@@ -261,6 +261,28 @@ impl Manager {
         self.items.iter_mut().find(|item| item.id == id)
     }
 
+    // ChangeNinguAction writes an update pointer, not the list entry.
+    // The actor finishes its motion even if Item_AllDelete has already
+    // unlinked this slot. A later allocation by the other hero is separate.
+    pub(crate) fn action_item(
+        &mut self,
+        actor: usize,
+        slot: Option<usize>,
+    ) -> Result<Option<&mut Item>> {
+        let id = slot.ok_or("No Kurenai item assigned to action")?;
+        let Some(index) = self.items.iter().position(|i| i.id == id) else {
+            if self.free.iter().any(|s| s.id == id && s.code != 0) {
+                return Ok(None);
+            }
+            return Err(format!("Invalid Kurenai action item {id}"));
+        };
+        let item = &self.items[index];
+        if item.state == State::Kill || self.other_hero(Some(actor), item) {
+            return Ok(None);
+        }
+        Ok(Some(&mut self.items[index]))
+    }
+
     pub fn dummy(&mut self, owner: usize) -> Result<usize> {
         self.allocate(Some(owner), 0x2735)
     }
@@ -291,26 +313,31 @@ impl Manager {
         Ok(id)
     }
 
-    fn retire_oldest(&mut self, owner: Option<usize>) {
-        use crate::coop::PARTNER;
-
+    fn issuing_actor(&self, owner: Option<usize>) -> Option<usize> {
         // A child task (e.g. 0x272e) may be owned by another item.
-        let actor = |owner| match owner {
+        match owner {
             Some(id) if id >= FIRST_ITEM => self.item(id).and_then(|parent| parent.owner),
             _ => owner,
-        };
-        let issuer = actor(owner);
+        }
+    }
+
+    fn other_hero(&self, issuer: Option<usize>, item: &Item) -> bool {
+        use crate::coop::PARTNER;
+        matches!(
+            (issuer, self.issuing_actor(item.owner)),
+            (Some(0), Some(PARTNER)) | (Some(PARTNER), Some(0))
+        )
+    }
+
+    fn retire_oldest(&mut self, owner: Option<usize>) {
+        let issuer = self.issuing_actor(owner);
         if let Some(old) = self.items.iter().position(|i| {
             // The other player's action still reads this slot until launch
             // or cancellation, and throughout a hook or tether pull.
-            let other = matches!(
-                (issuer, actor(i.owner)),
-                (Some(0), Some(PARTNER)) | (Some(PARTNER), Some(0))
-            );
             let attached = i.state == State::Held
                 || i.rope.is_some()
                 || i.state == State::Release && matches!(i.code, 0x273a | 0x2748);
-            i.body.flags & 0x29 == 0 && !(other && attached)
+            i.body.flags & 0x29 == 0 && !(attached && self.other_hero(issuer, i))
         }) {
             self.items[old].body.flags |= 8;
         }

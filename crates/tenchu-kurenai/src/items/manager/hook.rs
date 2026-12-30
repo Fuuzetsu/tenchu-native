@@ -17,6 +17,12 @@ pub struct Anchor {
 }
 
 impl Anchor {
+    pub(crate) fn aim(&mut self, stage: &Stage, hand: Vec3, origin: Vec3, direction: Vec3) -> bool {
+        let ray = direction * REACH;
+        self.point = origin + ray;
+        self.probe(stage, hand, origin, ray)
+    }
+
     fn probe(&mut self, stage: &Stage, hand: Vec3, origin: Vec3, ray: Vec3) -> bool {
         let ground = Ground::new(stage);
         let mut count = REACH / ground.grid_size();
@@ -119,20 +125,6 @@ impl Item {
             }
         }
         points
-    }
-
-    pub(crate) fn aim_hook(
-        &mut self,
-        stage: &Stage,
-        hand: Vec3,
-        origin: Vec3,
-        direction: Vec3,
-        anchor: &mut Anchor,
-    ) -> bool {
-        let ray = direction * REACH;
-        self.body.position = origin;
-        anchor.point = origin + ray;
-        anchor.probe(stage, hand, origin, ray)
     }
 
     pub(crate) fn launch_hook(

@@ -24,12 +24,9 @@ impl Player {
                 if !mouse {
                     self.change_motion(data, 0x7c, 0)?;
                 }
-                let item = self
-                    .item
-                    .held
-                    .and_then(|id| m.items.item_mut(id))
-                    .ok_or("Missing Kurenai placement item")?;
-                item.body.flags &= !0x8000;
+                if let Some(item) = m.items.action_item(self.actor.id, self.item.held)? {
+                    item.body.flags &= !0x8000;
+                }
                 if !mouse {
                     self.item.held = None;
                 }
@@ -38,10 +35,8 @@ impl Player {
             }
             2 if mouse => {
                 if self.input.buttons.held & crate::input::TRIANGLE == 0
-                    || self
-                        .item
-                        .held
-                        .and_then(|id| m.items.item(id))
+                    || m.items
+                        .action_item(self.actor.id, self.item.held)?
                         .is_none_or(|i| i.body.flags & 0x10000 != 0)
                 {
                     self.item.held = None;

@@ -92,7 +92,9 @@ impl Player {
         let target = self.item.grapple.pull_target;
         let direction = normalized(target - self.model.bone_position(11));
         let step = direction * 20.;
-        if let Some(hook) = self.item.held.and_then(|id| m.items.item_mut(id)) {
+        if let Some(id) = self.item.held
+            && let Some(hook) = m.items.action_item(self.actor.id, Some(id))?
+        {
             hook.body.velocity = step;
         }
         if self.actor.action_flags2 & 0x400 != 0 {

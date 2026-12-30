@@ -51,20 +51,17 @@ impl Player {
         let g = &mut self.item.grapple;
         let delta = g.anchor.point - self.actor.stage_position;
         g.short = delta.x * delta.x + delta.z * delta.z <= 22500.;
-        let hook = self
-            .item
-            .held
-            .and_then(|id| m.items.item_mut(id))
-            .ok_or("Kurenai hook missing at launch")?;
-        hook.launch_hook(stage, hand, origin, &mut g.anchor, g.short, g.camera_yaw);
+        if let Some(hook) = m.items.action_item(self.actor.id, self.item.held)? {
+            hook.launch_hook(stage, hand, origin, &mut g.anchor, g.short, g.camera_yaw);
+        }
         m.hit_events.push(self.actor.sound_event(0x54));
         self.camera_dummy_height = Some(self.actor.stage_position.y);
         self.actor.step = 5;
         Ok(())
     }
 
-    fn hook_status(&mut self, m: &mut Mission) {
-        let mut hook = self.item.held.and_then(|id| m.items.item_mut(id));
+    fn hook_status(&mut self, m: &mut Mission) -> Result<()> {
+        let mut hook = m.items.action_item(self.actor.id, self.item.held)?;
         if let Some(hook) = hook.as_mut()
             && hook.body.flags & 0x4000 != 0
             && self.motion_end()
@@ -78,16 +75,17 @@ impl Player {
             {
                 self.camera_action = 0;
                 self.actor.step = 6;
-                return;
+                return Ok(());
             }
         } else if hook.is_none_or(|h| h.hook_failed()) {
             self.model.hold(false);
             self.kill_held(m);
             self.camera_action = 0;
             self.actor.step = 6;
-            return;
+            return Ok(());
         }
         self.item_turn();
+        Ok(())
     }
 
     pub(super) fn hook_action(
@@ -116,13 +114,15 @@ impl Player {
                 }
             }
             3 => {
-                if can_aim && let Some(hook) = self.item.held.and_then(|id| m.items.item_mut(id)) {
-                    hit = hook.aim_hook(
+                if can_aim {
+                    if let Some(hook) = m.items.action_item(self.actor.id, self.item.held)? {
+                        hook.body.position = view.target;
+                    }
+                    hit = self.item.grapple.anchor.aim(
                         stage,
                         self.model.bone_position(9),
                         view.target,
                         direction,
-                        &mut self.item.grapple.anchor,
                     );
                 }
                 if self.input.buttons.held & TRIANGLE == 0 {
@@ -145,10 +145,7 @@ impl Player {
                 self.item_turn();
                 return Ok(());
             }
-            5 => {
-                self.hook_status(m);
-                return Ok(());
-            }
+            5 => return self.hook_status(m),
             6 | 7 => {
                 if self.actor.step == 7 {
                     if !self.motion_end() {

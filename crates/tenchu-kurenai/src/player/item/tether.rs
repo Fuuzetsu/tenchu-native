@@ -56,29 +56,26 @@ impl Player {
     }
 
     fn cast_tether(&mut self, m: &mut Mission, aim: Option<Vec3>) -> Result<()> {
-        let item = self
-            .item
-            .held
-            .and_then(|id| m.items.item_mut(id))
-            .ok_or("Missing Kurenai tether")?;
-        item.aim_point = aim;
-        item.release(&self.model);
+        if let Some(item) = m.items.action_item(self.actor.id, self.item.held)? {
+            item.aim_point = aim;
+            item.release(&self.model);
+        }
         m.hit_events.push(self.actor.sound_event(0x54));
         self.actor.step += 1;
         Ok(())
     }
 
-    fn tether_end(&self, m: &Mission) -> u8 {
-        let Some(item) = self.item.held.and_then(|id| m.items.item(id)) else {
-            return 1;
+    fn tether_end(&self, m: &mut Mission) -> Result<u8> {
+        let Some(item) = m.items.action_item(self.actor.id, self.item.held)? else {
+            return Ok(1);
         };
-        if item.body.flags & 0x408 != 0 {
+        Ok(if item.body.flags & 0x408 != 0 {
             1
         } else if item.body.flags & 0x4000 != 0 {
             2
         } else {
             0
-        }
+        })
     }
 
     pub(super) fn iron_spikes(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
@@ -102,7 +99,7 @@ impl Player {
                 self.actor.step = 4;
             }
             4 => {
-                let end = self.tether_end(m);
+                let end = self.tether_end(m)?;
                 if end == 0 {
                     self.item.frames -= 1;
                 }
@@ -198,7 +195,7 @@ impl Player {
                     self.change_motion(data, 0x85, 6)?;
                     self.actor.step = 6;
                 }
-                let end = self.tether_end(m);
+                let end = self.tether_end(m)?;
                 if end != 0 {
                     if b.held & L1 == 0 {
                         self.camera_action = 0;

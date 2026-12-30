@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Repeating Kurenai’s projectile lesson no longer stops play when a throw
+  starts during item cleanup. An interrupted throw still costs ammunition
+  and leaves the other player’s grapple intact.
+
 - Kurenai guards can use medicine again after finding a loose dose. Finding
   a suspicious item now alerts the other guards.
 

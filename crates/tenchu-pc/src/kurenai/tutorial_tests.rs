@@ -1,3 +1,5 @@
+#[path = "tutorial_tests/held.rs"]
+mod held;
 use super::Assets;
 use tenchu_assets::kurenai::{player::Hero, tutorial::COMMON};
 use tenchu_kurenai::{

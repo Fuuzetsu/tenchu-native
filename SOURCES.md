@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai lesson cleanup and held item callbacks (2026-12-30)
+
+Checked 8ba3a030 `src/tutorial/{control,explanation,game,lesson_projectile}.c`,
+`src/item/{manager,main,delete,task_pool,lifecycle,behavior_support,
+grappling_hook_hit}.c` and the `src/character/item_use_*` callbacks for
+aimed and ordinary throws, placement, recovery, grapple, scatter, rope
+snare, blowgun and bamboo gun. The ten-tick Item_AllDelete countdown can
+outlast setup of a repeated lesson in a resident area. DelItemTask
+unlinks the new projectile. ChangeNinguAction later changes only its
+update function, so the actor finishes the throw without putting a new
+projectile on the list. Co-op keeps a replacement belonging to the
+other hero intact. The SLPS-25384 third lesson fixture covers inventory,
+two-way slot reuse, cancellation and a later live shot after restoring
+a checkpoint taken in the empty slot interval.
+
 ## Kurenai shared item slots during aiming (2026-12-30)
 
 Checked 8ba3a030 `src/item/{task_pool,initialize,caltrop_manager,

@@ -173,13 +173,8 @@ impl Player {
                 }
             }
             3 if !held || self.camera_action != camera => {
-                if !thrown {
-                    self.item
-                        .held
-                        .and_then(|id| m.items.item_mut(id))
-                        .ok_or("Missing Kurenai held weapon")?
-                        .body
-                        .flags |= 0x10000;
+                if !thrown && let Some(item) = m.items.action_item(self.actor.id, self.item.held)? {
+                    item.body.flags |= 0x10000;
                 }
                 if launcher {
                     self.sight_item_start(data, m, self.item.code + 1)?;
@@ -203,20 +198,17 @@ impl Player {
             }
             4 | 5 => {
                 if step == 4 && (self.motion_event & 1 != 0 || fire && self.motion_end()) {
-                    let item = self
-                        .item
-                        .held
-                        .take()
-                        .and_then(|id| m.items.item_mut(id))
-                        .ok_or("Missing Kurenai aimed projectile")?;
-                    if !thrown {
+                    let mut item = m.items.action_item(self.actor.id, self.item.held.take())?;
+                    if !thrown && let Some(item) = &mut item {
                         item.body.flags |= 0x10000;
                     }
                     if !thrown && !cannon {
                         m.hit_events
                             .push(self.actor.sound_event(if tube { 0x32 } else { 0x35 }));
                     }
-                    item.release(&self.model);
+                    if let Some(item) = item {
+                        item.release(&self.model);
+                    }
                     self.actor.step = 5;
                 }
                 if self.motion_end() {
@@ -278,12 +270,9 @@ impl Player {
                     self.actor.step = 2;
                 }
                 if self.motion_end() {
-                    self.item
-                        .held
-                        .and_then(|id| m.items.item_mut(id))
-                        .ok_or("Missing Kurenai bamboo gun")?
-                        .body
-                        .flags |= 0x18000;
+                    if let Some(item) = m.items.action_item(self.actor.id, self.item.held)? {
+                        item.body.flags |= 0x18000;
+                    }
                     self.sight_item_start(data, m, 0x276f)?;
                     self.change_motion(data, 0xee, 0)?;
                     self.model.hold(true);
@@ -295,14 +284,10 @@ impl Player {
             3 | 4 => {
                 if self.actor.step == 3 {
                     self.item_message(m, 15, 20);
-                    let item = self
-                        .item
-                        .held
-                        .take()
-                        .and_then(|id| m.items.item_mut(id))
-                        .ok_or("Missing Kurenai bamboo gun shot")?;
-                    item.release(&self.model);
-                    item.body.flags |= 0x10000;
+                    if let Some(item) = m.items.action_item(self.actor.id, self.item.held.take())? {
+                        item.release(&self.model);
+                        item.body.flags |= 0x10000;
+                    }
                     self.actor.step = 4;
                 }
                 if self.motion_end() {

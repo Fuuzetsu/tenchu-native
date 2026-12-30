@@ -15,8 +15,10 @@ impl Player {
         } else {
             if self.actor.step == 1 && self.motion_event & 1 != 0 {
                 m.hit_events.push(self.actor.sound_event(0x36));
-                if let Some(item) = self.item.held.take().and_then(|id| m.items.item_mut(id)) {
-                    item.scatter_requested = true;
+                if let Some(id) = self.item.held.take() {
+                    if let Some(item) = m.items.action_item(self.actor.id, Some(id))? {
+                        item.scatter_requested = true;
+                    }
                     self.actor.step = 2;
                 }
             }

@@ -72,24 +72,25 @@ impl Player {
             return self.throw_start(data, control, m);
         }
         if self.actor.step <= 2 {
-            let item = self
-                .item
-                .held
-                .and_then(|id| m.items.item_mut(id))
-                .ok_or("Missing Kurenai throwable")?;
+            let mut item = m.items.action_item(self.actor.id, self.item.held)?;
             if self.actor.step == 1 && self.motion_event & 2 != 0 {
-                item.body.flags &= !0x8000;
+                if let Some(item) = &mut item {
+                    item.body.flags &= !0x8000;
+                }
                 self.actor.step += 1;
             }
             if self.motion_event & 1 != 0 {
                 m.hit_events.push(self.actor.sound_event(0x31));
-                item.release(&self.model);
-                if self.actor.control_type == 0
-                    && self.input.buttons.held & L1 != 0
-                    && item.mode == 0
-                {
-                    let view = control.view;
-                    item.aim_point = Some(normalized(view.target - view.eye) * 2000. + view.eye);
+                if let Some(item) = item {
+                    item.release(&self.model);
+                    if self.actor.control_type == 0
+                        && self.input.buttons.held & L1 != 0
+                        && item.mode == 0
+                    {
+                        let view = control.view;
+                        item.aim_point =
+                            Some(normalized(view.target - view.eye) * 2000. + view.eye);
+                    }
                 }
                 self.item.held = None;
                 if matches!(self.item.code, 0x2715 | 0x2723) {

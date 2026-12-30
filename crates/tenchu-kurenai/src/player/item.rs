@@ -119,7 +119,9 @@ impl Player {
     }
 
     pub(super) fn kill_held(&mut self, m: &mut Mission) {
-        if let Some(item) = self.item.held.take().and_then(|id| m.items.item_mut(id)) {
+        if let Some(id) = self.item.held.take()
+            && let Ok(Some(item)) = m.items.action_item(self.actor.id, Some(id))
+        {
             item.body.flags |= 8;
         }
     }
@@ -191,15 +193,12 @@ impl Player {
 
     fn consume(&mut self, data: &Resources, m: &mut Mission, id: usize) -> Result<()> {
         let code = self.item.code;
-        let item = m
-            .items
-            .item_mut(id)
-            .ok_or("Missing Kurenai recovery item")?;
-        if matches!(code, 0x274f | 0x2750) {
-            item.body.flags |= 8;
+        let solid = matches!(code, 0x274f | 0x2750);
+        if let Some(item) = m.items.action_item(self.actor.id, Some(id))? {
+            item.body.flags |= if solid { 8 } else { 0x10000 };
+        }
+        if solid {
             self.item.held = None;
-        } else {
-            item.body.flags |= 0x10000;
         }
         let c = &mut self.actor;
         match code {
@@ -258,7 +257,7 @@ impl Player {
         // Later events in this mask can fire on the same tick as earlier ones.
         let event = self.motion_event;
         if self.actor.step == 1 && event & 2 != 0 {
-            if let Some(item) = self.item.held.and_then(|id| m.items.item_mut(id)) {
+            if let Some(item) = m.items.action_item(self.actor.id, self.item.held)? {
                 item.body.flags &= !0x8000;
             }
             self.actor.step = 2;
@@ -276,10 +275,9 @@ impl Player {
         }
         if self.actor.step <= 4 && event & 4 != 0 {
             if let Some(id) = self.item.held.take() {
-                m.items
-                    .item_mut(id)
-                    .ok_or("Missing Kurenai medicine bottle")?
-                    .release(&self.model);
+                if let Some(item) = m.items.action_item(self.actor.id, Some(id))? {
+                    item.release(&self.model);
+                }
                 m.hit_events.push(self.actor.sound_event(0x31));
             }
             self.actor.step = 5;

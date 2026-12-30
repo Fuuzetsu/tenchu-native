@@ -47,6 +47,94 @@ fn face_opponent(w: &mut World, hero: usize, slot: usize, distance: f32) {
     place_hero(w, hero, position, yaw);
 }
 
+fn armored_bear_hit(coop: bool, no_blood: bool) -> usize {
+    use tenchu_kurenai::{mission::HitEvent, particles::Task, player::Effect};
+
+    let mut w = arena_players(23, Hero::Ayame, coop);
+    w.mission.particles.no_blood = no_blood;
+    for _ in 0..55 {
+        w.tick(&Port::default(), Control::default(), &mut || 7)
+            .unwrap();
+    }
+    face_opponent(&mut w, 0, 0, -64.);
+    if coop {
+        face_opponent(&mut w, 1, 0, 64.);
+    }
+    // Solo hits armor on the first slash. With a second attacker, a
+    // regular hit first leaves the previous attack's spark and sound flags.
+    let field = if coop { 167 } else { 14 };
+    let mut port = Port::default();
+    let mut advance = |w: &mut World, f| {
+        port.update(Pad {
+            buttons: if f % 18 == 0 { SQUARE } else { 0 },
+            ..Default::default()
+        });
+        let mut samples = 0;
+        let mut timer = || {
+            samples += 1;
+            7
+        };
+        if coop {
+            w.tick_coop([&port, &port], [Control::default(); 2], &mut timer)
+                .unwrap();
+        } else {
+            w.tick(&port, Control::default(), &mut timer).unwrap();
+        }
+        samples
+    };
+    for f in 0..field {
+        advance(&mut w, f);
+    }
+    let enemy = &w.roster.get(0).unwrap().unit;
+    let prior = (enemy.actor.motion, enemy.actor.damage.flags);
+    assert_eq!(prior, if coop { (94, 0x402007) } else { (84, 0) });
+    let root = enemy.model.bone_position(0);
+    let hp = enemy.actor.life;
+    let samples = advance(&mut w, field);
+    let enemy = &w.roster.get(0).unwrap().unit;
+    let c = &enemy.actor;
+    assert!(c.life < hp);
+    assert_eq!((c.motion, c.damage.flags), prior);
+    let (effect, sound) = if coop { (0x3c, 9) } else { (0x36, 0x2e) };
+    assert!(matches!(
+        enemy.effects.as_slice(),
+        [Effect::Hit { id, position: Some(p), .. }] if *id == effect && *p == root
+    ));
+    assert!(
+        w.mission
+            .hit_events
+            .contains(&HitEvent::Sound(c.id, sound, root))
+    );
+    let layers: Vec<_> = w
+        .mission
+        .particles
+        .tasks
+        .iter()
+        .filter_map(|t| match t {
+            Task::Animation(a) if matches!(a.kind, 2 | 7 | 8 | 13..=17) => Some(a.kind),
+            _ => None,
+        })
+        .collect();
+    if coop {
+        assert_eq!(layers, [15, 16, 17]);
+    } else if no_blood {
+        assert!(layers.is_empty());
+    } else {
+        assert_eq!(layers, [2, 7, 8, 13]);
+    }
+    samples
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bear_armor() {
+    assert_eq!(
+        armored_bear_hit(false, false),
+        armored_bear_hit(false, true) + 1
+    );
+    armored_bear_hit(true, false);
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_grab_contacts() {

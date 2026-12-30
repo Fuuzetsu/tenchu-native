@@ -168,14 +168,7 @@ impl Enemy {
         a.effects.clear();
         if !a.abyss_check(stage, m)
             && a.actor.action_flags & 0x200 == 0
-            && !m.damage_hit(
-                &mut a.actor,
-                &mut a.model,
-                stage,
-                a.input.buttons.held,
-                &data.rates,
-                timer,
-            )
+            && !a.enemy_damage(data, stage, m, timer)
             && (companion || !a.actor.check_paralysis(control, m.in_cutscene))
         {
             if a.actor.action_flags & 0x20000000 == 0 && a.actor.deep_water(stage) {

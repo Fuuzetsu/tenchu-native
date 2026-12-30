@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Hits on an armored bear in Kurenai now play the impact sound and
+  show blood or sparks when the bear survives the attack.
+
 - Kurenai’s explosive kunai attack now finishes if its target dies
   mid-jump. The fight no longer stops when the boss releases the blades.
 

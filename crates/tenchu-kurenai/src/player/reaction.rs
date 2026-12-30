@@ -161,6 +161,33 @@ impl Player {
         }
     }
 
+    pub(super) fn enemy_damage(
+        &mut self,
+        data: &Resources,
+        stage: &crate::Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> bool {
+        let first = m.hit_events.len();
+        let changed = m.damage_hit(
+            &mut self.actor,
+            &mut self.model,
+            stage,
+            self.input.buttons.held,
+            &data.rates,
+            timer,
+        );
+        if m.hit_events[first..]
+            .iter()
+            .any(|event| matches!(event, HitEvent::BearDamage(..)))
+        {
+            // Bear_DeadCheck skips SetDamageWork and passes a source pointer
+            // as enemyDamageSE's bone. boneGetPosition clamps it to the root.
+            self.hit_effects(data, m, 0, timer);
+        }
+        changed
+    }
+
     fn hit_effects(
         &mut self,
         data: &Resources,

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai armored bear impacts (2026-12-30)
+
+Checked 8ba3a030 `src/character/{bear_death,damage_hit,enemy_damage_effects,
+sequence_events}.c` and `src/motion/bone_queries.c`. A surviving armored
+bear plays enemyDamageSE with its previous damage flags. The source
+object pointer passed for the bone is above 29, so boneGetPosition
+uses bone zero. Japanese definitions 12 and 34 enable this guard in
+motions 84–87 and 92–94. Boss Practice stage 23 covers the first
+strike, the blood-dependent random draw and sparks from a previous
+ordinary attack during a later armored slash.
+
 ## Kurenai explosive kunai after target death (2026-12-30)
 
 SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/item/{spread_manager,

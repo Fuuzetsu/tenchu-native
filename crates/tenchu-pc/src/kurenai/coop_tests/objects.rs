@@ -237,6 +237,13 @@ fn kurenai_disc_coop_move_wall_rider() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_stone_gate() -> Result<()> {
+    // Enter the switch with the partner either facing sideways on the
+    // wall or about to leave it three fields into the shared fade.
+    stone_gate(46)?;
+    stone_gate(101)
+}
+
+fn stone_gate(wait: usize) -> Result<()> {
     use tenchu_kurenai::{
         cutscene::Phase,
         input::{Pad, START},
@@ -246,6 +253,7 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
     let mut port = Port::default();
     let plate = Vec3::new(2350., -1000., -2700.);
     assert_eq!(w.stage.events[1].lookup(plate.into()), b'H');
+    let mut wall_finished_in_fade = false;
     for step_number in [1, 2] {
         for _ in 0..80 {
             port.update(Pad {
@@ -257,9 +265,16 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
                 [Control::default(); 2],
                 &mut || 7,
             )?;
-            if w.mission.game.judgment == step_number
-                && w.story.as_ref().unwrap().director.phase == Phase::Waiting
-            {
+            let phase = w.story.as_ref().unwrap().director.phase;
+            if step_number == 2 && phase == Phase::Fade {
+                assert_eq!(w.mission.game.flags & 9, 9);
+                assert_eq!(w.mission.enemy_control & 1, 1);
+                if w.streaming.gimmicks == 0x80000000 {
+                    assert!(!w.partner.as_ref().unwrap().camera.scripted());
+                    wall_finished_in_fade = true;
+                }
+            }
+            if w.mission.game.judgment == step_number && phase == Phase::Waiting {
                 break;
             }
         }
@@ -299,11 +314,11 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
             // A distant wall rider rejoins at the gate after the scene.
             // Neither player will see the old wall to tick it to completion.
             start_wall(&mut w, 1, Vec3::new(4820., -2000., -1300.))?;
-            for _ in 0..46 {
+            for _ in 0..wait {
                 step(&mut w, &Port::default());
             }
             let wall = w.objects.models.iter().find(|m| m.model == 12).unwrap();
-            assert!(wall.matrix.z_axis.z.abs() < 0.1);
+            assert_eq!(wall.matrix.z_axis.z.abs() < 0.1, wait == 46);
             assert_eq!(w.streaming.gimmicks, 0x40000000);
             assert!(w.partner.as_ref().unwrap().camera.scripted());
             w.edit_actor(0, ActorEdit::Move(plate))?;
@@ -314,6 +329,7 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
             assert_eq!(w.mission.game.flags & 9, 0);
             assert!(!p.camera.scripted());
             assert_ne!(p.player.wall_state(), 5);
+            assert_eq!(wall_finished_in_fade, wait == 101);
             assert_eq!(enabled, [5, 7]);
             assert_eq!(positions, (2820., 2820., 2899., -999.));
         }

@@ -163,7 +163,10 @@ impl Wall {
             }
             m.hit_events.push(HitEvent::KillEventCamera(owner));
             self.reset(stream);
-            m.map_control(false);
+            // The other hero can start a stage fade during this delay.
+            if f.partner.is_none() || !stream.shared_map_control(m) {
+                m.map_control(false);
+            }
         }
     }
 

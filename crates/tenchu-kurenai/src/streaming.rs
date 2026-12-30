@@ -305,6 +305,35 @@ impl Streaming {
                 .is_some_and(|r| matches!(r.load, Load::Route(_) | Load::Gate))
     }
 
+    pub(crate) fn shared_map_control(&self, m: &Mission) -> bool {
+        m.in_cutscene
+            || m.game.screen != crate::game::Screen::Playing
+            || m.game.continuing
+            || m.game.timer_stopped
+            || self.loading_route()
+    }
+
+    // The source wall disables the player globally. In co-op that also
+    // releases a held hook early and makes Player_Roof_HoldCheck reject a ledge
+    // across the map. Let the non-rider finish traversal while the rider,
+    // enemies, damage and any shared transition keep their normal locks.
+    pub(crate) fn player_flags(&self, m: &Mission, player: &Player) -> u32 {
+        let flags = m.game.flags;
+        let actor = &player.actor;
+        let other = self.partner_wall != (actor.id == crate::coop::PARTNER);
+        if self.gimmicks & 0x40000000 != 0
+            && other
+            && flags & 9 == 9
+            && (matches!(actor.action, 0x13..=0x1b | 0x3a | 0x5f | 0x60 | 0x64 | 0x66)
+                || actor.action == 0x61 && player.item.code == 0x2710)
+            && !self.shared_map_control(m)
+        {
+            flags & !1
+        } else {
+            flags
+        }
+    }
+
     pub(crate) fn wall_flags(&self, partner: bool) -> u32 {
         if partner == self.partner_wall {
             self.gimmicks

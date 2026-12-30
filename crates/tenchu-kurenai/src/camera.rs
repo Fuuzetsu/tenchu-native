@@ -191,6 +191,25 @@ impl Camera {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        self.tick_with_input(
+            (player, roster),
+            data,
+            stage,
+            (port, m.game.flags & 1 == 0),
+            m,
+            timer,
+        )
+    }
+
+    pub(crate) fn tick_with_input(
+        &mut self,
+        (player, roster): (&Player, &crate::enemy::Roster),
+        data: &Presets,
+        stage: &Stage,
+        (port, enabled): (&Port, bool),
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
         self.update_script((player, roster), data, stage, m, timer)?;
         m.quake.tick(&mut m.random, timer);
         if m.game.event_active || m.game.player_pauses != 0 {
@@ -243,7 +262,7 @@ impl Camera {
             mode,
             request,
             axes: port.axes.map(usize::from),
-            enabled: m.game.flags & 1 == 0,
+            enabled,
             zoom: c.abilities & 0x100 != 0,
         };
         match self.state {

@@ -395,6 +395,7 @@ impl Partner {
         control.stage_read_status |= m.game.stage_read_status;
         control.stage_load_paused |= stream.load_pause;
         control.gimmick_flags |= stream.wall_flags(true);
+        control.game_flags |= stream.player_flags(m, &self.player);
         self.selected(m, |p, m| {
             let first = m.hit_events.len();
             p.player

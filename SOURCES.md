@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai traversal during co-op wall turns (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{player_control,rotating_wall,rotating_wall_setup,
+event_stage03,warp_request,warp_complete}.c, src/camera/player_main.c,
+src/character/{player_main,item_use_grappling_hook,item_rope_move,
+hold_roof,player_hanging}.c, src/item/grappling_hook_hit.c and
+src/cutscene/{play_start,read_stage_sound}.c. SetMapPlayerCtrl sets
+global bits 1 and 8 and enemy bit 1. Bit 1 suppresses the pad, the
+direct camera and Player_Roof_HoldCheck. Releasing the aim button
+fires a readied grappling hook.
+
+The extra co-op hero can be in flight or on a ledge far from a wall.
+Let the non-rider finish traversal with local pad and camera input.
+Keep the single wall task, combat locks and shared fades. A wall ending
+during the other player's gate scene releases its own camera and leaves
+map control to the scene. Episode 9 fixtures use the ledge at Z −2660
+and the stone gate at Z −2995, with models 12 and 4 for competing walls.
+Episode 10 covers the gate switch during the turn and its final delay.
+
 ## Kurenai room synchronization and local effects (2026-12-30)
 
 The native room stream compares states every 30 simulation fields.

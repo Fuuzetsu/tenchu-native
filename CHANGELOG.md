@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, one hero can aim and release the grappling hook
+  or catch a ledge while the other turns a revolving wall.
+
 - Kurenai online co-op keeps both players in sync when they use
   different settings for blood effects and footprints.
 

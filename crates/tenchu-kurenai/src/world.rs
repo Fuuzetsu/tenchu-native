@@ -445,6 +445,7 @@ impl World {
                 control.stage_read_status |= m.game.stage_read_status;
                 control.stage_load_paused |= streaming.load_pause;
                 control.gimmick_flags |= streaming.wall_flags(false);
+                control.game_flags |= streaming.player_flags(m, player);
                 if let Some(story) = story
                     && story.cast.player.active
                 {
@@ -761,14 +762,21 @@ impl World {
             if *phase == Phase::Player {
                 m.quake.tick(&mut m.random, timer);
             } else {
-                camera.tick((player, roster), &data.camera, stage, port, m, timer)?;
+                camera.tick_with_input(
+                    (player, roster),
+                    &data.camera,
+                    stage,
+                    (port, streaming.player_flags(m, player) & 1 == 0),
+                    m,
+                    timer,
+                )?;
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.selected(m, |p, m| {
-                        p.camera.tick(
+                        p.camera.tick_with_input(
                             (&p.player, roster),
                             &p.data.camera,
                             stage,
-                            second_port,
+                            (second_port, streaming.player_flags(m, &p.player) & 1 == 0),
                             m,
                             timer,
                         )

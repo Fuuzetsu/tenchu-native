@@ -738,10 +738,11 @@ impl Player {
         data: &Resources,
         stage: &Stage,
         port: &Port,
-        control: Control,
+        mut control: Control,
         mission: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
+        control.game_flags |= mission.game.flags;
         self.tick_actor(data, stage, port, control, mission, timer)?;
         self.check_bow(data)?;
         self.weapons
@@ -789,7 +790,6 @@ impl Player {
             control.precaution = mission.master.precaution;
             control.pending_precaution = mission.pending_precaution;
         }
-        control.game_flags |= mission.game.flags;
         control.cutscene_status |= mission.game.cutscene_status;
         if control.port == 0 {
             mission.primary_pressed = port.analog.pressed;

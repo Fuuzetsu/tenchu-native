@@ -24,7 +24,7 @@ fn advance(w: &mut World, rider: usize, port: &Port) -> Result<()> {
     }
 }
 
-fn setup(ep: u8, coop: bool) -> Result<World> {
+pub(super) fn setup(ep: u8, coop: bool) -> Result<World> {
     let mut w = party(ep, false, 0, Hero::for_episode(ep).unwrap(), coop);
     for _ in 0..8 {
         advance(&mut w, 0, &Port::default())?;
@@ -33,7 +33,7 @@ fn setup(ep: u8, coop: bool) -> Result<World> {
     Ok(w)
 }
 
-fn face(w: &mut World, rider: usize, yaw: f32) {
+pub(super) fn face(w: &mut World, rider: usize, yaw: f32) {
     let p = if rider == 0 {
         &mut w.player
     } else {
@@ -55,7 +55,7 @@ pub(super) fn spear_shadow(w: &World, camera: Projection, viewer: Vec3, alpha: u
     found
 }
 
-fn actor(w: &World, rider: usize) -> (&Player, &Camera) {
+pub(super) fn actor(w: &World, rider: usize) -> (&Player, &Camera) {
     if rider == 0 {
         (&w.player, &w.camera)
     } else {

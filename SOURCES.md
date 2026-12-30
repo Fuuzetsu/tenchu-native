@@ -47,6 +47,15 @@ The edited player keeps the current play-stop visibility until the
 next player task. Episode 28 checks relocation, restore, normal fade
 and a subsequent local death camera in solo and co-op.
 
+The F1 actor extension can create several BS04 instances. Checked
+8ba3a030 `src/character/{boss_behavior,enemy_think_kill,enemy_master_flags}.c`.
+Enemy thought requests 0x2088 before EneMst_RequestPlayStop records
+one owner. Keep the camera and play stop with the same actor. Prefer
+the active boss checkpoint during an attack, then the earliest
+eligible remaining task if that boss has left or changed guard mode.
+Episode 28 checks removing a copy both during the original's response
+and while the copy itself owns the response.
+
 ## Kurenai local guard replacements (2026-12-30)
 
 Optional F1 edits reuse the Kurenai randomizer's ordinary patrol rules.

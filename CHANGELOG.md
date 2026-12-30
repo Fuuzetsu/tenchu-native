@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai episode 28, a boss added with F1 can no longer take
+  over the original boss’s attack camera.
+
 - **F1 → Movement → Stay sheathed for unarmed kills** lets Rin keep
   her weapon stowed through front, overhead and uneven-ground single
   stealth kills in local play.

@@ -176,6 +176,76 @@ fn kurenai_disc_teleport_during_boss_event() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_event_with_f1_copies() -> Result<()> {
+    enum Original {
+        Waiting,
+        Attacking,
+        Finished,
+        Retired,
+    }
+    use Original::*;
+
+    for original in [Waiting, Attacking, Finished, Retired] {
+        let mut w = arena(28);
+        let boss = w.roster.get(0).unwrap();
+        let template = boss.state.placement;
+        let pos = boss.unit.actor.position;
+        let at = w.floor_below(pos + Vec3::new(150., -120., -15.)).unwrap();
+        let copy = w.spawn_actor(template, at, 0, &mut || 7)?;
+        face_opponent(&mut w, 1, 1, 64.);
+        let mut requests = Vec::new();
+        let owner = if matches!(original, Waiting | Attacking) {
+            0x100
+        } else {
+            copy
+        };
+        for t in 0..=210 {
+            match t {
+                10 => match original {
+                    Waiting => (),
+                    Attacking => w.roster.get_mut(0).unwrap().unit.actor.change_action(0x35),
+                    Finished => w.roster.get_mut(0).unwrap().unit.actor.guard.mode = 46,
+                    Retired => assert!(w.roster.kill_enemy(0)),
+                },
+                16 => w.edit_actor(0x101, ActorEdit::Defeat)?,
+                48 => w.edit_actor(copy, ActorEdit::Remove)?,
+                _ => (),
+            }
+            w.tick(&Port::default(), Control::default(), &mut || 7)?;
+            requests.extend(shots(&w, 53));
+            if w.mission.enemy_control & 0x20 != 0 {
+                assert_eq!(w.mission.master.play_stop, Some((owner, 0x41)));
+            }
+            if t == 47 {
+                let snap = world_state(&w)?;
+                w.restore(snap.decode::<WorldSnapshot>()?)?;
+            }
+            if t == 49 && owner == copy {
+                // Retirement changes the action, then the master releases
+                // the stop before the retired slot leaves the roster.
+                assert_eq!(w.mission.enemy_control & 0x20, 0);
+                assert_eq!(w.mission.game.flags & 1, 0);
+                assert!(!w.camera.scripted() && !w.player.model.skipped_request);
+                assert!(w.roster.get(copy - 0x100).is_some());
+            }
+        }
+        assert_eq!(requests, [owner]);
+        assert!(w.roster.get(copy - 0x100).is_none());
+        let playing = owner == 0x100;
+        assert_eq!(w.mission.game.flags & 1 != 0, playing);
+        assert_eq!(w.camera.scripted(), playing);
+        assert_eq!(w.partner.as_ref().unwrap().camera.scripted(), playing);
+        assert_eq!(w.player.model.skipped_request, playing);
+        assert_eq!(
+            w.partner.as_ref().unwrap().player.model.skipped_request,
+            playing
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_boss_victory_camera() -> Result<()> {
     for (episode, victim, pose, end) in [(16, 0, 283, 438), (16, 1, 464, 619), (28, 1, 353, 532)] {
         let mut w = if episode == 16 {

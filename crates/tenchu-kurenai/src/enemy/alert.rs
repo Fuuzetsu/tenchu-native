@@ -9,6 +9,31 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::Result;
 
 impl Enemy {
+    fn owns_bs04_event(&self, roster: &Roster, m: &Mission) -> bool {
+        // F1 copies can issue the same command before anyone enters 0x41.
+        // Give a live authored boss priority, then use insertion order.
+        let id = self.unit.actor.id;
+        let mut candidates = m.game.slots[1..]
+            .iter()
+            .filter(|s| s.active)
+            .map(|s| s.actor)
+            .chain(roster.order.iter().map(|&slot| 0x100 + slot));
+        candidates.find(|&candidate| {
+            // The scheduler has taken the current task out of its slot.
+            candidate == id
+                || candidate
+                    .checked_sub(0x100)
+                    .and_then(|slot| roster.get(slot))
+                    .is_some_and(|e| {
+                        let c = &e.unit.actor;
+                        c.guard.mode == 5
+                            && c.life >= 1.
+                            && !e.state.sleep
+                            && e.state.retire_step.is_none()
+                    })
+        }) == Some(id)
+    }
+
     pub(super) fn boss_event(&mut self, roster: &Roster, m: &Mission, technique: bool) -> bool {
         if self.unit.actor.guard.mode == 5
             && m.enemy_control & 0x10 != 0
@@ -16,6 +41,7 @@ impl Enemy {
             && !roster
                 .running()
                 .any(|e| e.unit.actor.definition == 7 && e.unit.actor.life > 1.)
+            && self.owns_bs04_event(roster, m)
         {
             self.state.buttons = 0x2088;
             return true;

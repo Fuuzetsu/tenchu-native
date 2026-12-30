@@ -1,0 +1,130 @@
+//! An actor edit can run between a saved attack field and the hit task.
+use super::{Control, Hero, Pad, Port, Vec3, active_guard, party, place_hero, rounds, step};
+use crate::kurenai::checkpoint_tests::world_state;
+use tenchu_assets::Result;
+use tenchu_kurenai::{checkpoint::WorldSnapshot, input::SQUARE, world::ActorEdit};
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_actor_edits_before_stealth() -> Result<()> {
+    for coop in [false, true] {
+        let mut w = party(0, false, 0, Hero::Ayame, coop);
+        let idle = Port::default();
+        for _ in 0..12 {
+            w.tick(&idle, Control::default(), &mut || 7)?;
+        }
+        let (template, _, _) = active_guard(&w);
+        let point = w.player.actor.position + Vec3::new(200., 0., -60.);
+        let guard = point - Vec3::Z * 60.;
+        let first = w.spawn_actor(template, guard, 0, &mut || 7)?;
+        let edited = if coop {
+            w.spawn_actor(template, guard + Vec3::X * 120., 0, &mut || 7)?
+        } else {
+            first
+        };
+        place_hero(&mut w, usize::from(coop), point, 0.);
+        w.mission.master.precaution = 1;
+        let start = world_state(&w)?;
+        let mut port = Port::default();
+        port.update(Pad {
+            buttons: SQUARE,
+            ..Default::default()
+        });
+        for edit in [ActorEdit::Remove, ActorEdit::Defeat] {
+            w.restore(start.decode::<WorldSnapshot>()?)?;
+            w.edit_actor(edited, edit)?;
+            if coop {
+                // Rin formerly claimed the edited guard as a second victim
+                // and lost the pose on the turn to that victim at field 76.
+                step(&mut w, &port);
+                let p = w.partner.as_ref().unwrap();
+                assert_eq!(p.stealth.event.as_ref().unwrap().victim, first);
+                assert!(p.player.secondary_stealth_target.is_none());
+            } else {
+                w.tick(&port, Control::default(), &mut || 7)?;
+                assert!(w.mission.stealth.event.is_none());
+            }
+            for _ in 0..580 {
+                w.tick(&idle, Control::default(), &mut || 7)?;
+                if w.mission.game.shift_locks == 0 {
+                    break;
+                }
+            }
+            assert_eq!(w.mission.game.shift_locks, 0);
+            assert_eq!(w.mission.score.stealth_kills, i16::from(coop));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_actor_edits_before_hit() -> Result<()> {
+    let mut w = rounds::arena_with_hero(34, Hero::Ayame);
+    rounds::face_opponent(&mut w, 1, 0, 64.);
+    let mut port = Port::default();
+    for field in 0..140 {
+        port.update(Pad {
+            buttons: if field % 18 == 0 { SQUARE } else { 0 },
+            ..Default::default()
+        });
+        step(&mut w, &port);
+    }
+    let attacker = &w.roster.get(1).unwrap().unit.actor;
+    assert!(attacker.strike.active());
+    let id = attacker.id;
+    let moved = ActorEdit::Move(attacker.position + Vec3::X * 420.);
+    let before = world_state(&w)?;
+    port.update(Pad::default());
+    for edit in [
+        None,
+        Some(moved),
+        Some(ActorEdit::Remove),
+        Some(ActorEdit::Defeat),
+    ] {
+        w.restore(before.decode::<WorldSnapshot>()?)?;
+        if let Some(edit) = edit {
+            w.edit_actor(id, edit)?;
+            let edited = world_state(&w)?;
+            w.restore(edited.decode::<WorldSnapshot>()?)?;
+        }
+        step(&mut w, &port);
+        let other = &w.partner.as_ref().unwrap().player.actor;
+        assert_eq!(other.life < 100., edit.is_none());
+        assert_eq!(other.damage.owner, edit.is_none().then_some(id));
+        assert_eq!(w.player.actor.life, 100.);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_actor_edits_before_player_hit() -> Result<()> {
+    for (owner, impact) in [(0, 14), (1, 16)] {
+        let mut w = rounds::arena_with_hero(34, Hero::Ayame);
+        rounds::face_opponent(&mut w, owner, 0, 64.);
+        let mut ports = [Port::default(), Port::default()];
+        for field in 0..impact {
+            ports[owner].update(Pad {
+                buttons: if field == 0 { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+        }
+        let player = w.mission.combat.players[owner].as_ref().unwrap();
+        assert!(player.strike.active());
+        let destination = player.position + Vec3::X * 320.;
+        let before = world_state(&w)?;
+        for moved in [false, true] {
+            w.restore(before.decode::<WorldSnapshot>()?)?;
+            if moved {
+                w.edit_actor(owner, ActorEdit::Move(destination))?;
+            }
+            step(&mut w, &Port::default());
+            let guard = &w.roster.get(0).unwrap().unit.actor;
+            assert_eq!(guard.life == guard.maximum_life, moved);
+            assert_eq!(guard.damage.owner, (!moved).then_some(owner));
+        }
+    }
+    Ok(())
+}

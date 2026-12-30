@@ -218,6 +218,14 @@ impl World {
                 actor.previous_life = actor.life;
                 m.end_life(actor);
                 actor.change_action(0x20);
+                // Forced death precedes DamageHitCheck. Protect this field
+                // like the first death callback so a queued counter cannot
+                // replace it and leave the boss fighting at zero HP.
+                actor.action_flags2 |= 0x800000;
+                enemy
+                    .unit
+                    .weapons
+                    .finish_action(actor, &mut enemy.unit.model);
                 actor.update_contact(&mut m.combat, false);
                 enemy.state.finish_defeat = true;
             }
@@ -268,6 +276,9 @@ fn moved_pose(
     }
     unit.weapons.reposition(&unit.model, &data.weapons);
     unit.weapons.finish_action(&mut unit.actor, &mut unit.model);
+    // Warp published the body before cancelling the old strike volumes.
+    unit.actor
+        .update_contact(&mut m.combat, unit.actor.control_type == 0);
     unit.store_pose(data, m);
 }
 

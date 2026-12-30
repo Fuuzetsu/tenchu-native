@@ -39,7 +39,7 @@ fn arena_players(episode: u8, lead: Hero, coop: bool) -> World {
     panic!("Arena {episode} did not enter combat");
 }
 
-fn face_opponent(w: &mut World, hero: usize, slot: usize, distance: f32) {
+pub(super) fn face_opponent(w: &mut World, hero: usize, slot: usize, distance: f32) {
     let enemy = &w.roster.get(slot).unwrap().unit;
     let yaw = wrap(enemy.model.angles.y + std::f32::consts::PI);
     let (x, z) = yaw.sin_cos();
@@ -605,10 +605,10 @@ fn kurenai_disc_coop_boss_counter() -> tenchu_assets::Result<()> {
         }
     }
 
-    for (episode, caught, intercept, damage, release, timer) in [
-        (25, 0, 103, 149, 180, 0),
-        (25, 1, 102, 151, 182, 0),
-        (29, 1, 70, 143, 163, 13),
+    for (episode, caught, counter, intercept, damage, release, timer) in [
+        (25, 0, 66, 103, 149, 180, 0),
+        (25, 1, 68, 102, 151, 182, 0),
+        (29, 1, 68, 70, 143, 163, 13),
     ] {
         let mut w = arena(episode);
         let enemy = &w.roster.get(0).unwrap().unit;
@@ -632,6 +632,23 @@ fn kurenai_disc_coop_boss_counter() -> tenchu_assets::Result<()> {
                     buttons: if t == swing { SQUARE } else { 0 },
                     ..Pad::default()
                 });
+            }
+            if t == counter {
+                // F1 defeat on this exact field used to let the guard
+                // counter at zero HP and leave the round in Finishing.
+                let before = world_state(&w)?;
+                w.edit_actor(0x100, tenchu_kurenai::world::ActorEdit::Defeat)?;
+                for _ in 0..240 {
+                    w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || {
+                        timer
+                    })?;
+                    if w.round.as_ref().unwrap().status == RoundStatus::Clear {
+                        break;
+                    }
+                }
+                assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Clear);
+                assert_eq!(captured(&mut w, caught).life, 100.);
+                w.restore(before.decode::<WorldSnapshot>()?)?;
             }
             w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || {
                 timer

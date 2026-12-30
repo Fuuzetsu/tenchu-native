@@ -2,6 +2,8 @@
 mod attachments;
 #[path = "coop_tests/cameras.rs"]
 pub(crate) mod cameras;
+#[path = "coop_tests/edits.rs"]
+mod edits;
 #[path = "coop_tests/events.rs"]
 mod events;
 #[path = "coop_tests/flashes.rs"]
@@ -1907,7 +1909,14 @@ fn kurenai_disc_coop_edit_before_pair() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_retired_lock() {
-    for closer in [0, 1] {
+    use tenchu_kurenai::world::ActorEdit;
+
+    for (closer, edit) in [
+        (0, None),
+        (1, None),
+        (0, Some(ActorEdit::Remove)),
+        (1, Some(ActorEdit::Defeat)),
+    ] {
         let mut w = load(0, false);
         for _ in 0..12 {
             step(&mut w, &Port::default());
@@ -1926,7 +1935,11 @@ fn kurenai_disc_coop_retired_lock() {
         let mut port = Port::default();
         for tick in 0..8 {
             if tick == 4 {
-                assert!(w.roster.kill_enemy(first - 0x100));
+                if let Some(edit) = edit {
+                    w.edit_actor(first, edit).unwrap();
+                } else {
+                    assert!(w.roster.kill_enemy(first - 0x100));
+                }
             }
             if matches!(tick, 0 | 5) {
                 w.mission.master.precaution = 17;

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai actor edits and pending attacks (2026-12-30)
+
+Checked 8ba3a030 `src/character/{weapon,damage_hit,enemy_death}.c`.
+CmnJob_WeaponHitParamUpdata clears the previous action's attack volumes.
+For the native F1 Move and Defeat operations, publish the resulting
+empty volumes before the next hit task checks the old location. Defeat
+also applies the first death field's damage protection immediately.
+Otherwise a pending guard response can replace the forced death and
+leave Boss Practice waiting for the boss's death flag. Japanese episodes
+0, 25, 29 and 34 cover both players, lock gauges, single and double
+stealth searches, counters and an attack pending at checkpoint time.
+
 ## Kurenai relocation and suspended grappling hooks (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

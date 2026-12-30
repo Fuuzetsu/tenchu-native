@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Moving a fighter in Kurenai’s F1 menu now cancels the hit at
+  their old position. A boss defeated through F1 can no longer start
+  a counter at zero health.
+
 - Kurenai Mission Select shows a blank medal for invalid ranks on
   imported cards. The saved rank stays intact.
 

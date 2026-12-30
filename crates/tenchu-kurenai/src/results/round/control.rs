@@ -118,6 +118,7 @@ fn recover(m: &mut Mission, p: &mut Player) {
     let c = &mut p.actor;
     c.previous_life = c.life;
     c.life = (c.life + c.maximum_life).min(c.maximum_life);
+    c.wound.heal(false);
     m.player_life.previous = c.previous_life;
     m.player_life.current = c.life;
     m.hit_events.push(c.sound_event(0x3b));

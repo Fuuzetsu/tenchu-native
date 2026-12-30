@@ -3,6 +3,9 @@ use tenchu_kurenai::{
     input::SQUARE, math::wrap, mission::GameMode, results::RoundStatus, save::Save,
 };
 
+#[path = "recovery.rs"]
+mod recovery;
+
 fn arena(episode: u8) -> World {
     arena_with_hero(episode, Hero::Ayame)
 }

@@ -537,6 +537,13 @@ can supply other items. Apply the same displaced counts and subsequent
 pickups as the Story rack when calculating this bonus. Stage A gives
 both heroes 10019, which remains in Rin's bag during a practice edit.
 
+`CmnJob_HitPointRecovery` at the start of a new attempt restores
+health in all three timed modes. That callback also clears the port's
+optional bleeding. During continuous Boss Survival the handoff ends
+poison and skips full recovery. The JP Stage A partner fixture follows
+`src/character/item_use_recovery.c` for medicine use and the shared
+survival score flags for damage and items.
+
 ## Kurenai camera registration on ledge and item transitions (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

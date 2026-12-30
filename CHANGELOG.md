@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restarting a Kurenai timed round at full health clears bleeding for
+  both players. Continuing to the next Boss Survival fight preserves
+  existing wounds.
+
 - Kurenai Survival now counts earned supplies when you edit a bag
   in F1. Adding items no longer inflates the score or blocks results.
   Protected story items take up their usual inventory slots.

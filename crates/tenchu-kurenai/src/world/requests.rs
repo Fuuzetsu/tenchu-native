@@ -186,13 +186,13 @@ impl World {
         view: Projection,
         emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
-        self.draw_shadows_with(view, Some(0), |_| (None, None), emit);
+        self.draw_shadows_with(view, |a| self.skin_in_room(a, 0), |_| (None, None), emit);
     }
 
     pub fn draw_shadows_with<'a>(
         &self,
         view: Projection,
-        viewer: Option<usize>,
+        visible: impl Fn(SkinActor) -> bool,
         pose: impl Fn(SkinActor) -> (Option<&'a Model>, Option<&'a Skin>),
         mut emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
@@ -202,7 +202,7 @@ impl World {
         let mut requests = skin::shadow::Requests::default();
         let scene = self.mission.game.cutscene_status & 1 != 0;
         self.visit_skins(|owner, resource, model| {
-            if viewer.is_some_and(|i| !self.skin_in_room(owner, i)) {
+            if !visible(owner) {
                 return;
             }
             let (posed, replacement) = pose(owner);

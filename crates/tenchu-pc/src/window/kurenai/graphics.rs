@@ -727,6 +727,7 @@ impl Graphics {
         let draw_scene = !game.hidden && !self.options.collision_only;
         let resident = &world.streaming.resident;
         let preview = draw_scene && camera.is_some() && self.options.all_areas;
+        let rooms = world.split_rooms();
         let (batches, chunks, visible) = if preview {
             // The initial upload drains the source batches. On first activation
             // recover only the overlap table, preserving all GPU resources.
@@ -749,7 +750,7 @@ impl Graphics {
                 preview.visible.clone(),
             )
         } else {
-            let (slots, mask) = world.split_rooms().map_or_else(
+            let (slots, mask) = rooms.map_or_else(
                 || (*resident, world.background_mask(player)),
                 |rooms| rooms[index],
             );
@@ -924,6 +925,11 @@ impl Graphics {
         }
         let background = self.frame.batches.len();
         if draw_scene {
+            let excluded = rooms.and_then(|r| {
+                map.occluded_hero(world, &stage.scene, &r[1 - index], index, view.eye)
+            });
+            let eligible =
+                |actor| preview || (Some(actor) != excluded && world.skin_in_room(actor, index));
             stage.actors.draw(
                 &mut self.gpu,
                 assets,
@@ -935,7 +941,7 @@ impl Graphics {
                     stage.weather.actors(world, &self.options),
                     ui.tracks.map(|t| &t.spray),
                 ),
-                (view, player.into(), fog.depth, preview, index),
+                (view, player.into(), fog.depth, preview, eligible),
                 &self.options,
             )?;
             stage.weather.upload_coats(&self.gpu, &self.frame);

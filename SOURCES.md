@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai co-op partners in separate scenery (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query}.c`,
+the STG00/01/04/05/07 DISP, DISP_AREA and OBJ_DISP tables in
+`src/stage/map*.c`, `src/camera/player_collision.c` CamLineHit and
+`src/model/{skin_request,shadow_request}.c`. Verified the masks,
+collision and SMP triangle coverage on SLPS-25384. JP has one hero.
+The following rule is a presentation choice for the second camera.
+
+When both object masks exclude the other hero and no submitted SMP
+model is shared, test the follow camera and local body against the
+remote hit cylinder's center, top and sides. Use the camera's BOH
+mask and ground surfaces. An exit from the ground grid by itself
+supplies no wall. Only omit the remote body, mounted weapons and
+stage shadow if all rays are blocked and an opaque floor within one
+actor radius vertically at the feet exists only in the remote room.
+Keep the full-area preview, inspection overlays, marker, camera
+selection and simulation independent of this test.
+
+Direct JP fixtures verify the missing-ground cases in episodes 3,
+11 and 15. Episode 15 areas 2 and 4 contain both a blocked sight line
+and an open passage with repeated floor geometry. Also check episode
+0's shared scenery, episode 9's sliding panel, both role orders, a
+free camera over the partner and replay from the same checkpoint.
+
 ## Kurenai aerial throw across a pit (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/abyss_check.c`,

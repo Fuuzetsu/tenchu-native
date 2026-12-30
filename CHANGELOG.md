@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op hides a distant partner and their shadow when a wall
+  blocks both the hero and the camera and the partner’s floor is missing
+  from that view. Open doorways and shared paths stay visible.
+
 - Rin’s aerial throw in Kurenai no longer stops the game when she or
   her target falls into a pit during the move. This fixes solo play and
   both co-op roles.

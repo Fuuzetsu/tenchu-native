@@ -271,9 +271,8 @@ fn kurenai_disc_coop_throw_across_blocks() -> Result<()> {
 const INSIDE: Vec3 = Vec3::new(5730., -3200., -10750.);
 const OUTSIDE: Vec3 = Vec3::new(5296., -3200., -10974.);
 
-pub(crate) fn leave_guard_room(coop: bool, moved: usize) -> Result<World> {
-    use tenchu_kurenai::world::ActorEdit;
-    let mut w = party(14, false, 0, Hero::for_episode(14).unwrap(), coop);
+fn room_world(ep: u8, coop: bool) -> Result<World> {
+    let mut w = party(ep, false, 0, Hero::for_episode(ep).unwrap(), coop);
     let pads = Default::default();
     for _ in 0..6 {
         tick(&mut w, &pads, 7)?;
@@ -281,6 +280,29 @@ pub(crate) fn leave_guard_room(coop: bool, moved: usize) -> Result<World> {
     w.mission.game.flags = 0;
     w.mission.game.requests.clear();
     w.mission.hit_events.clear();
+    Ok(w)
+}
+
+pub(crate) fn standing_pair(ep: u8, points: [Vec3; 2], angle: f32) -> Result<World> {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = room_world(ep, true)?;
+    for (i, &point) in points.iter().enumerate() {
+        let offset = point - points[1 - i];
+        super::traps::face(&mut w, i, offset.x.atan2(offset.z) + angle);
+        w.edit_actor(i, ActorEdit::Move(point))?;
+    }
+    for _ in 0..14 {
+        tick(&mut w, &Default::default(), 7)?;
+    }
+    w.mission.game.hidden = false;
+    w.mission.game.fade.alpha = 0.;
+    Ok(w)
+}
+
+pub(crate) fn leave_guard_room(coop: bool, moved: usize) -> Result<World> {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = room_world(14, coop)?;
+    let pads = Default::default();
     let position = w.roster.get(18).unwrap().unit.actor.stage_position;
     assert!(w.stage.object_visible(INSIDE.into(), position.into()));
     assert!(!w.stage.object_visible(OUTSIDE.into(), position.into()));

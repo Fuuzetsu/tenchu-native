@@ -1956,3 +1956,122 @@ fn kurenai_disc_guard_room_split_views() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_partner_room_occlusion() -> Result<()> {
+    use crate::kurenai::coop_tests::areas::standing_pair;
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    for (name, ep, p, q, angle, open) in [
+        // The stage camera can see an actor floating over a gap where
+        // their room's walls and ground are absent. Both feet are on
+        // the actual floor in the player's own room.
+        (
+            "castle",
+            15,
+            [5900., -1899., -15380.],
+            [6020., -1900., -14420.],
+            0.08,
+            false,
+        ),
+        (
+            "alley",
+            3,
+            [12620., -1300., -11300.],
+            [11420., -1300., -11420.],
+            0.27,
+            false,
+        ),
+        (
+            "yard",
+            11,
+            [3500., -500., -7340.],
+            [3260., -100., -8300.],
+            0.27,
+            false,
+        ),
+        // The same pair of area numbers in EP15 meets over a shared
+        // floor. EP0 shares whole models despite separate object masks.
+        (
+            "passage",
+            15,
+            [7820., -1900., -14780.],
+            [7700., -1899., -14900.],
+            0.27,
+            true,
+        ),
+        (
+            "seam",
+            0,
+            [5780., -1400., -11780.],
+            [5900., -1400., -11660.],
+            0.27,
+            true,
+        ),
+        (
+            "door",
+            9,
+            [1120., -2000., -1240.],
+            [1120., -2000., -1480.],
+            0.25,
+            true,
+        ),
+    ] {
+        for index in 0..2 {
+            let mut points = [p, q].map(Vec3::from);
+            points.swap(0, index);
+            let mut w = standing_pair(ep, points, angle)?;
+            if name == "door" {
+                assert_ne!(w.stage.groups[1].flags & 0x10, 0);
+            } else {
+                assert!(!w.stage.object_visible(p, q) && !w.stage.object_visible(q, p));
+            }
+            let state = super::weather_tests::checkpoint(&w)?;
+            let _ = draw(&mut g, &assets, &w, &target, "")?;
+            let scene = draw(
+                &mut g,
+                &assets,
+                &w,
+                &target,
+                &format!("partner-{name}-{index}"),
+            )?;
+            check_views(&mut g, &assets, &w, &Default::default(), &scene)?;
+            let remove = |w: &mut World| {
+                let remote = if index == 1 {
+                    &mut w.player
+                } else {
+                    &mut w.partner.as_mut().unwrap().player
+                };
+                remote.model.skipped_request = true;
+                remote.model.render_flags |= 0x3000;
+            };
+            remove(&mut w);
+            let hidden = draw(&mut g, &assets, &w, &target, "")?;
+            let diff = changed(&scene, &hidden);
+            if open {
+                assert!(diff[index] > 500, "{name} {index} {diff:?}");
+            } else {
+                assert_eq!(diff[index], 0, "{name} {index} {diff:?}");
+                assert!(diff[1 - index] > 500, "{name} {index} {diff:?}");
+            }
+            w.restore(state.decode()?)?;
+            assert!(scene == draw(&mut g, &assets, &w, &target, "")?);
+            if name == "castle" && index == 0 {
+                g.options.camera = Some(w.partner.as_ref().unwrap().camera.view());
+                g.options.focal = 450.;
+                g.options.all_areas = true;
+                let full = draw(&mut g, &assets, &w, &target, "partner-all-areas")?;
+                remove(&mut w);
+                let hidden = draw(&mut g, &assets, &w, &target, "")?;
+                assert!(changed(&full, &hidden)[0] > 500);
+                g.options.camera = None;
+                g.options.all_areas = false;
+            }
+        }
+    }
+    Ok(())
+}

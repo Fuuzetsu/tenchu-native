@@ -2,6 +2,8 @@
 //! Only new vertices created by VU slicing follow the static pool.
 #[path = "blood_water.rs"]
 mod blood_water;
+#[path = "partner_room.rs"]
+mod partner_room;
 #[path = "vegetation.rs"]
 mod vegetation;
 #[path = "waterfalls.rs"]

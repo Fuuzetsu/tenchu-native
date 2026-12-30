@@ -154,3 +154,68 @@ fn kurenai_disc_held_ammunition_retirement() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_shot_after_cleanup() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::input::{Pad, Port, TRIANGLE};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let stage = assets.stage(0)?;
+    let mut data = Resources::load(&assets, Hero::Ayame)?;
+    for (id, action, fired) in [
+        (37, 0x34, 58),
+        (16, 0x34, 86),
+        (4, 0x35, 62),
+        (27, 0x38, 27),
+        (7, 0x38, 24),
+    ] {
+        for reuse in [false, true] {
+            let (mut p, mut m, mut roster) =
+                attacking_guard(&assets, &stage, &mut data, id, action, 500.);
+            m.items.delete_timer = 6;
+            let mut input = Port::default();
+            let mut shot = None;
+            for t in 0..=fired {
+                if t == 0 || reuse && t >= 6 {
+                    if t == 6 {
+                        p.item.code = 0x2710;
+                        p.actor.change_action(0x61);
+                    }
+                    input.update(Pad {
+                        buttons: if t >= 6 { TRIANGLE } else { 0 },
+                        ..Default::default()
+                    });
+                    p.tick(&data, &stage, &input, Default::default(), &mut m, &mut || 0)?;
+                }
+                roster.tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)?;
+                if t == 0 {
+                    shot = roster.get(1).unwrap().unit.item.held;
+                }
+                m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)?;
+                if t == 5 {
+                    assert!(m.items.item(shot.unwrap()).is_none());
+                }
+            }
+            if reuse {
+                assert_eq!(p.item.held, shot);
+                let hook = m.items.item(shot.unwrap()).unwrap();
+                assert_eq!((hook.owner, hook.code), (Some(0), 0x2710));
+                assert_eq!(hook.body.flags & 0x1008, 0x1000);
+            }
+            let guard = &roster.get(1).unwrap().unit;
+            if id == 4 {
+                let reload = m.items.item(guard.item.held.unwrap()).unwrap();
+                assert_eq!((reload.owner, reload.code), (Some(guard.actor.id), 0x2771));
+            } else {
+                assert!(
+                    m.items
+                        .items
+                        .iter()
+                        .all(|i| i.owner != Some(guard.actor.id))
+                );
+            }
+        }
+    }
+    Ok(())
+}

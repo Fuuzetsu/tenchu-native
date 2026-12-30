@@ -13,12 +13,9 @@ impl Actor {
     }
 
     pub(super) fn fire_shot(&mut self, m: &mut Mission) -> Result<()> {
-        self.item
-            .held
-            .take()
-            .and_then(|id| m.items.item_mut(id))
-            .ok_or("Missing Kurenai enemy projectile")?
-            .release(&self.model);
+        if let Some(item) = m.items.action_item(self.actor.id, self.item.held.take())? {
+            item.release(&self.model);
+        }
         Ok(())
     }
 }
@@ -265,11 +262,9 @@ impl Actor {
         if let Some(target) = self.actor.offset_partner
             && self.model.index > 52
             && let Some(id) = self.item.held.take()
+            && let Some(mask) = m.items.action_item(self.actor.id, Some(id))?
         {
-            m.items
-                .item_mut(id)
-                .ok_or("Missing Kurenai grab mask")?
-                .attach_grab_mask(target);
+            mask.attach_grab_mask(target);
         }
         Ok(())
     }

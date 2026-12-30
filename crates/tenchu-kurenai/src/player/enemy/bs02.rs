@@ -107,13 +107,9 @@ impl Enemy {
                                 .ok_or("Missing Kurenai BS02 gun")?;
                             Some(normalized(gun.current.end - gun.current.start))
                         };
-                        let shot = a
-                            .item
-                            .held
-                            .take()
-                            .and_then(|id| m.items.item_mut(id))
-                            .ok_or("Missing Kurenai BS02 shot")?;
-                        shot.fire_machine_gun(a, &m.combat, axis);
+                        if let Some(shot) = m.items.action_item(a.actor.id, a.item.held.take())? {
+                            shot.fire_machine_gun(a, &m.combat, axis);
+                        }
                         a.prepare_shot(data, m, 0x2771, 7)?;
                         a.motion_event &= !1;
                     }

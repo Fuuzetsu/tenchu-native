@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai guards and bosses can finish an attack if round cleanup
+  removes their ammunition. They no longer fire another actor’s item
+  when the game reuses the slot.
+
 - A Kurenai guard defeated by poison or Semimaru while the attacker is
   using substitution now earns the right kill credit in solo and co-op.
 

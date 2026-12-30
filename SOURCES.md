@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai expired enemy ammunition (2026-12-30)
+
+SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_arrow,
+em15_blowgun,em05_mask,em06_top,bs02_attacks,bs05_bowgun}.c and
+src/item/{behavior_support,task_pool,manager,delete}.c. As for the
+player throws above, changing the callback on a retired slot does not
+relink it. Read the action slot with the current owner before releasing
+a shot or attaching a mask. A replacement allocated to another actor
+keeps its own action, including when a guard and a hero share the pool.
+BS02 still immediately loads the next round. Exercise the six remaining
+cleanup fields with five original windups and with an immediate grapple
+assigned to the freed slot, then run the normal live-shot cases.
+
 ## Kurenai damage ownership after death (2026-12-30)
 
 Checked 8ba3a030 `src/character/{life,damage_modifiers,poison,

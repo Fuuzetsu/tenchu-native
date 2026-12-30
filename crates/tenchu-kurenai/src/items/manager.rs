@@ -269,7 +269,7 @@ impl Manager {
 
     // ChangeNinguAction writes an update pointer, not the list entry.
     // The actor finishes its motion even if Item_AllDelete has already
-    // unlinked this slot. A later allocation by the other hero is separate.
+    // unlinked this slot. A new allocation for another actor is separate.
     pub(crate) fn action_item(
         &mut self,
         actor: usize,
@@ -283,7 +283,7 @@ impl Manager {
             return Err(format!("Invalid Kurenai action item {id}"));
         };
         let item = &self.items[index];
-        if item.state == State::Kill || self.other_hero(Some(actor), item) {
+        if item.state == State::Kill || item.owner != Some(actor) {
             return Ok(None);
         }
         Ok(Some(&mut self.items[index]))

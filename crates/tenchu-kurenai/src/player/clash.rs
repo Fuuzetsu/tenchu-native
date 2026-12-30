@@ -146,7 +146,7 @@ impl Player {
                 self.model.hold(false);
                 self.actor.action_flags = CLASH;
                 self.actor.flags |= 0x40;
-                m.start_clash_flash(4, 10);
+                m.start_clash_flash(&self.actor, 4, 10);
                 self.clash_effect(m, 61);
                 self.weapons
                     .event(Event::Weapon(true), &self.actor, &mut self.model);

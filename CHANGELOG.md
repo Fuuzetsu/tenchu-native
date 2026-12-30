@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, a disguise, substitution or combat flash now
+  covers the affected player’s view. The other player can keep aiming.
+
 - In Kurenai, **F1 → Persistent effects** can fit retained floor marks
   and pools to slopes and ledges. Both cameras use the original texture
   and size of each patch.

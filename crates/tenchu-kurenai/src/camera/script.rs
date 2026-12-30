@@ -39,12 +39,13 @@ impl Mission {
             .map(|other| other.id)
     }
 
+    pub(crate) fn local_camera(&self, actor: &crate::character::Character) -> Option<usize> {
+        (actor.control_type == 0 && self.other_camera_owner(actor.id).is_some()).then_some(actor.id)
+    }
+
     pub(crate) fn renew_camera(&mut self, actor: &crate::character::Character, mode: u8) {
-        let event = if actor.control_type == 0 && self.other_camera_owner(actor.id).is_some() {
-            HitEvent::RenewPlayerCamera {
-                player: actor.id,
-                mode,
-            }
+        let event = if let Some(player) = self.local_camera(actor) {
+            HitEvent::RenewPlayerCamera { player, mode }
         } else {
             HitEvent::RenewCamera(mode)
         };

@@ -60,7 +60,7 @@ impl Player {
                 }
             }
             1 if self.motion_end() => {
-                m.start_clash_flash(4, 10);
+                m.start_clash_flash(&self.actor, 4, 10);
                 let fade = Effect::Fade {
                     kind: 4,
                     frames: 10,

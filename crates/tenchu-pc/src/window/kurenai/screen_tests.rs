@@ -1248,3 +1248,24 @@ fn kurenai_disc_contact_scatter() -> Result<()> {
     assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_magic_during_hook_aim() -> Result<()> {
+    use crate::kurenai::coop_tests::flashes::disguise_and_hook;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1024, 384]);
+    for owner in [0, 1] {
+        let w = disguise_and_hook(owner)?;
+        let rgba = draw(&mut g, &assets, &w, &target, &format!("disguise-{owner}"))?;
+        let mut white = [0usize; 2];
+        for (i, px) in rgba.chunks_exact(4).enumerate() {
+            white[i / 512 % 2] += usize::from(px[..3] == [255; 3]);
+        }
+        assert_eq!(white[owner], 512 * 384);
+        assert!(white[1 - owner] < 512 * 384 / 2, "{white:?}");
+    }
+    Ok(())
+}

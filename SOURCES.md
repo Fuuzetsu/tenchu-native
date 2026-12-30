@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai co-op flash effects (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_clash_effect.c` and the callers
+in `src/character/{enemy_clash_player,enemy_damage_crash,item_use_magic,
+item_use_substitution,pl00_concealment}.c`. Each T-FADE adds a full
+plate immediately and retains its own priority 23000 timer. Co-op
+applies a player action or damage flash to that player's view. Enemy
+and older shared requests still apply to both. Checkpoints preserve
+recipients in task order alongside the existing technique timers.
+The fire scroll uses CreateHitEffect 126 and a quake. A nearby
+player hit into 0x2c receives no T-FADE. SLPS-25384 checks two
+overlapping casts, a substitution, a clash, a fire scroll strike
+and a disguise during the other hero's hook aim.
+
 ## Kurenai retained marks on SMP surfaces (2026-12-30)
 
 The source in tenchu-kurenai-decomp 8ba3a03, src/particle/animation_position.c,

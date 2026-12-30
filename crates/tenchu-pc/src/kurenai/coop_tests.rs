@@ -4,6 +4,8 @@ mod attachments;
 pub(crate) mod cameras;
 #[path = "coop_tests/events.rs"]
 mod events;
+#[path = "coop_tests/flashes.rs"]
+pub(crate) mod flashes;
 #[path = "coop_tests/objects.rs"]
 mod objects;
 #[path = "coop_tests/rounds.rs"]
@@ -1885,7 +1887,10 @@ fn kurenai_disc_coop_clash_interruption() {
             let guard = &w.roster.get(id - 0x100).unwrap().unit.actor;
             let heroes = [&w.player, &w.partner.as_ref().unwrap().player];
             let attacker = heroes[striker];
-            if tick + 1 == impact {
+            if tick == 1 {
+                assert_eq!(w.mission.clash_plates_for(owner).count(), 2);
+                assert_eq!(w.mission.clash_plates_for(striker).count(), 0);
+            } else if tick + 1 == impact {
                 assert_eq!(guard.offset_partner, Some(owner));
                 assert!(attacker.actor.disguise_time > 0);
             } else if tick == impact {

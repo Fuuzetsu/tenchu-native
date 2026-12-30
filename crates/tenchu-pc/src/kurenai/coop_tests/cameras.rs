@@ -221,6 +221,8 @@ fn kurenai_disc_coop_substitution_camera() -> Result<()> {
                         player: owner,
                         mode: 0
                     }));
+                    assert_eq!(w.mission.clash_plates_for(owner).count(), 2);
+                    assert_eq!(w.mission.clash_plates_for(1 - owner).count(), 0);
                 }
             }
         }

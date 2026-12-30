@@ -19,7 +19,7 @@ struct Identity {
 }
 
 // The first two postcard variants keep the original Option<Rack> layout.
-// Preserve Manual's index too when saving the two co-op camera timers.
+// Preserve the prior Manual and Technique indices as fields are added.
 #[derive(serde::Serialize, serde::Deserialize)]
 enum Equipment<R> {
     Empty,
@@ -29,6 +29,12 @@ enum Equipment<R> {
         rack: Option<R>,
         stances: [crate::practice::Stance; 2],
         remaining: [u8; 2],
+    },
+    Flashes {
+        rack: Option<R>,
+        stances: [crate::practice::Stance; 2],
+        remaining: [u8; 2],
+        viewers: Vec<Option<usize>>,
     },
 }
 
@@ -91,6 +97,20 @@ impl WorldSnapshot {
                 rack, remaining, ..
             } => {
                 if !self.has_partner() || !self.mission.game.fade.valid_technique(*remaining) {
+                    return false;
+                }
+                rack.is_some()
+            }
+            Equipment::Flashes {
+                rack,
+                remaining,
+                viewers,
+                ..
+            } => {
+                if !self.has_partner()
+                    || !self.mission.game.clash_flash.valid_viewers(viewers)
+                    || *remaining != [0; 2] && !self.mission.game.fade.valid_technique(*remaining)
+                {
                     return false;
                 }
                 rack.is_some()
@@ -182,7 +202,14 @@ impl World {
         out.value(&self.round)?;
         out.value(&self.phase)?;
         let remaining = self.mission.game.fade.technique;
-        let equipment = if remaining != [0; 2] {
+        let equipment = if let Some(viewers) = self.mission.game.clash_flash.viewers() {
+            Equipment::Flashes {
+                rack: self.rack.as_ref(),
+                stances: self.mission.stances,
+                remaining,
+                viewers,
+            }
+        } else if remaining != [0; 2] {
             Equipment::Technique {
                 rack: self.rack.as_ref(),
                 stances: self.mission.stances,
@@ -260,6 +287,17 @@ impl World {
             } => {
                 self.mission.stances = stances;
                 self.mission.game.fade.technique = remaining;
+                rack
+            }
+            Equipment::Flashes {
+                rack,
+                stances,
+                remaining,
+                viewers,
+            } => {
+                self.mission.stances = stances;
+                self.mission.game.fade.technique = remaining;
+                self.mission.game.clash_flash.restore_viewers(viewers);
                 rack
             }
         };

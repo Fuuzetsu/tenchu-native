@@ -221,6 +221,10 @@ pub enum HitEvent {
         player: usize,
         mode: u8,
     },
+    PlayerClashFlash {
+        player: usize,
+        alpha: u8,
+    },
 }
 
 impl HitEvent {

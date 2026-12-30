@@ -941,7 +941,7 @@ impl Graphics {
                 .quads(&mut self.frame, world.minimap_quads(index));
         }
         if draw_scene {
-            for plate in world.mission.clash_plates() {
+            for plate in world.mission.clash_plates_for(index) {
                 self.frame.quad(Page::SOLID, &plate);
             }
         }

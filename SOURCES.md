@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai shared Continue at the final gate (2026-12-30)
+
+Compared `tenchu-kurenai-decomp` 8ba3a03
+`src/stage/episode_gates.c` (CheckCutSceneEpisode17 and 18),
+`src/game/{episode_events,battle_control,continue}.c` and
+`src/cutscene/{play_start,player_status,playback}.c`. On EP16 and EP17
+the lead's G block delays both victory flags. Off G, CutMaster
+consumes the flag before the player check. Easy Continue restores
+the active boss and returns to battle step 2 or 6 after 30 fields.
+
+In co-op the surviving hero can leave G while the other dies. Retire
+only that fight's flag or selected scene wait when the team returns to
+the checkpoint. Replaying scene 2 here would advance judgment beyond
+the first fight's exact test and leave the second boss asleep. Scene 3
+would skip the second fight on the way to the ending.
+
+The SLPS-25384 fixtures use a low-HP fire-scroll hit, a mouse blast
+on G and snapshot restore at Continue. With either hero down they
+replay both fights and exit scene 4 to Results with two boss kills.
+Solo keeps the JP behavior. In isolated EP16 and EP17 checks, stepping
+on mine 0x2722 after the first victory and dying without leaving G
+kept flag 2 until the checkpoint warp. CutMaster then queued scene 2
+during Continue. It resumed with the controller still on step 2 and
+judgment one beyond the required value.
+
 ## Kurenai paused guard contacts (2026-12-30)
 
 Checked the supplied tenchu-kurenai-decomp 8ba3a03, `src/task/{dispatch,

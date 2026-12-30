@@ -31,6 +31,26 @@ impl Story {
         })
     }
 
+    // On G the victory flag is still queued. Elsewhere CutMaster may
+    // already have selected that scene and be waiting for a teammate.
+    // A shared Continue restarts the fight at its previous judgment.
+    pub(crate) fn resume_team_battle(&mut self, m: &mut Mission) {
+        let g = &mut m.game;
+        if !matches!(m.episode, 16 | 17) || g.cutscene_status & 4 == 0 {
+            return;
+        }
+        let (flag, scene) = match g.battle_step {
+            2 => (2, 2),
+            6 => (4, 3),
+            _ => return,
+        };
+        g.stage_events &= !flag;
+        if self.director.scene == scene && self.director.wait_flags & 1 != 0 {
+            self.director.wait_flags &= !1;
+            g.cutscene_status &= !0x200;
+        }
+    }
+
     pub fn reading(&self) -> bool {
         // The phase names the next callback. The read bit changes only
         // when that callback executes. CutReadBinTask finishes in one

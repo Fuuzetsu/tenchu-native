@@ -1,3 +1,6 @@
+#[path = "finale.rs"]
+mod finale;
+
 use super::{
     Control, Hero, Pad, Port, Vec3, World, place_hero,
     rounds::arena_with_hero,

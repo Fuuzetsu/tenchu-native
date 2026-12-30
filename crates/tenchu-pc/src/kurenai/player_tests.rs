@@ -114,6 +114,87 @@ fn kurenai_disc_guard_release() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_first_actions_after_guard() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{input::TRIANGLE, save::Save};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    for hero in [Hero::Rin, Hero::Ayame] {
+        for (guard, attack, item) in [(CIRCLE, SQUARE, TRIANGLE), (R1, TRIANGLE, SQUARE)] {
+            let mut save = Save::default();
+            if guard == R1 {
+                assert!(save.settings.remap(4, 1));
+                assert!(save.settings.remap(0, 2));
+            }
+            let kit = save.loadout(hero);
+            let control = Control {
+                pad: save.settings.controls(),
+                ..Default::default()
+            };
+            for (press, button) in [(10, attack), (10, item), (11, attack), (11, item)] {
+                let mut w = kit.load_world(&assets, 0, Mission::new(0, 1), &save)?;
+                w.story = None;
+                w.mission.game.cutscene_status = 0;
+                w.mission.game.cutscene_mode = 0;
+                w.mission.game.hidden = false;
+                let mut port = Port::default();
+                let mut tick = |w: &mut tenchu_kurenai::world::World, buttons, y| {
+                    port.update(Pad {
+                        buttons,
+                        left: [127, y],
+                        ..Default::default()
+                    });
+                    w.tick(&port, control, &mut || 7)
+                };
+                for _ in 0..10 {
+                    tick(&mut w, guard, 127)?;
+                }
+                assert_eq!(w.player.actor.motion, 0x12);
+                // The six-field press history first reaches neutral on field 16.
+                for field in 10..=16 {
+                    tick(&mut w, if field == press { button } else { 0 }, 127)?;
+                    if field < 16 {
+                        assert_eq!(w.player.actor.action, 1);
+                    }
+                }
+                if press == 10 {
+                    assert_eq!(w.player.actor.action, 1);
+                    assert!(w.player.item.held.is_none());
+                } else if button == attack {
+                    assert_eq!(w.player.actor.action, 0x33);
+                    tick(&mut w, 0, 127)?;
+                    assert_eq!(w.player.actor.motion, 84);
+                } else {
+                    assert_eq!(w.player.actor.motion, 0x81);
+                    assert!(w.player.item.held.is_some());
+                    // R2 changes the hook's direct camera flag. Movement
+                    // reads that flag one field behind the camera.
+                    for (buttons, direct, level) in [(R2, false, 0), (R2, false, 2), (0, true, 2)] {
+                        tick(&mut w, buttons, 0)?;
+                        assert_eq!(
+                            (w.camera.view().direct, w.player.input.level),
+                            (direct, level)
+                        );
+                    }
+                    // The attack press cancels the hook, then remains
+                    // buffered through the return to neutral.
+                    tick(&mut w, attack, 127)?;
+                    assert!(w.player.item.held.is_none());
+                    for _ in 21..25 {
+                        tick(&mut w, 0, 127)?;
+                        assert_eq!(w.player.actor.action, 1);
+                    }
+                    tick(&mut w, 0, 127)?;
+                    assert_eq!(w.player.actor.action, 0x33);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_lock_turn() {
     fixture(|stage, data, mut player, control| {
         let mut port = Port::default();

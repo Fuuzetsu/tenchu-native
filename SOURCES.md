@@ -15,6 +15,17 @@ Controlled episode 0 checks use both heroes with default controls
 and with the physical triggers exchanged and toggle lock enabled
 in co-op. A separate check exercises look priority on hook mode 0x24.
 
+The fresh-save guard fixture also follows `src/pad/update.c`,
+`src/character/{player_guard_pose,player_neutral,player_camera_requests}.c`
+and `item_use_grappling_hook.c`. After guard release on field 10 the
+neutral callback first checks attack and item input on field 16. A
+field 11 press survives in the six-field history. Pressing attack to
+cancel a held hook leaves the same buffered edge for the next neutral
+callback. With the hook equipped, the actor reads the preceding field's
+direct-camera flag when deciding whether to accept the left stick.
+Both Rin and Ayame exercise this sequence under the default layout
+and with Circle exchanged with R1 and Square exchanged with Triangle.
+
 ## Kurenai background requests on the co-op fade-in field (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

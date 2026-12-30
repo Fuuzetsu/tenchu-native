@@ -843,18 +843,21 @@ mod tests {
         let mut path = Debug::default();
         path.show_trail = true;
         let mut bounds = Vec::new();
-        path.record_trail(1, eye);
-        path.record_trail(2, eye + Vec3::X * 200.);
-        build(
-            &w,
-            &path,
-            1,
-            projection,
-            graphics::Aspect::Original,
-            &mut bounds,
-        );
-        assert!(!bounds.is_empty());
-        bounds.clear();
+        path.record_trails(1, eye, Some(eye + Vec3::Z * 100.));
+        path.record_trails(2, eye + Vec3::X * 200., Some(eye - Vec3::X * 100.));
+        for index in 0..2 {
+            build(
+                &w,
+                &path,
+                index,
+                projection,
+                graphics::Aspect::Original,
+                &mut bounds,
+            );
+            assert!(bounds.iter().any(|v| v.color == [1., 0.85, 0.2]));
+            assert!(bounds.iter().any(|v| v.color == [0.8, 0.45, 1.]));
+            bounds.clear();
+        }
         path.clear_trail();
         build(
             &w,

@@ -549,7 +549,7 @@ impl Runtime {
                     "Cyan markers show stage sounds. Click or tap one to preview the resident sample. Orange rings show the horizontal range of noises guards can hear."
                 }
                 Item::Trail => {
-                    "Trace player one's last 1,800 unpaused mission ticks, about 30 seconds at normal speed."
+                    "Trace the last 30 seconds of play. Gold follows player one and violet follows player two."
                 }
                 Item::RememberExperiment => {
                     "Remember God mode, Never noticed, armour and click tools across missions. These switches are shared by the games."

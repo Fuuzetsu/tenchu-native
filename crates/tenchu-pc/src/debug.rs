@@ -106,6 +106,7 @@ pub struct Debug {
     pub light_follow: bool,
     pub surfaces: Vec<terrain::Surface>,
     trail: VecDeque<Vec3>,
+    partner_trail: VecDeque<Vec3>,
     last_tick: u64,
 }
 
@@ -165,6 +166,7 @@ impl Default for Debug {
             light_follow: false,
             surfaces: Vec::new(),
             trail: VecDeque::new(),
+            partner_trail: VecDeque::new(),
             last_tick: 0,
         }
     }

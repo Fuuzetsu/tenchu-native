@@ -176,9 +176,11 @@ impl Session {
             && world.phase() == tenchu_kurenai::world::Phase::Running
             && !world.mission.game.paused
         {
-            self.debug.record_trail(
+            let partner = world.partner.as_deref().filter(|p| p.visible);
+            self.debug.record_trails(
                 u64::from(world.mission.total_count),
                 world.player.actor.stage_position,
+                partner.map(|p| p.player.actor.stage_position),
             );
         }
         let seconds = self.settings.rewind_seconds;

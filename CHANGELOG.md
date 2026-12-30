@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F1 player trail now shows both co-op routes in both
+  views, with gold for player one and violet for player two.
+
 - In Kurenai local co-op, use **Practice player** to choose who
   teleports, whose coordinates to copy and who gets the shadow preview.
   Click in either view to move the chosen hero.

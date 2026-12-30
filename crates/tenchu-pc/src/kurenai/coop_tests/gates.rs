@@ -7,7 +7,11 @@ use super::{
 use crate::kurenai::checkpoint_tests::{compare, world_state};
 use std::f32::consts::{FRAC_PI_2, PI};
 use tenchu_assets::Result;
-use tenchu_kurenai::{checkpoint::WorldSnapshot, input::TRIANGLE, results::RoundStatus};
+use tenchu_kurenai::{
+    checkpoint::WorldSnapshot,
+    input::{R1, TRIANGLE},
+    results::RoundStatus,
+};
 
 fn place(w: &mut World, hero: usize, event: u8) {
     let (p, yaw) = match event {
@@ -28,7 +32,8 @@ fn place(w: &mut World, hero: usize, event: u8) {
 fn finish_read(w: &mut World, event: u8) -> Result<()> {
     assert_eq!(w.mission.game.stage_read_status, 4);
     assert_eq!(w.mission.game.flags & 9, 9);
-    let index = usize::from(event - 80);
+    let base = if w.stage.episode < 2 { 90 } else { 80 };
+    let index = usize::from(event - base);
     let mut arrived = false;
     for _ in 0..60 {
         advance(w, 0, &Port::default())?;
@@ -187,6 +192,118 @@ fn kurenai_disc_coop_gate_reused_arena_cells() -> Result<()> {
         assert_eq!(w.mission.game.stage_read_status, 1);
         assert_eq!(w.streaming.resident, resident);
         assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    }
+    Ok(())
+}
+
+fn approach(w: &mut World, event: u8) -> Result<()> {
+    let (point, yaw) = match event {
+        90 => ([5620., -1802., -11320.], -FRAC_PI_2),
+        91 => ([6290., -1802., -11320.], FRAC_PI_2),
+        80 => ([4700., -1300., -9718.], FRAC_PI_2),
+        81 => ([4200., -1300., -9718.], -FRAC_PI_2),
+        _ => unreachable!(),
+    };
+    place_hero(w, 1, point.into(), yaw);
+    let mut port = Port::default();
+    for _ in 0..30 {
+        let heading = actor(w, 1).1.view().yaw;
+        port.update(super::east(
+            if yaw > 0. { heading - PI } else { heading },
+            0,
+        ));
+        advance(w, 1, &port)?;
+        assert!(!w.streaming.load_pause);
+        if w.mission.game.stage_read_status == 4 {
+            break;
+        }
+    }
+    let partner = actor(w, 1).0.actor.position;
+    assert_eq!(w.stage.events[1].lookup(partner.into()), event);
+    finish_read(w, event)?;
+    // An obsolete prefetch can evict a new bank after the fade.
+    let resident = w.streaming.resident;
+    for _ in 0..10 {
+        advance(w, 0, &Port::default())?;
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        assert!(!w.mission.game.paused);
+        assert_eq!(w.streaming.resident, resident);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_prefetch_overlap() -> Result<()> {
+    // P1 remains on an active prefetch or completion strip. P2 runs
+    // into each direction of the same gate after its banks have loaded.
+    for (ep, cell, point, gates) in [
+        (0, 1, [3150., -500., -11050.], [90, 91]),
+        (0, 100, [1050., -1200., -10500.], [90, 91]),
+        (1, 104, [8150., -1300., -9410.], [91, 90]),
+        (7, 13, [18300., -1300., -1250.], [80, 81]),
+    ] {
+        let mut w = setup(ep, true)?;
+        w.mission.enemy_control = 1;
+        place_hero(&mut w, 0, point.into(), 0.);
+        assert_eq!(w.stage.events[1].lookup(point), cell);
+        for event in gates {
+            approach(&mut w, event)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_after_local_passage() -> Result<()> {
+    for ep in [7, 8, 15] {
+        let mut w = setup(ep, true)?;
+        w.mission.enemy_control = 1;
+        let before = w.streaming.resident;
+        let swim = ep != 15;
+        let (entry, heading, route) = if swim {
+            (w.streaming.plan.routes[9].warp.position, FRAC_PI_2, 8)
+        } else {
+            ([9950., -1400., -15260.], PI, 1)
+        };
+        place_hero(&mut w, 1, entry.into(), heading);
+        let goal = Vec3::from(w.streaming.plan.routes[route].warp.position);
+        let mut port = Port::default();
+        for _ in 0..170 {
+            port.update(if swim {
+                super::east(actor(&w, 1).1.view().yaw - PI, 0)
+            } else {
+                Pad {
+                    buttons: R1,
+                    left: [127, 1],
+                    ..Pad::default()
+                }
+            });
+            advance(&mut w, 1, &port)?;
+            if actor(&w, 1).0.actor.position == goal {
+                break;
+            }
+        }
+        assert_eq!(actor(&w, 1).0.actor.position, goal);
+        assert_eq!(w.streaming.resident, before);
+        // At the land exit in P2's room the destination is already
+        // resident for P1. The party still needs to cross the wall.
+        let event = if swim {
+            place_hero(&mut w, 1, Vec3::new(4330., -1300., -9718.), -FRAC_PI_2);
+            81
+        } else {
+            place(&mut w, 1, 82);
+            82
+        };
+        for _ in 0..5 {
+            advance(&mut w, 1, &Port::default())?;
+            if w.mission.game.stage_read_status == 4 {
+                break;
+            }
+        }
+        finish_read(&mut w, event)?;
+        assert_eq!(w.streaming.resident, before);
     }
     Ok(())
 }

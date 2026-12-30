@@ -386,9 +386,7 @@ impl Streaming {
             }
             event
         };
-        let passage =
-            partner.is_some() && p.actor.action_flags & self.active_passage(m.episode) != 0;
-        let warped = self.stream(data, p, m, reading_scene, passage)?;
+        let warped = self.stream(data, p, m, reading_scene, partner.is_some())?;
         self.entered = if self.history == self.event {
             -1
         } else {
@@ -437,7 +435,7 @@ impl Streaming {
         p: &mut Player,
         m: &mut Mission,
         reading_scene: bool,
-        passage: bool,
+        coop: bool,
     ) -> Result<bool> {
         let g = &mut m.game;
         loop {
@@ -516,10 +514,25 @@ impl Streaming {
                     g.stage_read_status = 0x4000;
                     self.step = Step::Warp;
                 }
-                Step::Warp | Step::Resume => return self.resume(data, p, m, passage),
+                Step::Warp | Step::Resume => {
+                    let passage =
+                        coop && p.actor.action_flags & self.active_passage(m.episode) != 0;
+                    return self.resume(data, p, m, passage);
+                }
             }
         }
-        self.dynamic(m)?;
+        // P2 can start a gate while P1 is still in a prefetch or
+        // completion strip. The old cell would either reload its bank
+        // after the fade or pause for the block we just evicted.
+        let gate = coop
+            && matches!(m.episode, 0 | 1 | 7 | 8)
+            && self
+                .pending
+                .or(self.current)
+                .is_some_and(|r| matches!(r.load, Load::Route(0 | 1)));
+        if !gate {
+            self.dynamic(m)?;
+        }
         Ok(false)
     }
 

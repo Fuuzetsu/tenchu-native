@@ -107,9 +107,39 @@ impl Streaming {
             .then_some(route.warp)
     }
 
-    // STG07's reciprocal ground gates end at collision walls. Either
-    // hero can request the party read there, but only the lead supplies
-    // the story cell, the one-way entry (88) and the arena (93/94).
+    // These reciprocal ground gates end at collision walls. Either
+    // hero can request the party read there. Story cells, one-way
+    // entries, judgment locks and arena changes belong to the lead.
+    fn reciprocal_gate(&self, stage: &Stage, pos: [f32; 3]) -> Option<usize> {
+        let event = stage.events.get(1)?.lookup(pos);
+        let origin = match (stage.episode, event) {
+            // GetEventStage00 skips BackFillLoadStartCheck. Dynamic
+            // prefetch can have both sides of this gate loaded at once.
+            (0 | 1, 90 | 91) => return Some(usize::from(event - 90)),
+            (7 | 8, 80) => 81,
+            (7 | 8, 81) => 80,
+            (15, 80) => 82,
+            (15, 82) => 80,
+            (16 | 17, 89 | 90) => event + 2,
+            (16 | 17, 91 | 92) => event - 2,
+            _ => return None,
+        };
+        // After an independent swim or crawl, P2 can stand on the
+        // other side of the gate with P1's original bank still loaded.
+        // The upper STG07 rooms require the lead's one-way read.
+        let slots = if matches!(stage.episode, 7 | 8 | 15) {
+            let room = self.layout.visibility(stage, pos, 0, 0, 0);
+            super::rooms::room_slots(&self.layout, self.resident, stage.episode, room)
+        } else {
+            self.resident
+        };
+        let loaded = |cell: u8| {
+            let b = self.plan.routes[usize::from(cell - 80)].blocks[0];
+            slots.block(b.bank) == Some(b.block)
+        };
+        (loaded(origin) && !loaded(event)).then_some(usize::from(event - 80))
+    }
+
     pub(super) fn partner_gate(
         &mut self,
         stage: &Stage,
@@ -117,7 +147,7 @@ impl Streaming {
         lead: &Player,
         other: &Player,
     ) {
-        if !matches!(stage.episode, 15..=17)
+        if !matches!(stage.episode, 0 | 1 | 7 | 8 | 15..=17)
             || self.shared_map_control(m)
             || m.game.flags & 9 != 0
             || m.game.cutscene_status & 0x205 != 0
@@ -127,32 +157,18 @@ impl Streaming {
             return;
         }
         let pos = other.actor.position;
-        let Some(grid) = stage.events.get(1) else {
+        let Some(index) = self.reciprocal_gate(stage, pos.into()) else {
             return;
         };
-        let event = grid.lookup(pos.into());
-        let origin = match (stage.episode, event) {
-            (15, 80) => 82,
-            (15, 82) => 80,
-            (16 | 17, 89 | 90) => event + 2,
-            (16 | 17, 91 | 92) => event - 2,
-            _ => return,
-        };
-        // Check the ordinary return bank too. The upper rooms belong to
-        // the party only after the lead's one-way read has completed.
-        if !self.loaded(&self.plan.routes[usize::from(origin - 80)].blocks[0])
-            || (lead.actor.action_flags | other.actor.action_flags) & 0x20040000 != 0
-            || !m.game.can_shift(&lead.actor)
-        {
-            return;
-        }
-        let index = usize::from(event - 80);
         let route = &self.plan.routes[index];
-        if pos.y >= route.minimum_height
-            && !self.loaded(&route.blocks[0])
+        if (lead.actor.action_flags | other.actor.action_flags) & 0x20040000 == 0
+            && m.game.can_shift(&lead.actor)
+            && pos.y >= route.minimum_height
             && route.directions & direction(other) != 0
+            && self.request(m, other, Load::Route(index), 0x15)
         {
-            self.request(m, other, Load::Route(index), 0x15);
+            // A queued prefetch belongs to the lead's old room.
+            self.queue.clear();
         }
     }
 

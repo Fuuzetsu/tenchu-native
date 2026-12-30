@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now lets either hero use two-way gates in episodes 0,
+  1, 7 and 8. Crossing a gate while the other hero is near a room boundary
+  no longer lets the old room interrupt the trip.
+
 - Kurenai bosses release an automatic block when the attacker’s combo
   ends, even if the other hero has already started swinging.
 

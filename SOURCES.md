@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai co-op gates and old-room prefetch (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_stage07,event_data,episode_gates}.c`
+supply the directions, bank rules, chapter conditions and destinations.
+GetEventStage00 requests a read even when both sides are resident.
+GetEventStage03 checks the target block. The co-op extension allows
+P2 to request the same party shift at 90/91 in EP0 and EP1, and
+80/81 in EP7 and EP8. The EP2 override and the judgment-dependent
+STG03 gate remain lead-owned. When independent passages can separate
+the party, use P2's stage area to select the return bank. This also
+covers the ground exit in EP15 after the partner's tunnel crossing.
+
+`src/stage/{display,dynamic_loading,warp_request,background_stream}.c`
+read one player's cell and discard queued prefetches at the pending
+full-load handoff. In co-op, a partner request can arrive while P1
+is still in a prefetch or completion strip. Continuing those checks
+restores block 0 over block 3 in EP0, or pauses to wait for the block
+the gate just evicted. Discard obsolete queued entries on a successful
+partner request and suspend those checks for the early co-op gate
+read. Keep the lead's event for scripts. Direct JP fixtures cover
+EP0 cells 1 and 100, EP1 cell 104 and EP7 cell 13, crossings in both
+directions and returns from a partner-only swim or crawl.
+
 ## Kurenai co-op guard handoffs (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_main,

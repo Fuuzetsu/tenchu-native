@@ -57,6 +57,9 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
         *host = host.for_challenge(run.kurenai(&host.randomizer_catalog()?)?)?;
     }
     games[0].paused = true;
+    games[0].settings.rewind_seconds = 1;
+    games[0].record_state();
+    assert_eq!(games[0].rewind.tick, 1);
     games[1].settings.retro = !games[0].settings.retro;
     games[0].settings.graphics.blood.retain_original = true;
     games[0].settings.graphics.weather.mode = crate::settings::WeatherMode::Snow;
@@ -254,6 +257,7 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
             );
             thread::sleep(Duration::from_millis(1));
         }
+        assert!(games[0].rewind.history.entries.is_empty());
         let states = games
             .each_ref()
             .map(|s| checksum(&s.campaign, &s.pads).unwrap());
@@ -284,6 +288,8 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
         s.room_action(Event::Close);
         assert!(!s.multiplayer.active());
     }
+    assert_eq!(games[0].rewind.tick, 1);
+    assert_eq!(games[0].rewind.history.entries.len(), 1);
     assert!(games[0].paused && games[0].controls.keyboard_first());
     assert!(!games[1].paused && !games[1].controls.keyboard_first());
     Ok(())

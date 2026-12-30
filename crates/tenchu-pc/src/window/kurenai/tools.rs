@@ -707,7 +707,8 @@ impl Session {
         self.cinematic = Default::default();
         self.motion = Default::default();
         self.orbit = Default::default();
-        self.clear_history();
+        self.springs = Default::default();
+        self.rewind = Default::default();
         self.sync_practice(true);
         self.reset_input();
     }
@@ -726,6 +727,11 @@ impl Session {
         }
         if self.practice_edit(&edit)? {
             return Ok(());
+        }
+        if matches!(edit, Edit::Benchmark | Edit::Multiplayer)
+            && self.rewind.viewer_settings().is_some()
+        {
+            self.rewind_action(Edit::RecordedVisuals(false))?;
         }
         match edit {
             Edit::EnemyReplacements(event) => self.edit_patrols(event)?,
@@ -964,7 +970,7 @@ impl Session {
                     }
                     _ => return Ok(()),
                 }
-                self.store.write(&self.settings)?;
+                self.save_settings()?;
             }
         }
         Ok(())

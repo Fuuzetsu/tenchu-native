@@ -965,7 +965,10 @@ text sharpness, widescreen, HUD size and character and weapon models.
 Older clips without the newer choices use side by side, the partner
 marker, ordinary room visibility and the equipped models. Turn the
 option off to return to your own view. You can adjust that view and
-switch back and forth to compare. The English guide, voices and local
+switch back and forth to compare. Changing another preference during
+playback keeps your own display choices on disk. Resuming play, starting
+a benchmark or entering a network room returns to your own view.
+The English guide, voices and local
 replacement files stay on your device.
 
 ## Local artwork

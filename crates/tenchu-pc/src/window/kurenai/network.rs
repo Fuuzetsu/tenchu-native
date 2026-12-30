@@ -20,6 +20,7 @@ struct Offline {
     campaign: Campaign,
     cinematic: super::cinematic::Cameras,
     recent: crate::diagnostics::Recent<super::report::Frame>,
+    rewind: crate::window::rewind::native::Rewind<Session>,
     pads: Pads,
     debug: crate::debug::Debug,
     paused: bool,
@@ -126,6 +127,7 @@ impl Session {
             self.campaign = offline.campaign;
             self.cinematic = offline.cinematic;
             self.recent = offline.recent;
+            self.rewind = offline.rewind;
             self.motion = Default::default();
             self.springs = Default::default();
             self.pads = offline.pads;
@@ -163,6 +165,7 @@ impl Session {
                 campaign: std::mem::replace(&mut self.campaign, room),
                 cinematic: std::mem::take(&mut self.cinematic),
                 recent: std::mem::take(&mut self.recent),
+                rewind: std::mem::take(&mut self.rewind),
                 pads: std::mem::take(&mut self.pads),
                 debug: std::mem::take(&mut self.debug),
                 paused: std::mem::take(&mut self.paused),

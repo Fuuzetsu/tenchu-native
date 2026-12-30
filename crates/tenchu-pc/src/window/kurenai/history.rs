@@ -172,7 +172,22 @@ impl Session {
         Ok(())
     }
 
+    pub(super) fn save_settings(&self) -> Result<()> {
+        // A recording temporarily supplies display preferences. A volume
+        // or control change should never persist another player's view.
+        if let Some(view) = self.rewind.viewer_settings() {
+            let mut local = self.settings.clone();
+            view.clone().apply(&mut local);
+            self.store.write(&local)
+        } else {
+            self.store.write(&self.settings)
+        }
+    }
+
     pub(super) fn clear_history(&mut self) {
+        if let Some(view) = self.rewind.viewer_settings() {
+            view.clone().apply(&mut self.settings);
+        }
         self.springs = Default::default();
         self.debug.clear_trail();
         self.rewind = Default::default();
@@ -213,7 +228,23 @@ impl Session {
         }
     }
 
+    pub(super) fn branch_rewind(&mut self) -> Result<()> {
+        let viewer = self.rewind.viewer_settings().cloned();
+        self.rewind.branch()?;
+        if let Some(view) = viewer {
+            view.apply(&mut self.settings);
+        }
+        self.rewind.sync(&mut self.debug);
+        Ok(())
+    }
+
     pub(super) fn rewind_action(&mut self, edit: Edit) -> Result<()> {
+        if matches!(edit, Edit::ResumeRewind) {
+            self.branch_rewind()?;
+            native::Target::resume(self);
+            self.reset_input();
+            return Ok(());
+        }
         let mut rewind = std::mem::take(&mut self.rewind);
         let close = matches!(
             edit,
@@ -236,12 +267,11 @@ impl Session {
             return false;
         }
         if !self.paused || step {
-            if let Err(e) = self.rewind.branch() {
+            if let Err(e) = self.branch_rewind() {
                 self.notify(e);
                 self.paused = true;
                 return true;
             }
-            self.rewind.sync(&mut self.debug);
             return false;
         }
         if self.rewind.playing
@@ -736,7 +766,17 @@ mod tests {
             100
         );
         assert_eq!(report["settings"]["kurenai_hud_size"], 120);
+        s.rewind_action(Edit::RecordedVisuals(true))?;
+        s.edit(Edit::Change(Item::Performance, 1));
+        let persisted = s.store.load()?;
+        assert!(persisted.show_performance);
+        assert_eq!(persisted.graphics, local.graphics);
+        assert_eq!(persisted.kurenai_hud_size, 120);
+        assert_eq!(persisted.kurenai_bodies, [None, Some(0)]);
+        assert_eq!(s.settings.kurenai_hud_size, 100);
         s.rewind_action(Edit::ResumeRewind)?;
+        assert_eq!(s.settings.kurenai_hud_size, 120);
+        assert_eq!(s.settings.kurenai_bodies, [None, Some(0)]);
         assert!(crate::diagnostics::decode(&s.report()?)?["recording_source"].is_null());
         assert!(!file.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())

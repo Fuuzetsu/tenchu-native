@@ -299,7 +299,7 @@ impl Session {
         self.apply_practice(false);
         self.refresh_equipment();
         if !self.randomizer.active() {
-            self.store.write(&self.settings)?;
+            self.save_settings()?;
         }
         Ok(())
     }
@@ -524,7 +524,7 @@ impl Session {
             }
             BleedingDetails => {
                 self.settings.bleeding_details = !reset && !self.settings.bleeding_details;
-                self.store.write(&self.settings)?;
+                self.save_settings()?;
             }
             DetectionDamage | DetectionDamageLimit => {
                 let options = if seeded {
@@ -714,7 +714,7 @@ impl Session {
                         | AttackAssist
                 ))
         {
-            self.store.write(&self.settings)?;
+            self.save_settings()?;
         }
         Ok(true)
     }

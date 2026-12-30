@@ -70,6 +70,10 @@ impl Input {
 }
 
 impl<S: Target> Rewind<S> {
+    pub(in crate::window) fn viewer_settings(&self) -> Option<&S::View> {
+        self.local_view.as_ref().map(|(view, _)| view)
+    }
+
     pub(in crate::window) fn source_report(&self) -> serde_json::Value {
         self.report
             .as_deref()

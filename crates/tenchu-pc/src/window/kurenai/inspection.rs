@@ -470,7 +470,7 @@ impl Session {
                 self.debug.photo_mode = false;
                 self.paused = false;
                 self.close();
-                self.store.write(&self.settings)?;
+                self.save_settings()?;
             }
         }
         Ok(())
@@ -558,8 +558,7 @@ impl Session {
             _ => return Err("Unknown actor command.".into()),
         }
         if self.rewind.preview {
-            self.rewind.branch()?;
-            self.rewind.sync(&mut self.debug);
+            self.branch_rewind()?;
         }
         self.notice = Some(if item == SpawnActor {
             format!("Placed actor #{id}")

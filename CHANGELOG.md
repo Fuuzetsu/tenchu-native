@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Changing an F1 preference during a Kurenai recording keeps the
+  viewer’s graphics on disk. Resuming play returns to that view.
+  Joining a network room keeps the offline rewind timeline separate.
+
 - Team Continue in Kurenai episode 9 returns both players to safety
   when one falls while the other is hanging over a collapsed floor.
   Climbing back onto solid ground still lets the team resume there.

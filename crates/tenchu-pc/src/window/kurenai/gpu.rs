@@ -347,6 +347,19 @@ pub(crate) struct Gpu {
     targets: Option<Targets>,
 }
 
+// Some GLES drivers produce zero instead of the screen-linear color
+// along the clipped edge of a triangle. Use the ordinary perspective
+// varying and cancel its W correction on these backends.
+fn stage_shader(gl: bool) -> String {
+    let src = include_str!("stage.wgsl");
+    let stage = if gl {
+        src.replace("@interpolate(linear) color:", "color:")
+    } else {
+        src.to_owned()
+    };
+    format!("const WEIGHT_COLOR = {gl};\n{stage}")
+}
+
 impl Gpu {
     pub async fn new(adapter: &w::Adapter, format: w::TextureFormat) -> Result<Self> {
         let (device, queue) = adapter
@@ -455,12 +468,13 @@ impl Gpu {
                 },
             }],
         });
-        let pipelines = Self::pipelines(&device, format, &globals, &images, None);
+        let gl = adapter.get_info().backend == w::Backend::Gl;
+        let pipelines = Self::pipelines(&device, format, &globals, &images, gl, None);
         let edges = edges::Selection::new(adapter, device.features(), format, globals);
         let mut gpu = Self {
             profile: None,
             post_backend: post::supported(adapter).then(|| adapter.get_info().backend),
-            gl: adapter.get_info().backend == w::Backend::Gl,
+            gl,
             device,
             queue,
             format,
@@ -493,6 +507,7 @@ impl Gpu {
         format: w::TextureFormat,
         globals: &w::BindGroupLayout,
         images: &w::BindGroupLayout,
+        gl: bool,
         sampled: Option<(u32, &Pipelines, &w::BindGroupLayout)>,
     ) -> Pipelines {
         let samples = sampled.map_or(1, |(n, _, _)| n);
@@ -502,7 +517,7 @@ impl Gpu {
                 [
                     tenchu_rfd::gpu::MAGNIFY,
                     tenchu_rfd::gpu::RELIEF,
-                    include_str!("stage.wgsl"),
+                    &stage_shader(gl),
                     tenchu_assets::BLOOD_SHADER,
                     include_str!("model_blood.wgsl"),
                     if sampled.is_some() {

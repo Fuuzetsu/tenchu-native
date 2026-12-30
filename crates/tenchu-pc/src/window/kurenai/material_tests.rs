@@ -24,6 +24,53 @@ pub(super) fn quad(z: f32, top: f32, color: [u8; 3]) -> Batch {
 
 #[test]
 #[ignore = "requires a graphics adapter"]
+fn kurenai_vertex_shades_and_texture_perspective() -> Result<()> {
+    use glam::{Mat4, Vec4};
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let texture = gpu.upload(&[Image {
+        size: [2, 1],
+        rgba: vec![255, 255, 255, 255, 0, 255, 255, 255],
+    }]);
+    let mut quad = quad(1., 1., [0, 255, 255]);
+    quad.texture = Some(0);
+    for v in &mut quad.vertices {
+        let right = v.position[0] > 0.;
+        if right {
+            v.position = v.position.map(|p| p * 4.);
+            v.color[0] = 240. / 255.;
+        }
+        v.uv[0] = if right { 1. } else { 0. };
+    }
+    let mut mesh = Mesh::default();
+    mesh.scenery_batch(texture, &quad, 0x44, Vec3::ZERO, true);
+    mesh.upload(&gpu);
+    let mut view = gpu::SCREEN;
+    let lens = Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::W, Vec4::Z * 0.5);
+    view[..4].copy_from_slice(&lens.to_cols_array_2d());
+    view[5][1] = 1.;
+    let target = gpu.capture_target([81, 8]);
+    gpu.draw(&target, &view, [0., 0., 81., 8.], true, |gpu, pass| {
+        mesh.bind(pass);
+        gpu.batch(pass, &mesh, 0..1);
+    });
+    let bytes = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    // The far edge has four times the clip W. Halfway across the
+    // screen the red shade is 120, but the texture U is only 0.2.
+    for row in bytes.chunks_exact(81 * 4) {
+        assert_eq!(&row[40 * 4..][..3], [120, 255, 255]);
+        assert_eq!(&row[77 * 4..][..3], [0, 255, 255]);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
 fn kurenai_background_alpha_write_masks_and_clamp() -> Result<()> {
     use AlphaTest::*;
     let mut gpu = pollster::block_on(async {

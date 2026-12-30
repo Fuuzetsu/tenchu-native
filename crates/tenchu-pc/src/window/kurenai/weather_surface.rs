@@ -58,7 +58,7 @@ impl WeatherSurface {
                     tenchu_rfd::gpu::MAGNIFY,
                     tenchu_rfd::gpu::RELIEF,
                     tenchu_assets::BLOOD_SHADER,
-                    include_str!("stage.wgsl"),
+                    &super::stage_shader(gpu.gl),
                     &source,
                     edges,
                     mist_ms,

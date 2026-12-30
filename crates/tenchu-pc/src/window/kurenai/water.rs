@@ -125,7 +125,7 @@ impl Waves {
                 [
                     tenchu_rfd::gpu::MAGNIFY,
                     tenchu_rfd::gpu::RELIEF,
-                    include_str!("stage.wgsl"),
+                    &super::stage_shader(gpu.gl),
                     include_str!("../../renderer/waves.wgsl"),
                     include_str!("water.wgsl"),
                 ]

@@ -9,5 +9,5 @@
 
 @fragment fn wound(in: Output) -> @location(0) vec4f {
     let depth = saturate((1. - abs(in.depth)) / .4);
-    return vec4f(in.color.rgb * view.rate.y, in.color.a * depth * blood_mask(in.uv));
+    return vec4f(tint(in).rgb * view.rate.y, tint(in).a * depth * blood_mask(in.uv));
 }

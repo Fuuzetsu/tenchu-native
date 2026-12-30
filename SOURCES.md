@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai clipped vertex colors on OpenGL (2026-12-30)
+
+See Kurenai vertex colors and primitive suppression below for the
+8ba3a03 VU and GS sources. With the original screen-linear varying,
+Mesa GLES produced black wedges along clipped scenery at the episode 3
+bridge. The native GL path multiplies RGBA by clip W and uses the fragment
+reciprocal W to undo perspective interpolation for colors. Leave STQ
+perspective-correct. Compare the shared center of both aspect ratios and
+a quad with a four-to-one depth ratio, independent of the texture UV.
+
 ## Kurenai stage direction after a turn (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

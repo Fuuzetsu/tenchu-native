@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed black patches on Kurenai scenery near the edge of the screen
+  on OpenGL, including the bridge in episode 3.
+
 - Kurenai door peeks and directional room transitions now use the
   hero’s current facing on the frame a turn finishes.
 

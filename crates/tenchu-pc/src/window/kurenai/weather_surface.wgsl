@@ -21,7 +21,8 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
     // Several SMP materials use grayscale textures and keep the leaf
     // or timber hue entirely in RGB. Lift the baked shade, retain hue,
     // and cap the gain in the deepest shadows.
-    let peak = max(max(in.color.r, in.color.g), in.color.b);
+    let shade = gs_color(in.color, in.clip.w);
+    let peak = max(max(shade.r, shade.g), shade.b);
     let unlit = in.color.rgb / clamp(peak, .25, 1.);
     adjusted.color = vec4f(mix(in.color.rgb, unlit, view.eye.w * outdoors), in.color.a);
     var base: vec4f;
@@ -33,7 +34,7 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
         base = sample_color(Output(in.clip, in.uv, adjusted.color, in.cutoff, 1.));
         if base.a < in.cutoff { discard; }
     }
-    let baked = select(adjusted.color.rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
+    let baked = select(gs_color(adjusted.color, in.clip.w).rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
     // GS texture modulation uses display RGB. Convert the additional
     // linear light before applying it to both the stage and snow.
     let light = lit_surface(world, normal, surface, false, outdoors);
@@ -89,7 +90,7 @@ fn stained(world: vec3f) -> f32 {
     if base.a < in.cutoff { discard; }
     let dye = select(weapon_color(coat.flow.w), coat.tint.rgb, coat.tint.a != 0.);
     let pigment = dye * (.65 + .35 * dot(texel.rgb, vec3f(.2126, .7152, .0722)));
-    let lit = select(in.color.rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
+    let lit = select(tint(out).rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
     let shaded = mix(base.rgb, pigment * lit, coverage);
     if coat.options.y != 0. || view.weapon_reflections == 0. {
         return vec4f(shaded, base.a);

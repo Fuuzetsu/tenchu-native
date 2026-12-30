@@ -81,6 +81,7 @@ impl Gpu {
                 self.format,
                 &self.edges.globals,
                 &self.images,
+                self.gl,
                 Some((count, &self.pipelines, &mask)),
             );
             self.edges.cached = Some(Sampled {

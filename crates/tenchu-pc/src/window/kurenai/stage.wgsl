@@ -36,6 +36,21 @@ struct Output {
     @location(3) depth: f32,
 }
 
+// Vertex clip.w and fragment position.w are reciprocals. Apply the
+// correction to GS colors only. UVs retain perspective interpolation.
+fn gs_color(color: vec4f, w: f32) -> vec4f {
+    if WEIGHT_COLOR { return color * w; }
+    return color;
+}
+
+fn shaded_vertex(clip: vec4f, uv: vec2f, color: vec4f, cutoff: f32, depth: f32) -> Output {
+    return Output(clip, uv, gs_color(color, clip.w), cutoff, depth);
+}
+
+fn tint(in: Output) -> vec4f {
+    return gs_color(in.color, in.clip.w);
+}
+
 fn gs_position(xyzq: vec4f) -> vec4f {
     let p = (xyzq.xy - vec2(2048.)) * vec2(view.display.x/256., -1./112.);
     return vec4(p, xyzq.z / 230000000., 1.) / xyzq.w;
@@ -44,7 +59,7 @@ fn gs_position(xyzq: vec4f) -> vec4f {
 fn world_output(in: Vertex) -> Output {
     if in.position.w < 0. {
         let fan = gs_position(vec4f(in.position.xyz,-in.position.w));
-        return Output(fan, in.uv, in.color, in.cutoff, fan.w);
+        return shaded_vertex(fan, in.uv, in.color, in.cutoff, fan.w);
     }
     if in.position.w == 0. {
         // Background strips use absolute GS coordinates. Converting
@@ -52,10 +67,10 @@ fn world_output(in: Vertex) -> Output {
         let screen = view.gs * vec4f(in.position.xyz, 1.);
         let q = 1. / screen.w;
         let fixed = trunc(screen.xyz * q * 16.) / 16.;
-        return Output(gs_position(vec4f(fixed, q)), in.uv, in.color, in.cutoff, screen.w);
+        return shaded_vertex(gs_position(vec4f(fixed, q)), in.uv, in.color, in.cutoff, screen.w);
     }
     let p = view.projection * vec4(in.position.xyz, 1.);
-    return Output(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
+    return shaded_vertex(p * in.position.w, in.uv, in.color, in.cutoff, p.w);
 }
 
 @vertex fn world(in: Vertex) -> Output {
@@ -76,20 +91,20 @@ struct Surface {
     if in.position.w < 0. {
         point = (view.from_gs * vec3f(in.position.xy, 1.)) / -in.position.w;
     }
-    return Surface(v.clip, in.uv, in.color, in.cutoff, point);
+    return Surface(v.clip, in.uv, v.color, in.cutoff, point);
 }
 
 // Shared soft particles in the scene's depth buffer.
 @fragment fn weather(in: Output) -> @location(0) vec4f {
     let coverage = 1. - smoothstep(.1, 1., dot(in.uv, in.uv));
-    return vec4f(in.color.rgb * view.rate.y, saturate(in.color.a * coverage));
+    return vec4f(tint(in).rgb * view.rate.y, saturate(tint(in).a * coverage));
 }
 
 @vertex fn projected(in: Vertex) -> Output {
     // Projected particles have no world depth. Negative cutoffs tag
     // blood treatments, all with the ordinary effect alpha test.
     let cutoff = select(in.cutoff, 0.5 / 255., in.cutoff < 0.);
-    return Output(gs_position(in.position), in.uv, in.color, cutoff, min(in.cutoff, 0.));
+    return shaded_vertex(gs_position(in.position), in.uv, in.color, cutoff, min(in.cutoff, 0.));
 }
 
 fn screen_vertex(in: Vertex, z: f32) -> Output {
@@ -102,7 +117,7 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
     // Dividing all clip coordinates keeps the truncated GS position
     // while the rasterizer interpolates S, T and Q across the strip.
     let q = select(in.position.w, 1., in.position.w == 0.);
-    return Output(vec4(x, p.y, z, 1.) / q, in.uv, in.color, in.cutoff, in.position.z);
+    return shaded_vertex(vec4(x, p.y, z, 1.) / q, in.uv, in.color, in.cutoff, in.position.z);
 }
 
 @vertex fn screen(in: Vertex) -> Output {
@@ -135,7 +150,7 @@ fn ui_texel(in: Output) -> vec4f {
 }
 
 @fragment fn ui(in: Output) -> @location(0) vec4<f32> {
-    let c = ui_texel(in) * in.color;
+    let c = ui_texel(in) * tint(in);
     if c.a < in.cutoff { discard; }
     return c;
 }
@@ -191,7 +206,7 @@ fn material_pixel(uv: vec2f) -> vec4f {
 }
 
 @fragment fn water_mask(in: Output) -> @location(0) vec4f {
-    let alpha = textureSample(image, image_sampler, in.uv).a * in.color.a;
+    let alpha = textureSample(image, image_sampler, in.uv).a * tint(in).a;
     if alpha < in.cutoff { discard; }
     return vec4f(f32(u32(round(alpha * 128.)) | 128u) / 255.);
 }
@@ -199,7 +214,7 @@ fn material_pixel(uv: vec2f) -> vec4f {
 @fragment fn camouflage_mask(in: Output) -> @location(0) vec4f {
     // AlphaIsZero preserves destination RGB. GEQUAL 4 writes Z and
     // alpha, but only a set destination high bit passes the later DATE.
-    let alpha = textureSample(image, image_sampler, in.uv).a * in.color.a;
+    let alpha = textureSample(image, image_sampler, in.uv).a * tint(in).a;
     if alpha < in.cutoff { discard; }
     return vec4f(select(0., 1., alpha >= 254.5/255.));
 }
@@ -445,10 +460,10 @@ fn magnify_scene(uv: vec2f, depth: f32, base: vec4f, du: vec2f, dv: vec2f) -> ve
 }
 
 fn modulate(in: Output, texel: vec4f, white: f32) -> vec4f {
-    var c = texel * in.color;
+    var c = texel * tint(in);
     if in.depth > 0. {
         let albedo = select(texel.rgb, vec3(white), view.rate.z != 0.);
-        let lighting = select(in.color.rgb, vec3(1.), view.rate.w != 0.);
+        let lighting = select(tint(in).rgb, vec3(1.), view.rate.w != 0.);
         c = vec4(albedo * lighting * view.rate.y, c.a);
     }
     return c;
@@ -493,19 +508,19 @@ fn blend_amount(in: Output, modulated: vec4f, subtract: bool, failed: bool) -> v
 }
 
 @fragment fn ui_add(in: Output) -> @location(0) vec4f {
-    return blend_amount(in, gs_bytes(ui_texel(in)) * in.color, false, false);
+    return blend_amount(in, gs_bytes(ui_texel(in)) * tint(in), false, false);
 }
 
 @fragment fn ui_subtract(in: Output) -> @location(0) vec4f {
-    return blend_amount(in, gs_bytes(ui_texel(in)) * in.color, true, false);
+    return blend_amount(in, gs_bytes(ui_texel(in)) * tint(in), true, false);
 }
 
 // In ALPHA=0x44 the destination coefficient changes sign above
 // As=128. Keep the ordinary path for the lower part of a mixed batch.
 @fragment fn alpha_range(in: Output) -> @location(0) vec4f {
     let texel = scene_texel(in);
-    let c = texel * in.color;
-    if c.a < in.cutoff || trunc(gs_bytes(texel).a * in.color.a) > 128. { discard; }
+    let c = texel * tint(in);
+    if c.a < in.cutoff || trunc(gs_bytes(texel).a * tint(in).a) > 128. { discard; }
     return c;
 }
 
@@ -540,7 +555,7 @@ fn detailed(in: Surface) -> Detailed {
     let bump = relief(in.uv, in.point, du, dv, view.detail.xyz, vec3f(0.), previous, image_sampler);
     let base = textureSampleGrad(image, image_sampler, bump.uv, du, dv);
     let texel = magnify_scene(bump.uv, 1., base, du, dv);
-    let color = texel * in.color;
+    let color = texel * gs_color(in.color, in.clip.w);
     if color.a < in.cutoff { discard; }
 
     let delta = view.key_light.xyz - in.point;

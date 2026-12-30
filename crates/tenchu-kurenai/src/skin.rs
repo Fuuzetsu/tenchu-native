@@ -231,7 +231,7 @@ pub fn triangle_indices(batch: &Batch) -> impl Iterator<Item = [usize; 3]> + '_ 
         })
 }
 
-fn draw_distance(model: &Model, eye: Vec3, focal_length: f32) -> f32 {
+pub(crate) fn draw_distance(model: &Model, eye: Vec3, focal_length: f32) -> f32 {
     if model.flags & 0x80000000 != 0 {
         eye.distance_squared(model.translation)
     } else {

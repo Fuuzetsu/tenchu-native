@@ -303,7 +303,18 @@ impl World {
             let selected = if paused || hidden {
                 None
             } else {
-                views.request(skin, model, scene, member, owner == SkinActor::Partner)
+                // One actor can be on screen for both heroes. Its display
+                // distance gates the next field's foot effects. Submit once
+                // using the closer visible camera for a shared fighter.
+                let prefer_second = match owner {
+                    SkinActor::Partner => true,
+                    SkinActor::Enemy(_) | SkinActor::Semimaru => second.is_some_and(|other| {
+                        skin::draw_distance(model, other.eye, other.focal_length)
+                            < skin::draw_distance(model, main.eye, main.focal_length)
+                    }),
+                    _ => false,
+                };
+                views.request(skin, model, scene, member, prefer_second)
             };
             // weaponTask copies the prior pair before shadowListDiaplay
             // replaces it. Paused weapons only refresh their first slot.
@@ -349,6 +360,7 @@ impl Views {
             return None;
         }
         let mut in_range = false;
+        let mut nearest = f32::INFINITY;
         let mut selected = None;
         let mut flags = 0;
         for other in [prefer_second, !prefer_second] {
@@ -361,7 +373,9 @@ impl Views {
                 &self.main
             };
             let distance = view.eye.distance_squared(model.position);
-            model.camera_distance_squared = distance;
+            // Even a clipped request updates the pre-draw distance.
+            nearest = nearest.min(distance);
+            model.camera_distance_squared = nearest;
             if !skin::in_range(skin, distance, scene) {
                 continue;
             }

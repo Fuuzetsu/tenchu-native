@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai co-op model distances and foot effects (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/model/{skin_request,skin_draw}.c,
+src/character/{sequence_events,sequence_foot}.c and src/particle/ground_effect.c.
+Each skin request stores the raw distance. An accepted draw uses the
+current eye and focal length. FootEffetMake reads that result on the next
+field. In co-op try the nearer display camera first for shared fighters,
+keeping the saved view for visibility and the current view for distance.
+Keep a single submission and animation update. If both requests are clipped,
+retain the nearer raw distance. In the EP28 Boss Practice fixture BS05’s
+first foot command 10 on ground 12 emits layer 279 for either nearby hero.
+
 ## Android controller right-stick pairs (2026-12-30)
 
 Compared the Android controller backend's MotionEvent axis table, range

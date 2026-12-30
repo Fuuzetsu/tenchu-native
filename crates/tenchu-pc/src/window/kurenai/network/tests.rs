@@ -39,7 +39,7 @@ fn kurenai_disc_network_shared_seed_advances_and_restores() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_network_extra_modes() -> Result<()> {
-    for episode in [23, 32, 33, 34] {
+    for episode in [23, 28, 32, 33, 34] {
         play_pair(false, Some(episode))?;
     }
     Ok(())

@@ -231,8 +231,10 @@ fn kurenai_disc_coop_boss_escape_input_and_hit_vibration() -> tenchu_assets::Res
         let mut w = arena(28);
         face_opponent(&mut w, victim, 0, 64.);
         let mut ports = [Port::default(), Port::default()];
-        // BS05's three bolts hit one field later with Rin in the hold.
-        let first_hit = 169 + victim;
+        // BS05 moves closer before firing on Rin. The co-op splash
+        // requests share the same RNG as the boss movement.
+        let first_hit = [169, 161][victim];
+        let mut life = 100.;
         for t in 0..=first_hit + 49 {
             for (i, port) in ports.iter_mut().enumerate() {
                 let mut pad = Pad::default();
@@ -259,6 +261,19 @@ fn kurenai_disc_coop_boss_escape_input_and_hit_vibration() -> tenchu_assets::Res
                 assert_eq!(boss.hold_frames, expected);
             }
 
+            let captive = if victim == 0 {
+                &w.player
+            } else {
+                &w.partner.as_ref().unwrap().player
+            };
+            let hits = [first_hit, first_hit + 15, first_hit + 30];
+            assert_eq!(
+                captive.actor.life < life,
+                hits.contains(&t),
+                "P{} field {t}",
+                victim + 1
+            );
+            life = captive.actor.life;
             let [a, b] = &mut ports;
             w.mission.actuate([a, b], true);
             // The next PadRead latches each 18-field pulse. Hits are
@@ -273,6 +288,48 @@ fn kurenai_disc_coop_boss_escape_input_and_hit_vibration() -> tenchu_assets::Res
                 assert_eq!(ports[1 - victim].vibration.motors, [0; 2]);
             }
         }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_foot_splash() -> tenchu_assets::Result<()> {
+    use tenchu_assets::kurenai::sequence::Event;
+    use tenchu_kurenai::{particles::Task, world::ActorEdit};
+
+    for (near, field, bone) in [(1, 42, 2), (0, 74, 3)] {
+        let mut w = arena(28);
+        let position = w.roster.get(1).unwrap().unit.actor.position;
+        w.edit_actor(near, ActorEdit::Move(position + Vec3::X * 60.))?;
+        let p = Port::default();
+        for _ in 0..field {
+            step(&mut w, &p);
+        }
+
+        // BS05 is in both views. Only the hero at the water's edge is
+        // inside the distance tested by the next FootEffetMake command.
+        let model = &w.roster.get(1).unwrap().unit.model;
+        let distance = |side| {
+            let view = w.projection_for(side);
+            view.eye.distance_squared(model.position) / (view.focal_length / 450.)
+        };
+        assert!(distance(near) < 1300. * 1300.);
+        assert!(distance(1 - near) > 1300. * 1300.);
+        assert_eq!(model.camera_distance_squared, distance(near));
+        let splashes = |w: &World| {
+            w.mission
+                .particles
+                .tasks
+                .iter()
+                .filter(|task| matches!(task, Task::Animation(a) if a.kind == 279))
+                .count()
+        };
+        assert_eq!(splashes(&w), 0);
+        step(&mut w, &p);
+        let boss = &w.roster.get(1).unwrap().unit;
+        assert!(boss.events.contains(&Event::Foot { kind: 10, bone }));
+        assert_eq!(splashes(&w), 1);
     }
     Ok(())
 }

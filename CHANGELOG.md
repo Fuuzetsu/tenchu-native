@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, nearby enemies now kick up dust and splash water
+  when the other player is watching from farther away.
+
 - Android now uses the complete right-stick axis pair on controllers
   with an extra Z axis. This restores both directions and lets input
   resume after switching apps.

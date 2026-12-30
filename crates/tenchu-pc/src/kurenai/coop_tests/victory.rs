@@ -247,7 +247,7 @@ fn kurenai_disc_boss_event_with_f1_copies() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_boss_victory_camera() -> Result<()> {
-    for (episode, victim, pose, end) in [(16, 0, 283, 438), (16, 1, 464, 619), (28, 1, 353, 532)] {
+    for (episode, victim, pose, end) in [(16, 0, 283, 438), (16, 1, 464, 619), (28, 1, 307, 486)] {
         let mut w = if episode == 16 {
             let mut w = super::super::party(
                 episode,

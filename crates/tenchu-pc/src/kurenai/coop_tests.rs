@@ -21,7 +21,7 @@ mod substitution;
 #[path = "coop_tests/traps.rs"]
 mod traps;
 #[path = "coop_tests/traversal.rs"]
-mod traversal;
+pub(crate) mod traversal;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;

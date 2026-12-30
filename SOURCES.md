@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai relocation and suspended grappling hooks (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/item/{grappling_hook,grappling_hook_launch,grappling_hook_draw,
+lifecycle,rope_projectile,rope_projectile_move}.c. The running hook
+checks its owner's action before advancing, while KaginawaPause calls
+the stored rope callback directly. TetubisiReturnPause builds a separate
+strip from the returning projectile. NinguPause can request an item
+model even without the ordinary draw flag.
+
+F1 movement is host-only. Until the next item update can retire a hand
+task, honor the existing interrupted user-action marker on model, rope
+and paused tether requests. Keep the live item and its slot until the
+original callback runs. Moving one hero leaves the other player's hook
+and already launched projectiles in both views.
+
 ## Kurenai online outfit selection (2026-12-30)
 
 Use the native quick launch costume selection with the Japanese active

@@ -87,7 +87,11 @@ impl Item {
     /// World-space points of the current strip. Drawing can repeat without
     /// advancing the hook or changing the frame count.
     pub fn rope_points(&self) -> Vec<Vec3> {
-        let Some(rope) = self.rope.as_ref().filter(|_| self.visible) else {
+        let Some(rope) = self
+            .rope
+            .as_ref()
+            .filter(|_| self.visible && !self.interrupted_attachment())
+        else {
             return Vec::new();
         };
         if matches!(self.code, 0x273a | 0x2748) {

@@ -40,6 +40,12 @@ pub(super) fn display_check(
 }
 
 impl Item {
+    // A host relocation interrupts hand callbacks between ticks. Suppress
+    // their previous draw requests until the normal task retires them.
+    pub(super) fn interrupted_attachment(&self) -> bool {
+        self.user_action == -1 && self.attached()
+    }
+
     pub(crate) fn projects_shadow(&self, world: &World, eye: Vec3, viewer: Vec3) -> bool {
         self.moving_shadow
             && self.body.flags & 0x8800 == 0
@@ -184,6 +190,9 @@ impl Item {
     }
 
     fn model(&self, world: &World, eye: Vec3, viewer: Vec3) -> Option<ItemModel> {
+        if self.interrupted_attachment() {
+            return None;
+        }
         let direct = if world.mission.game.paused {
             if !self.pause_request() {
                 return None;

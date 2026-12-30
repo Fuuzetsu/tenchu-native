@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Moving a Kurenai hero with F1 while the game is paused now clears
+  the interrupted hook, rope or return tether from both views.
+
 - Kurenai network rooms let you pick Rin’s and Ayame’s outfits.
   Armor reduces damage. A restart keeps both choices.
 

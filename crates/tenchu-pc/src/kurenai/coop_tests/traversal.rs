@@ -176,3 +176,82 @@ fn kurenai_disc_coop_simultaneous_wall_mount() -> Result<()> {
     }
     Ok(())
 }
+
+pub(crate) fn launch_pair(codes: [i16; 2], field: usize) -> Result<(World, [Port; 2])> {
+    let mut w = super::items::item_pair(super::Hero::Rin, codes);
+    let mut ports = Default::default();
+    for t in 0..=field {
+        super::items::use_items(&mut w, &mut ports, [t < 60; 2])?;
+    }
+    Ok((w, ports))
+}
+
+fn views(w: &World, id: usize) -> [bool; 2] {
+    [0, 1].map(|i| {
+        let (p, camera) = actor(w, i);
+        w.item_models(camera.view().eye, p.actor.position)
+            .any(|model| model.id == id)
+    })
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_hook_redraw_after_move() -> Result<()> {
+    for owner in [0, 1] {
+        let other = 1 - owner;
+        // Aim, flight and pull. Keep the other hook or shuriken intact.
+        for (field, code) in [(52, 0x2710), (84, 0x2713), (118, 0x2710)] {
+            let mut codes = [0x2710; 2];
+            codes[other] = code;
+            let (mut w, mut ports) = launch_pair(codes, field)?;
+            let old = actor(&w, owner).0.item.held.unwrap();
+            let other_item = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|item| item.owner == Some(other) && item.code == code)
+                .unwrap();
+            let id = other_item.id;
+            let rope = other_item.rope_points();
+            let previous = w.mission.items.item(old).unwrap().rope_points();
+            assert_eq!(previous.is_empty(), field == 52);
+            assert_eq!(views(&w, old), [true; 2]);
+            assert_eq!(views(&w, id), [true; 2]);
+            assert!(w.edit_actor(owner, ActorEdit::Move(Vec3::NAN)).is_err());
+            assert_eq!(w.mission.items.item(old).unwrap().rope_points(), previous);
+
+            w.mission.game.paused = true;
+            w.edit_actor(
+                owner,
+                ActorEdit::Move(Vec3::new(3487.5, -1300., -1500. + 200. * owner as f32)),
+            )?;
+            let moved = actor(&w, owner).0;
+            assert!(moved.item.held.is_none() && moved.reticle.is_none());
+            for paused in [true, false] {
+                w.mission.game.paused = paused;
+                assert!(w.mission.items.item(old).unwrap().rope_points().is_empty());
+                assert_eq!(views(&w, old), [false; 2]);
+                assert_eq!(w.mission.items.item(id).unwrap().rope_points(), rope);
+                if !paused || field == 52 {
+                    assert_eq!(views(&w, id), [true; 2]);
+                }
+            }
+
+            // Aim again before the interrupted task leaves the item list.
+            let mut held = [false; 2];
+            held[owner] = true;
+            if field == 52 {
+                super::items::use_items(&mut w, &mut ports, [false; 2])?;
+                assert_eq!(views(&w, old), [false; 2]);
+            }
+            for _ in 0..45 {
+                super::items::use_items(&mut w, &mut ports, held)?;
+            }
+            let new = actor(&w, owner).0.item.held.unwrap();
+            assert_eq!(w.mission.items.item(new).unwrap().code, 0x2710);
+            assert_eq!(views(&w, new), [true; 2]);
+        }
+    }
+    Ok(())
+}

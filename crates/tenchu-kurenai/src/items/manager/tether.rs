@@ -22,6 +22,9 @@ impl Item {
         if !paused || self.state != State::RopeReturn || self.step == 0 {
             return self.rope_points();
         }
+        if self.interrupted_attachment() {
+            return Vec::new();
+        }
         let mut point = self.body.position;
         let (mut x, mut z) = (0., 0.);
         let mut points = Vec::new();

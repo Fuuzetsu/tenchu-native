@@ -930,6 +930,77 @@ fn kurenai_disc_braided_grapple() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_interrupted_grapple_and_tether() -> Result<()> {
+    use crate::kurenai::coop_tests::traversal::launch_pair;
+    use glam::Vec3;
+    use tenchu_kurenai::{player::View, world::ActorEdit};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    g.options.hud = false;
+    let target = g.gpu.capture_target([1280, 480]);
+    for (code, field, owner) in [(0x2710, 90, 0), (0x2748, 80, 1)] {
+        let mut codes = [0x2713; 2];
+        codes[owner] = code;
+        let (mut w, _) = launch_pair(codes, field)?;
+        let slot = w
+            .mission
+            .items
+            .items
+            .iter()
+            .position(|i| i.code == code)
+            .unwrap();
+        let head = &w.mission.items.items[slot];
+        let action = head.user_action;
+        let rope = head.rope_points();
+        // A returning tether has its own paused path starting at the head.
+        let center = rope
+            .get(rope.len() / 2)
+            .copied()
+            .unwrap_or(head.body.position);
+        g.options.cinematic = [-20., 20.].map(|x| {
+            Some((
+                View {
+                    eye: center + Vec3::new(x, -18., 190.),
+                    target: center,
+                    ..Default::default()
+                },
+                450.,
+            ))
+        });
+        w.mission.game.paused = true;
+        w.edit_actor(owner, ActorEdit::Move(Vec3::new(3487.5, -1300., -1780.)))?;
+        let interrupted = w.mission.items.items[slot].user_action;
+        assert_ne!(action, interrupted);
+        for braid in [false, true] {
+            if braid && code != 0x2710 {
+                continue;
+            }
+            let name = match (code, braid) {
+                (0x2710, true) => "braid",
+                (0x2710, false) => "grapple",
+                _ => "tether",
+            };
+            g.options.grapple = braid;
+            // Restore the last valid request to isolate the obsolete
+            // display from the move itself. No item task runs here.
+            w.mission.items.items[slot].user_action = action;
+            let stale = draw(&mut g, &assets, &w, &target, &format!("{name}-move-before"))?;
+            w.mission.items.items[slot].user_action = interrupted;
+            let moved = draw(&mut g, &assets, &w, &target, &format!("{name}-move-after"))?;
+            let pixels = changed(&stale, &moved);
+            assert!(pixels.into_iter().all(|n| n > 1), "{name} {pixels:?}");
+            let task = w.mission.items.items.remove(slot);
+            assert!(moved == draw(&mut g, &assets, &w, &target, "")?);
+            w.mission.items.items.insert(slot, task);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
 fn kurenai_disc_grapple_head() -> Result<()> {
     use glam::Vec3;
     use tenchu_kurenai::player::View;

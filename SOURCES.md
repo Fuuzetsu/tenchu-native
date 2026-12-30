@@ -12,6 +12,15 @@ interruption. An isolated EP0 fixture caught a jump from an old Cross
 press after a twelve-field interruption on reconnect with only Start.
 The primary controller's original buffered presses remain unchanged.
 
+Also checked `src/character/{bs04_hold,enemy_damage_helpers}.c` and
+`src/pad/vibration.c` on the JP EP28 Boss Practice data. During the
+initial grab only the captive's new g_apadDownNow shortens holdFrames.
+The fixture distinguishes the physical D-pad from the stick and counts
+a held control once. Three subsequent bowgun hits renew the captive's
+18-field motor response on the following PadDataSet calls. This verifies
+the requested motor values for each port, without measuring a physical
+controller.
+
 ## Kurenai co-op partner cursor (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/minimap/{task,control,draw,

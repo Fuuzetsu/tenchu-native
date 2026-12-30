@@ -224,6 +224,61 @@ fn kurenai_disc_boss_kunai_during_death() -> tenchu_assets::Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_escape_input_and_hit_vibration() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::input::{Pulse, SELECT, UP};
+
+    for victim in 0..2 {
+        let mut w = arena(28);
+        face_opponent(&mut w, victim, 0, 64.);
+        let mut ports = [Port::default(), Port::default()];
+        // BS05's three bolts hit one field later with Rin in the hold.
+        let first_hit = 169 + victim;
+        for t in 0..=first_hit + 49 {
+            for (i, port) in ports.iter_mut().enumerate() {
+                let mut pad = Pad::default();
+                match t {
+                    28 if i != victim => pad.buttons = SELECT,
+                    30 if i == victim => pad.buttons = UP,
+                    31 | 32 if i == victim => pad.left = [127, 0],
+                    33..=35 if i == victim => pad.buttons = SELECT,
+                    _ => (),
+                }
+                port.update(pad);
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            // Bs04_Hagaijime_0 uses g_apadDownNow. Digital Up, the
+            // other hero and sustained inputs must not shorten the hold.
+            if (28..=35).contains(&t) {
+                let boss = &w.roster.get(0).unwrap().unit.actor;
+                assert_eq!((boss.action, boss.step), (0x42, 2));
+                let expected = match t {
+                    28..=30 => 300,
+                    31 | 32 => 296,
+                    _ => 292,
+                };
+                assert_eq!(boss.hold_frames, expected);
+            }
+
+            let [a, b] = &mut ports;
+            w.mission.actuate([a, b], true);
+            // The next PadRead latches each 18-field pulse. Hits are
+            // fifteen fields apart, renewing only the captive's pulse.
+            if t >= first_hit {
+                let active = (first_hit + 1..=first_hit + 48).contains(&t);
+                let held = ports[victim].vibration;
+                assert_eq!(held.motors, [0, if active { 100 } else { 0 }]);
+                if active {
+                    assert_eq!(held.pulse, Pulse::Hit);
+                }
+                assert_eq!(ports[1 - victim].vibration.motors, [0; 2]);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_bowgun_support() {
     let mut w = arena(28);
     face_opponent(&mut w, 1, 0, 64.);

@@ -47,6 +47,7 @@
             ./artwork/release.json
             ./artwork/tenchu2/release.json
             ./artwork/rfd/release.json
+            ./docs/kurenai-artwork.md
             ./COPYING.md
             ./LICENSE
           ];

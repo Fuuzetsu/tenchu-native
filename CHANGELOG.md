@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, a boss counter now replaces the previous attacker as
+  the source of damage when the counter lands.
+
 - Kurenai returns the right number of items when you cancel a throw
   after changing **Reduce item counts** or loading a state mid-aim.
 

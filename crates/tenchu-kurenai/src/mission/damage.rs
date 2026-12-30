@@ -682,6 +682,9 @@ impl Character {
         source.strike.damage = damage;
         let source = *source;
         m.actor_response(source.id, ActorResponse::HoldDamage(damage));
+        // CmnJob_LifeSetDirect assigns the owner at the actual hit. A
+        // counter can enter 0x47 with the preceding attack's owner.
+        c.damage.owner = Some(source.id);
         m.lose_life(c, c.armored_damage(&source), Some(&source), 0, timer);
         if c.control_type == 0 {
             m.hit_events.push(HitEvent::Rumble {

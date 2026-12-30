@@ -593,11 +593,22 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_coop_boss_counter() {
-    for (episode, caught, intercept, release, timer) in [
-        (25, 0, 103, 180, 0),
-        (25, 1, 102, 182, 0),
-        (29, 1, 70, 163, 13),
+fn kurenai_disc_coop_boss_counter() -> tenchu_assets::Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::checkpoint::WorldSnapshot;
+
+    fn captured(w: &mut World, slot: usize) -> &mut tenchu_kurenai::character::Character {
+        if slot == 0 {
+            &mut w.player.actor
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor
+        }
+    }
+
+    for (episode, caught, intercept, damage, release, timer) in [
+        (25, 0, 103, 149, 180, 0),
+        (25, 1, 102, 151, 182, 0),
+        (29, 1, 70, 143, 163, 13),
     ] {
         let mut w = arena(episode);
         let enemy = &w.roster.get(0).unwrap().unit;
@@ -607,6 +618,10 @@ fn kurenai_disc_coop_boss_counter() {
         let side = Vec3::new(z, 0., -x) * 16.;
         place_hero(&mut w, 0, center + side, yaw);
         place_hero(&mut w, 1, center - side, yaw);
+        // A prior hit by the other player leaves this pointer set until
+        // the first offset damage command, even after the counter starts.
+        captured(&mut w, caught).damage.owner = Some(1 - caught);
+        let mut before_damage = None;
         let mut ports = [Port::default(), Port::default()];
         for t in 0..=release {
             // Both strikes land while the guard is active. The second
@@ -635,6 +650,18 @@ fn kurenai_disc_coop_boss_counter() {
                 assert_eq!(boss.damage.target, Some(victim.id));
                 assert_eq!(boss.offset_partner, Some(victim.id));
                 assert_eq!(victim.offset_partner, Some(boss.id));
+                assert_eq!(victim.damage.owner, Some(free.id));
+            }
+            if t + 1 == damage {
+                assert_eq!(victim.life, 100.);
+                assert_eq!(victim.damage.owner, Some(free.id));
+                before_damage = Some(world_state(&w)?);
+            }
+            if t == damage {
+                assert_eq!(victim.damage.owner, Some(boss.id));
+                assert_eq!(victim.damage.last_source, Some(boss.id));
+                assert!(victim.life < 100.);
+                assert_eq!(free.life, 100.);
             }
             assert_ne!(free.action, 0x47);
             if t == release {
@@ -643,7 +670,37 @@ fn kurenai_disc_coop_boss_counter() {
                 assert_eq!(free.life, 100.);
             }
         }
+        // Replay the same hit at lethal health. It must only affect the
+        // captured hero and award no player kill to the previous attacker.
+        w.restore(before_damage.unwrap().decode::<WorldSnapshot>()?)?;
+        captured(&mut w, caught).life = 1.;
+        w.tick_coop(
+            [&Port::default(), &Port::default()],
+            [Control::default(); 2],
+            &mut || timer,
+        )?;
+        let p = w.partner.as_ref().unwrap();
+        let heroes = [&w.player.actor, &p.player.actor];
+        let health = [&w.mission.player_life, &p.player_life];
+        assert_eq!(heroes[caught].damage.owner, Some(0x100));
+        assert_eq!(heroes[caught].life, 0.);
+        assert_eq!(heroes[1 - caught].life, 100.);
+        assert_eq!(health[caught].current, 0.);
+        assert_eq!(health[1 - caught].current, 100.);
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Defeated);
+        let s = &w.mission.score;
+        assert_eq!(
+            (
+                s.combat_kills,
+                s.stealth_kills,
+                s.enemy_hits,
+                s.enemy_accidents
+            ),
+            (0, 0, 0, 1)
+        );
+        assert!(!s.clone().take_no_damage());
     }
+    Ok(())
 }
 
 #[test]

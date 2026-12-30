@@ -144,6 +144,7 @@ impl Player {
             1 | 2 => {
                 if self.actor.step == 1 && self.model.index >= 54 {
                     let source = m.combat.partner(id).copied();
+                    self.actor.damage.owner = Some(id);
                     m.lose_life(&mut self.actor, 10., source.as_ref(), 0, timer);
                     if self.actor.control_type != 0 {
                         m.hit_events.push(HitEvent::enemy_life(&self.actor));

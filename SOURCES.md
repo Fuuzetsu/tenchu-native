@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai offset damage ownership (2026-12-30)
+
+Checked 8ba3a030 `src/character/{damage_hit,sequence_events,offset_life,
+pl01_offset_victim,damage_modifiers}.c`. Guard response 9 sets the
+counter victim's source, leaving the previous hit owner intact.
+CmnJob_LifeSetDirect_Extra writes the new owner on the damage field.
+Japanese Boss Practice episodes 25 and 29 exercise a prior partner
+hit through capture, the first offset hit and a lethal replay.
+
 ## Kurenai practice supply refunds (2026-12-30)
 
 Checked the JP use, remove and cancel order in 8ba3a03

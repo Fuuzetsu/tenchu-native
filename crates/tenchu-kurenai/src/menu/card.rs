@@ -338,3 +338,42 @@ impl Card {
         }
     }
 }
+
+impl Card {
+    pub(super) fn guide(&self) -> Option<super::Guide> {
+        use super::Guide;
+        let message = match self.message? {
+            11 => "Checking for save data",
+            37 => "Load saved progress?",
+            15 => "Create a new save?",
+            19 => "Overwrite the existing save?",
+            16 => "Loading",
+            17 => "Saving",
+            30 => "Overwriting save",
+            25 | 5 => "Progress saved",
+            6 => "Progress loaded",
+            9 => "Load cancelled",
+            10 => "Save cancelled",
+            12 | 22 => "Save storage unavailable",
+            8 => "Cancel saving?",
+            18 => "No save found",
+            24 => "Save data is damaged",
+            4 | 32 => "Load failed",
+            1 | 31 => "Save failed",
+            _ => return None,
+        };
+        let controls: &[&str] = match self.step {
+            Step::ResultWait | Step::Result => &["Any face button  Continue"],
+            _ if self.choice.is_some() || self.prompt == 0 => &[],
+            Step::RetryInput(_) | Step::Retry(_) if self.operation == Operation::Startup => {
+                &["Circle  Continue without loading", "Cross  Retry"]
+            }
+            Step::RetryInput(_) | Step::Retry(_) => &["Circle  Cancel", "Cross  Retry"],
+            Step::LoadInput | Step::SaveInput | Step::ConfirmSave => {
+                return Some(Guide::prompt(message));
+            }
+            _ => &[],
+        };
+        Some(Guide::new(message, controls))
+    }
+}

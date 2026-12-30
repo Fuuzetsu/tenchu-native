@@ -265,3 +265,44 @@ pub(super) fn draw(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
     }
     stock(out, art, menu);
 }
+
+impl ItemSelect {
+    pub(super) fn guide(&self, next_bag: bool) -> Option<super::Guide> {
+        if !self.active() {
+            return None;
+        }
+        let bag = &self.loadout;
+        let packed: u16 = bag.chosen[1..].iter().map(|s| u16::from(s.count)).sum();
+        let item = match self.error {
+            Some(CarryError::Capacity) => "Bag full",
+            Some(CarryError::ItemLimit) => "Item limit reached",
+            Some(CarryError::NoSlot) => "No free slot",
+            Some(CarryError::Unavailable) => "Out of stock",
+            None if self.item == 0 => "Choose supplies",
+            None => crate::items::NAMES
+                .get(usize::from(self.item))
+                .filter(|name| !name.is_empty())
+                .copied()
+                .unwrap_or("Supplies"),
+        };
+        let controls: &[&str] = if next_bag {
+            &[
+                "Circle  Pack",
+                "Cross  Return item",
+                "Triangle  Back",
+                "Start  Next bag",
+            ]
+        } else {
+            &[
+                "Circle  Pack",
+                "Cross  Return item",
+                "Triangle  Back",
+                "Start  Begin",
+            ]
+        };
+        Some(super::Guide::new(
+            format!("{:?}   /   {item}   /   {packed} packed", bag.hero),
+            controls,
+        ))
+    }
+}

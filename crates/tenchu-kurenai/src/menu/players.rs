@@ -256,3 +256,9 @@ impl Players {
         }
     }
 }
+
+impl Players {
+    pub(super) fn guide(&self) -> Option<super::Guide> {
+        (self.step == 101).then(|| super::Guide::hero(self.hero()))
+    }
+}

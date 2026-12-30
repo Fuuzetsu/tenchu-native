@@ -374,3 +374,48 @@ impl Missions {
         None
     }
 }
+
+impl Missions {
+    pub(super) fn guide(&self, r: &Request) -> Option<super::Guide> {
+        use super::{Guide, guide::difficulty};
+        if self.first {
+            return (self.step == 2)
+                .then(|| Guide::new("Mission selection", &["Circle  Continue"]));
+        }
+        let number = mission_number(r.episode);
+        let branch = r.episode.checked_sub(first_episode(number)?)?;
+        let mut label = format!("Mission {number}");
+        if branch != 0 || mission_number(r.episode + 1) == number {
+            label.push(if branch == 0 { 'A' } else { 'B' });
+        }
+        label.push_str(&format!(
+            "   /   {:?}   /   {}",
+            r.hero,
+            difficulty(r.difficulty)
+        ));
+        let controls: &[&str] = match self.step {
+            1 | 2 => &[
+                "Left / Right  Mission",
+                "Up / Down  Episode",
+                "L1 / R1  Difficulty",
+                "Circle  Select",
+                "Cross  Back",
+            ],
+            7 => {
+                label.push_str(&format!("   /   Layout {}", r.layout + 1));
+                if self.alternate {
+                    &["Select  Return to layouts", "Circle  Select", "Cross  Back"]
+                } else {
+                    &[
+                        "Left / Right  Layout",
+                        "L1 / R1  Difficulty",
+                        "Circle  Select",
+                        "Cross  Back",
+                    ]
+                }
+            }
+            _ => return None,
+        };
+        Some(Guide::new(label, controls).locked(self.max_layout < i16::from(r.layout)))
+    }
+}

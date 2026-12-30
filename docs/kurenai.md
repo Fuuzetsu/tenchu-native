@@ -86,6 +86,20 @@ practice copies those starting choices. Returning to the title discards
 the practice stock. Training, Boss Practice and Survival provide their
 own equipment.
 
+## English menu guide
+
+Turn on **F1 → General → English menu guide** to see the highlighted
+choice and its PS2 controls above the Japanese menus. On the default
+keyboard, Shift confirms with Circle, Space presses Cross and P presses
+Start. On the first visit to Options, press Start to finish setup.
+
+The guide follows the title, options, card prompts, character and mission
+selection, both players’ bags, the gallery and extra mode selectors.
+It marks locked choices. On a retry prompt, **Circle** cancels the
+operation and **Cross** tries again. The guide starts off and stays
+local to your device. Artwork, movies, voices and subtitles remain
+in Japanese.
+
 ## Continuing Story
 
 Choose the first title entry for Story. After loading your campaign,

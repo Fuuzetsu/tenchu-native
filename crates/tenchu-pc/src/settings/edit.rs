@@ -456,6 +456,7 @@ impl Item {
             Self::RfdFastLoading => &mut settings.rfd_fast_loading,
             Self::RfdWidescreen => &mut settings.rfd_widescreen,
             Self::KurenaiWidescreen => &mut settings.kurenai_widescreen,
+            Self::KurenaiMenuGuide => &mut settings.kurenai_menu_guide,
             Self::KurenaiPartnerMarker => &mut settings.kurenai_partner_marker,
             Self::KurenaiAllAreas => &mut settings.kurenai_all_areas,
             Self::RfdAllAreas => &mut settings.rfd_all_areas,

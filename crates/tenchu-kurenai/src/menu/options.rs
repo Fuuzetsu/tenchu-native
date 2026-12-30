@@ -443,3 +443,100 @@ impl Options {
         outcome
     }
 }
+
+impl Options {
+    pub(super) fn guide(&self, save: &super::Save) -> Option<super::Guide> {
+        use super::Guide;
+        if let Some(card) = &self.card {
+            return card.guide();
+        }
+        let s = &save.settings;
+        let on = |v| if v { "On" } else { "Off" };
+        let adjust: &[&str] = &["Up / Down  Choose", "Left / Right  Adjust", "Cross  Back"];
+        let choose: &[&str] = &["Up / Down  Choose", "Circle  Select", "Cross  Back"];
+        let (label, controls): (_, &[&str]) = match self.state {
+            State::Select => {
+                if self.initial && self.row == 4 {
+                    return Some(Guide::new(
+                        format!("Auto-save   /   {}", on(s.auto_save)),
+                        &[
+                            "Up / Down  Choose",
+                            "Left / Right  Adjust",
+                            "Start  Finish setup",
+                        ],
+                    ));
+                }
+                let page = [
+                    "Sound",
+                    "Display",
+                    "Brightness",
+                    "Controls",
+                    "Save data",
+                    "Restore defaults",
+                ][self.row];
+                let controls: &[&str] = if self.initial {
+                    &["Up / Down  Choose", "Circle  Select", "Start  Finish setup"]
+                } else {
+                    choose
+                };
+                (format!("Options   /   {page}"), controls)
+            }
+            State::Prompt => return Some(Guide::prompt("Finish setup?")),
+            State::Confirm => return Some(Guide::prompt("Restore all defaults?")),
+            State::SavePrompt if self.initial => return Some(Guide::prompt("Save settings?")),
+            State::AskTutorial => return Some(Guide::prompt("Start training?")),
+            State::Page if self.fade.finished() => match (self.page, self.sub) {
+                (Page::Sound, 0) => (format!("Music volume   /   {}%", s.music_volume), adjust),
+                (Page::Sound, 1) => (
+                    format!("Effects volume   /   {}%", s.effects_volume),
+                    adjust,
+                ),
+                (Page::Sound, 2) => (format!("Surround sound   /   {}", on(s.surround)), adjust),
+                (Page::Sound, 3) => ("Restore sound defaults".into(), choose),
+                (Page::Display, 0) => (format!("Subtitles   /   {}", on(s.subtitles)), adjust),
+                (Page::Display, 1) => (
+                    format!("Content restrictions   /   {}", on(s.restricted_content)),
+                    adjust,
+                ),
+                (Page::Display, 2) => (
+                    format!("Stealth kills   /   {}", on(s.stealth_kills)),
+                    adjust,
+                ),
+                (Page::Display, 3) => ("Restore display defaults".into(), choose),
+                (Page::Bright, _) => ("Brightness test".into(), &["Cross  Back"]),
+                (Page::Memory, 0) => ("Save progress".into(), choose),
+                (Page::Memory, 1) => ("Load progress".into(), choose),
+                (Page::Memory, 2) => (format!("Auto-save   /   {}", on(s.auto_save)), adjust),
+                (Page::Config, 0..=7) => {
+                    let action = [
+                        "Attack", "Grab", "Use item", "Jump", "Crouch", "Lock on", "Look", "Camera",
+                    ][self.sub];
+                    let button = self
+                        .mapping
+                        .unwrap_or_else(|| s.controls().mapping.buttons_by_action()[self.sub]);
+                    let name = [
+                        "Square", "Circle", "Triangle", "Cross", "R1", "R2", "L1", "L2",
+                    ][button];
+                    let controls: &[&str] = if self.mapping.is_some() {
+                        &["Left / Right  Button", "Circle  Assign", "Cross  Cancel"]
+                    } else {
+                        choose
+                    };
+                    (format!("{action}   /   {name}"), controls)
+                }
+                (Page::Config, 8) => (format!("Vibration   /   {}", on(s.vibration)), adjust),
+                (Page::Config, 9) => (
+                    format!(
+                        "Lock on   /   {}",
+                        if s.toggle_lock { "Toggle" } else { "Hold" }
+                    ),
+                    adjust,
+                ),
+                (Page::Config, 10) => ("Restore control defaults".into(), choose),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some(Guide::new(label, controls))
+    }
+}

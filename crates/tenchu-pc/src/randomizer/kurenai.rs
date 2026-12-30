@@ -4,42 +4,7 @@
 use super::{Document, Player, Range, Rules, Run, Source};
 use tenchu_assets::Result;
 
-pub(super) const ITEMS: [&str; 62] = {
-    let mut names = [""; 62];
-    names[0] = "Grappling hook";
-    names[1] = "Healing potion";
-    names[2] = "Strength potion";
-    names[3] = "Shuriken";
-    names[4] = "Caltrops";
-    names[5] = "Bomb";
-    names[6] = "Blowgun";
-    names[8] = "Colored rice";
-    names[9] = "Poison rice";
-    names[10] = "Bell";
-    names[12] = "Beehive (Rin)";
-    names[15] = "Claymore (Rin)";
-    names[16] = "Flash bomb (Rin)";
-    names[17] = "Spinning firecracker (Ayame)";
-    names[18] = "Mine (Ayame)";
-    names[19] = "Smoke bomb (Ayame)";
-    names[20] = "Antidote";
-    names[31] = "Sticky bomb";
-    names[32] = "Disguise scroll";
-    names[33] = "Invisibility scroll";
-    names[36] = "Resurrection";
-    names[38] = "Mechanical mouse";
-    names[39] = "Incense";
-    names[40] = "Fire scroll";
-    names[50] = "Spread shuriken";
-    names[52] = "Last stand potion";
-    names[53] = "Fireworks";
-    names[54] = "Cannon (Rin)";
-    names[56] = "Rope snare (Rin)";
-    names[57] = "Bamboo gun (Rin)";
-    names[59] = "Bone (Ayame)";
-    names[61] = "Fire arrow (Ayame)";
-    names
-};
+pub(super) use tenchu_kurenai::items::NAMES as ITEMS;
 
 pub(crate) fn allows(hero: i16, item: usize) -> bool {
     use tenchu_assets::kurenai::player::Hero;

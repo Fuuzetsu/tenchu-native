@@ -21,6 +21,9 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
         buttons: CIRCLE,
         ..Default::default()
     });
+    let lead = c.menu_guide().unwrap();
+    assert!(lead.selection.contains("Ayame"));
+    assert!(lead.controls.contains(&"Start  Next bag"));
     // Story and the lead's bag remain on port zero.
     c.read(&mut pads, [blank[0], start]);
     c.tick(&mut pads.ports, &mut || 7)?;
@@ -34,6 +37,9 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     }
     assert_eq!(c.process.page(), Some(Page::Items));
 
+    let partner = c.menu_guide().unwrap();
+    assert!(partner.selection.contains("Rin"));
+    assert!(partner.controls.contains(&"Start  Begin"));
     // The partner takes one item. The lead moves left on the next
     // field while the partner's Circle is still buffered.
     c.read(&mut pads, [blank[0], take]);
@@ -55,6 +61,8 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     c.tick(&mut pads.ports, &mut || 7)?;
     assert_eq!(c.events, [menu::Event::AutoSound(30)]);
     c.read(&mut pads, [start, blank[1]]);
+    let packed = c.menu_guide().unwrap().selection;
+    assert!(packed.contains("Colored rice") && packed.contains("2 packed"));
     assert_ne!(pads.ports[1].digital.buffered & CIRCLE, 0);
     c.tick(&mut pads.ports, &mut || 7)?;
     assert_eq!(c.events, [menu::Event::AutoSound(22)]);
@@ -66,6 +74,7 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
         }
     }
     wait_for_world(&mut c)?;
+    assert!(c.menu_guide().is_none());
     let w = c.world().unwrap();
     let other = w.partner.as_ref().unwrap();
     assert_eq!(w.player.actor.inventory.count(10001), 0);

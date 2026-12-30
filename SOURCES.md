@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai English menu guide (2026-12-30)
+
+The wording is original English help for the native host. It reads the
+same Rust selectors and PS2 port actions used to draw and advance each
+page. The item labels are shared with the existing Kurenai randomizer.
+The disc supplies all Japanese art. No replacements or menu scripts are
+loaded. Reference material in the supplied tenchu-kurenai-decomp 8ba3a03
+includes src/title/menu.c, src/menu/option_state.c, option_config.c,
+mission_select_main.c, item_select_main.c, extras_main.c,
+src/boss_practice/menu.c and src/save/{load,save}_menu.c. The latter
+distinguish confirmation, delayed prompts and the reversed retry choice.
+The co-op bag handoff and F1 toggle are native extensions. The guide
+does not advance game state, consume pad edges or affect card contents.
+
 ## Kurenai controller events received without focus (2026-12-30)
 
 Verified with the existing virtual gamepad in `controls/sdl.rs`. The

@@ -3,6 +3,8 @@
 mod card;
 pub use card::{CardReply, CardRequest};
 mod gallery;
+mod guide;
+pub use guide::Guide;
 mod items;
 mod loading;
 pub use loading::Loading;

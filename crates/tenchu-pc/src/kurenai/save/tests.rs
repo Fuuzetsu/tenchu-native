@@ -783,6 +783,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
     let mut flags = 0;
     let mut events = Vec::new();
     let mut maxima = [0; 4];
+    let mut selections = Vec::new();
     let mut petals = 0;
     let mut resident = None;
     let mut tick = |menu: &mut Menu, buttons| {
@@ -809,6 +810,11 @@ fn kurenai_disc_first_options_to_story_loadout() {
                 events: &mut events,
             })
             .unwrap();
+        if let Some(hint) = menu.guide(&save, false)
+            && selections.last() != Some(&hint.selection)
+        {
+            selections.push(hint.selection);
+        }
         let quads = menu.draw(&save, art);
         assert!(
             quads
@@ -894,6 +900,20 @@ fn kurenai_disc_first_options_to_story_loadout() {
     assert!(!save.settings.show_initial_options && !save.settings.show_initial_mission_select);
     assert!(maxima.iter().all(|&n| n > 8), "{maxima:?}");
     assert!(petals > 200);
+    assert_eq!(
+        selections,
+        [
+            "Story",
+            "Options   /   Sound",
+            "Finish setup?",
+            "Save settings?",
+            "Start training?",
+            "Mission selection",
+            "Mission 1   /   Ayame   /   Hard",
+            "Ayame   /   Healing potion   /   0 packed",
+            "Ayame   /   Healing potion   /   1 packed",
+        ]
+    );
 }
 
 #[test]
@@ -2105,6 +2125,23 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
                     if let Some(id) = id {
                         last.push(id);
                     }
+                }
+                match last.as_slice() {
+                    [15] => assert!(menu.guide(save, false).unwrap().controls.is_empty()),
+                    [15 | 19 | 37, 27] if buttons == 0 => {
+                        let hint = menu.guide(save, false).unwrap();
+                        assert_eq!(hint.controls, ["Circle  Yes", "Cross  No"]);
+                        if last[0] == 19 {
+                            assert!(hint.selection.contains("Overwrite"));
+                        }
+                    }
+                    [8, 27] | [12 | 24, 7, 27] if buttons == 0 => {
+                        assert_eq!(
+                            menu.guide(save, false).unwrap().controls,
+                            ["Circle  Cancel", "Cross  Retry"]
+                        );
+                    }
+                    _ => (),
                 }
             }
         }

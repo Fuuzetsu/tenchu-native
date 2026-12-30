@@ -26,6 +26,15 @@ pub enum Choice {
     Movie,
 }
 
+const CHOICES: [Choice; 6] = [
+    Choice::Story,
+    Choice::AllMissions,
+    Choice::Tutorial,
+    Choice::Practice,
+    Choice::Gallery,
+    Choice::Options,
+];
+
 #[derive(Default)]
 pub struct Title {
     pub fade: Fade,
@@ -274,21 +283,13 @@ impl Title {
             if direction != 0 {
                 self.offset = direction * 38;
                 self.elapsed = 0;
-                self.cursor = (self.cursor as i16 + direction).rem_euclid(6) as usize;
+                self.cursor =
+                    (self.cursor as i16 + direction).rem_euclid(CHOICES.len() as i16) as usize;
             }
             if tick.port.digital.pressed & CIRCLE != 0 {
                 self.elapsed = 0;
                 if tick.save.game.title_enabled(self.cursor) {
-                    self.choice = Some(
-                        [
-                            Choice::Story,
-                            Choice::AllMissions,
-                            Choice::Tutorial,
-                            Choice::Practice,
-                            Choice::Gallery,
-                            Choice::Options,
-                        ][self.cursor],
-                    );
+                    self.choice = Some(CHOICES[self.cursor]);
                     tick.sound(22);
                     self.fade.start(30, 0x40000000, 0);
                 } else {
@@ -520,5 +521,34 @@ impl Title {
         for q in &mut out[labels..] {
             q.clamp = true;
         }
+    }
+}
+
+impl Title {
+    pub(super) fn guide(&self, save: &Save) -> Option<super::Guide> {
+        use super::Guide;
+        if self.choice.is_some() || self.step == 0 {
+            return None;
+        }
+        if !self.menu {
+            return matches!(self.step, 6 | 11)
+                .then(|| Guide::new("Tenchu Kurenai", &["Press Start"]));
+        }
+        let label = match CHOICES[self.cursor] {
+            Choice::Story => "Story",
+            Choice::AllMissions => "All Missions",
+            Choice::Tutorial => "Training",
+            Choice::Practice => "Boss Practice",
+            Choice::Gallery => "Gallery",
+            Choice::Options => "Options",
+            Choice::Movie => return None,
+        };
+        let locked = !save.game.title_enabled(self.cursor);
+        let controls: &[&str] = if locked {
+            &["Up / Down  Choose"]
+        } else {
+            &["Up / Down  Choose", "Circle  Open"]
+        };
+        Some(Guide::new(label, controls).locked(locked))
     }
 }

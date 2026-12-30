@@ -385,6 +385,7 @@ pub enum Item {
     KurenaiWidescreen,
     KurenaiSplit,
     KurenaiPartnerMarker,
+    KurenaiMenuGuide,
     KurenaiBody(usize),
     KurenaiWeapon(usize),
     KurenaiVoice(usize),
@@ -3558,6 +3559,14 @@ pub fn rows_for(
             "Atmospheric haze",
             format!("{}%",post.haze),
             "Increase fog between near and distant surfaces. Fog distance and the visibility of enemies stay unchanged. Requires fog and image effects.",
+        ));
+    }
+    if runtime == super::runtime::Runtime::Kurenai && page == Page::General {
+        entries.insert(0, (
+            Item::KurenaiMenuGuide,
+            "English menu guide",
+            on(s.kurenai_menu_guide),
+            "Show the highlighted choice and its PS2 buttons in English above the Japanese menus. The disc artwork, controls and dialogue stay unchanged.",
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {

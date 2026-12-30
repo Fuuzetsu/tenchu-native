@@ -170,3 +170,42 @@ impl RoundSelector {
         Ok(None)
     }
 }
+
+impl RoundSelector {
+    pub(super) fn guide(&self, r: &Request, save: &Save) -> Option<super::Guide> {
+        use super::{Guide, guide::difficulty};
+        let stage = index(r)? + 1;
+        if self.step == 1 {
+            return Some(Guide::hero(r.hero));
+        }
+        if self.step != 2 {
+            return None;
+        }
+        let (label, buttons): (_, &[&str]) = if r.mode == GameMode::BossPractice {
+            (
+                format!(
+                    "Boss Practice {stage}   /   {:?}   /   {}",
+                    r.hero,
+                    difficulty(r.difficulty)
+                ),
+                &[
+                    "Left / Right  Boss",
+                    "L1 / R1  Difficulty",
+                    "Circle  Fight",
+                    "Cross  Back",
+                ],
+            )
+        } else {
+            let stage = if r.episode == 33 {
+                "Boss Survival".to_owned()
+            } else {
+                format!("Survival {stage}")
+            };
+            (
+                format!("{stage}   /   {:?}", r.hero),
+                &["Left / Right  Stage", "Circle  Fight", "Cross  Back"],
+            )
+        };
+        Some(Guide::new(label, buttons).locked(!unlocked(r, save)))
+    }
+}

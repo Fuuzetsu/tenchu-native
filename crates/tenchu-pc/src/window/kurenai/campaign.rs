@@ -345,6 +345,16 @@ impl Campaign {
         self.audio.advance_paused_music(&self.assets)
     }
 
+    pub(super) fn menu_guide(&self) -> Option<menu::Guide> {
+        if self.movie.is_some() || self.playhouse.is_some() {
+            return None;
+        }
+        match &self.process {
+            Process::Menu(menu) => menu.guide(&self.save, self.coop),
+            _ => None,
+        }
+    }
+
     pub fn world(&self) -> Option<&World> {
         if let Process::Game(run) = &self.process {
             Some(&run.world)

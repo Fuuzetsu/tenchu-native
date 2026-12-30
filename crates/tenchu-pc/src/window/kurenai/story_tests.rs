@@ -43,6 +43,7 @@ pub(super) fn first_picture(c: &mut Campaign, part: Part, field: i32) -> Result<
     for n in 1..=field {
         let before = phase(c);
         c.tick(&mut ports, &mut || 7)?;
+        assert!(c.menu_guide().is_none());
         let sequence = c.movie.as_ref().unwrap();
         assert_eq!(sequence.part, part);
         assert_eq!(sequence.movie.is_some(), n == field, "{part:?} field {n}");

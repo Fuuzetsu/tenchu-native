@@ -506,3 +506,77 @@ impl Gallery {
         output
     }
 }
+
+impl Gallery {
+    pub(super) fn guide(&self, save: &Save) -> Option<super::Guide> {
+        use super::{Guide, guide::difficulty};
+        let choose: &[&str] = &["Up / Down  Choose", "Circle  Open", "Cross  Back"];
+        let hero = self.character();
+        let (label, controls, locked): (_, &[&str], _) = match (self.section, self.step) {
+            (Section::Top, 102) => {
+                let page = [
+                    "Rankings",
+                    "Skills",
+                    "Pictures",
+                    "Movies",
+                    "Cutscenes",
+                    "Costumes",
+                    "Survival",
+                ][self.selected];
+                (
+                    format!("Gallery   /   {page}"),
+                    choose,
+                    self.locked(self.selected),
+                )
+            }
+            (Section::Ranking, 102) => (
+                format!(
+                    "Rankings   /   {hero:?}   /   {}",
+                    difficulty(self.level as i16)
+                ),
+                &[
+                    "Up / Down  Scroll",
+                    "Left / Right  Ninja",
+                    "L1 / R1  Difficulty",
+                    "Cross  Back",
+                ],
+                false,
+            ),
+            (Section::Ability, 102) => (format!("Skills   /   {hero:?}"), choose, false),
+            (Section::Ability, 103) => (
+                format!("{hero:?}   /   Skill {}", self.row + 1),
+                choose,
+                !self.unlocked(save, self.row),
+            ),
+            (Section::Ability, 174) => (
+                format!("{hero:?}   /   Skill {}", self.row + 1),
+                &["Cross  Back"],
+                false,
+            ),
+            (Section::Costumes, 102) => return Some(Guide::hero(hero)),
+            (Section::Costumes, 103) => {
+                let outfit = self.costumes.selected[self.hero];
+                (
+                    format!("{hero:?}   /   Costume {}", outfit + 1),
+                    &["Up / Down  Choose", "Circle  Wear", "Cross  Cancel"],
+                    save.game.characters[self.hero].costumes[outfit] == -1,
+                )
+            }
+            (Section::Pictures | Section::Movies | Section::Cutscenes, 102) => {
+                let (index, status) = self.thumbnail(save);
+                let kind = match self.section {
+                    Section::Pictures => "Picture",
+                    Section::Movies => "Movie",
+                    _ => "Cutscene",
+                };
+                (
+                    format!("{kind} {} of {}", index + 1, self.media.count),
+                    &["Left / Right  Browse", "Circle  Open", "Cross  Back"],
+                    status == -1,
+                )
+            }
+            _ => return None,
+        };
+        Some(Guide::new(label, controls).locked(locked))
+    }
+}

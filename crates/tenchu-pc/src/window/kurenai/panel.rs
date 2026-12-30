@@ -2,6 +2,9 @@ use super::{Session, Window, WindowEvent};
 use crate::settings;
 use wgpu::Texture;
 
+#[path = "panel/guide.rs"]
+mod guide;
+
 pub(super) struct Panel {
     context: egui::Context,
     state: egui_winit::State,
@@ -120,6 +123,11 @@ impl Panel {
                 }
                 session.controls.show_bindings(ctx);
             } else if !session.debug.photo_mode {
+                if session.settings.kurenai_menu_guide
+                    && let Some(hint) = session.campaign.menu_guide()
+                {
+                    guide::draw(ctx, hint, session.settings.show_fps);
+                }
                 if session.settings.show_fps {
                     egui::Area::new("kurenai-fps".into())
                         .anchor(egui::Align2::RIGHT_TOP, [-12., 12.])

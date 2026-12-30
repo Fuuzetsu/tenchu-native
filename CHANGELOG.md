@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai has an optional **English menu guide** under **F1 → General**.
+  It follows the current choice, including first-time setup, save prompts,
+  mission branches, co-op bags and gallery pages. It shows the PS2 buttons
+  for each choice and leaves the original Japanese artwork in place.
+
 - Controllers that receive inputs while Kurenai is in the background now wait for those buttons and sticks to be released when the window regains focus.
 
 - Kurenai ignores held buttons and tilted sticks when assigning a controller to either player automatically. The next fresh input still selects the controller.

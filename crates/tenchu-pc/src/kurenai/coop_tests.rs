@@ -50,6 +50,8 @@ mod terrain;
 mod traps;
 #[path = "coop_tests/traversal.rs"]
 pub(crate) mod traversal;
+#[path = "coop_tests/turn_attack.rs"]
+mod turn_attack;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;

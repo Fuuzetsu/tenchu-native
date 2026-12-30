@@ -210,6 +210,10 @@ impl Session {
                 }
             }
         }
+        // TutorialGame clears saved abilities after the selector has loaded.
+        if world.tutorial.is_some() && world.mission.game.judgment != 0 {
+            self.debug.kurenai.initial_skills.fill(0);
+        }
         if fresh || restored {
             self.apply_practice(fresh && !restored);
         }

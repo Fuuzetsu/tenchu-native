@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Removing F1 skill grants in Kurenai Training restores the course
+  restrictions for each player. Saved skills remain available outside Training.
+
 - Kurenai now combines the offline simulation and cutscene speeds. Max and
   Unlimited can advance more than eight ticks per redraw. F4 steps one
   tick at every speed. Main menus and online games retain normal timing.

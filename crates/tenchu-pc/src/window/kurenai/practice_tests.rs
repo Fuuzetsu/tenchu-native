@@ -1018,3 +1018,99 @@ fn kurenai_disc_practice_aim_refund() -> Result<()> {
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_training_skills() -> Result<()> {
+    use tenchu_kurenai::{
+        input::{CIRCLE, L3, Pad, R1, START},
+        save::Save,
+    };
+    let root =
+        std::env::temp_dir().join(format!("tenchu-krn-lesson-skills-{}", std::process::id()));
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let storage = Storage::volatile();
+    let mut save = Save::default();
+    save.game.characters[0].unlocks = 1 << 12;
+    save.game.characters[1].unlocks = 1 << 11;
+    storage.write(&mut save)?;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut s = Session::with_campaign(
+        Campaign::open(disc, storage, Some((32, 0)), true)?,
+        Settings::default(),
+        Store {
+            path: root.join("settings.json"),
+        },
+        Players::Keyboard,
+        None,
+        crate::settings::library::Manager::new(root.join("presets.json")),
+    );
+    s.sync_practice(false);
+    let skills = |s: &Session| {
+        let w = s.campaign.world().unwrap();
+        [
+            w.player.actor.abilities,
+            w.partner.as_ref().unwrap().player.actor.abilities,
+        ]
+    };
+    assert_eq!(skills(&s), [0x10000, 0x40]);
+    let tick = |s: &mut Session, buttons: u16| -> Result<()> {
+        s.campaign.read(
+            &mut s.pads,
+            [Some(Pad {
+                buttons,
+                ..Default::default()
+            }); 2],
+        );
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        s.sync_practice(false);
+        Ok(())
+    };
+    for button in [0, CIRCLE, START] {
+        for field in 0..48 {
+            tick(&mut s, if field == 0 { button } else { 0 })?;
+        }
+    }
+    assert!(
+        s.campaign
+            .world()
+            .unwrap()
+            .tutorial
+            .as_ref()
+            .unwrap()
+            .playing()
+    );
+    assert_eq!(skills(&s), [0, 0]);
+    for _ in 0..2 {
+        s.practice_edit(&Edit::Change(Item::KurenaiSkills, 1))?;
+        s.practice_edit(&Edit::Change(Item::KurenaiPlayer, 1))?;
+    }
+    let saved = s
+        .campaign
+        .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+    let special = |s: &mut Session| -> Result<[bool; 2]> {
+        let mut triggered = [false; 2];
+        for field in 0..16 {
+            tick(s, if field == 9 { R1 | L3 } else { R1 })?;
+            let w = s.campaign.world().unwrap();
+            triggered[0] |= w.player.actor.action == 0x38;
+            triggered[1] |= w.partner.as_ref().unwrap().player.actor.action == 0x39;
+        }
+        Ok(triggered)
+    };
+    assert_eq!(special(&mut s)?, [true, true]);
+    let mut checkpoint: crate::window::kurenai::campaign::Checkpoint = saved.decode()?;
+    s.pads = std::mem::take(&mut checkpoint.pads);
+    s.campaign.restore(checkpoint, false, false)?;
+    s.sync_practice(true);
+    s.practice_edit(&Edit::Change(Item::KurenaiSkills, 1))?;
+    s.practice_edit(&Edit::Change(Item::KurenaiPlayer, 1))?;
+    s.practice_edit(&Edit::Reset(Item::KurenaiSkills))?;
+    assert_eq!(special(&mut s)?, [false, false]);
+    assert_eq!(skills(&s), [0, 0]);
+    s.campaign.retry()?;
+    assert_eq!(skills(&s), [0x10000, 0x40]);
+    std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+    Ok(())
+}

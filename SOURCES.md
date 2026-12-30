@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai Training skill resets (2026-12-30)
+
+Checked Japanese SLPS-25384 against tenchu-kurenai-decomp 8ba3a03
+`src/tutorial/{game,menu}.c` and `src/character/{super_stealth,player_special_checks}.c`.
+TutorialGame clears superStealthAbilities as it sets the lesson number.
+F1 now uses that cleared value when removing a skill grant during a
+lesson. A local co-op fixture checks both crouching L3 actions before
+and after removing the grant, then reloads the original unlocked skills
+on a new visit.
+
 ## Kurenai offline rate and frame stepping (2026-12-30)
 
 Uses the native playback clock and 2,048 tick ceiling in

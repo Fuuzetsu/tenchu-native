@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rin’s rope snare now hits a door that closes on the launch frame
+  in Kurenai. Both players use their own camera for the shot.
+
 - Let the Episode 4 boss finish his victory pose if he and a player
   die together in Kurenai. Continue and the story camera now follow
   the original timing.

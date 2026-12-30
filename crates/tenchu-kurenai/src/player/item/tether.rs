@@ -2,7 +2,7 @@ use super::{Mission, Player, Resources, Stage};
 use crate::{
     combat::Combat,
     input::{CROSS, L1, R1, SQUARE, TRIANGLE},
-    items::{sight_hit, sight_target},
+    items::sight_hit,
     math::normalized,
     player::View,
 };
@@ -55,9 +55,8 @@ impl Player {
         Ok(())
     }
 
-    fn cast_tether(&mut self, m: &mut Mission, aim: Option<Vec3>) -> Result<()> {
+    fn cast_tether(&mut self, m: &mut Mission) -> Result<()> {
         if let Some(item) = m.items.action_item(self.actor.id, self.item.held)? {
-            item.aim_point = aim;
             item.release(&self.model);
         }
         m.hit_events.push(self.actor.sound_event(0x54));
@@ -91,7 +90,7 @@ impl Player {
                 self.actor.step = 2;
             }
             2 if self.model.index >= 14 => {
-                self.cast_tether(m, None)?;
+                self.cast_tether(m)?;
                 self.item.frames = 240;
             }
             3 if self.model.index >= 22 => {
@@ -185,7 +184,7 @@ impl Player {
             }
             4 => {
                 if self.model.index >= 16 {
-                    self.cast_tether(m, Some(sight_target(stage, view, 2000.)))?;
+                    self.cast_tether(m)?;
                 }
                 self.item_turn();
                 return Ok(());

@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai rope snare aim when a door closes (2026-12-30)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/character/item_use_rope_snare.c`, `src/stage/{door_setup,door,
+door_motion}.c` and `src/item/{behavior_support,manager,
+rope_projectile_move,target_move,target_limit}.c`. The reticle tests
+actors while aiming. Motion frame 16 detaches the item with
+ChangeNinguAction at 0x2244cc. The priority 7000 door task can then
+change the BOH ray before the priority 10000 item manager runs.
+KumihimoMove first requests its 2000-unit shot target at 0x237554,
+then reads the hand position at 0x23756c. Mode 6 iron spikes still
+follow the owner's body.
+
+A controlled episode 7 disc fixture walks to a sliding door under
+lock, backs out, and aims Rin's last snare. On the field the door
+closes, the target moves from the floor at X 13998 to the panel at
+X 13670. Adjacent releases check impact height and recovery. The
+fixture also checks cancelling, restoring while drawn, ordinary R2,
+remapped toggle lock and the second player.
+
 ## Kurenai simultaneous EP4 boss and hero defeats (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

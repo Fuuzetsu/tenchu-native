@@ -26,7 +26,7 @@ mod spear;
 mod spread;
 mod sticky;
 mod support;
-pub(crate) use projectile::{sight_hit, sight_target};
+pub(crate) use projectile::sight_hit;
 mod pickup;
 mod placement;
 mod render;

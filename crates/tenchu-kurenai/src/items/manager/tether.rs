@@ -94,6 +94,10 @@ impl Item {
             o.attack_filter |= 2;
             o.strike.flags = if snare { 0x222c0 } else { 0x22340 };
             o.strike.damage = if snare { 10. } else { 0. };
+            // The stage tasks can change the ray between releasing the
+            // rope and this first item update. Only mode 6 iron spikes
+            // follow the owner's body instead of taking a sight reading.
+            self.aim_point = (snare || self.mode != 6).then(|| ctx.sight_target(2000.));
             if snare {
                 let hand = ctx.owner.model.bone_position(9);
                 self.body.position.x = hand.x;

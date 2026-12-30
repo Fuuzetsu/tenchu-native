@@ -6,8 +6,8 @@ use tenchu_assets::{
 };
 
 mod manager;
+pub(crate) use manager::sight_hit;
 pub use manager::{Anchor, Bee, Item, ItemModel, Manager, Rope, Swarm};
-pub(crate) use manager::{sight_hit, sight_target};
 pub mod physics;
 mod practice;
 pub(crate) use practice::Transfers;

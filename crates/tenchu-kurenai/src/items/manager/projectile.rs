@@ -18,17 +18,17 @@ impl Update<'_> {
         {
             return None;
         }
+        Some(self.sight_target(1000.))
+    }
+
+    pub(super) fn sight_target(&self, distance: f32) -> Vec3 {
         let view = View {
             eye: self.eye,
             target: self.camera_target,
             ..Default::default()
         };
-        Some(sight_target(self.stage, view, 1000.))
+        sight_hit(self.stage, view, distance).0
     }
-}
-
-pub(crate) fn sight_target(stage: &Stage, view: View, distance: f32) -> Vec3 {
-    sight_hit(stage, view, distance).0
 }
 
 pub(crate) fn sight_hit(stage: &Stage, view: View, mut distance: f32) -> (Vec3, Option<f32>) {

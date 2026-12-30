@@ -40,6 +40,8 @@ mod scoring;
 mod shooter;
 #[path = "coop_tests/sight.rs"]
 mod sight;
+#[path = "coop_tests/snare.rs"]
+mod snare;
 #[path = "coop_tests/sole.rs"]
 mod sole;
 #[path = "coop_tests/substitution.rs"]

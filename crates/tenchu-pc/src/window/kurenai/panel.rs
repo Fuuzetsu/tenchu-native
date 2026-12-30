@@ -76,6 +76,13 @@ impl Panel {
                 }
                 return;
             }
+            if let Some(hint) = session.selection_guide() {
+                guide::draw(
+                    ctx,
+                    hint,
+                    session.settings.show_fps && !session.multiplayer.active(),
+                );
+            }
             if session.multiplayer.active() {
                 if let Some(event) = session
                     .multiplayer
@@ -123,11 +130,6 @@ impl Panel {
                 }
                 session.controls.show_bindings(ctx);
             } else if !session.debug.photo_mode {
-                if session.settings.kurenai_menu_guide
-                    && let Some(hint) = session.campaign.menu_guide()
-                {
-                    guide::draw(ctx, hint, session.settings.show_fps);
-                }
                 if session.settings.show_fps {
                     egui::Area::new("kurenai-fps".into())
                         .anchor(egui::Align2::RIGHT_TOP, [-12., 12.])
@@ -245,6 +247,26 @@ impl Panel {
 }
 
 impl Session {
+    pub(super) fn selection_guide(&self) -> Option<tenchu_kurenai::menu::Guide> {
+        if !self.settings.kurenai_menu_guide || self.debug.photo_mode || self.rewind.preview {
+            return None;
+        }
+        if self.multiplayer.open {
+            return None;
+        }
+        if let Some(slot) = self.network_view() {
+            let mut hint = self.campaign.menu_guide(true)?;
+            if slot != 0 {
+                hint.controls = &["Player one chooses"];
+            }
+            return Some(hint);
+        }
+        if self.menu_active() {
+            return None;
+        }
+        self.campaign.menu_guide(false)
+    }
+
     fn show_touch(&mut self, ctx: &egui::Context) {
         use crate::touch::Mode;
         if self.panel.touch_controls {

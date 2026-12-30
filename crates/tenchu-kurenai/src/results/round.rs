@@ -590,13 +590,13 @@ impl RoundResult {
         }
     }
 
-    pub(crate) fn guide(&self) -> Option<crate::menu::Guide> {
+    pub(crate) fn guide(&self, online: bool) -> Option<crate::menu::Guide> {
         use crate::menu::Guide;
         if self.choice.is_some() {
             return None;
         }
         if self.input {
-            return Some(Guide::round("Results"));
+            return Some(Guide::round("Results", online));
         }
         Some(Guide::new("Results", &["Circle  Show scores"]))
     }

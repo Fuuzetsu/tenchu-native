@@ -150,7 +150,7 @@ fn kurenai_disc_story_coop_pause_during_death() -> Result<()> {
         }
         assert_eq!(c.world().unwrap().mission.game.screen, Screen::Continue);
         assert!(
-            c.menu_guide()
+            c.menu_guide(false)
                 .unwrap()
                 .controls
                 .contains(&"Circle  Continue")
@@ -206,7 +206,16 @@ fn kurenai_disc_story_coop_pause_restart_and_item_select() -> Result<()> {
             for _ in 0..line {
                 c.tick(&mut ports, &mut || 7)?;
             }
-            let choice = c.menu_guide().unwrap();
+            let choice = c.menu_guide(false).unwrap();
+            let online = c.menu_guide(true).unwrap();
+            assert_eq!(
+                online.selection,
+                if line == 1 {
+                    "Restart mission"
+                } else {
+                    "Return to lobby"
+                }
+            );
             assert_eq!(
                 choice.selection,
                 if line == 1 {
@@ -218,7 +227,7 @@ fn kurenai_disc_story_coop_pause_restart_and_item_select() -> Result<()> {
             ports[0].menu_repeat = 0;
             ports[0].digital.pressed = CIRCLE;
             c.tick(&mut ports, &mut || 7)?;
-            let prompt = c.menu_guide().unwrap();
+            let prompt = c.menu_guide(false).unwrap();
             assert_eq!(prompt.selection, format!("{}?", choice.selection));
             assert_eq!(prompt.controls, ["Circle  Yes", "Cross  No"]);
             c.tick(&mut ports, &mut || 7)?;

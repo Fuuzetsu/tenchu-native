@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Kurenai English menu guide works in active network rooms. Player
+  two can see player one’s selection, and exits that end the session
+  show when both players will return to the lobby.
+
 - In Kurenai co-op, guards now disappear from each camera when its own
   room timer expires. The second player can keep fighting a
   guard without making it appear outside the room on the first screen.

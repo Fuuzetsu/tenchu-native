@@ -345,8 +345,8 @@ impl Campaign {
         self.audio.advance_paused_music(&self.assets)
     }
 
-    pub(super) fn menu_guide(&self) -> Option<menu::Guide> {
-        if self.movie.is_some() || self.playhouse.is_some() {
+    pub(super) fn menu_guide(&self, online: bool) -> Option<menu::Guide> {
+        if self.playing_movie() || (online && self.world().is_none()) {
             return None;
         }
         match &self.process {
@@ -357,6 +357,7 @@ impl Campaign {
                 &run.pause,
                 run.result.as_ref(),
                 self.disconnected,
+                online,
             ),
             _ => None,
         }

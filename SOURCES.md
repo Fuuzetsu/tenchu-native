@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai menu help in network rooms (2026-12-30)
+
+The host assigns Japanese control port zero to the first network player.
+Read the local view from the running room assignment, outside the
+synchronized pad stream and checkpoints. Stage selection, item selection
+and the offline title screen all leave the active world, which the
+existing room protocol treats as returning to the lobby. The guide
+reports this destination without changing the game’s input handling.
+
 ## Kurenai split-camera guard visibility (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query,map06}.c`,

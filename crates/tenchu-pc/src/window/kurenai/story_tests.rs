@@ -43,7 +43,7 @@ pub(super) fn first_picture(c: &mut Campaign, part: Part, field: i32) -> Result<
     for n in 1..=field {
         let before = phase(c);
         c.tick(&mut ports, &mut || 7)?;
-        assert!(c.menu_guide().is_none());
+        assert!(c.menu_guide(false).is_none());
         let sequence = c.movie.as_ref().unwrap();
         assert_eq!(sequence.part, part);
         assert_eq!(sequence.movie.is_some(), n == field, "{part:?} field {n}");
@@ -281,7 +281,7 @@ fn select_result(c: &mut Campaign, button: u16) -> Result<bool> {
         let a = &result.abilities;
         ports[0].digital.pressed = match result.phase() {
             Phase::Destination => {
-                let hint = c.menu_guide().unwrap();
+                let hint = c.menu_guide(false).unwrap();
                 if result.mode == GameMode::Story && result.next_episode == 100 {
                     assert_eq!(hint.controls, ["Cross  Title"]);
                 } else if result.mode == GameMode::Story {

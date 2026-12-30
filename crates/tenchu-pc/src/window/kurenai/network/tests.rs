@@ -199,6 +199,22 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
                         assert_eq!(p.data.definition.hero, Hero::Rin);
                         if episode == 32 {
                             assert!(w.tutorial.is_some() && !p.visible);
+                            if round == 0 {
+                                assert!(!s.multiplayer.open);
+                                assert!(s.selection_guide().is_none());
+                                s.settings.kurenai_menu_guide = true;
+                                let hint = s.selection_guide().unwrap();
+                                assert!(hint.selection.contains("Basic controls"));
+                                if slot == 0 {
+                                    assert!(hint.controls.contains(&"Circle  Instructions"));
+                                } else {
+                                    assert_eq!(hint.controls, ["Player one chooses"]);
+                                }
+                                s.multiplayer.open = true;
+                                assert!(s.selection_guide().is_none());
+                                s.multiplayer.open = false;
+                                s.settings.kurenai_menu_guide = false;
+                            }
                         } else if round == 0 {
                             assert!(w.round.is_some() && p.visible);
                             assert_eq!(

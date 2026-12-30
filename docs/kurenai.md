@@ -299,6 +299,12 @@ with its hero. Retry restores both bags.
 Each player gets a full-screen camera and uses the local player-one bindings.
 To share an F7 roll, [start the roll before hosting](network-multiplayer.md#randomized-co-op).
 
+You can enable the [English menu guide](#english-menu-guide) before
+entering a room. Each device keeps its own setting. Player one sees the
+button choices. Player two sees the current selection and who controls
+it. Leaving the mission or returning to stage selection takes both
+players back to the lobby.
+
 Player one controls the in-game pause menu and story decisions. F1 opens
 the room panel during play. The game keeps running while the panel is
 open, with your character receiving neutral input. Leave the room to

@@ -59,8 +59,13 @@ impl Menu {
 }
 
 impl Guide {
-    pub(crate) fn round(label: &str) -> Self {
-        Self::new(label, &["Circle  Stage select", "Start  Retry"])
+    pub(crate) fn round(label: &str, online: bool) -> Self {
+        let buttons: &[&str] = if online {
+            &["Circle  Lobby", "Start  Retry"]
+        } else {
+            &["Circle  Stage select", "Start  Retry"]
+        };
+        Self::new(label, buttons)
     }
 
     pub fn game(
@@ -68,6 +73,7 @@ impl Guide {
         pause: &crate::pause::Pause,
         result: Option<&crate::results::RoundResult>,
         disconnected: bool,
+        online: bool,
     ) -> Option<Self> {
         use crate::{
             game::Screen,
@@ -88,6 +94,7 @@ impl Guide {
                 None => "Resume",
                 Some(Action::Restart) => "Restart mission",
                 Some(Action::RestartRound) => "Restart round",
+                Some(_) if online => "Return to lobby",
                 Some(Action::Title) => "Return to title",
                 Some(Action::ItemSelect) => "Choose items",
                 Some(Action::BossSelect) => "Choose a boss",
@@ -104,22 +111,28 @@ impl Guide {
             });
         }
         if let Some(result) = result {
-            return result.guide();
+            return result.guide(online);
         }
         if let Some(round) = &world.round
             && round.awaiting_retry()
         {
-            return Some(Self::round(if round.status == RoundStatus::Timeout {
-                "Time up"
-            } else {
-                "Defeat"
-            }));
+            return Some(Self::round(
+                if round.status == RoundStatus::Timeout {
+                    "Time up"
+                } else {
+                    "Defeat"
+                },
+                online,
+            ));
         }
         match g.screen {
             Screen::Continue if g.step == 2 && g.prompt_alpha >= 128. => Some(Self::new(
                 "Continue?",
                 &["Circle  Continue", "Cross  Give up"],
             )),
+            Screen::GameOver if g.step == 106 && online => {
+                Some(Self::new("Game over", &["Start or Cross  Lobby"]))
+            }
             Screen::GameOver if g.step == 106 => Some(Self::new(
                 "Game over",
                 &["Start  Choose items", "Cross  Title"],

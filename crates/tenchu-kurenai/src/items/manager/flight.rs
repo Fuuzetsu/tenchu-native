@@ -470,6 +470,24 @@ impl Item {
     }
 
     pub(super) fn sink(&mut self, ctx: &mut Update) {
+        // SyurikenWataerDrop and sinkProjectile share the one-unit
+        // threshold and lifetime. The mask remains active until NinguKill.
+        let projectile = matches!(
+            self.code,
+            0x2713
+                | 0x2716
+                | 0x2717
+                | 0x271a
+                | 0x271b
+                | 0x272f
+                | 0x2742
+                | 0x2747
+                | 0x274d
+                | 0x2765
+                | 0x2768
+                | 0x2769
+                | 0x2772
+        );
         if self.step == 0 {
             self.draw = Draw::None;
             self.body.flags |= 0x200000;
@@ -486,20 +504,7 @@ impl Item {
             } else {
                 self.body.velocity.y *= 0.002;
             }
-            if matches!(
-                self.code,
-                0x2713
-                    | 0x2716
-                    | 0x2717
-                    | 0x271a
-                    | 0x271b
-                    | 0x272f
-                    | 0x2742
-                    | 0x2747
-                    | 0x274d
-                    | 0x2765
-                    | 0x2772
-            ) {
+            if projectile {
                 if self.code != 0x2713 {
                     self.direction = normalized(self.direction);
                 }
@@ -520,16 +525,8 @@ impl Item {
         }
         self.body.velocity.x = self.direction.x * self.speed;
         self.body.velocity.z = self.direction.z * self.speed;
-        if self.body.velocity.y
-            < if matches!(
-                self.code,
-                0x2713 | 0x2716 | 0x2717 | 0x271a | 0x271b | 0x272f | 0x2742
-            ) {
-                1.
-            } else {
-                2.
-            }
-        {
+        let threshold = if projectile { 1. } else { 2. };
+        if self.body.velocity.y < threshold {
             self.body.velocity.y += self.gravity;
         }
         self.speed = (self.speed - self.drag).max(0.);

@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai submerged projectiles and repeat mask attacks (2026-12-30)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/item/{definitions,initialize,delete,enemy_darts,blowgun_collision,
+blowgun_flight,arrow_flight,cannon,shuriken_impact,bomb_water}.c`,
+`include/projectile_flight.h` and `src/character/{em05_mask,
+enemy_think_kill}.c`. Fukiya_HitCheck returns 2 when the destination
+reaches ground attribute 15. The actor and item procedure tables
+route both the mask and spinning top to FukiyaWataerDrop.
+This shares sinkProjectile with the cannon round. Like the shuriken,
+these shots sink for 300 fields with 0.02 added to vertical speed
+while it is below 1. The bomb uses 180 fields and 0.2 below 2.
+
+NinguKill clears bit 4 of activeKinds after the mask's timer expires.
+Until then the low-life selector 26 cannot choose another mask.
+In a controlled episode 6 disc fixture a shot at either submerged
+hero begins sinking at field 103. A fixed special attack roll is
+blocked at fields 285 and 404 and accepted at 405. Episode 5 checks
+Rin's cannon and Ayame's fire arrow at adjacent aim durations where
+one shot sinks and the other explodes on shore, plus a dart and bomb.
+
 ## Kurenai follow, direct look and climb transitions (2026-12-30)
 
 The movement fixtures compare SLPS-25384 with tenchu-kurenai-decomp 8ba3a03

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai fire arrows and cannon rounds now slow correctly underwater. Submerged masks and spinning tops last as long as darts, preventing an early second mask throw.
+
 - When Kurenai is paused, distant guards and Semimaru now follow the original drawing distance even in the free camera.
 
 - A boss counter in Kurenai no longer delays the next spread shuriken by a frame when its hit freezes the action.

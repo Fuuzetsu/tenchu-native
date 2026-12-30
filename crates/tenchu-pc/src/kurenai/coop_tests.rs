@@ -1,7 +1,7 @@
 #[path = "coop_tests/attachments.rs"]
 mod attachments;
 #[path = "coop_tests/cameras.rs"]
-mod cameras;
+pub(crate) mod cameras;
 #[path = "coop_tests/events.rs"]
 mod events;
 #[path = "coop_tests/objects.rs"]

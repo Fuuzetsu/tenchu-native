@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, the short fade after a throw now stays on the
+  player who performed it. Shared story transitions still cover both views.
+
 - Kurenai characters, clothing and props now line up with the PS2
   subpixel grid. This improves clipped edges and texture alignment.
 

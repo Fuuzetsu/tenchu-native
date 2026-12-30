@@ -236,10 +236,10 @@ struct Pages {
     backdrops: Vec<geometry::Backdrop>,
 }
 
-fn fade(frame: &mut Mesh, fade: &Fade) {
-    if fade.alpha >= 0.5 {
-        let [r, g, b, _] = fade.color.to_le_bytes().map(|c| f32::from(c) / 255.);
-        frame.rect([0., 0., 512., 224.], [r, g, b, fade.alpha.round() / 128.]);
+fn fade(frame: &mut Mesh, color: u32, alpha: f32) {
+    if alpha >= 0.5 {
+        let [r, g, b, _] = color.to_le_bytes().map(|c| f32::from(c) / 255.);
+        frame.rect([0., 0., 512., 224.], [r, g, b, alpha.round() / 128.]);
     }
 }
 
@@ -438,7 +438,7 @@ impl Graphics {
             });
         }
         draw(&mut self.frame, &pages.pages, front)?;
-        fade(&mut self.frame, transition);
+        fade(&mut self.frame, transition.color, transition.alpha);
         self.frame.upload(&self.gpu);
         // Monzen's first background is the water pass. Both selector
         // backgrounds and the dry Monzen preview use ordinary mesh draws.
@@ -892,8 +892,9 @@ impl Graphics {
         let after_effect = self.frame.screen_boundary();
         // During a cut, scEffectFade closes the priority 0 chain after
         // blur. In play it closes priority 1, after the HUD.
+        let alpha = game.fade.view_alpha(index);
         if in_scene {
-            fade(&mut self.frame, &game.fade);
+            fade(&mut self.frame, game.fade.color, alpha);
         }
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
@@ -946,10 +947,10 @@ impl Graphics {
             self.frame.rect([0., 0., 512., 224.], [0., 0., 0., 1.]);
         }
         if !in_scene {
-            fade(&mut self.frame, &game.fade);
+            fade(&mut self.frame, game.fade.color, alpha);
         }
         if let Some(result) = ui.result {
-            fade(&mut self.frame, &result.fade);
+            fade(&mut self.frame, result.fade.color, result.fade.alpha);
         }
         stage.overlay.quads(
             &mut self.frame,
@@ -1358,6 +1359,62 @@ mod tests {
         assert_eq!(trail(11, 1, 0, false), [[0; 3]; 2]);
         assert_eq!(trail(12, 3, 0, true), [[191, 0, 0], [0, 255, 0]]);
         assert_eq!(trail(13, 5, 0, true), [[255, 0, 0], [0, 255, 0]]);
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+    fn kurenai_disc_technique_fade_viewports() -> Result<()> {
+        use crate::{capture, kurenai::coop_tests::cameras::throw_handoff};
+
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut world = throw_handoff(Hero::Rin);
+        let mut graphics = pollster::block_on(async {
+            let adapter = wgpu::Instance::default()
+                .request_adapter(&Default::default())
+                .await
+                .unwrap();
+            Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+        })?;
+        let mut draw = |world: &World, local: Option<usize>, label: &str| -> Result<_> {
+            graphics.options.network_view = local;
+            let width = if local.is_some() { 384 } else { 768 };
+            let target = graphics.gpu.capture_target([width, 288]);
+            graphics.draw(&assets, world, &target)?;
+            let gpu = &graphics.gpu;
+            if local.is_none()
+                && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+            {
+                capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &target,
+                    &std::path::Path::new(&dir).join(format!("kurenai-throw-{label}.png")),
+                )?;
+            }
+            let pixels = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+            let mut rgb = [0_u64; 2];
+            for (index, pixel) in pixels.chunks_exact(4).enumerate() {
+                let view = local.unwrap_or(index % width as usize / 384);
+                rgb[view] += pixel[..3].iter().map(|&c| u64::from(c)).sum::<u64>();
+            }
+            Ok(rgb)
+        };
+
+        // P2 Ayame has released her camera, P1 Rin is still throwing.
+        let scoped = draw(&world, None, "scoped")?;
+        for (index, level) in scoped.into_iter().enumerate() {
+            let local = draw(&world, Some(index), "local")?;
+            assert!(level.abs_diff(local[index]) < 384 * 288 * 3);
+        }
+        world.mission.game.fade.start(15, 0x20000000, 0);
+        world.mission.game.fade.tick(false);
+        let shared = draw(&world, None, "shared")?;
+        world.mission.game.fade.alpha = 0.;
+        let clear = draw(&world, None, "clear")?;
+        assert!(shared[0] * 2 < clear[0] && shared[1] * 2 < clear[1]);
+        assert_eq!(scoped, [clear[0], shared[1]]);
+        Ok(())
     }
 
     #[test]

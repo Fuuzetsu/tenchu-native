@@ -1,7 +1,12 @@
 use super::{Control, Hero, Pad, Port, Vec3, World, place_hero, rounds::arena_with_hero, step};
 use crate::kurenai::checkpoint_tests::{compare, world_state};
 use tenchu_assets::Result;
-use tenchu_kurenai::{checkpoint::WorldSnapshot, input::CIRCLE, math::wrap, mission::HitEvent};
+use tenchu_kurenai::{
+    checkpoint::WorldSnapshot,
+    input::{CIRCLE, R3},
+    math::wrap,
+    mission::HitEvent,
+};
 
 fn simultaneous_throws(lead: Hero) -> World {
     let mut w = arena_with_hero(34, lead);
@@ -40,17 +45,25 @@ fn simultaneous_throws(lead: Hero) -> World {
     w
 }
 
+pub(crate) fn throw_handoff(lead: Hero) -> World {
+    let mut w = simultaneous_throws(lead);
+    for _ in 59..=144 {
+        step(&mut w, &Port::default());
+    }
+    w
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_tech_camera_handoff() -> Result<()> {
     for (lead, ayame) in [(Hero::Ayame, 0), (Hero::Rin, 1)] {
-        let mut w = simultaneous_throws(lead);
-        for _ in 59..=144 {
-            step(&mut w, &Port::default());
-        }
+        let mut w = throw_handoff(lead);
         // Ayame releases her camera while Rin is still throwing the other guard.
         let handoff = world_state(&w)?;
         let finish = |w: &mut World| {
+            let fade = &w.mission.game.fade;
+            assert_eq!(fade.view_alpha(ayame).round(), 119.);
+            assert_eq!(fade.view_alpha(1 - ayame), 0.);
             assert!(
                 w.mission
                     .hit_events
@@ -69,6 +82,9 @@ fn kurenai_disc_coop_tech_camera_handoff() -> Result<()> {
             }
             assert!(!w.camera.scripted() && !w.partner.as_ref().unwrap().camera.scripted());
             assert_eq!(w.mission.camera_flags & 0x14, 0);
+            let fade = &w.mission.game.fade;
+            assert_eq!(fade.view_alpha(1 - ayame).round(), 119.);
+            assert_eq!(fade.view_alpha(ayame), 0.);
             assert!(
                 w.mission
                     .hit_events
@@ -83,6 +99,33 @@ fn kurenai_disc_coop_tech_camera_handoff() -> Result<()> {
         w.restore(handoff.decode::<WorldSnapshot>()?)?;
         finish(&mut w);
         compare(&w, &end, 34, 202)?;
+
+        // Both players can toggle their weapons before Rin's fade ends.
+        for _ in 203..=208 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.practice.actions.sheathing.controls.enabled = true;
+        let mut port = Port::default();
+        port.update(Pad {
+            buttons: R3,
+            ..Default::default()
+        });
+        w.tick_coop([&port; 2], [Control::default(); 2], &mut || 7)?;
+        assert_eq!(w.mission.weapon_display(ayame), Some(false));
+        assert_eq!(w.mission.weapon_display(1 - ayame), Some(true));
+        let both = world_state(&w)?;
+        for _ in 210..=218 {
+            step(&mut w, &Port::default());
+        }
+        assert_eq!(w.mission.game.fade.alpha, 0.);
+        w.restore(both.decode::<WorldSnapshot>()?)?;
+        // Practice options are supplied by the host after loading.
+        w.mission.practice.actions.sheathing.controls.enabled = true;
+        assert_eq!(w.mission.weapon_display(ayame), Some(false));
+        assert_eq!(w.mission.weapon_display(1 - ayame), Some(true));
+        assert_eq!(w.mission.game.fade.view_alpha(ayame), 0.);
+        assert_eq!(w.mission.game.fade.view_alpha(1 - ayame).round(), 60.);
+        compare(&w, &both, 34, 209)?;
     }
     Ok(())
 }

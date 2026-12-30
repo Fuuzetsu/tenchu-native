@@ -19,12 +19,17 @@ struct Identity {
 }
 
 // The first two postcard variants keep the original Option<Rack> layout.
-// Only a manual weapon stance or a second guard tap needs the extra state.
+// Preserve Manual's index too when saving the two co-op camera timers.
 #[derive(serde::Serialize, serde::Deserialize)]
 enum Equipment<R> {
     Empty,
     Stock(R),
     Manual(Option<R>, [crate::practice::Stance; 2]),
+    Technique {
+        rack: Option<R>,
+        stances: [crate::practice::Stance; 2],
+        remaining: [u8; 2],
+    },
 }
 
 #[derive(serde::Deserialize)]
@@ -78,13 +83,26 @@ impl WorldSnapshot {
         {
             identity.partner = self.key.partner;
         }
+        let has_rack = match &self.equipment {
+            Equipment::Empty => false,
+            Equipment::Stock(_) => true,
+            Equipment::Manual(rack, _) => rack.is_some(),
+            Equipment::Technique {
+                rack, remaining, ..
+            } => {
+                if !self.has_partner() || !self.mission.game.fade.valid_technique(*remaining) {
+                    return false;
+                }
+                rack.is_some()
+            }
+        };
         self.key == identity
             && self.mission.episode == i16::from(self.key.episode)
             && self.mission.difficulty == self.key.difficulty
             && self.mission.mode == self.key.mode
             && self.mission.costumes == self.key.costumes
             // Older running checkpoints dropped the rack after placing items.
-            && (self.phase == Phase::Running || matches!(self.equipment, Equipment::Stock(_) | Equipment::Manual(Some(_), _)))
+            && (self.phase == Phase::Running || has_rack)
             && self.disabled.len() == groups.len()
             && self.doors.len()
                 == groups
@@ -163,7 +181,14 @@ impl World {
         out.value(&self.tutorial)?;
         out.value(&self.round)?;
         out.value(&self.phase)?;
-        let equipment = if self.mission.stances == [crate::practice::Stance::default(); 2] {
+        let remaining = self.mission.game.fade.technique;
+        let equipment = if remaining != [0; 2] {
+            Equipment::Technique {
+                rack: self.rack.as_ref(),
+                stances: self.mission.stances,
+                remaining,
+            }
+        } else if self.mission.stances == [crate::practice::Stance::default(); 2] {
             self.rack
                 .as_ref()
                 .map_or(Equipment::Empty, Equipment::Stock)
@@ -226,6 +251,15 @@ impl World {
             Equipment::Stock(rack) => Some(rack),
             Equipment::Manual(rack, stances) => {
                 self.mission.stances = stances;
+                rack
+            }
+            Equipment::Technique {
+                rack,
+                stances,
+                remaining,
+            } => {
+                self.mission.stances = stances;
+                self.mission.game.fade.technique = remaining;
                 rack
             }
         };

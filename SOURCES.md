@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai co-op technique fades (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_camera_requests.c`,
+`enemy_visibility.c`, `src/graphics/{fade_control,fade_draw}.c`
+and `src/model/skin_request.c`. Releasing the technique camera
+starts a fifteen-field black fade. Preserve the global task and
+glbFadeAlpha for gameplay, model submission and transition checks.
+In co-op only the releasing player's view draws that fade. Overlapping
+camera releases advance independently while unpaused. Shared events,
+including BS04 losing his gunner in SLPS-25384 episode 28, still cover
+both views. Save active timers alongside the optional weapon stance
+in world checkpoints, keeping earlier layouts readable.
+
 ## Kurenai screen coordinates for cast, characters and props (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 src/model/{skin_draw,legacy_draw}.c

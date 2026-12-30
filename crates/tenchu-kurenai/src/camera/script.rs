@@ -27,12 +27,15 @@ pub(super) struct Script {
 }
 
 impl Mission {
-    pub(crate) fn stop_tech_script(&mut self, player: usize, mode: u32) {
+    fn scoped_tech_camera(&self, player: usize) -> bool {
         // A pit fall unlinks the player before stopping their camera.
-        let event = if player == crate::coop::PARTNER
+        player == crate::coop::PARTNER
             || self.combat.players[1].is_some()
             || self.combat.off_list.contains_key(&crate::coop::PARTNER)
-        {
+    }
+
+    pub(crate) fn stop_tech_script(&mut self, player: usize, mode: u32) {
+        let event = if self.scoped_tech_camera(player) {
             HitEvent::KillPlayerTechCamera { player, mode }
         } else {
             HitEvent::KillTechCamera(mode)
@@ -41,9 +44,14 @@ impl Mission {
     }
 
     pub(crate) fn kill_tech_camera(&mut self, player: usize, fade_in: bool) {
+        self.finish_tech_camera(player, fade_in, false);
+    }
+
+    fn finish_tech_camera(&mut self, player: usize, fade_in: bool, shared: bool) {
         let mode = if fade_in { 0x20000000 } else { 0x20000001 };
         if self.camera_flags & 4 != 0 {
-            self.game.fade.start(15, mode, 0);
+            let owner = (!shared && self.scoped_tech_camera(player)).then_some(player);
+            self.game.fade.start_technique(mode, owner);
         }
         self.camera_flags &= !0x14;
         self.stop_tech_script(player, mode);
@@ -155,7 +163,14 @@ impl Camera {
             && (m.game.cutscene_status & 1 != 0
                 || actor(id).is_none_or(|p| p.actor.action != action))
         {
-            m.kill_tech_camera(player.actor.id, true);
+            // Enemy-only scripts such as BS04's response to losing his
+            // gunner play on both views, including the return to play.
+            let shared = self
+                .script
+                .as_ref()
+                .and_then(|s| s.actors)
+                .is_some_and(|actors| !actors.contains(&player.actor.id));
+            m.finish_tech_camera(player.actor.id, true, shared);
             self.technique_driver = None;
             stop |= self.script.as_ref().is_some_and(|s| s.actors.is_some());
         }

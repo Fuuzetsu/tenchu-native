@@ -331,6 +331,11 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
                     assert_eq!(m.enemy_control & 0x30, 0x20);
                     assert_ne!(m.game.flags & 1, 0);
                 }
+                488 => {
+                    // BS04's shared drama camera returns both views to combat.
+                    let fade = &m.game.fade;
+                    assert_eq!([0, 1].map(|i| fade.view_alpha(i).round()), [119.; 2]);
+                }
                 489 => {
                     assert_eq!(m.enemy_control & 0x30, 0);
                     assert_eq!(m.game.flags & 1, 0);

@@ -269,17 +269,6 @@ impl Controls {
                 controls.bindings_path = crate::storage::UserFile::Controls.path().ok();
             }
         }
-        let kind = crate::storage::UserFile::ControllerBackend
-            .path()
-            .ok()
-            .and_then(|path| crate::storage::read(&path).ok())
-            .and_then(|bytes| serde_json::from_slice::<Kind>(&bytes).ok())
-            .filter(|kind| Kind::choices().contains(kind))
-            .unwrap_or_default();
-        controls.backend = std::env::var("TENCHU_CONTROLLER_DRIVER")
-            .ok()
-            .and_then(|name| Kind::parse(&name))
-            .unwrap_or(kind);
         // Title switches prepare the new game while the old one still owns
         // SDL's sole event pump. Only the active game polls its controls.
         controls.connect_on_poll = true;
@@ -510,7 +499,7 @@ impl Controls {
 
     pub fn poll(&mut self, focused: bool) -> Update {
         if self.connect_on_poll {
-            self.start_backend(self.backend);
+            self.connect_backend(Kind::preference());
         }
         let pressed = mem::take(&mut self.touch.pressed);
         let pressed = if focused { pressed } else { 0 };

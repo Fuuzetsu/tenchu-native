@@ -10,6 +10,17 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 
 fn main() {
     windows_binary();
+    // Share gilrs' pinned DirectInput layouts with SDL and its virtual pad tests.
+    const DB: &str = "../../vendor/gilrs/SDL_GameControllerDB/gamecontrollerdb.txt";
+    println!("cargo:rerun-if-changed={DB}");
+    let mappings: String = fs::read_to_string(DB)
+        .expect("read SDL_GameControllerDB")
+        .split_inclusive('\n')
+        .filter(|line| line.trim_end().ends_with(",platform:Windows,"))
+        .collect();
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(out.join("windows-gamepads.txt"), mappings).unwrap();
+
     for name in ["TENCHU_BUILD_REVISION", "TARGET", "PROFILE", "RUSTC"] {
         println!("cargo:rerun-if-env-changed={name}");
     }

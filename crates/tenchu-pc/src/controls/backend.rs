@@ -20,6 +20,8 @@ impl Default for Kind {
     fn default() -> Self {
         if cfg!(target_os = "android") {
             Self::Android
+        } else if cfg!(target_os = "windows") {
+            Self::Sdl
         } else {
             Self::Gilrs
         }
@@ -27,6 +29,17 @@ impl Default for Kind {
 }
 
 impl Kind {
+    pub fn preference() -> Option<Self> {
+        std::env::var("TENCHU_CONTROLLER_DRIVER")
+            .ok()
+            .and_then(|name| Self::parse(&name))
+            .or_else(|| {
+                let path = crate::storage::UserFile::ControllerBackend.path().ok()?;
+                serde_json::from_slice(&crate::storage::read(&path).ok()?).ok()
+            })
+            .filter(|kind| Self::choices().contains(kind))
+    }
+
     pub fn parse(name: &str) -> Option<Self> {
         let kind = match name {
             "gilrs" => Self::Gilrs,
@@ -41,7 +54,7 @@ impl Kind {
 
     pub fn choices() -> &'static [Self] {
         #[cfg(target_os = "windows")]
-        return &[Self::Gilrs, Self::Sdl, Self::SdlXInput, Self::SdlWgi];
+        return &[Self::Sdl, Self::Gilrs, Self::SdlXInput, Self::SdlWgi];
         #[cfg(all(
             not(target_os = "windows"),
             not(target_arch = "wasm32"),
@@ -56,8 +69,10 @@ impl Kind {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Gilrs => "gilrs (default)",
+            Self::Gilrs if self == Self::default() => "gilrs (default)",
+            Self::Gilrs => "gilrs",
             Self::Android => "Android (native)",
+            Self::Sdl if self == Self::default() => "SDL automatic (default)",
             Self::Sdl => "SDL automatic",
             Self::SdlXInput => "SDL XInput only",
             Self::SdlWgi => "SDL WGI only",
@@ -180,6 +195,15 @@ pub(super) struct Device {
 }
 
 impl Controls {
+    pub(super) fn connect_backend(&mut self, preference: Option<Kind>) {
+        self.start_backend(preference.unwrap_or_default());
+        // Leave SDL listening for hotplug even if no pads are present.
+        if cfg!(target_os = "windows") && preference.is_none() && self.backend_error.is_some() {
+            self.start_backend(Kind::Gilrs);
+            self.editor.notice = "SDL could not start. Switched to gilrs for this session.".into();
+        }
+    }
+
     pub(super) fn start_backend(&mut self, kind: Kind) {
         self.connect_on_poll = false;
         self.controller_history.driver(self.driver_details());

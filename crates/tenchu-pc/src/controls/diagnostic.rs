@@ -352,6 +352,10 @@ impl Controls {
                 if ui.button("Release stuck input").clicked() { self.pad.suppress(); self.stop_rumble(); }
             });
             ui.weak("Switches apply immediately. SDL automatic supports more devices; XInput/WGI only isolate Windows drivers. Keyboard bindings work alongside either backend.");
+            #[cfg(target_os = "windows")]
+            if self.pad.active.is_none() {
+                ui.weak("For 8BitDo, select SDL automatic and press Start. If there is no response, reconnect in the controller's Windows mode (XInput if available).");
+            }
             ui.weak("Steam: use a Gamepad layout, with extra buttons mapped to keyboard keys. Keep gamepad outputs enabled. SDL automatic respects Steam device exclusions.");
             if devices.is_empty() { ui.label("No controllers detected by this backend."); }
             for device in &devices {

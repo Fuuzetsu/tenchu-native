@@ -11,6 +11,35 @@ use std::collections::BTreeMap;
 #[path = "sdl/filter.rs"]
 mod filter;
 
+#[cfg(any(target_os = "windows", test))]
+const WINDOWS_MAPPINGS: &str = include_str!(concat!(env!("OUT_DIR"), "/windows-gamepads.txt"));
+
+#[cfg(any(target_os = "windows", test))]
+fn add_missing_mappings(gamepads: &sdl3::GamepadSubsystem, database: &str) -> Result<(), String> {
+    // SDL replaces matching entries on import. Keep native mappings (including
+    // firmware-specific variants) and any supplied by Steam or the player.
+    let installed = gamepads.mappings().map_err(|e| e.to_string())?;
+    let known: std::collections::HashSet<_> = installed
+        .iter()
+        .filter_map(|line| line.split_once(',').map(|(guid, _)| guid))
+        .collect();
+    let missing: String = database
+        .split_inclusive('\n')
+        .filter(|line| {
+            line.split_once(',')
+                .is_some_and(|(guid, _)| guid.len() == 32 && !known.contains(guid))
+        })
+        .collect();
+    if !missing.is_empty() {
+        let stream =
+            sdl3::iostream::IOStream::from_bytes(missing.as_bytes()).map_err(|e| e.to_string())?;
+        gamepads
+            .load_mappings_from_rw(stream)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 struct Hints(Vec<&'static std::ffi::CStr>);
 
 impl Hints {
@@ -86,7 +115,6 @@ impl Backend {
         let gamepads = context.gamepad().map_err(|e| e.to_string())?;
         let joysticks = context.joystick().map_err(|e| e.to_string())?;
         let events = context.event_pump().map_err(|e| e.to_string())?;
-        let ids = gamepads.gamepads().map_err(|e| e.to_string())?;
         let mut backend = Self {
             pads: BTreeMap::new(),
             events,
@@ -96,7 +124,15 @@ impl Backend {
             _hints: hints,
             errors: Vec::new(),
         };
-        for id in ids {
+        #[cfg(target_os = "windows")]
+        if kind == Kind::Sdl
+            && let Err(error) = add_missing_mappings(&backend.gamepads, WINDOWS_MAPPINGS)
+        {
+            backend
+                .errors
+                .push(format!("Load Windows gamepad mappings: {error}"));
+        }
+        for id in backend.gamepads.gamepads().map_err(|e| e.to_string())? {
             backend.open(id);
         }
         Ok(backend)
@@ -254,6 +290,7 @@ impl Backend {
             "SDL_XINPUT_ENABLED",
             "SDL_JOYSTICK_WGI",
             "SDL_JOYSTICK_HIDAPI",
+            "SDL_JOYSTICK_HIDAPI_8BITDO",
             "SDL_JOYSTICK_RAWINPUT",
             "SDL_JOYSTICK_DIRECTINPUT",
             "SDL_JOYSTICK_GAMEINPUT",
@@ -318,14 +355,19 @@ fn joystick_name(id: JoystickId) -> String {
 mod tests {
     use super::*;
     use crate::controls::Controls;
-    use sdl3::joystick::{JoystickType, VirtualJoystickDescription};
+    use sdl3::joystick::{HatState, JoystickType, VirtualJoystickDescription};
     use tenchu_core::input;
     use winit::keyboard::KeyCode;
 
     #[test]
     fn virtual_devices_preserve_taps_focus_selection_triggers_and_disconnects() {
         let mut controls = Controls::default();
-        controls.start_backend(Kind::Sdl);
+        if cfg!(target_os = "windows") {
+            check_windows_startup_fallback();
+            controls.connect_backend(None);
+        } else {
+            controls.start_backend(Kind::Sdl);
+        }
         assert!(
             controls.backend_error.is_none(),
             "{:?}",
@@ -333,13 +375,14 @@ mod tests {
         );
         let sdl = controls.sdl.as_ref().unwrap();
         let joystick_system = sdl.joysticks.clone();
-        let unmapped = joystick_system
-            .attach_virtual_joystick(
-                VirtualJoystickDescription::new()
-                    .name("Unmapped test joystick")
-                    .num_hats(1),
-            )
-            .unwrap();
+        let raw = || {
+            VirtualJoystickDescription::new()
+                .name("Unmapped test joystick")
+                .with_buttons(BUTTON_MAP.map(|(b, _)| b))
+                .with_axis(Axis::TriggerLeft)
+                .num_hats(1)
+        };
+        let unmapped = joystick_system.attach_virtual_joystick(raw()).unwrap();
         controls.poll(true);
         let device = controls
             .devices()
@@ -356,7 +399,20 @@ mod tests {
         assert!(
             device.details["vendor_id"].is_number() && device.details["product_id"].is_number()
         );
+        let joystick = joystick_system.open(unmapped.id()).unwrap();
+        check_windows_mappings(&mut controls, &joystick);
+        drop(joystick);
         drop(unmapped);
+        assert!(controls.poll(true).disconnected);
+        let reconnected = joystick_system.attach_virtual_joystick(raw()).unwrap();
+        controls.poll(true);
+        let joystick = joystick_system.open(reconnected.id()).unwrap();
+        joystick.set_virtual_button(11, true).unwrap();
+        assert_eq!(controls.poll(true).menu_pressed, input::START);
+        drop(joystick);
+        drop(reconnected);
+        assert!(controls.poll(true).disconnected);
+        assert_eq!(controls.buttons(), 0);
         let desc = || {
             VirtualJoystickDescription::new()
                 .name("Tenchu adapter test")
@@ -506,6 +562,82 @@ mod tests {
                 .len(),
             3
         );
+    }
+
+    fn check_windows_startup_fallback() {
+        // Hold SDL's single event pump to force a real initialization failure.
+        let context = sdl3::init().unwrap();
+        let _pump = context.event_pump().unwrap();
+        let mut controls = Controls::default();
+        controls.connect_backend(None);
+        let report = controls.diagnostic_settings();
+        let attempts = &report["history"]["attempts"];
+        assert_eq!(attempts[0]["backend"], "Sdl");
+        assert!(attempts[0]["initialization_error"].is_string());
+        assert_eq!(attempts[1]["backend"], "Gilrs");
+        controls.connect_backend(Some(Kind::Sdl));
+        assert_eq!(controls.backend, Kind::Sdl);
+        assert!(controls.backend_error.is_some());
+    }
+
+    fn check_windows_mappings(controls: &mut Controls, joystick: &sdl3::joystick::Joystick) {
+        let gamepads = &controls.sdl.as_ref().unwrap().gamepads;
+        const PRO_2: &str = "03000000c82d00000360000000000000";
+        #[cfg(target_os = "windows")]
+        {
+            let installed = gamepads.mappings().unwrap();
+            for guid in [
+                PRO_2,
+                "03000000c82d00001251000000000000", // Lite 2
+                "03000000c82d00001c30000000000000", // Ultimate 2C
+            ] {
+                assert!(
+                    installed.iter().any(|m| m.starts_with(guid)),
+                    "Missing Windows gamepad mapping for {guid}"
+                );
+            }
+        }
+        // Virtual joysticks have their own GUID. Exercise the Pro 2 DirectInput
+        // layout with its original button numbers and hat on every desktop.
+        let mapping = WINDOWS_MAPPINGS
+            .lines()
+            .find(|m| m.starts_with(PRO_2))
+            .unwrap()
+            .replace(
+                "platform:Windows",
+                &format!("platform:{}", sdl3::get_platform()),
+            );
+        let custom = format!("{PRO_2},Custom,a:b7,");
+        gamepads.add_mapping(&custom).unwrap();
+        let virtual_pad = mapping.replace(PRO_2, &joystick.guid().to_string());
+        add_missing_mappings(gamepads, &format!("{mapping}\n{virtual_pad}\n")).unwrap();
+        assert!(
+            gamepads
+                .mappings()
+                .unwrap()
+                .iter()
+                .any(|m| m.starts_with(&custom))
+        );
+        controls.poll(true);
+        for (index, expected) in [
+            (1, input::CROSS),
+            (0, input::CIRCLE),
+            (8, input::L2),
+            (9, input::R2),
+        ] {
+            joystick.set_virtual_button(index, true).unwrap();
+            assert_eq!(controls.poll(true).pressed, expected);
+            assert_eq!(controls.buttons(), expected);
+            joystick.set_virtual_button(index, false).unwrap();
+            controls.poll(true);
+            assert_eq!(controls.buttons(), 0);
+        }
+        joystick.set_virtual_hat(0, HatState::RightUp).unwrap();
+        assert_eq!(controls.poll(true).menu_pressed, input::UP | input::RIGHT);
+        joystick.set_virtual_hat(0, HatState::Centered).unwrap();
+        controls.poll(true);
+        controls.buttons();
+        assert_eq!(controls.buttons(), 0);
     }
 
     fn resting_sticks_do_not_move_gameplay_or_freecam(

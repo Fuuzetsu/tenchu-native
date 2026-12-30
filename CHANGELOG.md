@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Windows now uses **SDL automatic** by default for controller detection,
+  including SDL's 8BitDo driver. Added missing DirectInput layouts for
+  controllers such as the 8BitDo Pro 2, Lite 2 and Ultimate 2C. Saved driver
+  choices and button bindings stay in place. To switch, open **F1 → General
+  → Controls → Controller connection and input test**.
+
 ## 0.84.3 — 2026-12-28
 
 - Android text fields in Return from Darkness and native Tenchu 2 now open

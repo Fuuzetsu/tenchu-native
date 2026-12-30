@@ -118,8 +118,12 @@ DualSense resting offsets. It checks that gameplay, walking and ten seconds of
 freecam receive centered input, while diagnostics retain raw offsets. Existing
 short-tap, focus, selection, trigger and disconnect checks run through the same
 adapter. Radial deadzone, jitter, endpoint and release checks cover the filter
-separately. This is an input-adapter fixture, not physical PS4/PS5 validation or
-a retail ordinary-play replay; gilrs remains the desktop/browser default.
+separately. The same fixture maps a raw virtual joystick using the Windows
+8BitDo Pro 2 layout and checks face buttons, digital triggers, the D-pad hat,
+reconnection and preservation of a custom mapping. On Windows it also checks
+that SDL automatic starts by default and has DirectInput entries for the
+Pro 2, Lite 2 and Ultimate 2C. These are adapter checks. Physical controller
+testing and ordinary-play comparisons are separate.
 
 Android `android_controller` fixtures route standard Android key/axis values
 through the actual controller backend and shared `Controls::poll`, including

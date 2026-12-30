@@ -55,8 +55,11 @@ bundle; it is not needed for this Windows download. This executable is not
 code-signed; obtain it from the project's release page and check SHA256SUMS.
 
 Controller troubleshooting: F1 > General > Controls > Controller connection and
-input test switches between gilrs (default) and SDL without restarting. Windows
-also offers XInput-only / WGI-only modes. Use a Steam Gamepad layout with extra
+input test switches between SDL automatic (default), gilrs, XInput-only and
+WGI-only modes without restarting. Saved choices still apply after upgrading.
+For 8BitDo, select SDL automatic and press Start. If the pad does not respond,
+check it in Windows (Win + R, joy.cpl) and reconnect in the model's Windows
+mode (XInput if available). Use a Steam Gamepad layout with extra
 buttons mapped to keyboard keys; keep the standard gamepad outputs enabled.
 Select the intended device, test/release each button, add connection/Steam notes,
 then Save diagnostic report after comparing modes. See docs/controllers.md in

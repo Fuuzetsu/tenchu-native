@@ -2,23 +2,46 @@
 
 Open **F1 → General → Controls → Controller connection and input test**.
 The backend selector applies immediately and remembers the choice for the next
-launch. **gilrs** remains the desktop/browser default. The same panel is available in native T2.
+launch. **SDL automatic** is the Windows default. A saved choice takes priority
+when you upgrade. Other desktops and the browser default to **gilrs**.
+The same panel is available in native T2.
 
 | Backend | Purpose |
 | --- | --- |
-| gilrs | Existing desktop/browser input path; Windows uses Windows Gaming Input (WGI). |
+| gilrs | Desktop and browser input. On Windows this uses Windows Gaming Input (WGI), the previous default. |
 | Android (native) | Android's standard gamepad input, with the existing touch controls. Physical-device verification remains open; vibration is unavailable. |
-| SDL automatic | SDL's normal device selection, including HIDAPI and Windows XInput. Start here when gilrs fails. |
+| SDL automatic | SDL's normal device selection, including HIDAPI, Windows XInput and DirectInput. |
 | SDL XInput only (Windows) | Isolates the Xbox-compatible input path used by Steam Input gamepad emulation. Direct non-XInput controllers may disappear. |
 | SDL WGI only (Windows) | Compares SDL's WGI implementation with gilrs; other physical Windows drivers are disabled. |
 
-Only one backend runs at a time. Switching releases controller holds and stops
+Only one backend runs at a time. If the Windows default fails to start, the
+game tries gilrs for that session. With no controller connected, SDL stays
+ready for a new connection. Switching releases controller holds and stops
 vibration. Keyboard bindings remain independent. **Controller** chooses a
 specific device for this session; **Automatic** waits for a button press or a
 deliberate stick movement and retains that device until disconnect. Device IDs
 are local to the current backend attempt and are not saved across launches.
 **Retry connection** reinitializes the selected backend.
 **Release stuck input** suppresses current controller holds until they release.
+
+## 8BitDo on Windows
+
+1. Select **SDL automatic** if you previously saved another backend. Leave
+   the device on **Automatic**, press Start and check the live readings.
+   Windows may show an Xbox-compatible name.
+2. If there is no response, check that the pad responds in Windows with
+   **Win + R → `joy.cpl` → Properties → Test**. Use the Windows connection
+   mode for your [8BitDo model](https://support.8bitdo.com/). If it has an
+   **X / XInput** setting, try that mode and reconnect. Some models use
+   a USB cable or their 2.4 GHz receiver for PC play.
+3. If Windows sees the pad and the game still doesn't, compare the backends
+   below. Include the exact model, mode and connection in the diagnostic report.
+
+SDL automatic uses SDL's 8BitDo driver where supported. For DirectInput pads
+without a registered mapping it also checks the bundled Windows controller
+database. Existing SDL, Steam and custom mappings take priority.
+
+## Input behavior
 
 Desktop backends filter stick noise before gameplay, menus and freecam receive it.
 gilrs retains its existing device deadzones and filters. SDL uses gilrs' fallback

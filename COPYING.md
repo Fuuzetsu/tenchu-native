@@ -47,6 +47,10 @@ The vendored gilrs 0.11.2 carries its MIT/Apache-2.0 licenses and the targeted
 upstream vibration-worker shutdown fix. See [vendor/gilrs/PORT-PATCH.md](vendor/gilrs/PORT-PATCH.md)
 for the source checksum, exact upstream commit and local changes. SDL's zlib
 notice is included with the native dependency notices.
+Windows SDL input also uses the Windows entries in gilrs' bundled
+[SDL_GameControllerDB](vendor/gilrs/SDL_GameControllerDB/) to fill missing
+DirectInput mappings. The [database license](vendor/gilrs/SDL_GameControllerDB/LICENSE)
+and original mapping rows are retained in the source tree.
 
 The outline and Japanese bitmap fonts are modified, renamed/subsetted OFL fonts;
 their provenance and upstream notices are in their respective data directories.

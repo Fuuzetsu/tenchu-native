@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai network rooms can start Boss Practice, Survival, Boss Survival
+  and Training. Each player gets a separate camera during play.
+
 - In Kurenai’s co-op boss fight with the bowgun, the supporting shooter
   targets the captive during both volleys and can switch back to the
   closer hero after release.

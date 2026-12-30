@@ -10,7 +10,7 @@ checks. Each device runs the game locally.
 | Shinobi Gaisen | Shared missions and arena games with a camera per player | Desktop, Android and browser |
 | Japanese Tenchu 2 | Two-player co-op in a mission area with a camera per player | Desktop and Android |
 | [Return from Darkness](rfd.md) | Two-player Co-op or Versus with a separate full-screen camera on each device | Desktop and Android |
-| [Tenchu Kurenai](kurenai.md#network-co-op) | Two-player co-op in a Japanese story episode | Desktop and Android preview |
+| [Tenchu Kurenai](kurenai.md#network-co-op) | Story missions, Boss Practice, Survival and Training | Desktop and Android preview |
 
 Use one player per device or game process. Rooms reject players who open a
 different game or build. Version 0.76.0 uses protocol 10. Upgrade a standalone
@@ -97,18 +97,25 @@ multiplayer still follows its original menu.
 
 ## Tenchu Kurenai
 
-Both players need the Japanese SLPS-25384 disc. Choose an episode from
-0 to 17, layout and difficulty in the room. Under **Player 1**, choose
+Both players need the Japanese SLPS-25384 disc. Choose a mission or
+extra mode in the room. For episodes 0 to 17, choose a layout and difficulty. Under **Player 1**, choose
 **Story** to use the episode’s usual hero or select Rin or Ayame. Changing
 the lead to the other hero uses the All Missions cutscene skips. Player two
 takes the other hero. Player one controls pause and story choices.
 Each device shows its own camera during gameplay. Story scenes use one
 camera for both players.
 
-Either player can expand **Starting items** and adjust both bags. Each
+For missions, either player can expand **Starting items** and adjust both bags. Each
 hero has a grappling hook and room for up to seven healing potions,
 shuriken, caltrops and colored rice in total. Starting stock is separate
 for each hero. Retry restores both bags.
+
+The extra modes follow the [same stage numbers as F6](kurenai.md).
+Pick Rin or Ayame for player one. Boss Practice lets you set the difficulty.
+Survival and Training use Normal. Each player receives the supplies for
+that stage or lesson. In Training, player one chooses the lesson. Both
+players see the same instruction pages before their cameras separate.
+Timed rounds share their clock and end when either hero is defeated.
 
 Host from [an active F7 run](randomizer.md#kurenai-on-the-japanese-ps2-disc)
 to share a seeded episode. Player one gets the rolled hero. Player two

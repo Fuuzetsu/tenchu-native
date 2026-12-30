@@ -12,7 +12,10 @@ use crate::{
 use sha2::{Digest, Sha256};
 use tenchu_assets::kurenai::player::Hero;
 use tenchu_core::ai::Difficulty;
-use tenchu_kurenai::{menu::Request, mission::GameMode, save::mission_number};
+use tenchu_kurenai::{
+    menu::{Request, SURVIVAL_STAGES},
+    mission::GameMode,
+};
 
 struct Offline {
     campaign: Campaign,
@@ -32,23 +35,7 @@ pub(super) struct Network {
 
 fn request(config: &Configuration) -> Result<Request> {
     Title::Kurenai.validate(config)?;
-    let episode = (config.options.mission - 1) as u8;
-    let hero = config.kurenai_lead()?;
-    Ok(Request {
-        episode,
-        layout: (config.options.layout - 1) as u8,
-        hero,
-        mode: if Hero::for_episode(episode) == Some(hero) {
-            GameMode::Story
-        } else {
-            GameMode::AllMissions
-        },
-        difficulty: match config.options.difficulty {
-            Difficulty::Easy => 0,
-            Difficulty::Normal => 1,
-            Difficulty::Hard => 2,
-        },
-    })
+    config.kurenai_request()
 }
 
 fn checksum(campaign: &Campaign, pads: &Pads) -> Result<[u8; 32]> {
@@ -80,23 +67,26 @@ impl Session {
             .as_ref()
             .map(|c| c.run.clone().into());
         room.missions = (0..18)
+            .chain(21..=31)
+            .chain(SURVIVAL_STAGES)
+            .chain([32])
             .map(|episode| {
-                let hero = Hero::for_episode(episode).unwrap();
-                (
-                    usize::from(episode) + 1,
-                    format!(
-                        "{episode:02} · Mission {} · {hero:?}",
-                        mission_number(episode)
-                    ),
-                )
+                let mut label = super::tools::stage_label(episode);
+                if episode < 18
+                    && let Some(hero) = Hero::for_episode(episode)
+                {
+                    label.push_str(&format!(" · {hero:?}"));
+                }
+                (usize::from(episode) + 1, label)
             })
             .collect();
         let current = self.campaign.quick_request();
-        if current.episode < 18 {
+        if Request::quick(current.episode, current.layout, None).is_ok() {
             let opts = &mut room.configuration.options;
             opts.mission = usize::from(current.episode) + 1;
-            if current.mode == GameMode::AllMissions
-                && Hero::for_episode(current.episode) != Some(current.hero)
+            if current.episode >= 21
+                || current.mode == GameMode::AllMissions
+                    && Hero::for_episode(current.episode) != Some(current.hero)
             {
                 opts.character = current.hero as i16 + 1;
             }

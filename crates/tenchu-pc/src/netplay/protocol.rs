@@ -42,7 +42,7 @@ impl Title {
             }
         }
         if self == Self::Kurenai {
-            configuration.kurenai_lead()?;
+            configuration.kurenai_request()?;
             configuration.kurenai_bags()?;
         }
         if self == Self::Darkness {
@@ -118,18 +118,35 @@ impl Default for Configuration {
 }
 
 impl Configuration {
-    pub(crate) fn kurenai_lead(&self) -> Result<tenchu_assets::kurenai::player::Hero> {
+    pub(crate) fn kurenai_request(&self) -> Result<tenchu_kurenai::menu::Request> {
         use tenchu_assets::kurenai::player::Hero;
-        if !(1..=18).contains(&self.options.mission) || !(1..=3).contains(&self.options.layout) {
-            return Err("Choose a Kurenai story episode and a layout from 1 to 3.".into());
+        use tenchu_core::ai::Difficulty;
+        use tenchu_kurenai::{menu::Request, mission::GameMode};
+
+        let zero_based = |id: usize| id.checked_sub(1).and_then(|i| u8::try_from(i).ok());
+        let episode = zero_based(self.options.mission).ok_or("Invalid Kurenai stage.")?;
+        let layout = zero_based(self.options.layout).ok_or("Invalid Kurenai layout.")?;
+        let lead = match self.options.character {
+            0 => None,
+            1 => Some(Hero::Rin),
+            2 => Some(Hero::Ayame),
+            _ => return Err("Choose the default hero, Rin or Ayame.".into()),
+        };
+        let mut request = Request::quick(episode, layout, lead)?;
+        if episode >= 21 && self.randomizer.is_some() {
+            return Err("Kurenai randomizer rooms use story missions.".into());
         }
-        match self.options.character {
-            0 => Hero::for_episode((self.options.mission - 1) as u8)
-                .ok_or_else(|| "Invalid Kurenai episode".into()),
-            1 => Ok(Hero::Rin),
-            2 => Ok(Hero::Ayame),
-            _ => Err("Choose Story, Rin or Ayame to lead the mission.".into()),
+        request.difficulty = match self.options.difficulty {
+            Difficulty::Easy => 0,
+            Difficulty::Normal => 1,
+            Difficulty::Hard => 2,
+        };
+        if matches!(request.mode, GameMode::Survival | GameMode::Tutorial)
+            && request.difficulty != 1
+        {
+            return Err("Kurenai Survival and Training use Normal difficulty.".into());
         }
+        Ok(request)
     }
 
     /// Each half of the shared inventory indexes the first ten item IDs

@@ -194,8 +194,11 @@ paired move, wait for it to finish before leaving or resetting.
 
 Both players need matching builds and their own Japanese disc. Open
 **F1 → General → Network multiplayer** to host or join a room. Either
-player can change the episode, layout, difficulty and lead hero.
-Expand **Starting items** to pack each bag, up to seven supplies
+player can choose a mission, Boss Practice, Survival, Boss Survival
+or Training and select a lead hero. Extra modes use the stage’s starting
+equipment. Player one controls the lesson selector and results.
+
+For a mission, choose a layout and difficulty. Expand **Starting items** to pack each bag, up to seven supplies
 plus a grappling hook per player. Retry restores those choices.
 Each player gets a full-screen camera and uses the local player-one bindings.
 To share an F7 roll, [start the roll before hosting](network-multiplayer.md#randomized-co-op).

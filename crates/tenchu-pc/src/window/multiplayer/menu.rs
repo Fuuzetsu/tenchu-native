@@ -193,16 +193,30 @@ impl Multiplayer {
 fn kurenai_equipment(ui: &mut egui::Ui, configuration: &mut Configuration) {
     use crate::{netplay::protocol::KURENAI_SUPPLIES, randomizer::Source};
     use tenchu_assets::kurenai::player::Hero;
+    let extra = configuration.options.mission > 18;
+    if extra && configuration.options.character == 0 {
+        configuration.options.character = 1;
+    }
     ui.horizontal_wrapped(|ui| {
         ui.label("Player 1");
         for (value, name) in [(0, "Story"), (1, "Rin"), (2, "Ayame")] {
+            if extra && value == 0 {
+                continue;
+            }
             ui.selectable_value(&mut configuration.options.character, value, name);
         }
     });
-    let (Ok(lead), Ok(mut bags)) = (configuration.kurenai_lead(), configuration.kurenai_bags())
-    else {
+    if extra {
+        ui.weak("Both heroes use the stage’s starting equipment.");
+        return;
+    }
+    let (Ok(request), Ok(mut bags)) = (
+        configuration.kurenai_request(),
+        configuration.kurenai_bags(),
+    ) else {
         return;
     };
+    let lead = request.hero;
     if Hero::for_episode((configuration.options.mission - 1) as u8) != Some(lead) {
         ui.weak("The other hero uses All Missions scene skips.");
     }
@@ -291,28 +305,41 @@ fn two_player(
                             ui.selectable_value(current, *id, label);
                         }
                     });
+                let fixed = title == Title::Kurenai && *current >= 33;
                 if title == Title::Kurenai {
+                    if *current > 18 {
+                        configuration.options.layout = 1;
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.label("Layout");
+                            for layout in 1..=3 {
+                                ui.selectable_value(
+                                    &mut configuration.options.layout,
+                                    layout,
+                                    layout.to_string(),
+                                );
+                            }
+                        });
+                    }
+                    kurenai_equipment(ui, configuration);
+                }
+                if fixed {
+                    configuration.options.difficulty = Difficulty::Normal;
+                } else {
                     ui.horizontal(|ui| {
-                        ui.label("Layout");
-                        for layout in 1..=3 {
+                        for (choice, name) in [
+                            (Difficulty::Easy, "Easy"),
+                            (Difficulty::Normal, "Normal"),
+                            (Difficulty::Hard, "Hard"),
+                        ] {
                             ui.selectable_value(
-                                &mut configuration.options.layout,
-                                layout,
-                                layout.to_string(),
+                                &mut configuration.options.difficulty,
+                                choice,
+                                name,
                             );
                         }
                     });
-                    kurenai_equipment(ui, configuration);
                 }
-                ui.horizontal(|ui| {
-                    for (choice, name) in [
-                        (Difficulty::Easy, "Easy"),
-                        (Difficulty::Normal, "Normal"),
-                        (Difficulty::Hard, "Hard"),
-                    ] {
-                        ui.selectable_value(&mut configuration.options.difficulty, choice, name);
-                    }
-                });
             }
             ui.add(egui::Slider::new(&mut configuration.delay, 0..=12).text("Input delay (ticks)"));
             if *configuration != before {

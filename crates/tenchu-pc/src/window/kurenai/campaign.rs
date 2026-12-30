@@ -123,6 +123,13 @@ impl Campaign {
 
     pub(super) fn for_network(&self, request: Request, bags: [[u8; 10]; 2]) -> Result<Self> {
         let mut room = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, true)?;
+        if matches!(
+            request.mode,
+            GameMode::BossPractice | GameMode::Survival | GameMode::Tutorial
+        ) {
+            room.launch(request, true)?;
+            return Ok(room);
+        }
         let mut lead = room.save.loadout(request.hero);
         let mut other = room.save.loadout(request.hero.other());
         for (bag, counts) in [&mut lead, &mut other].into_iter().zip(bags) {

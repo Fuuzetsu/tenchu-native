@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai network extra modes (2026-12-30)
+
+The existing room protocol transmits a one-based mission number.
+Reuse the local quick launcher’s validation of the Japanese selectors
+and both heroes. Preserve story and randomizer packets. Extra modes
+read their own supplies from the SLPS-25384 tables. The two-player
+room is volatile and the existing peer clock, input confirmation and
+state comparison remain active through in-place restarts. Training
+instructions use the same lead view as the local Training session.
+
 ## Kurenai co-op bowgun support (2026-12-30)
 
 Traced 8ba3a030 `src/character/{bs04_hold,enemy_communication,

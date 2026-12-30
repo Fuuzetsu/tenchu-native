@@ -274,6 +274,29 @@ mod tests {
                 Title::Kurenai.validate(&config)?;
             }
         }
+        let story = config.options;
+        config.options.layout = 1;
+        config.options.difficulty = tenchu_core::ai::Difficulty::Normal;
+        for episode in 21..=39 {
+            config.options.mission = episode + 1;
+            for hero in 0..=2 {
+                config.options.character = hero;
+                Title::Kurenai.validate(&config)?;
+                let request = config.kurenai_request()?;
+                assert_eq!(usize::from(request.episode), episode);
+                assert_eq!(request.hero as i16, (hero - 1).max(0));
+            }
+            config.options.layout = 2;
+            assert!(Title::Kurenai.validate(&config).is_err());
+            config.options.layout = 1;
+        }
+        config.options.difficulty = tenchu_core::ai::Difficulty::Hard;
+        assert!(Title::Kurenai.validate(&config).is_err());
+        for id in [19, 20, 21, 41, 257, usize::MAX] {
+            config.options.mission = id;
+            assert!(Title::Kurenai.validate(&config).is_err());
+        }
+        config.options = story;
         assert_eq!(config.kurenai_bags()?, [[0; 10]; 2]);
         config.options.character = 3;
         assert!(Title::Kurenai.validate(&config).is_err());

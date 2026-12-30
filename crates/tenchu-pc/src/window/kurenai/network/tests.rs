@@ -26,16 +26,25 @@ fn session(episode: u8, players: Players) -> Result<Session> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_network_sessions_agree_and_restore_offline_campaigns() -> Result<()> {
-    play_pair(false)
+    play_pair(false, None)
 }
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_network_shared_seed_advances_and_restores() -> Result<()> {
-    play_pair(true)
+    play_pair(true, None)
 }
 
-fn play_pair(seeded: bool) -> Result<()> {
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_network_extra_modes() -> Result<()> {
+    for episode in [23, 32, 33, 34] {
+        play_pair(false, Some(episode))?;
+    }
+    Ok(())
+}
+
+fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
     use crate::randomizer::{Document, Range, Run, Source};
     let mut games = [session(3, Players::Keyboard)?, session(7, Players::Solo)?];
     if seeded {
@@ -67,7 +76,12 @@ fn play_pair(seeded: bool) -> Result<()> {
         },
         ..Default::default()
     };
-    if !seeded {
+    if let Some(episode) = extra {
+        config.options.mission = usize::from(episode) + 1;
+        config.options.character = 2;
+        config.options.layout = 1;
+        config.options.difficulty = Difficulty::Normal;
+    } else if !seeded {
         assert_eq!(request(&config)?.hero, Hero::Ayame);
         config.options.character = 1;
         config.inventory.fill(0);
@@ -87,10 +101,12 @@ fn play_pair(seeded: bool) -> Result<()> {
     )?;
     for (s, client) in games.iter_mut().zip(clients) {
         s.open_room();
-        assert_eq!(s.multiplayer.missions.len(), 18);
+        assert_eq!(s.multiplayer.missions.len(), 37);
+        assert!(s.multiplayer.missions.iter().any(|(id, _)| *id == 34));
         s.multiplayer.client = Some(client);
     }
-    for (round, target) in [155, 35].into_iter().enumerate() {
+    let first = if extra.is_some() { 560 } else { 155 };
+    for (round, target) in [first, 35].into_iter().enumerate() {
         let epoch = games[0]
             .multiplayer
             .client
@@ -140,6 +156,21 @@ fn play_pair(seeded: bool) -> Result<()> {
                         assert_eq!(w.player.actor.maximum_life, 145.);
                         assert_eq!(p.player.actor.maximum_life, 145.);
                         assert_eq!(p.data.definition.hero, request.hero.other());
+                    } else if let Some(episode) = extra {
+                        assert_eq!(request, Request::quick(episode, 0, Some(Hero::Ayame))?);
+                        let w = s.campaign.world().unwrap();
+                        let p = w.partner.as_ref().unwrap();
+                        assert_eq!(p.data.definition.hero, Hero::Rin);
+                        if episode == 32 {
+                            assert!(w.tutorial.is_some() && !p.visible);
+                        } else if round == 0 {
+                            assert!(w.round.is_some() && p.visible);
+                            assert_eq!(
+                                w.player.actor.inventory.active(),
+                                p.player.actor.inventory.active()
+                            );
+                            assert_eq!(p.player.actor.can_carry, episode < 32);
+                        }
                     } else {
                         assert_eq!(
                             (request.episode, request.difficulty, request.layout),

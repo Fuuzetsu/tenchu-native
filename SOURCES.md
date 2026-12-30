@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op bowgun support (2026-12-30)
+
+Traced 8ba3a030 `src/character/{bs04_hold,enemy_communication,
+bs05_bowgun}.c`. During rear hold step 3 the holder faces the ally
+and requests support with signal 14. The ally aims at the player
+and fires straight ahead. In co-op, select the held hero for that
+request. The shooter can select the other hero again after release.
+The SLPS-25384 episode 28 check follows both volleys and the next
+target change while the nearer hero stays outside the line of fire.
+
 ## Kurenai optional stage lighting (2026-12-30)
 
 Checked SLPS-25384 with tenchu-kurenai-decomp 8ba3a03

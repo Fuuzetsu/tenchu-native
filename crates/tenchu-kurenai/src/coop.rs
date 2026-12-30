@@ -472,13 +472,26 @@ impl Enemy {
                 return attacker == PARTNER;
             }
         }
+        // BS04 turns the captive towards BS05 and requests bowgun fire.
+        // The message can outlive the hold, so check the sender's step.
+        let supporting = if actor.definition == 7 && m.master.communication == 14 {
+            m.combat
+                .target(m.master.communication_sender)
+                .filter(|c| (c.definition, c.action, c.step) == (6, 0x42, 3))
+                .map(|c| c.id)
+        } else {
+            None
+        };
         for hero in [lead, &p.player] {
             // The rear hold keeps its owner while a second boss hits the
             // victim. The game leaves that slot populated after release.
             let held = (hero.actor.action == 0x47
                 || hero.actor.action == 0x43 && hero.actor.alternate_grab)
                 && hero.actor.damage.target_motions == Some(6)
-                && hero.actor.hold_partner == Some(actor.id);
+                && hero
+                    .actor
+                    .hold_partner
+                    .is_some_and(|id| id == actor.id || supporting == Some(id));
             if held
                 || hero.actor.offset_partner == Some(actor.id)
                 || hero.actor.damage.target == Some(actor.id)

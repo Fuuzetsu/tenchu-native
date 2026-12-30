@@ -69,3 +69,46 @@ fn kurenai_disc_coop_boss_grab_contacts() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_bowgun_support() {
+    let mut w = arena(28);
+    face_boss(&mut w, 1, 64.);
+    let mut hits = Vec::new();
+    for t in 0..=453 {
+        if t == 20 {
+            // Move P1 nearer the shooter just after BS04 seizes P2.
+            let near = w.roster.get(1).unwrap().unit.actor.position - Vec3::X * 220.;
+            place_hero(&mut w, 0, near, 0.);
+        }
+        let before = w.partner.as_ref().unwrap().player.actor.life;
+        step(&mut w, &Port::default());
+        let held = &w.partner.as_ref().unwrap().player.actor;
+        let owner = &w.roster.get(0).unwrap().unit.actor;
+        let shooter = &w.roster.get(1).unwrap().unit.actor;
+        if held.life < before {
+            assert_eq!(held.damage.owner, Some(shooter.id));
+            hits.push(t);
+        }
+        match t {
+            23 => {
+                assert_eq!(owner.offset_partner, Some(held.id));
+                assert_eq!(shooter.target, Some(w.player.actor.id));
+            }
+            94..=392 => {
+                assert_eq!(w.mission.master.communication, 14);
+                assert_eq!(shooter.target, Some(held.id));
+                assert_eq!(held.hold_partner, Some(owner.id));
+            }
+            407 => {
+                assert_eq!(w.mission.master.communication, 0);
+                assert_eq!(shooter.target, Some(w.player.actor.id));
+            }
+            453 => assert_eq!(held.action, 1),
+            _ => (),
+        }
+    }
+    assert_eq!(hits, [171, 186, 201, 338, 353, 368]);
+    assert_eq!(w.player.actor.life, 100.);
+}

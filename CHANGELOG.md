@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai’s co-op boss fight with the bowgun, the supporting shooter
+  targets the captive during both volleys and can switch back to the
+  closer hero after release.
+
 - Kurenai’s **Dynamic lighting** now lights opaque scenery in both views.
   Adjust lamps, fire and explosions, flicker, ambient brightness, light
   radius, intensity and the number of lights per region.

@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai co-op gate locks and two-floor passage (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_data,episode_gates,warp_request}.c`
+and `src/game/episode_events.c` define these chapter transitions.
+GetEventStage02 accepts the same east-facing direction and four
+background files at both ends, with a 400-unit change in elevation.
+The return thresholds are 29 and 8 units from the respective exits.
+Both heroes can use this pair in EP5 and EP6. The boss lock in
+Epidode07CtrlProc still prevents the read until status 4 clears.
+
+Apply the same judgment conditions to both actors for EP2's 90/91
+and EP7/8's 82/83. Keep the elimination controller's route 94 and
+the first battle's scripted stage read under the existing story logic.
+The prefetch guard only covers requests with an actual warp point.
+Direct JP fixtures drive the chapter callbacks with prepared enemy
+life and action states. They check the 180-field elimination delay,
+the G exit, the two combat scenes, bank 6 switching to block 7 during
+scene 2 and the return gates once the second scene restores control.
+
 ## Kurenai practice actor slots during projectile damage (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a030 `src/character/` files

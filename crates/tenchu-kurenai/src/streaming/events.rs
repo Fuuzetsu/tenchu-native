@@ -18,6 +18,14 @@ pub(crate) fn direction(player: &Player) -> u32 {
     }
 }
 
+// The same chapter locks apply whichever hero reaches the gate.
+fn gate_locked(episode: u8, event: i8, judgment: i16) -> bool {
+    matches!(
+        (episode, event, judgment),
+        (2, 90 | 91, 2) | (7 | 8, 82, 1 | 2)
+    )
+}
+
 // Player_HofukuLoadOK remaps consecutive entry regions starting at 31.
 // The other full load events in these stages are shared gates or scenes.
 fn crawl_events(episode: i16) -> &'static [i8] {
@@ -109,18 +117,24 @@ impl Streaming {
 
     // These reciprocal ground gates end at collision walls. Either
     // hero can request the party read there. Story cells, one-way
-    // entries, judgment locks and arena changes belong to the lead.
-    fn reciprocal_gate(&self, stage: &Stage, pos: [f32; 3]) -> Option<usize> {
+    // entries and arena changes belong to the lead.
+    fn reciprocal_gate(&self, stage: &Stage, pos: [f32; 3], judgment: i16) -> Option<usize> {
         let event = stage.events.get(1)?.lookup(pos);
+        if gate_locked(stage.episode, event as i8, judgment) {
+            return None;
+        }
         let origin = match (stage.episode, event) {
-            // GetEventStage00 skips BackFillLoadStartCheck. Dynamic
-            // prefetch can have both sides of this gate loaded at once.
-            (0 | 1, 90 | 91) => return Some(usize::from(event - 90)),
+            // GetEventStage00 and GetEventStage02 skip the bank check.
+            // STG02 even reads the same four files in both directions.
+            (0..=2, 90 | 91) => return Some(usize::from(event - 90)),
+            (5 | 6, 80 | 81) => return Some(usize::from(event - 80)),
             // STG01's exit into G starts a scene only in episode 3.
             (4, 90) => 91,
             (4, 91) => 90,
             (7 | 8, 80) => 81,
             (7 | 8, 81) => 80,
+            (7 | 8, 82) => 83,
+            (7 | 8, 83) => 82,
             (15, 80) => 82,
             (15, 82) => 80,
             (16 | 17, 89 | 90) => event + 2,
@@ -151,7 +165,7 @@ impl Streaming {
         lead: &Player,
         other: &Player,
     ) {
-        if !matches!(stage.episode, 0 | 1 | 4 | 7 | 8 | 15..=17)
+        if !matches!(stage.episode, 0..=2 | 4..=8 | 15..=17)
             || self.shared_map_control(m)
             || m.game.flags & 9 != 0
             || m.game.cutscene_status & 0x205 != 0
@@ -161,7 +175,7 @@ impl Streaming {
             return;
         }
         let pos = other.actor.position;
-        let Some(index) = self.reciprocal_gate(stage, pos.into()) else {
+        let Some(index) = self.reciprocal_gate(stage, pos.into(), m.game.judgment) else {
             return;
         };
         let route = &self.plan.routes[index];
@@ -245,14 +259,13 @@ impl Streaming {
             event = crawl_entry(stage, p).unwrap_or(event);
         }
         let (base, flags) = match (ep, event) {
-            (2, 90 | 91) if step == 2 => return event,
+            _ if gate_locked(ep, event, step) => return event,
             (0..=2, 90..=93) => (90, 0x15),
             (3, 90) => return event,
             (3, 91) | (4, 92) => (90, 0x105),
             (3, 92) if step == 2 => (90, 0x105),
             (4, 90 | 91) => (90, 0x15),
             (5 | 6, 80 | 81) => (80, 0x15),
-            (7 | 8, 82) if matches!(step, 1 | 2) => return event,
             (7 | 8, 86) if !crawling => return event,
             (7 | 8, 88 | 89) if c.action_flags & 0x20000000 == 0 => return event,
             (7 | 8, 80..=89) => (80, 0x15),

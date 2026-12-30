@@ -525,11 +525,13 @@ impl Streaming {
         // completion strip. The old cell would either reload its bank
         // after the fade or pause for the block we just evicted.
         let gate = coop
-            && matches!(m.episode, 0 | 1 | 7 | 8)
-            && self
-                .pending
-                .or(self.current)
-                .is_some_and(|r| matches!(r.load, Load::Route(0 | 1)));
+            && self.pending.or(self.current).is_some_and(|r| {
+                r.point.is_some()
+                    && matches!(
+                        (m.episode, r.load),
+                        (0..=2 | 5 | 6, Load::Route(0 | 1)) | (7 | 8, Load::Route(0..=3))
+                    )
+            });
         if !gate {
             self.dynamic(m)?;
         }

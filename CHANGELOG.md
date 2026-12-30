@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op players can lead two-way gate travel in episodes 2,
+  5 and 6 and through a second pair of gates in episodes 7 and 8.
+  The original story locks and boss transitions still apply.
+
 - Kurenai practice spawns and reinforcements no longer inherit attacks
   or health displays from a removed enemy while its shot is still active.
 

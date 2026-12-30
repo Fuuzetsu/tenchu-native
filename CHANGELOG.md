@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keyboard players can press **G** for L3. Hold R1 and tap
+  L3 to use Rin’s or Ayame’s unlocked hiding skill. Reassign L3 in
+  **F1 → General → Controls**. Left Alt still controls walking.
+
 - Arrows and Haze Guruma charges now stay attached when a Kurenai
   guard leaves the active area. R3 detonates the charge at the guard’s
   position, and a returning archer can finish the shot.

@@ -91,7 +91,7 @@ from movement and the D-pad.
 | --- | --- |
 | Left stick | W A S D |
 | Right stick up, left, down, right | Home, Delete, End, Page Down |
-| R3 | H |
+| L3, R3 | G, H |
 | Walk | Hold left Alt while moving |
 | Directional buttons and inventory | Arrow keys |
 | Circle, Cross | Shift, Space |
@@ -99,6 +99,11 @@ from movement and the D-pad.
 | L1, R1 | Q, K |
 | L2, R2 | Z, C |
 | Start, Select | P, M or Tab |
+
+After unlocking the corresponding skill, crouch with R1 and tap L3
+(**K** and **G** on the default keyboard). Rin can hide while stationary
+and Ayame can use Hide and Run. Left Alt stays bound to walking. If you
+already use G for another action, assign L3 in **F1 → General → Controls**.
 
 Open **F1 → Vibration** to adjust the overall strength and ten types
 of feedback. Set a level to 0% to mute that effect or 100% to keep its

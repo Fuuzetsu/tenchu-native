@@ -4,7 +4,7 @@ use gilrs::Button;
 use tenchu_kurenai::input::{self, Pad};
 use winit::keyboard::KeyCode;
 
-pub(super) fn label(target: Target) -> Option<&'static str> {
+pub(super) fn label(target: Target, keyboard: bool) -> Option<&'static str> {
     use Target::*;
     Some(match target {
         Cross => "Cross",
@@ -16,7 +16,10 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
         L2 => "L2",
         R2 => "R2",
         Select => "Select",
-        Walk => "Walk / L3",
+        Walk if keyboard => "Walk",
+        Walk => "L3",
+        KurenaiL3 if keyboard => "L3",
+        KurenaiL3 => return None,
         Sheathe => "R3",
         LookUp | LookDown | LookLeft | LookRight => target.description().0,
         NextStyle => return None,
@@ -129,8 +132,12 @@ impl Controls {
             let mut left = self.bindings.bound_movement(raw);
             let mut right = self.bindings.bound_stick(raw, Target::RIGHT_STICK);
             if i == 0 {
-                // Keyboard Walk uses the same bit as the pad's physical L3 click.
+                // Walk scales keyboard movement. The pad and touch controls
+                // already put the physical stick click in the L3 bit.
                 buttons |= digital(keys & !MOVEMENT & !u32::from(WALK)) | digital(touch);
+                if keys & Target::KurenaiL3.description().1 != 0 {
+                    buttons |= input::L3;
+                }
                 if let Some(stick) = self.touch.stick(0) {
                     left = stick;
                 }
@@ -354,6 +361,83 @@ mod tests {
         assert_eq!(a, Some(Pad::default()));
         let b = b.unwrap();
         assert_eq!((b.buttons, b.left), (input::RIGHT, [255, 127]));
+    }
+
+    #[test]
+    fn kurenai_walk_and_l3_have_independent_keyboard_bindings() {
+        use KeyCode::*;
+        let mut c = controls();
+        c.key(KeyK, true);
+        c.key(KeyW, true);
+        c.key(KeyG, true);
+        c.key(KeyG, false);
+        let click = c.kurenai_pads()[0].unwrap();
+        assert_eq!(
+            (click.buttons, click.left),
+            (input::R1 | input::L3, [127, 0])
+        );
+        c.key(AltLeft, true);
+        let walking = c.kurenai_pads()[0].unwrap();
+        assert_eq!((walking.buttons, walking.left), (input::R1, [127, 63]));
+
+        let mut old = Bindings::default();
+        old.0.remove(&Target::KurenaiL3);
+        old.bind_key(Target::Square, 0, KeyG).unwrap();
+        c.bindings = Bindings::decode(&serde_json::to_vec(&old).unwrap()).unwrap();
+        assert_eq!(c.bindings.0[&Target::KurenaiL3].keys, [None; 2]);
+        c.bindings.bind_key(Target::KurenaiL3, 0, KeyU).unwrap();
+        c.bindings = Bindings::decode(&serde_json::to_vec(&c.bindings).unwrap()).unwrap();
+        c.clear();
+        c.key(KeyG, true);
+        assert_eq!(c.kurenai_pads()[0].unwrap().buttons, input::SQUARE);
+        c.key(KeyG, false);
+        c.key(KeyU, true);
+        for _ in 0..2 {
+            assert_eq!(c.kurenai_pads()[0].unwrap().buttons, input::L3);
+        }
+        c.clear();
+        assert_eq!(c.kurenai_pads()[0], Some(Pad::default()));
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_keyboard_concealment() -> tenchu_assets::Result<()> {
+        use tenchu_assets::kurenai::player::Hero;
+        use tenchu_kurenai::{
+            Assets,
+            mission::Mission,
+            player::{Control, Player, Resources, unlocked_abilities},
+        };
+
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let stage = assets.stage(0)?;
+        for (hero, skill, action) in [(Hero::Rin, 12, 0x38), (Hero::Ayame, 11, 0x39)] {
+            let mut c = controls();
+            let data = Resources::load(&assets, hero)?;
+            let mut player = Player::new(&data, stage.start)?;
+            player.actor.abilities = unlocked_abilities(hero, 1 << skill);
+            let mut port = Port::default();
+            let mut mission = Mission::new(0, 1);
+            c.key(KeyCode::KeyK, true);
+            for tick in 0..=10 {
+                if tick == 9 {
+                    c.key(KeyCode::KeyG, true);
+                    c.key(KeyCode::KeyG, false);
+                }
+                port.update(c.kurenai_pads()[0].unwrap());
+                player.tick(
+                    &data,
+                    &stage,
+                    &port,
+                    Control::default(),
+                    &mut mission,
+                    &mut || 0,
+                )?;
+            }
+            assert_eq!(player.actor.action, action);
+        }
+        Ok(())
     }
 
     #[test]

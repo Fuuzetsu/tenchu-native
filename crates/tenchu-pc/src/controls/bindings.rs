@@ -39,10 +39,11 @@ pub enum Target {
     LookDown,
     LookLeft,
     LookRight,
+    KurenaiL3,
 }
 
 impl Target {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -58,6 +59,7 @@ impl Target {
         Self::Select,
         Self::Start,
         Self::Walk,
+        Self::KurenaiL3,
         Self::Sheathe,
         Self::Bandage,
         Self::NextStyle,
@@ -81,7 +83,7 @@ impl Target {
     pub fn xbox_only(self) -> bool {
         matches!(
             self,
-            Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight
+            Self::DpadUp | Self::DpadDown | Self::DpadLeft | Self::DpadRight | Self::KurenaiL3
         ) || Self::RIGHT_STICK.contains(&self)
     }
 
@@ -116,6 +118,7 @@ impl Target {
             Self::LookDown => ("Right stick down", 1 << 23),
             Self::LookLeft => ("Right stick left", 1 << 24),
             Self::LookRight => ("Right stick right", 1 << 25),
+            Self::KurenaiL3 => ("L3", 1 << 26),
         }
     }
 
@@ -153,9 +156,14 @@ impl Target {
             Self::Select => ([Some(KeyM), Some(Tab)], Button::Select, None),
             Self::Start => ([Some(KeyP), None], Button::Start, None),
             Self::Walk => ([Some(AltLeft), None], Button::LeftThumb, None),
-            Self::Sheathe | Self::Bandage => {
+            Self::Sheathe | Self::Bandage | Self::KurenaiL3 => {
+                let key = match self {
+                    Self::Sheathe => KeyH,
+                    Self::KurenaiL3 => KeyG,
+                    _ => KeyB,
+                };
                 return Binding {
-                    keys: [Some(if self == Self::Sheathe { KeyH } else { KeyB }), None],
+                    keys: [Some(key), None],
                     controller: [None; 2],
                 };
             }
@@ -282,7 +290,11 @@ pub fn menu_buttons(pressed: impl Fn(Button) -> bool, sticks: [i8; 4]) -> u16 {
         .filter(|target| {
             !matches!(
                 target,
-                Target::Walk | Target::Sheathe | Target::Bandage | Target::NextStyle
+                Target::Walk
+                    | Target::Sheathe
+                    | Target::Bandage
+                    | Target::NextStyle
+                    | Target::KurenaiL3
             )
         })
         .fold(0, |held, target| {

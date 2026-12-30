@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai keyboard L3 and crouching skills (2026-12-30)
+
+On SLPS-25384, tenchu-kurenai-decomp 8ba3a03
+src/character/player_special_checks.c uses held 8 and a new 0x200
+press for HideAndRun and Konohakakure. The native keyboard Walk action
+already scales the left stick. Route the new L3 binding to the same
+digital bit as a controller or the touch L3 button. Local and room
+inputs share that PS2 packet. Exercise both unlocked skills from the
+keyboard bindings and check migration when G is in use.
+
 ## Kurenai projectile mounts on inactive actors (2026-12-30)
 
 Checked 8ba3a030 `src/character/enemy_activity.c` and

@@ -378,3 +378,121 @@ fn kurenai_disc_story_death_then_inventory_or_award() -> Result<()> {
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
+    use crate::campaign_saves::{Catalog, Game, Manager};
+    use tenchu_kurenai::input::{RIGHT, UP};
+
+    let enter_ep0 = |c: &mut Campaign| -> Result<()> {
+        advance(c, CIRCLE, 1)?;
+        for _ in 0..70 {
+            if c.playing_movie() {
+                break;
+            }
+            advance(c, 0, 1)?;
+        }
+        skip_movie(c, Part::Narration(0))?;
+        take_starting_supplies(c)
+    };
+    let root = std::env::temp_dir().join(format!("tenchu-krn-resume-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let primary = root.join(CARD_FILE);
+    let mut catalog = Catalog::load(primary.clone())?;
+    let fresh = catalog.create("Fresh", None)?;
+    let mut manager = Manager::default();
+    let mut c = Campaign::with_disc(assets()?, Storage::at(primary.clone()), None, false)?;
+    advance(&mut c, 0, 209)?;
+    assert!(c.at_title());
+    // On first entry the memory row is an auto-save toggle. Declining
+    // auto-save still allows an explicit save at the end of setup.
+    advance(&mut c, 0, 30)?;
+    advance(&mut c, START, 16)?;
+    advance(&mut c, START, 2)?;
+    advance(&mut c, CIRCLE, 135)?;
+    assert_eq!(c.process.page(), Some(Page::Options));
+    for key in [UP, UP, RIGHT] {
+        advance(&mut c, key, 1)?;
+    }
+    assert!(!c.save.settings.auto_save);
+    advance(&mut c, START, 14)?;
+    advance(&mut c, CIRCLE, 19)?;
+    advance(&mut c, CIRCLE, 255)?;
+    advance(&mut c, CIRCLE, 30)?;
+    advance(&mut c, CIRCLE, 5)?;
+    let setup = c.storage.load()?.unwrap();
+    assert!(!setup.settings.auto_save && !setup.settings.show_initial_options);
+    assert!(setup.settings.show_initial_mission_select);
+    advance(&mut c, CROSS, 2)?;
+    assert_eq!(c.process.page(), Some(Page::Missions));
+    advance(&mut c, 0, 20)?;
+    advance(&mut c, CIRCLE, 45)?;
+    enter_ep0(&mut c)?;
+    // Isolate the EP0 clear and scroll totals, then use the actual
+    // result, title, options, card and item tasks.
+    set_branch(c.world_mut().unwrap(), 1)?;
+    for _ in 0..120 {
+        if c.world().is_none() {
+            break;
+        }
+        advance(&mut c, 0, 1)?;
+    }
+    assert!(select_result(&mut c, TRIANGLE)?);
+    assert_eq!(c.process.page(), Some(Page::Missions));
+    assert_eq!(c.storage.load()?.unwrap(), setup);
+    let ayame = &c.save.game.characters[1];
+    assert_eq!(
+        (ayame.points, ayame.unlocks, ayame.stock[31]),
+        (30, 0x140, 1)
+    );
+    let refill = c.tables.results.heroes[1]
+        .normal
+        .iter()
+        .flatten()
+        .find(|r| r.item == 10001)
+        .unwrap();
+    assert_eq!(i16::from(ayame.stock[1]), 1 + refill.count);
+    assert_eq!(c.save.game.characters[0], setup.game.characters[0]);
+
+    advance(&mut c, 0, 30)?;
+    advance(&mut c, CROSS, 55)?;
+    open_title(&mut c, 5)?;
+    advance(&mut c, 0, 92)?;
+    for _ in 0..4 {
+        advance(&mut c, DOWN, 1)?;
+    }
+    advance(&mut c, CIRCLE, 40)?;
+    advance(&mut c, CIRCLE, 272)?;
+    advance(&mut c, CIRCLE, 30)?;
+    advance(&mut c, CIRCLE, 25)?;
+    let saved = c.storage.load()?.unwrap();
+    assert_eq!(saved, c.save);
+    assert!(!saved.settings.show_initial_mission_select);
+
+    manager.open_at(Game::Kurenai, primary.clone())?;
+    c.switch(&mut manager, fresh)?;
+    assert_eq!(c.save, Save::default());
+    manager.open_at(Game::Kurenai, primary.clone())?;
+    c.switch(&mut manager, 0)?;
+    assert_eq!(c.save, saved);
+    open_title(&mut c, 0)?;
+    advance(&mut c, 0, 30)?;
+    enter_ep0(&mut c)?;
+    let w = c.world().unwrap();
+    assert_eq!(
+        w.player.actor.abilities,
+        tenchu_kurenai::player::unlocked_abilities(Hero::Ayame, 0x140)
+    );
+    c.pause_action(pause::Action::Title)?;
+    assert_eq!(c.save.game.characters, saved.game.characters);
+    open_story(&mut c, 1, 1)?;
+    take_starting_supplies(&mut c)?;
+    let w = c.world().unwrap();
+    assert_eq!(w.data.definition.hero, Hero::Rin);
+    assert_eq!(w.player.actor.abilities, 0);
+    assert_eq!(c.save.game.characters[0], setup.game.characters[0]);
+    assert_eq!(c.storage.load()?.unwrap(), saved);
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}

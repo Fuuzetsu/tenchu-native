@@ -287,3 +287,54 @@ fn kurenai_disc_coop_survival_boss_handoff() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_bowgun_defeat_event() {
+    use tenchu_kurenai::world::ActorEdit;
+
+    for editor in [false, true] {
+        let mut w = arena(28);
+        let gunner = &mut w.roster.get_mut(1).unwrap().unit.actor;
+        let id = gunner.id;
+        if !editor {
+            gunner.life = 1.2;
+            gunner.guard.enabled = false;
+            gunner.update_contact(&mut w.mission.combat, false);
+        }
+        face_opponent(&mut w, 1, 1, 64.);
+        let mut port = Port::default();
+        for t in 0..=489 {
+            if editor && t == 16 {
+                w.edit_actor(id, ActorEdit::Defeat).unwrap();
+            }
+            port.update(Pad {
+                buttons: if !editor && t == 0 { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            step(&mut w, &port);
+            let m = &w.mission;
+            let remaining = &w.roster.get(0).unwrap().unit.actor;
+            match t {
+                16 => {
+                    assert_eq!(w.roster.get(1).unwrap().unit.actor.life, 0.);
+                    assert_eq!(m.score.enemy_hits, i8::from(!editor));
+                    assert_eq!(m.enemy_control & 0x10, 0x10);
+                    assert_eq!(remaining.action, 0x41);
+                }
+                17 => {
+                    assert_eq!((remaining.motion, remaining.guard.mode), (0x90, 46));
+                    assert_eq!(m.enemy_control & 0x30, 0x20);
+                    assert_ne!(m.game.flags & 1, 0);
+                }
+                489 => {
+                    assert_eq!(m.enemy_control & 0x30, 0);
+                    assert_eq!(m.game.flags & 1, 0);
+                    assert_eq!(remaining.guard.mode, 46);
+                    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+                }
+                _ => (),
+            }
+        }
+    }
+}

@@ -201,7 +201,7 @@ impl World {
             ActorEdit::Defeat => {
                 check_live(actor)?;
                 actor.previous_life = actor.life;
-                actor.life = 0.;
+                m.end_life(actor);
                 actor.change_action(0x20);
                 enemy.state.finish_defeat = true;
             }

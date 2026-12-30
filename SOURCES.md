@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai boss response to an edited defeat (2026-12-30)
+
+Checked 8ba3a030 `src/character/{life,bs04_event,enemy_initialize}.c`.
+BS05's lethal transition sets control bit 0x10. The surviving BS04
+checks that bit before entering action 0x41 and guard mode 46. Use the
+same transition for F1 defeats, keeping hit and kill credit exclusive
+to gameplay damage. The SLPS-25384 episode 28 fixture compares a
+second-player strike with a defeat command on the same field through
+the return of control after motion 0x90.
+
 ## Kurenai optional scenery shadows (2026-12-30)
 
 Checked the static SLPS-25384 SMP triangles, alpha thresholds and

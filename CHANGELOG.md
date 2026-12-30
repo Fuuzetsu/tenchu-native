@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Using **Kill selected actor** on the bowgun boss in Kurenai episode 28
+  now triggers the surviving boss’s second phase.
+
 - **F1 → Lighting → Shadowed scenery lights** in Kurenai lets up to eight
   lights cast shadows from fixed scenery. Both cameras share the shadows.
   Modern High uses six lights and Ultra uses eight.

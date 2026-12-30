@@ -254,6 +254,21 @@ impl Mission {
         c.action_flags2 |= RECORDED;
     }
 
+    /// Apply the lethal transition before scoring the source of the damage.
+    pub(crate) fn end_life(&mut self, c: &mut Character) {
+        if c.definition == 7 {
+            self.enemy_control |= 0x10;
+        }
+        if c.control_type == 0 {
+            c.wound.heal(false);
+            c.action_flags2 |= 0x800000;
+        } else {
+            c.behavior_state = 1;
+        }
+        c.life = 0.0;
+        c.think(6);
+    }
+
     /// Each invocation of the timer supplies the COUNT sample at one k2rand call.
     pub fn lose_life(
         &mut self,
@@ -317,17 +332,7 @@ impl Mission {
         }
         let dead = c.life < 1.0;
         if dead {
-            if c.definition == 7 {
-                self.enemy_control |= 0x10;
-            }
-            if player {
-                c.wound.heal(false);
-                c.action_flags2 |= 0x800000;
-            } else {
-                c.behavior_state = 1;
-            }
-            c.life = 0.0;
-            c.think(6);
+            self.end_life(c);
             self.record_death(c, cause, owned, stealth, timer);
         }
         if player {

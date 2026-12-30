@@ -39,12 +39,20 @@ fn arrival(w: &World, rider: usize, route: usize) {
     let point = w.streaming.plan.routes[route].warp;
     let p = &player.actor;
     let here = format!("ep{} route {route} rider {rider}", w.stage.episode);
-    assert_eq!((p.action, p.step), (10, 12), "{here}");
     assert_eq!(p.position, Vec3::from(point.position), "{here}");
     assert!((p.rotation.y - point.yaw).cos() > 0.99999, "{here}");
     assert_eq!(p.rotation, player.model.rotation);
-    assert_eq!(player.camera_action, 18);
-    assert!(camera.view().eye.distance(p.position) < 50., "{here}");
+    let water = matches!((w.stage.episode, route), (7 | 8, 8 | 9));
+    if water {
+        assert!(matches!(p.action, 0x5b | 0x5c), "{here}");
+        assert!(p.deep_water(&w.stage));
+        assert_ne!(player.camera_action, 18);
+        assert!(camera.view().eye.distance(p.position) < 600., "{here}");
+    } else {
+        assert_eq!((p.action, p.step), (10, 12), "{here}");
+        assert_eq!(player.camera_action, 18);
+        assert!(camera.view().eye.distance(p.position) < 50., "{here}");
+    }
     let contact = w.mission.combat.players[rider].as_ref().unwrap();
     assert_eq!(contact.position, p.position);
     assert_eq!(contact.stage_position, p.position);
@@ -60,7 +68,7 @@ fn arrival(w: &World, rider: usize, route: usize) {
             .iter()
             .all(|bone| bone.w_axis.truncate().distance(p.position) < 175.)
     );
-    assert!(player.model.skipped_request);
+    assert_eq!(player.model.skipped_request, !water);
     assert!(player.lock_target.is_none());
     let (slots, mask) = w.split_rooms().unwrap()[rider];
     let visible = w.streaming.layout.visible_models(&slots, mask);
@@ -69,6 +77,13 @@ fn arrival(w: &World, rider: usize, route: usize) {
         for block in &w.streaming.plan.routes[route].blocks {
             assert!(files.contains(&block.file), "{here} {files:?}");
         }
+    } else if water {
+        let files = visible.map(|m| m.file).collect::<Vec<_>>();
+        let blocks = &w.streaming.plan.routes[route].blocks;
+        assert!(
+            blocks.iter().any(|b| files.contains(&b.file)),
+            "{here} {files:?}"
+        );
     } else {
         assert!(visible.count() > 0, "{here}");
     }
@@ -232,4 +247,90 @@ fn kurenai_disc_coop_crawl_locked_entry_and_reverse() -> Result<()> {
         assert!(p.actor.position.distance(reverse) < 1.);
     }
     Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_swim_passages() -> Result<()> {
+    for ep in [7, 8] {
+        for rider in 0..2 {
+            let mut w = setup(ep, true)?;
+            w.mission.enemy_control = 1;
+            let east_bank = w.streaming.plan.routes[9].warp;
+            place_hero(&mut w, rider, east_bank.position.into(), FRAC_PI_2);
+            let other = 1 - rider;
+            let before = actor(&w, other).0.actor.position;
+            let resident = w.streaming.resident;
+            let mut ports = [Port::default(), Port::default()];
+            // Start in deep water outside both triggers. Swim across the
+            // boundary, then turn around and find the return transition.
+            for route in [8, 9] {
+                let goal = Vec3::from(w.streaming.plan.routes[route].warp.position);
+                for _ in 0..180 {
+                    let yaw = actor(&w, rider).1.view().yaw;
+                    let mut input = [Pad::default(); 2];
+                    input[other].buttons = CIRCLE;
+                    input[rider] = super::east(if route == 8 { yaw - PI } else { yaw }, 0);
+                    tick(&mut w, &mut ports, input)?;
+                    if actor(&w, rider).0.actor.position == goal {
+                        break;
+                    }
+                }
+                arrival(&w, rider, route);
+                let guard = &actor(&w, other).0.actor;
+                assert_eq!(guard.action, 0);
+                assert!(guard.position.distance(before) < 2.);
+                if rider == 0 {
+                    assert_eq!(w.mission.game.stage_read_status, 0x4000);
+                } else {
+                    assert_eq!(w.mission.game.stage_read_status, 1);
+                    assert_eq!(w.streaming.resident, resident);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_swim_opposite_directions() -> Result<()> {
+    let mut w = setup(7, true)?;
+    w.mission.enemy_control = 1;
+    let mut ports = [Port::default(), Port::default()];
+    // Both players are in valid cells but face against each direction mask.
+    place_hero(&mut w, 0, Vec3::new(8450., -910., -7587.), -FRAC_PI_2);
+    place_hero(&mut w, 1, Vec3::new(4150., -938., -7200.), FRAC_PI_2);
+    for _ in 0..20 {
+        tick(&mut w, &mut ports, [Pad::default(); 2])?;
+    }
+    for (rider, event) in [(0, 88), (1, 89)] {
+        let p = &actor(&w, rider).0.actor;
+        assert_eq!(p.action, 0x5b);
+        assert_eq!(w.stage.events[1].lookup(p.position.into()), event);
+    }
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    super::traps::face(&mut w, 0, FRAC_PI_2);
+    super::traps::face(&mut w, 1, -FRAC_PI_2);
+    tick(&mut w, &mut ports, [Pad::default(); 2])?;
+    arrival(&w, 1, 9);
+    assert_eq!(w.mission.game.stage_read_status, 4);
+    let source = world_state(&w)?;
+    let mut saved_ports = ports.clone();
+    let finish = |w: &mut World, ports: &mut [Port; 2]| -> Result<()> {
+        for _ in 0..40 {
+            tick(w, ports, [Pad::default(); 2])?;
+        }
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        for (rider, route) in [(0, 8), (1, 9)] {
+            let goal = w.streaming.plan.routes[route].warp.position;
+            assert_eq!(actor(w, rider).0.actor.position, Vec3::from(goal));
+        }
+        Ok(())
+    };
+    finish(&mut w, &mut ports)?;
+    let result = world_state(&w)?;
+    w.restore(source.decode::<WorldSnapshot>()?)?;
+    finish(&mut w, &mut saved_ports)?;
+    compare(&w, &result, 7, 60)
 }

@@ -336,7 +336,7 @@ impl Streaming {
                 || actor.action == 0
                 || matches!(actor.action, 1 | 2)
                     && player.input.buttons.held & crate::input::R2 != 0)
-            && self.crawl_transfer(m.episode)
+            && self.active_passage(m.episode) != 0
             && !m.in_cutscene
             && m.game.cutscene_status & 0x205 == 0
             && !m.game.continuing
@@ -382,9 +382,8 @@ impl Streaming {
         } else {
             self.event(stage, m, p, partner)
         };
-        let passage = partner.is_some()
-            && p.actor.action_flags & 0x40000 != 0
-            && self.crawl_transfer(m.episode);
+        let passage =
+            partner.is_some() && p.actor.action_flags & self.active_passage(m.episode) != 0;
         let warped = self.stream(data, p, m, reading_scene, passage)?;
         self.entered = if self.history == self.event {
             -1

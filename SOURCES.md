@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai co-op water passages (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_stage03,event_data,warp_request,warp_complete}.c`
+and `src/character/{ground_deep_water,player_swim_neutral,player_swim_normal,warp}.c`
+supply STG03 events 88 and 89. GetEventStage03 requires swimming
+flag 0x20000000, the full-load minimum height and opposite direction
+masks. The two Japanese water surfaces are at Y −910 and −938.
+Player_DirectAreaWarp keeps the swimming action.
+
+The single-player map has one owner. The co-op extension applies the
+existing independent passage rule to these two events. P1 still owns
+the route read and fade. P2 can cross without replacing P1's banks.
+Use the regular visible swimmer, with the destination heading and own
+camera. JP state fixtures stroke between both pools in each episode
+and role, turn both heroes through the opposing entrances together
+and restore while the lead is reading.
+
 ## Kurenai equipment after restoring a state (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 `src/game/costume.c` and

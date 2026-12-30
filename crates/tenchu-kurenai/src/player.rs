@@ -626,7 +626,7 @@ impl Player {
         use crate::input::{CIRCLE, CROSS, DOWN, LEFT, R1, RIGHT, UP};
 
         let c = &mut self.actor;
-        // The other player's wall turn or crawl read can lift this pad's lock.
+        // A wall turn or passage in the other room can lift this pad's lock.
         // Keep the crawler low through the exit and let a swimmer keep
         // breathing or moving without opening normal combat or item input.
         let mut pad = control.pad;

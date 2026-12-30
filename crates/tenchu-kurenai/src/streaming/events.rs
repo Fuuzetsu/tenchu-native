@@ -35,6 +35,18 @@ fn crawl_event(episode: i16, entry: i8) -> Option<i8> {
         .copied()
 }
 
+// GetEventStage03 shares the crawl loading table with two one-way
+// swimming transitions. Only the character using the passage moves.
+fn passage_flag(episode: i16, event: i8) -> u64 {
+    if matches!((episode, event), (7 | 8, 88 | 89)) {
+        0x20000000
+    } else if crawl_events(episode).contains(&event) {
+        0x40000
+    } else {
+        0
+    }
+}
+
 // Event 92 spans both sides of the STG00 seam.
 fn seam(episode: i16, event: i8, x: f32) -> i8 {
     if episode <= 2 && event == 92 && x > 4750. {
@@ -51,40 +63,44 @@ pub(crate) fn crawl_entry(stage: &Stage, p: &Player) -> Option<i8> {
 }
 
 impl Streaming {
-    pub(super) fn crawl_transfer(&self, episode: i16) -> bool {
-        let base = if episode <= 2 { 90 } else { 80 };
-        self.pending.or(self.current).is_some_and(|request| {
-            matches!(request.load, Load::Route(index)
-                if request.point.is_some() && crawl_events(episode).contains(&(base + index as i8)))
-        })
+    pub(super) fn active_passage(&self, episode: i16) -> u64 {
+        let Some(request) = self.pending.or(self.current) else {
+            return 0;
+        };
+        match request.load {
+            Load::Route(index) if request.point.is_some() => {
+                let base = if episode <= 2 { 90 } else { 80 };
+                passage_flag(episode, base + index as i8)
+            }
+            _ => 0,
+        }
     }
 
     // The other camera already has its own room slots. Use the entry
     // anchor because step 11 has moved the actor past the trigger cell.
-    pub(crate) fn partner_crawl(&self, stage: &Stage, m: &Mission, p: &Player) -> Option<Start> {
+    pub(crate) fn partner_passage(&self, stage: &Stage, m: &Mission, p: &Player) -> Option<Start> {
         let c = &p.actor;
-        if c.action != 10
-            || !matches!(c.step, 12 | 13)
-            || c.action_flags & 0x40000 == 0
+        let crawling = c.action == 10 && matches!(c.step, 12 | 13);
+        if (!crawling && c.action_flags & 0x20000000 == 0)
             || m.game.cutscene_status & 0x205 != 0
-            || (self.loading_route() && !self.crawl_transfer(m.episode))
+            || (self.loading_route() && self.active_passage(m.episode) == 0)
             || !m.game.can_shift(c)
         {
             return None;
         }
-        let (event, height) = if c.step == 12
+        let (event, height) = if crawling
+            && c.step == 12
             && let Some(event) = crawl_entry(stage, p)
         {
             (event, c.ledge.anchor.y)
         } else {
             // Backing up while still prone crosses the seam directly.
             let raw = stage.events.get(1)?.lookup(c.position.into()) as i8;
-            let event = seam(m.episode, raw, c.position.x);
-            if !crawl_events(m.episode).contains(&event) {
-                return None;
-            }
-            (event, c.position.y)
+            (seam(m.episode, raw, c.position.x), c.position.y)
         };
+        if c.action_flags & passage_flag(m.episode, event) == 0 {
+            return None;
+        }
         let base = if m.episode <= 2 { 90 } else { 80 };
         let route = self.plan.routes.get((event - base) as usize)?;
         (height >= route.minimum_height && route.directions & direction(p) != 0)
@@ -200,10 +216,12 @@ impl Streaming {
         };
         let index = (event - base) as usize;
         let route = &self.plan.routes[index];
-        let passage = partner.is_some() && crawling && crawl_events(m.episode).contains(&event);
+        let passage = partner.is_some() && c.action_flags & passage_flag(m.episode, event) != 0;
         if (partner_ready || passage)
             && (ep == 11 || pos.y >= route.minimum_height)
-            && (passage || matches!(ep, 0..=2 | 5 | 6) || !self.loaded(&route.blocks[0]))
+            && ((passage && crawling)
+                || matches!(ep, 0..=2 | 5 | 6)
+                || !self.loaded(&route.blocks[0]))
             && route.directions & direction(p) != 0
         {
             if ep >= 16 && flags == 0x105 {

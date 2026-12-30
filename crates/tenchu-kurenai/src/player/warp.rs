@@ -208,12 +208,13 @@ impl Player {
         self.actor.behavior_step = 0;
         self.clear_state();
         if kind == Warp::Passage {
-            // player_hofuku_main skips the ordinary model request. Move
-            // bones and bounds off the old floor before contact and item
-            // tasks run, while keeping the crawl camera and hidden body.
+            // Move bones and bounds before contact and item tasks run.
+            // Keep the swimmer visible and player_hofuku_main hidden.
             self.model.passage_pose();
             self.lock_target = None;
-            self.camera_action = 18;
+            if self.actor.action_flags & 0x40000 != 0 {
+                self.camera_action = 18;
+            }
         }
         self.actor
             .update_contact(&mut m.combat, self.actor.control_type == 0);

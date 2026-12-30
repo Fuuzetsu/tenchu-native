@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Both Kurenai co-op players can cross the connecting pool passages in
+  episodes 7 and 8, including simultaneous trips in opposite directions.
+
 - F1 Reset now restores the right armor and skills for both Kurenai heroes
   after loading a state or a recording with a different lead.
 

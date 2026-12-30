@@ -326,6 +326,87 @@ fn kurenai_disc_attached_weapons_after_warp() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_top_after_thrower_leaves() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{input::Pulse, mission::HitEvent};
+
+    for (victim, remove, escape) in [
+        (0, false, false),
+        (1, true, false),
+        (0, true, true),
+        (1, false, true),
+    ] {
+        let mut w = load(9, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let slot = 10;
+        let pos = w.roster.get(slot).unwrap().unit.actor.position;
+        let target = pos - Vec3::Z * 500.;
+        place_hero(&mut w, victim, target, 0.);
+        place_hero(&mut w, 1 - victim, target + Vec3::X * 330., 0.);
+        let unit = &mut w.roster.get_mut(slot).unwrap().unit;
+        let id = unit.actor.id;
+        assert_eq!(unit.actor.definition, 27);
+        unit.actor.rotation.y = 0.;
+        unit.model.set_direction(unit.actor.rotation);
+        unit.actor.target = Some(victim);
+        unit.actor.behavior_state = 17;
+        unit.actor.change_action(0x38);
+        unit.actor.update_contact(&mut w.mission.combat, false);
+        w.mission.game.flags = 0;
+        w.mission.master.precaution = 17;
+        w.mission.pending_precaution = 17;
+
+        let mut pads = [Port::default(), Port::default()];
+        let hit = 41 - victim;
+        for t in 0..=hit + 181 {
+            if t == 45 {
+                if remove {
+                    w.edit_actor(id, ActorEdit::Remove)?;
+                } else {
+                    w.roster.get_mut(slot).unwrap().state.sleep = true;
+                }
+            }
+            let press = escape && (46..=106).contains(&t) && t % 2 == 0;
+            pads[victim].update(Pad {
+                buttons: if press { R1 } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&pads[0], &pads[1]], [Default::default(); 2], &mut || 7)?;
+            let other = w.partner.as_ref().unwrap();
+            let heroes = [&w.player.actor, &other.player.actor];
+            let c = heroes[victim];
+            if t == hit {
+                let top = w.mission.items.item(c.damage.source.unwrap()).unwrap();
+                assert_eq!(
+                    (c.action, top.code, top.hit_target),
+                    (0x6a, 0x2768, Some(victim))
+                );
+            }
+            if t == hit + 180 {
+                assert!(!w.mission.combat.poses.contains_key(&id));
+                assert_eq!(w.roster.get(slot).is_none(), remove);
+                assert_eq!((c.life, c.action), (100., if escape { 1 } else { 0x6a }));
+            }
+            if t == hit + 181 {
+                let gauges = [w.mission.player_life.current, other.player_life.current];
+                assert_eq!((heroes[1 - victim].life, gauges[1 - victim]), (100., 100.));
+                if escape {
+                    assert_eq!((c.action, c.life, gauges[victim]), (1, 100., 100.));
+                } else {
+                    assert_eq!((c.action, c.life, gauges[victim]), (0x21, 0., 0.));
+                    assert_eq!(c.damage.last_source, Some(id));
+                    assert!(w.mission.hit_events.iter().any(|e| matches!(e,
+                        HitEvent::Rumble { port, pulse: Pulse::Grab, .. } if *port as usize == victim)));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_pending_attachment() {
     for code in [0x2765, 0x271a, 0x272f] {
         let (mut w, id, shot) = attached(code, true);

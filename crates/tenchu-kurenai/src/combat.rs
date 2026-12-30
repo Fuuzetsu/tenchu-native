@@ -175,6 +175,15 @@ impl Combat {
         self.object(Some(id)).or_else(|| self.off_list.get(&id))
     }
 
+    pub(crate) fn damage_owner_mut(&mut self, id: Option<usize>) -> Option<&mut Opponent> {
+        let id = id?;
+        if self.off_list.contains_key(&id) {
+            self.off_list.get_mut(&id)
+        } else {
+            self.object_mut(Some(id))
+        }
+    }
+
     pub(crate) fn object_yaw(&self, object: &Opponent) -> f32 {
         self.poses
             .get(&object.id)

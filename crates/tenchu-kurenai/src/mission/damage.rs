@@ -675,7 +675,9 @@ impl Character {
         timer: &mut impl FnMut() -> u16,
     ) {
         let c = self;
-        let Some(source) = c.damage.source.and_then(|id| m.combat.partner_mut(id)) else {
+        // Em06_KomaDamageOffset restores damageSource from damageOwner.
+        // The top can outlast its thrower's contact and model.
+        let Some(source) = m.combat.damage_owner_mut(c.damage.source) else {
             return;
         };
         source.strike.flags = 1;

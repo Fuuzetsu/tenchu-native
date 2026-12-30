@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai delayed spinning top damage (2026-12-30)
+
+Checked 8ba3a030 `src/character/{em06_top,offset_life}.c` and
+`src/item/koma_attachment.c`. After 180 fields without escape,
+Em06_KomaDamageOffset copies damageOwner into damageSource before
+CmnJob_OffsetLifeDown. The damage read outlives the thrower's model.
+Checked the episode 9 guard striking either hero, the 31-press escape
+and the expiry after sleep or removal, including the health gauges.
+
 ## Kurenai Boss Survival bonus and records (2026-12-30)
 
 The SLPS-25384 EP33 campaign fixture uses tenchu-kurenai-decomp

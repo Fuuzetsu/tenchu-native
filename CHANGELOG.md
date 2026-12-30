@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, a spinning top can still deliver its delayed hit after
+  the guard leaves the area. The victim’s health bar now shows the
+  damage and the other co-op player’s health stays unchanged.
+
 - Kurenai now uses the Japanese game’s direction calculations for
   movement, stealth, guard sight and camera turns. This fixes cases
   where a guard directly beside the player fell outside stealth range.

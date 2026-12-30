@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed sinking or floating feet after using a disguise in Kurenai.
+  Foot placement now follows the active outfit and motion for both
+  heroes and guards.
+
 - A Kurenai guard in a co-op grab now stays active while either hero
   can see the guard’s room. The original target keeps the grab until
   it finishes.

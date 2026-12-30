@@ -6,12 +6,15 @@ use crate::{
     slice, u16_le, u32_le,
 };
 
+mod sole;
+pub use sole::SoleReferences;
+
 pub const SLOTS: u16 = 81;
 pub const BONES: usize = 27;
 pub type Key = [i16; 4];
 pub type Frame = [Key; BONES];
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Rig {
     pub parts: u32,
     pub parents: [Option<usize>; BONES],
@@ -108,6 +111,16 @@ impl Rig {
         let links = slice(data, u32_le(data, 12)? as usize, BONES * 4)?;
         let offsets = slice(data, u32_le(data, 16)? as usize, BONES * 12)?;
         let matrices = slice(data, u32_le(data, 20)? as usize, BONES * 64)?;
+        let mut rig = Self::skeleton(links, offsets)?;
+        for i in 0..BONES {
+            for j in 0..16 {
+                rig.bind[i][j] = float(matrices, i * 64 + j * 4)?;
+            }
+        }
+        Ok(rig)
+    }
+
+    fn skeleton(links: &[u8], offsets: &[u8]) -> Result<Self> {
         let mut rig = Self {
             parts: 0,
             parents: [None; BONES],
@@ -123,9 +136,6 @@ impl Rig {
             }
             rig.parents[i] = (parent != u16::MAX).then_some(usize::from(parent));
             rig.translations[i] = point(offsets, i * 12)?;
-            for j in 0..16 {
-                rig.bind[i][j] = float(matrices, i * 64 + j * 4)?;
-            }
         }
         for i in 0..BONES {
             let mut next = Some(i);

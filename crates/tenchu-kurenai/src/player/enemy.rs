@@ -296,7 +296,7 @@ impl Enemy {
         a.sequence(data, stage, m, timer)?;
         m.respond_to(player, action_events);
         roster.apply_responses(data, m, action_events)?;
-        a.advance_motion(data)?;
+        a.advance_motion(data, m)?;
         a.set_world_position(data);
         a.actor.flags &= 0xfcffefef;
         if self.can_move(false, 1000.0) {

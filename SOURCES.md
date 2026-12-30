@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai sole heights on shared motions and changes of skin (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/character/{motion_control,item_use_magic}.c`,
+`src/model/{resource_query,skin_bind}.c` and
+`src/motion/{sole_offset,sole_height,default_poses,matrices,bone_queries}.c`
+establish which skeleton supplies the two reference feet.
+CmnJob_MotionExcute applies the comparison after advancing the clip.
+The model slot is the current skin, including a Henge disguise, even
+while the actor keeps its own motion table. Keep the compatible skin
+pairs, the action flag 4 exception and the Survival bypass outside
+episode 33. Only the pose root moves when comparing soles.
+
+The stage load lists in `src/scene/{stage,character_tables,character_list,
+character_request,character_menus}.c` distinguish model files from
+motion-only slots. Read the three pointer tables at 0x2b5890, 0x2b5ab0
+and 0x2b58f0, the six rounded default translation arrays beginning at
+0x2b17d0 and their shared hierarchy at 0x2b1fb0 from the verified JP
+executable. Use the selected player archive for a loaded hero. In co-op
+both heroes are resident, and either task can use either chosen costume
+as a reference. Direct disc fixtures exercise one and two disguises,
+active and motion-only references, guard pairs and reactions in two
+Survival arenas. They do not establish continuous console parity.
+
 ## Kurenai local mesh motion rules (2026-12-30)
 
 The optional pack path uses the existing Tenchu Native version-one
@@ -6872,9 +6896,9 @@ The direction table, capped initial turn, run-mode delay, independent
 lock-on and camera headings, idle timer and guard release are Japanese
 timing. Motion events apply movement, damping, part masks, guard bits
 and cloth flags, with other effects queued for consumers. The initial
-base rig is the first present detail entry. The original default pose
-fallback and special survival and enemy sole-offset exceptions remain
-to be integrated when those actors and modes load.
+base rig is the first present detail entry. The later entry on shared
+motions covers the default pose fallback and the Survival and enemy
+sole-offset exceptions.
 
 The isolated player task covers standing, guard, walking, running and
 lock-on movement. The caller supplies camera and target state. The fixtures

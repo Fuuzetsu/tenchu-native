@@ -19,7 +19,7 @@ use tenchu_assets::{
         Start,
         character::Definition,
         input::InputTables,
-        motion::{Bank, Clip, Rig},
+        motion::{Bank, Clip, Rig, SoleReferences},
         patrol::Layout,
         player::{
             ComboMotion, EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon, costume_archive,
@@ -74,6 +74,7 @@ pub struct Resources {
     pub enemy_jumps: [Jump; 13],
     pub bs04_jump: Jump,
     ambush_sole: u16,
+    soles: SoleReferences,
     pub dog_release: Vec<[i16; 4]>,
     pub guard_weights: Vec<Option<tenchu_assets::kurenai::character::AttackWeights>>,
     pub weapons: [Weapon; 38],
@@ -145,10 +146,13 @@ impl Resources {
                 return Err(format!("Missing Rin combo motion {entry:?}"));
             }
         }
+        let mut soles = assets.sole_references()?;
+        soles.load_player(definition.model);
         let ambush_sole = assets.ambush_bind_sole()?;
         Self::load_rig(assets, &mut rigs, ambush_sole)?;
         Ok(Self {
             ambush_sole,
+            soles,
             definition,
             fists,
             player_archive,
@@ -275,7 +279,17 @@ impl Resources {
         self.banks.clone_from(&partner.banks);
         self.load_character(assets, hero as u8)?;
         self.load_character(assets, 49)?;
+        // Both selected costumes occupy their original slots. A shared
+        // motion must see the same active reference from either port.
+        self.bind_partner(&partner);
+        partner.bind_partner(self);
         Ok(partner)
+    }
+
+    fn bind_partner(&mut self, partner: &Self) {
+        let slot = partner.definition.model;
+        self.soles.load_player(slot);
+        self.rigs.insert(slot, partner.rigs[&slot].clone());
     }
 
     pub(crate) fn character(&self, c: &Character) -> &Definition {
@@ -917,7 +931,7 @@ impl Player {
         if !crawling && !substituting {
             self.sequence(data, stage, mission, timer)?;
         }
-        self.advance_motion(data)?;
+        self.advance_motion(data, mission)?;
         if !substituting {
             self.set_world_position(data);
             self.actor.player_bodies(&mut mission.combat, control.port);
@@ -1043,7 +1057,11 @@ impl Player {
         }
     }
 
-    fn advance_motion(&mut self, data: &Resources) -> Result<()> {
+    fn advance_motion(
+        &mut self,
+        data: &Resources,
+        mission: &crate::mission::Mission,
+    ) -> Result<()> {
         if self.model.tick(data.resolve(self.selected_motion)?, false) {
             self.actor.action_flags2 |= 4;
         }
@@ -1055,9 +1073,27 @@ impl Player {
             } else {
                 data.motion(&self.actor, self.actor.motion)?.sole
             };
-            if sole != data.character(&self.actor).model {
-                self.model.adjust_sole(&data.rigs[&sole]);
+            // motionGetSoleOffset compares the live skin (including Henge)
+            // and leaves compatible pairs in the motion's original pose.
+            let model = self.actor.model_resource;
+            if model == sole
+                || (mission.mode == crate::mission::GameMode::Survival && mission.episode != 33)
+                || matches!(
+                    (sole, model),
+                    (5, 27 | 29 | 33 | 19 | 21 | 22)
+                        | (0, 16)
+                        | (23, 25)
+                        | (26, 28)
+                        | (27, 5 | 19 | 21 | 22 | 29 | 33)
+                )
+            {
+                return Ok(());
             }
+            let reference = data
+                .soles
+                .fallback(mission.episode, sole)
+                .unwrap_or_else(|| &data.rigs[&sole]);
+            self.model.adjust_sole(reference);
         }
         Ok(())
     }

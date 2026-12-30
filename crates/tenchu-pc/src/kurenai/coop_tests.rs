@@ -20,6 +20,8 @@ mod pickup;
 pub(crate) mod rounds;
 #[path = "coop_tests/scoring.rs"]
 mod scoring;
+#[path = "coop_tests/sole.rs"]
+mod sole;
 #[path = "coop_tests/substitution.rs"]
 mod substitution;
 #[path = "coop_tests/terrain.rs"]

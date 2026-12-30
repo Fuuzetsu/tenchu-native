@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- When Kurenai is paused, distant guards and Semimaru now follow the original drawing distance even in the free camera.
+
 - A boss counter in Kurenai no longer delays the next spread shuriken by a frame when its hit freezes the action.
 
 - In Kurenai co-op, Easy Continue at either final boss now restarts the correct fight even if a player falls at the victory trigger.

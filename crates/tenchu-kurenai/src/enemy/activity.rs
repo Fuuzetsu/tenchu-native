@@ -83,7 +83,14 @@ impl Enemy {
             || stage.object_visible(player.position.into(), position)
             || other.is_some_and(|p| stage.object_visible(p.position.into(), position));
         let paired = c.paired_with(player) || other.is_some_and(|p| c.paired_with(p));
-        self.active(data, m, visible, paired);
+        if self.active(data, m, visible, paired)
+            && !m.practice.keep_active
+            && !self.can_move(false, 3500.)
+        {
+            // enemy_pause checks the last measured distance even for an
+            // alerted guard. The next running pose clears this draw flag.
+            self.unit.model.skipped_request = true;
+        }
     }
 
     pub(crate) fn sense_distance(&self, distance: f32, nearest: &mut f32) {

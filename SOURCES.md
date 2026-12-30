@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai enemy model requests on pause (2026-12-30)
+
+Compared SLPS-25384 in the supplied tenchu-kurenai-decomp 8ba3a03,
+`src/character/{enemy_pause,enemy_checks,enemy_main,semimaru_main}.c`.
+After checking its room, a paused guard or called dog submits the
+skin and shadow only if the last player distance is at most 3500 or
+a noise group is active. Alert state alone does not grant this request.
+Use the model's skipped request so the body and combat list stay intact.
+The next running pose clears the flag. Keep the existing local option
+to keep all enemies active. Episode 8 on STG03 has a
+guard in slot 6 between this limit and the skin draw limit of 4000.
+
 ## Kurenai item pause on a boss counter (2026-12-30)
 
 SLPS-25384 and the supplied `tenchu-kurenai-decomp` 8ba3a030,

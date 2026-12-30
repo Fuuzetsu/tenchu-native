@@ -2115,3 +2115,65 @@ fn kurenai_disc_route_maps() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and a graphics adapter"]
+fn kurenai_disc_paused_guard_range() -> Result<()> {
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save.loadout(Hero::for_episode(8).unwrap()).load_world(
+        &assets,
+        0,
+        Mission::new(8, 1),
+        &save,
+    )?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    for _ in 0..35 {
+        w.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    // The isolated mission has no director to uncover the opening scene.
+    w.mission.game.hidden = false;
+    w.mission.game.fade.alpha = 0.;
+    let guard = w.roster.get(6).unwrap();
+    let id = guard.unit.actor.id;
+    let pos = guard.unit.actor.position;
+    assert!((3500.0..4000.).contains(&guard.state.player_distance));
+    assert!(!guard.unit.model.skipped_request);
+    w.mission.game.paused = true;
+    w.tick(&Default::default(), Default::default(), &mut || 7)?;
+    assert!(w.mission.combat.target(Some(id)).is_some());
+    let guard = w.roster.get(6).unwrap();
+    assert!(guard.unit.model.skipped_request);
+    assert_eq!(guard.unit.actor.position, pos);
+
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([640, 480]);
+    g.options.focal = 400.;
+    g.options.all_areas = true;
+    g.options.camera = Some(View {
+        eye: pos + glam::Vec3::new(0., -125., 310.),
+        target: pos - glam::Vec3::Y * 80.,
+        ..Default::default()
+    });
+    let paused = super::weather_tests::checkpoint(&w)?;
+    let empty = draw(&mut g, &assets, &w, &target, "paused-range-8-6")?;
+    // Re-submit the frozen pose in the same free camera.
+    w.roster.get_mut(6).unwrap().unit.model.skipped_request = false;
+    let stale = draw(&mut g, &assets, &w, &target, "paused-range-8-6-stale")?;
+    let pixels = empty
+        .chunks_exact(4)
+        .zip(stale.chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert!(pixels > 1000, "{pixels} changed pixels");
+    w.restore(paused.decode()?)?;
+    assert!(empty == draw(&mut g, &assets, &w, &target, "")?);
+    w.mission.game.paused = false;
+    w.tick(&Default::default(), Default::default(), &mut || 7)?;
+    assert!(!w.roster.get(6).unwrap().unit.model.skipped_request);
+    Ok(())
+}

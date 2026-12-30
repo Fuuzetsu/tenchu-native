@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai stage foliage detail and variation (2026-12-30)
+
+Inspect the cutout pages, UVs and placements decoded from the supplied
+SLPS-25384 STAGE/*.SMP files. 137 distinct texture names identify grasses,
+flowers, shrubs and tree branches across 30 episode maps. Exact keys matter.
+For example, 0ztree07 in the opening valley of episode 5 contains autumn
+foliage while the same name in episode 15 contains a different silhouette.
+Exclude mixed pages, background tree lines, shadows and ground litter.
+The selected batches all use static textures, GS ALPHA 0x44 and GREATER
+tests with references 0, 8, 64 or 80.
+
+Reuse tenchu-pc visuals/vegetation.rs, botanical.rs and refine.rs for
+the optional PC controls. Geometry uses the original millimetre scale
+of those routines and texel UVs from the decoded page. Carry the source
+triangle offset through each generated vertex. Restore centimetres,
+normalised UVs and the original batch state for drawing. Keep the
+bounds, room filtering, seam omission and VU slicing from the SMP path
+described below for src/model/background_display.c and src/vu/background.vsm
+in tenchu-kurenai-decomp 8ba3a03. Both views reference the same static
+additional vertices. Original and F8 use the untouched strips. Collision,
+AI sight and optional shadow casters continue to use the source geometry.
+
 ## Kurenai substitution and warp camera resets (2026-12-30)
 
 Checked 8ba3a030 `src/character/{item_use_substitution,warp}.c`.

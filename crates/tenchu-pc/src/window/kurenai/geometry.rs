@@ -118,7 +118,13 @@ impl Mesh {
     pub fn scenery(
         gpu: &mut Gpu,
         scene: &mut Scenery,
-    ) -> (Self, Vec<Range<usize>>, super::materials::Materials) {
+        episode: u8,
+    ) -> (
+        Self,
+        Vec<Range<usize>>,
+        super::materials::Materials,
+        StageView,
+    ) {
         // PRIM.ABE=0 and AFAIL=RGB_ONLY preserve even the RGB underneath
         // fully transparent texels. Other cutouts need alpha-aware mips.
         let mut rgb_only = Vec::new();
@@ -149,7 +155,6 @@ impl Mesh {
         }
         let base = gpu.upload_stage(&scene.textures, &rgb_only, &relief);
         let materials = super::materials::Materials::new(gpu, scene, base);
-        scene.textures = Vec::new();
         let mut mesh = Self::default();
         let mut ranges = Vec::new();
         for (index, chunk) in scene.chunks.iter_mut().enumerate() {
@@ -178,7 +183,8 @@ impl Mesh {
             ranges.push(start..mesh.batches.len());
         }
         mesh.use_gs_projection();
-        (mesh, ranges, materials)
+        let projected = StageView::new(episode, base, scene, mesh.vertices.len());
+        (mesh, ranges, materials, projected)
     }
 
     // Ordinary SMP strips use the GS projection. Model packets carry

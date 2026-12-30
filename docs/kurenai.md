@@ -673,6 +673,12 @@ With these options off, **F1 → Visual assets** also offers **Character
 contours** and **Smooth model lighting**. All four options keep the game’s
 poses and hitboxes. **F8** restores the original models.
 
+In **Model refinement**, **Vegetation volume** adds depth to grasses,
+flowers, shrubs and branches. **Varied tree shapes** changes their
+silhouettes by position. Both cameras see the same plants. The original
+collision and guard sight lines stay in place. Try the autumn valley in
+episode 5 with Modern High or Ultra.
+
 In **F1 → Visual assets**, set **Texture reconstruction** to **Scale2x**
 or **Scale4x** to smooth stair-steps in scene textures. This works
 without a texture pack. Larger scales use more video memory. Local

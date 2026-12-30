@@ -1,7 +1,7 @@
 //! Extra triangles and spray share the original wet batch's visibility.
 //! The source strips keep their index ranges so bank and seam selection
 //! can continue to operate on the loader's triangles.
-use super::{Mesh, StageView, Strip, Vertex};
+use super::{Mesh, Patch, StageView, Strip, Vertex};
 use crate::{
     render_mesh,
     settings::Water,
@@ -16,14 +16,8 @@ use tenchu_kurenai::projection::Projection;
 pub(super) struct Falls {
     detail: u16,
     base: usize,
-    curves: Vec<Curve>,
+    pub(super) curves: Vec<Patch>,
     sprays: Vec<(usize, Spray)>,
-}
-
-pub(super) struct Curve {
-    pub at: u32,
-    pub indices: Range<u32>,
-    pub bounds: [[f32; 3]; 2],
 }
 
 fn vertex(v: Vertex) -> render_mesh::Vertex {
@@ -40,12 +34,6 @@ fn vertex(v: Vertex) -> render_mesh::Vertex {
 }
 
 impl Falls {
-    pub(super) fn curves(&self, indices: &Range<u32>) -> &[Curve] {
-        let first = self.curves.partition_point(|c| c.at < indices.start);
-        let suffix = &self.curves[first..];
-        &suffix[..suffix.partition_point(|c| c.at < indices.end)]
-    }
-
     fn new(source: &mut Mesh, chunks: &[Range<usize>], strips: &[Strip], detail: u16) -> Self {
         let mut data = Self {
             detail,
@@ -88,26 +76,20 @@ impl Falls {
                 let patches = falling.chunks_exact(size);
                 for (at, patch) in source_indices.into_iter().zip(patches) {
                     let cutoff = source.vertices[source.indices[at as usize] as usize].cutoff;
-                    let first = source.vertices.len() as u32;
-                    let mut lo = Vec3::splat(f32::INFINITY);
-                    let mut hi = -lo;
-                    source.vertices.extend(patch.iter().map(|v| {
-                        let p = Vec3::from(v.position) / UNITS;
-                        lo = lo.min(p);
-                        hi = hi.max(p);
-                        let [r, g, b] = v.color;
-                        Vertex {
-                            position: p.extend(0.).into(),
-                            uv: v.uv,
-                            color: [r, g, b, v.opacity],
-                            cutoff,
-                        }
-                    }));
-                    data.curves.push(Curve {
+                    data.curves.push(Patch::new(
+                        &mut source.vertices,
                         at,
-                        indices: first..source.vertices.len() as u32,
-                        bounds: [lo.into(), hi.into()],
-                    });
+                        patch.iter().map(|v| {
+                            let p = Vec3::from(v.position) / UNITS;
+                            let [r, g, b] = v.color;
+                            Vertex {
+                                position: p.extend(0.).into(),
+                                uv: v.uv,
+                                color: [r, g, b, v.opacity],
+                                cutoff,
+                            }
+                        }),
+                    ));
                 }
             }
         }

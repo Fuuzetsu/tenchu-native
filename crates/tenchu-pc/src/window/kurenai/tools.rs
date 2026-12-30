@@ -948,6 +948,8 @@ impl Session {
             blood: g.blood,
             effects: g.effects.clone(),
             grapple: g.models.grapple,
+            foliage: g.models.foliage,
+            variation: g.models.variation,
             detail: super::super::graphics::Detail {
                 heroes: g.models.heroes,
                 surfaces: g.models.characters,

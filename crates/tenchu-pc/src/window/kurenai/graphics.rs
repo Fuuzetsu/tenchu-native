@@ -96,6 +96,8 @@ pub(super) struct Options {
     pub blood: crate::settings::Blood,
     pub effects: crate::settings::Effects,
     pub grapple: bool,
+    pub foliage: u16,
+    pub variation: bool,
     pub detail: Detail,
     pub textures: bool,
     pub samples: u32,
@@ -134,6 +136,8 @@ impl Default for Options {
             blood: Default::default(),
             effects: Default::default(),
             grapple: false,
+            foliage: 0,
+            variation: false,
             detail: Detail::default(),
             textures: true,
             samples: 1,
@@ -548,7 +552,8 @@ impl Graphics {
             self.gpu
                 .set_artwork(self.artwork.clone(), self.options.upscale);
             let areas = preview.then(|| areas::Areas::new(&scene));
-            let (stage, chunks, materials) = Mesh::scenery(&mut self.gpu, &mut scene);
+            let (stage, chunks, materials, projected) =
+                Mesh::scenery(&mut self.gpu, &mut scene, world.stage.episode);
             let overlay = overlay::Overlay::new(
                 &mut self.gpu,
                 assets.scene_textures_for(world.stage.episode, heroes.0, heroes.1)?,
@@ -578,7 +583,7 @@ impl Graphics {
                 areas,
                 materials,
                 stage,
-                projected: geometry::StageView::default(),
+                projected,
                 actors: Actors::default(),
             }));
         }
@@ -597,6 +602,11 @@ impl Graphics {
                 });
                 casters.draw(&self.gpu, &stage.stage, rooms, &faces);
             }
+            stage.projected.configure_plants(
+                &mut stage.stage,
+                self.options.foliage,
+                self.options.variation,
+            );
             stage.projected.configure_falls(
                 &mut stage.stage,
                 &stage.chunks,

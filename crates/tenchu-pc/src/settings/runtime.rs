@@ -359,6 +359,12 @@ impl Runtime {
                 Item::UseBandage => {
                     "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
                 }
+                Item::FoliageDetail => {
+                    "Give tagged Japanese stage grasses and leafy branches more volume. Botanical modes add folded leaves sampled from the original canopy textures. Collision and enemy sight stay unchanged."
+                }
+                Item::VegetationVariation => {
+                    "Vary the shape and angle of tagged foliage clusters. Each placement keeps the same shape in both views. Trunks and roots stay fixed."
+                }
                 Item::HairMotion => {
                     "Add follow-through to the original hair joints on Rin, Ayame and other supported actors. Faces, body animation and hitboxes stay unchanged."
                 }
@@ -1213,6 +1219,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
+                FoliageDetail | VegetationVariation => None,
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire | ContactSplashes
                 | ContactScatter => None,
                 HairMotion | ClothMotion | EquipmentMotion | MotionStrength | MotionResponse

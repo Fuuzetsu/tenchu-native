@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Model refinement** now includes **Vegetation volume**
+  and **Varied tree shapes**. Modern High and Ultra use the original stage
+  textures to add depth to grass, flowers, shrubs and tree branches.
+
 - Using a substitution doll or warping in Kurenai co-op no longer
   resets the other player’s camera while they’re looking around.
 

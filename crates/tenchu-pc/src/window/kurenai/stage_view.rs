@@ -1,5 +1,7 @@
 //! A camera references the static SMP vertices with its own index list.
 //! Only new vertices created by VU slicing follow the static pool.
+#[path = "vegetation.rs"]
+mod vegetation;
 #[path = "waterfalls.rs"]
 mod waterfalls;
 use super::{Batch, Gpu, Mesh, Vertex};
@@ -30,6 +32,7 @@ pub(in crate::window::kurenai::graphics) struct StageView {
     visible: Vec<usize>,
     preview: bool,
     falls: Option<waterfalls::Falls>,
+    plants: vegetation::Plants,
 }
 
 pub(in crate::window::kurenai::graphics) struct Backdrop {
@@ -72,6 +75,39 @@ impl Backdrop {
 fn packed([x, y, z, q]: [f32; 4]) -> [f32; 4] {
     // A negative lane stores -Q for a vertex already projected in GS space.
     [x, y, z, -q]
+}
+
+/// New vertices stay tied to one authored triangle. Reuse the same
+/// bounds and clipping code for curved waterfalls and extra vegetation.
+struct Patch {
+    at: u32,
+    indices: Range<u32>,
+    bounds: [[f32; 3]; 2],
+}
+
+impl Patch {
+    fn new(pool: &mut Vec<Vertex>, at: u32, vertices: impl Iterator<Item = Vertex>) -> Self {
+        let first = pool.len() as u32;
+        let mut lo = Vec3::splat(f32::INFINITY);
+        let mut hi = -lo;
+        pool.extend(vertices.inspect(|v| {
+            let [x, y, z, _] = v.position;
+            let p = Vec3::new(x, y, z);
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }));
+        Self {
+            at,
+            indices: first..pool.len() as u32,
+            bounds: [lo.into(), hi.into()],
+        }
+    }
+
+    fn within<'a>(all: &'a [Self], indices: &Range<u32>) -> &'a [Self] {
+        let first = all.partition_point(|c| c.at < indices.start);
+        let suffix = &all[first..];
+        &suffix[..suffix.partition_point(|c| c.at < indices.end)]
+    }
 }
 
 impl StageDraw<'_> {
@@ -146,6 +182,14 @@ impl StageDraw<'_> {
                 continue;
             }
             let start = dst.indices.len() as u32;
+            let batch = &self.batches[index];
+            let patches = if batch.water == super::Kind::Waterfall
+                && let Some(falls) = &cached.falls
+            {
+                falls.curves.as_slice()
+            } else {
+                cached.plants.patches(batch.image)
+            };
             let first = strips.partition_point(|s| s.indices.end <= range.start);
             for strip in &strips[first..] {
                 if strip.indices.start >= range.end {
@@ -155,13 +199,7 @@ impl StageDraw<'_> {
                 let indices =
                     strip.indices.start.max(range.start)..strip.indices.end.min(range.end);
                 let data = &source.indices[indices.start as usize..indices.end as usize];
-                let curves = if self.batches[index].water == super::Kind::Waterfall
-                    && let Some(falls) = &cached.falls
-                {
-                    falls.curves(&indices)
-                } else {
-                    &[]
-                };
+                let curves = Patch::within(patches, &indices);
                 let bounds = curves.iter().fold(strip.bounds, |[lo, hi], patch| {
                     let [min, max] = patch.bounds.map(Vec3::from);
                     [
@@ -218,7 +256,7 @@ impl StageDraw<'_> {
         clip: &mut BackgroundClip,
         dst: &mut Mesh,
         ordinary: &mut Vec<u32>,
-        curve: &waterfalls::Curve,
+        curve: &Patch,
         state: StripDraw,
     ) {
         // An interior patch needs only the new indices. At a crossing

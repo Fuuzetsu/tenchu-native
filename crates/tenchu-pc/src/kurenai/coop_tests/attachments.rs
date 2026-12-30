@@ -324,7 +324,7 @@ fn kurenai_disc_attached_weapons_after_warp() {
     }
 }
 
-fn throw_top(victim: usize, other_yaw: f32) -> (World, usize) {
+pub(super) fn throw_top(victim: usize, other_yaw: f32) -> (World, usize) {
     let mut w = load(9, false);
     for _ in 0..12 {
         step(&mut w, &Port::default());

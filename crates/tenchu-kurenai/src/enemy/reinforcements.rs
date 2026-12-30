@@ -1,6 +1,6 @@
 //! Local practice calls use the shared reinforcement rules. Only the
 //! original patrol has a profile, so recruits cannot call another group.
-use super::{Enemy, REINFORCEMENT_LIMIT, Roster};
+use super::{Enemy, Players, REINFORCEMENT_LIMIT, Roster};
 use crate::{
     Stage,
     character::Character,
@@ -20,7 +20,6 @@ use tenchu_core::{
 };
 
 const CALL_DISTANCE: f32 = 1650.;
-type Players<'a> = [Option<&'a Actor>; 2];
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Call {
@@ -119,14 +118,15 @@ fn hidden(stage: &Stage, player: &Character, base: Vec3, height: f32) -> bool {
 }
 
 impl Roster {
-    fn room(&self, m: &Mission) -> usize {
+    fn room(&self, players: Players, m: &Mission) -> usize {
         let limit = m.practice.reinforcement_limit;
         let max = if limit == 0 {
             REINFORCEMENT_LIMIT
         } else {
             limit.min(REINFORCEMENT_LIMIT)
         };
-        usize::from(max).saturating_sub(self.active_count())
+        let available = usize::from(max).saturating_sub(self.active_count());
+        self.placement_slots(players, m).take(available).count()
     }
 
     fn cover(
@@ -236,19 +236,22 @@ impl Roster {
                     } else {
                         maximum
                     };
-                    remaining = usize::from(count).min(self.room(m));
+                    remaining = usize::from(count).min(self.room(players, m));
                     if remaining == 0 {
                         return Ok(());
                     }
                 }
                 let id = self.place(
-                    placement,
-                    Start {
-                        position: base.into(),
-                        yaw: heading,
-                    },
+                    (
+                        placement,
+                        Start {
+                            position: base.into(),
+                            yaw: heading,
+                        },
+                    ),
                     data,
                     stage,
+                    players,
                     m,
                     timer,
                 )?;
@@ -293,7 +296,7 @@ impl Roster {
         }
         self.tracking_calls = tracking;
         let allowed = available(m)
-            && self.room(m) > 0
+            && self.room(players, m) > 0
             && players.into_iter().flatten().all(|p| p.actor.life >= 1.);
         let mut deaths = Vec::new();
         let mut calls = Vec::new();
@@ -342,7 +345,7 @@ impl Roster {
             }
         }
         for slot in calls {
-            if self.room(m) == 0 {
+            if self.room(players, m) == 0 {
                 break;
             }
             self.recruit(slot, data, stage, players, m, timer)?;

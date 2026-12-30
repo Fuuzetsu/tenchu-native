@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai practice spawns and reinforcements no longer inherit attacks
+  or health displays from a removed enemy while its shot is still active.
+
 - Kurenai wound marks, motion rules from local artwork packs and
   benchmark scenes use the player models selected in F1.
 

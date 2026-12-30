@@ -10,6 +10,7 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 
 /// Dynamic additions stop one slot before the fixed 128-entry table.
 pub const REINFORCEMENT_LIMIT: u16 = 127;
+type Players<'a> = [Option<&'a Actor>; 2];
 
 mod activity;
 mod alert;
@@ -224,9 +225,28 @@ impl Roster {
         m.enemies.alive = m.enemies.alive.wrapping_add(1);
     }
 
-    fn vacancy(&self) -> Option<usize> {
-        self.slots.iter().position(Option::is_none).or_else(|| {
-            (self.slots.len() < usize::from(REINFORCEMENT_LIMIT)).then_some(self.slots.len())
+    fn vacancies(&self) -> impl Iterator<Item = usize> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(i, task)| task.is_none().then_some(i))
+            .chain(self.slots.len()..usize::from(REINFORCEMENT_LIMIT))
+    }
+
+    // F1 and practice can insert an actor immediately after enemy_reset.
+    // Its ID would replace the retained shooter in the combat list. A
+    // victim can still apply Koma damage after item cleanup erased the top.
+    fn placement_slots(&self, players: Players, m: &Mission) -> impl Iterator<Item = usize> {
+        self.vacancies().filter(move |&slot| {
+            if slot >= self.slots.len() {
+                return true;
+            }
+            let id = 0x100 + slot;
+            !m.items.pending_shot(id)
+                && !players.into_iter().flatten().any(|p| {
+                    let c = &p.actor;
+                    c.action == 0x6a && c.step <= 1 && c.damage.owner == Some(id)
+                })
         })
     }
 
@@ -236,7 +256,7 @@ impl Roster {
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<usize>> {
-        let Some(slot) = self.vacancy() else {
+        let Some(slot) = self.vacancies().next() else {
             return Ok(None);
         };
         if placement >= self.layout.placements.len() {
@@ -489,14 +509,17 @@ impl Roster {
     // current placement table are already resident.
     pub(crate) fn place(
         &mut self,
-        placement: usize,
-        point: tenchu_assets::kurenai::Start,
+        (placement, point): (usize, tenchu_assets::kurenai::Start),
         data: &Resources,
         stage: &Stage,
+        players: Players,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<usize> {
-        let slot = self.vacancy().ok_or("The mission actor list is full.")?;
+        let slot = self
+            .placement_slots(players, m)
+            .next()
+            .ok_or("The mission actor list is full.")?;
         let delay = (m.random.integer(40, timer()) + 10) as i16;
         let mut p = self
             .prepare(slot, placement, delay, data, m)?

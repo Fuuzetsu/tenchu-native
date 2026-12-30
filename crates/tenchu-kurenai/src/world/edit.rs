@@ -119,10 +119,10 @@ impl World {
             yaw: crate::math::wrap(0.017453292 * f32::from(degrees.rem_euclid(360))),
         };
         self.roster.place(
-            placement,
-            point,
+            (placement, point),
             &self.data,
             &self.stage,
+            [Some(&self.player), self.partner.as_ref().map(|p| &p.player)],
             &mut self.mission,
             timer,
         )

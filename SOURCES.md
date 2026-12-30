@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai practice actor slots during projectile damage (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a030 `src/character/` files
+`enemy_lifecycle.c`, `em06_top.c`, `offset_life.c`, `damage_modifiers.c`
+and `src/item/{bowgun,koma_attachment}.c`. After enemy_reset the victim
+still writes the thrower's strike at expiry, and descending bolts still
+identify their archer. F1 placement and optional reinforcements now skip
+vacancies with these pending references. Authored spawns retain their
+first-vacant order. Japanese episodes 9 and 13 cover both victims,
+retirement, cleared items, restoration, the 127-slot ceiling and reuse
+after release. These direct state fixtures exercise the local extensions.
+
 ## Kurenai Mission Select entry (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 `src/menu/mission_select_init.c`,

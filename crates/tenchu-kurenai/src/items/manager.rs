@@ -359,6 +359,31 @@ impl Manager {
         )
     }
 
+    // The top and mask leave the hit list before their damage runs. A
+    // normal arrow lodged in a body has finished using the shooter.
+    pub(crate) fn pending_shot(&self, actor: usize) -> bool {
+        self.items.iter().any(|item| {
+            item.owner == Some(actor)
+                && match item.state {
+                    State::Spread
+                    | State::Release
+                    | State::Reflected
+                    | State::Knocked
+                    | State::Top
+                    | State::Mask
+                    | State::MaskFire
+                    | State::Explosion => true,
+                    State::Initialize => item.mode == 15,
+                    State::Drop
+                    | State::Bound
+                    | State::Stay
+                    | State::DropBound
+                    | State::DropStay => matches!(item.code, 0x2747 | 0x274d | 0x2769 | 0x276a),
+                    _ => false,
+                }
+        })
+    }
+
     // Both callbacks can read their owner after enemy_reset releases the
     // model. The bolt samples the pursued hero's position at descent and
     // the top still draws its random angle at the time of release.

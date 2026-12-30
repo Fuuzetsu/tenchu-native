@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai finishing blows and F1 actor edits (2026-12-30)
+
+Checked 8ba3a030 `src/boss_practice/control.c` and
+`src/survival/{boss_control,enemies}.c`. With combat disabled,
+Practice step 51 waits on the recorded targets' death flags. Boss
+Survival step 17 checks every remaining actor. Keep Practice targets
+in their slots through that check and refuse a new opponent during
+the Survival wait. Episodes 21 and 33 cover a solo or second-player
+sword hit, Retry on the impact field, the following closed pause
+gate and the transition to results or the next group.
+
 ## Kurenai co-op environmental sound (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03

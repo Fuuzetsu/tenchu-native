@@ -1048,6 +1048,106 @@ fn kurenai_disc_survival_throw_on_expiry() {
     }
 }
 
+fn finishing_blow(w: &mut World) -> Port {
+    let coop = w.partner.is_some();
+    let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
+    boss.life = 1.2;
+    boss.guard.enabled = false;
+    boss.update_contact(&mut w.mission.combat, false);
+    face_opponent(w, usize::from(coop), 0, 64.);
+    let mut port = Port::default();
+    for t in 0..24 {
+        port.update(Pad {
+            buttons: if t == 0 { SQUARE } else { 0 },
+            ..Default::default()
+        });
+        if coop {
+            step(w, &port);
+        } else {
+            w.tick(&port, Control::default(), &mut || 7).unwrap();
+        }
+        if w.roster.get(0).unwrap().unit.actor.life == 0. {
+            break;
+        }
+    }
+    let boss = &w.roster.get(0).unwrap().unit.actor;
+    assert_eq!(
+        (boss.life, boss.damage.owner),
+        (0., Some(usize::from(coop)))
+    );
+    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    port
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_edits_after_last_hit() -> tenchu_assets::Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::{checkpoint::WorldSnapshot, input::START, pause::Pause, world::ActorEdit};
+
+    for (episode, coop) in [(21, false), (21, true), (33, false), (33, true)] {
+        let mut w = arena_players(episode, Hero::Ayame, coop);
+        let boss = w.roster.get(0).unwrap();
+        let template = boss.state.placement;
+        let pos = boss.unit.actor.position;
+        let at = w.floor_below(pos + Vec3::new(40., -90., -35.)).unwrap();
+        finishing_blow(&mut w);
+        let before = world_state(&w)?;
+        if coop {
+            retry_at_pause(&mut w);
+            for _ in 0..480 {
+                w.tick(&Port::default(), Control::default(), &mut || 7)?;
+                if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                    break;
+                }
+            }
+            assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+            assert_eq!(w.roster.get(0).unwrap().unit.actor.life, 100.);
+            w.restore(before.decode::<WorldSnapshot>()?)?;
+        } else if episode == 33 {
+            // On the hit field a new opponent keeps combat active.
+            w.spawn_actor(template, at, 0, &mut || 7)?;
+            w.tick(&Port::default(), Control::default(), &mut || 7)?;
+            assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+            w.restore(before.decode::<WorldSnapshot>()?)?;
+        }
+
+        w.tick(&Port::default(), Control::default(), &mut || 7)?;
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Finishing);
+        let mut start = Port::default();
+        start.digital.pressed = START;
+        assert_eq!(Pause::default().tick(&mut w, &start, true), None);
+        assert!(!w.mission.game.paused);
+        if episode == 33 {
+            assert!(w.spawn_actor(template, at, 0, &mut || 7).is_err());
+        } else {
+            // A newly spawned copy cannot occupy the pending target slot.
+            assert!(w.edit_actor(0x100, ActorEdit::Remove).is_err());
+            let copy = w.spawn_actor(template, at, 0, &mut || 7)?;
+            assert_ne!(copy, 0x100);
+            w.edit_actor(copy, ActorEdit::Remove)?;
+        }
+        for _ in 0..480 {
+            w.tick(&Port::default(), Control::default(), &mut || 7)?;
+            if matches!(
+                w.round.as_ref().unwrap().status,
+                RoundStatus::Clear | RoundStatus::Fighting
+            ) {
+                break;
+            }
+        }
+        let r = w.round.as_ref().unwrap();
+        if episode == 33 {
+            assert_eq!((r.boss_index, r.status), (1, RoundStatus::Fighting));
+            w.spawn_actor(template, at, 0, &mut || 7)?;
+        } else {
+            assert_eq!(r.status, RoundStatus::Clear);
+            w.edit_actor(0x100, ActorEdit::Remove)?;
+        }
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_pause_on_finishing_hit() {
@@ -1064,30 +1164,9 @@ fn kurenai_disc_coop_boss_pause_on_finishing_hit() {
             w.tick(&Port::default(), Control::default(), &mut || 7)
                 .unwrap();
         }
-        let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
-        boss.life = 1.2;
-        boss.guard.enabled = false;
-        boss.update_contact(&mut w.mission.combat, false);
-        face_opponent(&mut w, usize::from(coop), 0, 64.);
-        let mut port = Port::default();
-        for t in 0..24 {
-            port.update(Pad {
-                buttons: if t == 0 { SQUARE } else { 0 },
-                ..Default::default()
-            });
-            if coop {
-                step(&mut w, &port);
-            } else {
-                w.tick(&port, Control::default(), &mut || 7).unwrap();
-            }
-            if w.roster.get(0).unwrap().unit.actor.life == 0. {
-                break;
-            }
-        }
-        assert_eq!(w.roster.get(0).unwrap().unit.actor.life, 0.);
+        let mut port = finishing_blow(&mut w);
         let clock = &w.mission.game.mode_timer;
         assert_eq!((clock.tenths, clock.frames), (tenths, 5));
-        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
 
         // GameCtrlTaskEx can finish the fight on this paused field.
         let mut pause = Pause::default();

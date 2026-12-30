@@ -107,8 +107,9 @@ impl World {
             {
                 return Err("The pursuit already has a target. Choose another actor.".into());
             }
-            // A new boss group expects an empty roster after the bank change.
-            33 if matches!(g.episode_step, 22 | 23) => {
+            // Step 17 waits for every task to finish dying with combat
+            // disabled. The bank handoff later expects an empty roster.
+            33 if matches!(g.episode_step, 17 | 22 | 23) => {
                 return Err("Wait for the next boss group to appear.".into());
             }
             // The intro records every actor in the slots after the player.

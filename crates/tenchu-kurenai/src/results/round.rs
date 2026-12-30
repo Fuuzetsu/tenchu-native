@@ -246,9 +246,10 @@ impl Round {
 
     pub(crate) fn needs_practice_actor(&self, roster: &Roster, slot: usize) -> bool {
         if self.request.mode != GameMode::BossPractice
+            // Step 51 still waits for the original targets' death flags.
             || !matches!(
                 self.status,
-                RoundStatus::Waiting | RoundStatus::PracticeRetry | RoundStatus::Fighting
+                RoundStatus::Waiting | RoundStatus::PracticeRetry | RoundStatus::Fighting | RoundStatus::Finishing
             )
         {
             return false;

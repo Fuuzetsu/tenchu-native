@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Boss Practice and Boss Survival now finish normally if
+  you use F1 to edit actors just after the last hit.
+
 - In Kurenai co-op, doors, fires and other stage sounds follow the
   nearer player’s camera. Story scenes keep a single listener.
 

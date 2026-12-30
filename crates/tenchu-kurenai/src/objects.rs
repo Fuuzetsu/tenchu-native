@@ -77,13 +77,19 @@ impl Mission {
     }
 }
 
-impl Frame<'_> {
-    fn draw(&mut self, model: u32, position: Vec3, angles: Vec3) {
-        self.models.push(Instance {
+impl Instance {
+    fn solid(model: u32, position: Vec3, angles: Vec3) -> Self {
+        Self {
             model,
             matrix: orientation(angles, position),
             alpha: 1.,
-        });
+        }
+    }
+}
+
+impl Frame<'_> {
+    fn draw(&mut self, model: u32, position: Vec3, angles: Vec3) {
+        self.models.push(Instance::solid(model, position, angles));
     }
 }
 
@@ -188,6 +194,18 @@ fn disabled(group: &mut Group, disabled: bool) {
 }
 
 impl Objects {
+    /// The full-stage camera can see doors outside both players' rooms.
+    /// Read their last panel positions without running the door callbacks.
+    pub fn display_models(&self, distant_doors: bool) -> impl Iterator<Item = Instance> {
+        let active = self.areas[0] | self.areas[1];
+        let extra = self
+            .doors
+            .iter()
+            .filter(move |d| distant_doors && self.initialized && d.data.visibility & active == 0)
+            .flat_map(Door::panels);
+        self.models.iter().copied().chain(extra)
+    }
+
     pub fn new(
         assets: &Assets<impl ReadAt>,
         stage: &mut Stage,

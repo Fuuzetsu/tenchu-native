@@ -128,6 +128,7 @@ pub(super) struct Options {
     pub shadows: bool,
     pub debug_light: Option<Light>,
     pub all_areas: bool,
+    pub distant_doors: bool,
     pub cinematic: [Option<(tenchu_kurenai::player::View, f32)>; 2],
     pub camera: Option<tenchu_kurenai::player::View>,
     pub focal: f32,
@@ -170,6 +171,7 @@ impl Default for Options {
             shadows: true,
             debug_light: None,
             all_areas: false,
+            distant_doors: false,
             cinematic: [None; 2],
             camera: None,
             focal: 0.,
@@ -904,7 +906,7 @@ impl Graphics {
                     stage.weather.actors(world, &self.options),
                     ui.tracks.map(|t| &t.spray),
                 ),
-                (view, player.into(), fog.depth),
+                (view, player.into(), fog.depth, preview),
                 &self.options,
             )?;
             stage.weather.upload_coats(&self.gpu, &self.frame);

@@ -61,6 +61,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::DistantDoors => {
+                    "Show sliding doors beyond both players’ rooms with Always load all areas and the F2 free camera. Panels keep their last positions. Door locks, sound and collision follow the players."
+                }
                 Item::BloodModels => {
                     "Keep soft stains at fresh hit contacts on both heroes and guards. They follow body motion and clothing detail. Separate gear and loose cloth stay clean. Clear blood removes the stains."
                 }
@@ -1316,7 +1319,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                HeroModels | CharacterRefinement | ModelDetail | SmoothModels
+                DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
                 BloodModels | BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage
                 | WeaponBloodFlow => None,

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai sliding doors in the full-stage camera (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{door,door_motion,door_trigger,door_setup}.c.
+StgDoorObjectDisp gates both motion and drawing with glbStageDispFlag.
+Reuse its model order, including the optional second panel, for F2
+full-stage drawing outside both active masks. Leave normal draw requests,
+the collision group, trigger checks and scene visibility unchanged.
+Episodes 7 and 8 have three pairs and 9 and 10 have four. Extra stages
+25–27 and 36 reuse placements but have no live door groups.
+
+This extends the shared distant_doors setting from window/darkness/view.rs.
+JP normal background masks already cover the visible doors. The extra
+pass runs only in the F2 all-areas view. It keeps the existing Original,
+High and Ultra defaults and F8 restores the active rooms. Check episode
+7 model 2 from Z -950 through a partial slide to -1056.4064, changing
+only the first camera.
+
 ## Kurenai co-op target retirement (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

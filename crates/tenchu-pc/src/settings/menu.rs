@@ -2668,7 +2668,11 @@ pub fn rows_for(
             ),
             (
                 Item::DistantDoors,
-                "Distant scenery without fog",
+                if runtime == super::runtime::Runtime::Kurenai {
+                    "Distant sliding doors"
+                } else {
+                    "Distant scenery without fog"
+                },
                 on(s.graphics.distant_doors),
                 "Show doors, training signs and other scenery beyond retail range when fog is disabled or extended. Collision and activation stay unchanged. Off restores retail drawing.",
             ),

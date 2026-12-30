@@ -200,3 +200,121 @@ fn kurenai_disc_partner_remote_scenery() -> Result<()> {
     assert!(render(&mut g, &w, Some(1), "")? == active);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_distant_doors() -> Result<()> {
+    use super::super::Graphics;
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save.loadout(Hero::for_episode(7).unwrap()).load_world(
+        &assets,
+        0,
+        Mission::new(7, 1),
+        &save,
+    )?;
+    w.enable_coop(&assets, 0)?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let tick =
+        |w: &mut World| w.tick_coop([&Default::default(); 2], [Control::default(); 2], &mut || 7);
+    for _ in 0..12 {
+        tick(&mut w)?;
+    }
+    w.mission.game.flags = 0;
+    w.mission.game.hidden = false;
+    w.mission.game.fade.alpha = 0.;
+    let initial = w.streaming.resident;
+    let random = w.mission.random;
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let target = g.gpu.capture_target([768, 288]);
+    g.options.camera = Some(View {
+        eye: Vec3::new(13410., -2190., -1000.),
+        target: Vec3::new(13675., -2190., -1000.),
+        ..Default::default()
+    });
+    g.options.focal = 360.;
+    g.options.fog = None;
+    let mut render = |w: &World, all, doors, name: &str| -> Result<_> {
+        g.options.all_areas = all;
+        g.options.distant_doors = doors;
+        g.draw(&assets, w, &target)?;
+        if !name.is_empty()
+            && let Some(path) = std::env::var_os("TENCHU_MODEL_REVIEW")
+        {
+            capture::read_image(
+                &g.gpu.device,
+                &g.gpu.queue,
+                &target,
+                &std::path::Path::new(&path).join(format!("kurenai-doors-{name}.png")),
+            )?;
+        }
+        capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+    };
+    let before = render(&w, true, false, "off")?;
+    let closed = render(&w, true, true, "closed")?;
+    let mut changed = 0;
+    for (a, b) in before
+        .chunks_exact(768 * 4)
+        .zip(closed.chunks_exact(768 * 4))
+    {
+        assert!(a[384 * 4..] == b[384 * 4..]);
+        changed += a
+            .chunks_exact(4)
+            .zip(b.chunks_exact(4))
+            .filter(|(x, y)| x != y)
+            .count();
+    }
+    assert!(changed > 2000, "{changed} pixels");
+    assert!(before == render(&w, true, false, "")?);
+    assert!(render(&w, false, false, "")? == render(&w, false, true, "")?);
+    assert_eq!(w.streaming.resident, initial);
+    assert_eq!(w.mission.random, random);
+
+    // P2 opens the door partway and leaves its area. P1's camera should
+    // see one copy of each live panel, at the last submitted position.
+    let home = w.partner.as_ref().unwrap().player.actor.position;
+    w.edit_actor(1, ActorEdit::Move(Vec3::new(13640., -2000., -970.)))?;
+    let p = &mut w.partner.as_mut().unwrap().player;
+    p.actor.rotation.y = -std::f32::consts::FRAC_PI_2;
+    p.model.set_direction(p.actor.rotation);
+    for _ in 0..6 {
+        tick(&mut w)?;
+    }
+    let panel = w
+        .objects
+        .models
+        .iter()
+        .find(|m| m.model == 2)
+        .unwrap()
+        .matrix;
+    assert!(panel.w_axis.z < -1050.);
+    assert_eq!(
+        w.objects.display_models(true).count(),
+        w.objects.models.len()
+    );
+    w.edit_actor(1, ActorEdit::Move(home))?;
+    tick(&mut w)?;
+    w.mission.game.hidden = false;
+    assert!(!w.objects.models.iter().any(|m| m.model == 2));
+    assert_eq!(
+        w.objects
+            .display_models(true)
+            .find(|m| m.model == 2)
+            .unwrap()
+            .matrix,
+        panel
+    );
+    assert!(closed != render(&w, true, true, "open")?);
+    Ok(())
+}

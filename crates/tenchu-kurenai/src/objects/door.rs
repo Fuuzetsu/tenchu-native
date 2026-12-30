@@ -1,5 +1,5 @@
 //! Stage 3/4 sliding doors. The busy flag survives the final panel move.
-use super::{Frame, Mission, facing};
+use super::{Frame, Instance, Mission, facing};
 use glam::Vec3;
 use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::{collision::Group, skin::placements::Door as Placement};
@@ -337,10 +337,15 @@ impl Door {
                 return;
             }
         }
-        for (panel, position) in self.data.panels.iter().zip(self.positions) {
-            if panel.model != 0 {
-                f.draw(panel.model, position, Vec3::ZERO);
-            }
-        }
+        f.models.extend(self.panels());
+    }
+
+    pub(super) fn panels(&self) -> impl Iterator<Item = Instance> {
+        self.data
+            .panels
+            .iter()
+            .zip(self.positions)
+            .filter(|(p, _)| p.model != 0)
+            .map(|(p, position)| Instance::solid(p.model, position, Vec3::ZERO))
     }
 }

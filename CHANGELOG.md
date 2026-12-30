@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Distant sliding doors** in Kurenai keeps the doors visible when
+  exploring a whole stage with F2 and **Always load all areas**.
+
 - In Kurenai, removing a guard in F1 as a grab or clash begins no
   longer interrupts play. Defeated guards finish their death animation.
   Both co-op players can lock onto the next enemy at the same time.

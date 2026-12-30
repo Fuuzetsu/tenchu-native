@@ -501,7 +501,7 @@ impl Actors {
             Option<super::sky::ActorSky<'_>>,
             Option<&Spray>,
         ),
-        (view, viewer, depth): (Projection, Vec3, f32),
+        (view, viewer, depth, preview): (Projection, Vec3, f32, bool),
         options: &super::Options,
     ) -> Result<()> {
         let environment = &world.display.environment;
@@ -581,7 +581,8 @@ impl Actors {
             mesh,
             materials,
         };
-        for instance in &world.objects.models {
+        let doors = preview && options.distant_doors && world.mission.game.cutscene_status & 1 == 0;
+        for instance in world.objects.display_models(doors) {
             drawing.request(
                 RigidGroup::Stage,
                 Key::Prop(instance.model, true),

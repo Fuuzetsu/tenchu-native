@@ -932,6 +932,7 @@ impl Session {
             network_view: None,
             widescreen: s.kurenai_widescreen,
             all_areas: false,
+            distant_doors: g.distant_doors,
             sharp_text: s.sharp_text,
             hud_scale: f32::from(s.kurenai_hud_size) / 100.,
             bleeding_details: s.bleeding_details,
@@ -1169,7 +1170,11 @@ mod tests {
         s.apply_edit(Edit::Change(Item::KurenaiAllAreas, 1))?;
         assert!(s.settings.kurenai_all_areas && !s.options().all_areas);
         s.key(Key::F2, true);
-        assert!(s.options().all_areas);
+        assert!(s.options().all_areas && s.options().distant_doors);
+        s.apply_edit(Edit::Change(Item::DistantDoors, 1))?;
+        assert!(!s.options().distant_doors && !s.store.load()?.graphics.distant_doors);
+        s.apply_edit(Edit::Reset(Item::DistantDoors))?;
+        assert!(s.options().distant_doors);
         s.settings.retro = true;
         assert!(!s.options().all_areas);
         s.settings.retro = false;

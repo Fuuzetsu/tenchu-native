@@ -299,7 +299,7 @@ impl Roster {
             e.unit
                 .weapons
                 .update_owner(&e.unit.actor, &e.unit.model, &data.weapons, m.total_count);
-            e.unit.update_cord();
+            e.unit.update_cord(false);
         }
         Ok(())
     }

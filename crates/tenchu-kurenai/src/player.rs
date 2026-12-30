@@ -747,7 +747,7 @@ impl Player {
         self.check_bow(data)?;
         self.weapons
             .update_owner(&self.actor, &self.model, &data.weapons, mission.total_count);
-        self.update_cord();
+        self.update_cord(false);
         Ok(())
     }
 

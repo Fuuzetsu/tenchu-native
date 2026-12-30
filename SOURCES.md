@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai cord retraction during assassination pause (2026-12-30)
+
+Checked 8ba3a030 `src/task/{lifecycle,dispatch}.c`,
+`src/character/{pl00_cord_attack,pl00_cord_victim,stealth_presentation,
+stealth_pause,pause}.c` and `src/item/{kumihimo,kumihimo_draw}.c`.
+Among tasks with priority 20000, a later creation runs first.
+The kill's ZanEn acquires a pause before the older cord tasks
+advance. Their pause handlers still read bones 7 and 10 when drawing.
+The SLPS-25384 episode 0 fixture checks the held point count,
+moving anchors and resumption for solo Rin and both co-op orders.
+
 ## Kurenai optional bloody footprints (2026-12-30)
 
 Inspect the episode 0 SLPS-25384 JP body pickup with player two and

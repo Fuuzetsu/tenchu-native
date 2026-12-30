@@ -1276,56 +1276,104 @@ fn kurenai_disc_coop_remote_fire_scroll() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_coop_cord_owner() {
-    use tenchu_kurenai::{input::TRIANGLE, world::ActorEdit};
-    let mut w = load(0, false);
-    let mut port = Port::default();
-    for _ in 0..16 {
-        step(&mut w, &port);
-    }
-    w.mission.game.flags = 0;
-    w.mission.enemy_control = 1;
-    let (source, _, _) = active_guard(&w);
-    let pos = w.partner.as_ref().unwrap().player.actor.position + Vec3::new(-185., 0., -116.);
-    let id = w.spawn_actor(source, pos, 270, &mut || 7).unwrap();
-    // Ayame is much closer to the victim than Rin, who launched the rope.
-    w.edit_actor(0, ActorEdit::Move(pos + Vec3::X * 70.))
-        .unwrap();
-    let bag = &mut w.partner.as_mut().unwrap().player.actor.inventory;
-    assert!(bag.add(0x2748, 1));
-    bag.selected = bag.active().iter().position(|s| s.item == 0x2748).unwrap() as i8;
-    for tick in 0..=345 {
-        port.update(Pad {
-            buttons: if tick < 48 { TRIANGLE } else { 0 },
-            ..Default::default()
-        });
-        step(&mut w, &port);
-        if tick == 64 {
-            let rope = w
-                .mission
-                .items
-                .items
-                .iter()
-                .find(|i| i.code == 0x2748)
-                .unwrap();
-            let body = w.mission.combat.object_mut(Some(id)).unwrap();
-            body.position = rope.body.position;
-            body.body = Hit::Sphere {
-                center: body.position,
-                radius: 10.,
-            };
+fn kurenai_disc_coop_cord_owner() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{
+        input::{CIRCLE, TRIANGLE},
+        world::ActorEdit,
+    };
+    fn rin(w: &World, owner: usize) -> &tenchu_kurenai::player::Player {
+        if owner == 0 {
+            &w.player
+        } else {
+            &w.partner.as_ref().unwrap().player
         }
-        if tick >= 65 {
-            let c = &w.roster.get(id - 0x100).unwrap().unit.actor;
-            assert_eq!((c.action, c.motion, c.target), (0x47, 228, Some(1)));
+    }
+    for (lead, coop, owner) in [
+        (Hero::Rin, false, 0),
+        (Hero::Rin, true, 0),
+        (Hero::Ayame, true, 1),
+    ] {
+        let mut w = party(0, false, 0, lead, coop);
+        let mut ports = [Port::default(), Port::default()];
+        for _ in 0..16 {
+            w.tick(&ports[0], Control::default(), &mut || 7)?;
+        }
+        w.mission.game.flags = 0;
+        w.mission.enemy_control = 1;
+        let (source, _, _) = active_guard(&w);
+        let pos = rin(&w, owner).actor.position + Vec3::new(-185., 0., -116.);
+        let id = w.spawn_actor(source, pos, 270, &mut || 7)?;
+        if coop {
+            // Ayame stands nearer to the victim than the hero firing the cord.
+            w.edit_actor(1 - owner, ActorEdit::Move(pos + Vec3::X * 70.))?;
+        }
+        let bag = if owner == 0 {
+            &mut w.player.actor.inventory
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor.inventory
+        };
+        assert!(bag.add(0x2748, 1));
+        bag.selected = bag.active().iter().position(|s| s.item == 0x2748).unwrap() as i8;
+        for tick in 0..=377 {
+            ports[owner].update(Pad {
+                buttons: if tick < 48 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            if coop {
+                ports[1 - owner].update(Pad {
+                    buttons: if tick == 347 { CIRCLE } else { 0 },
+                    ..Default::default()
+                });
+                w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            } else {
+                w.tick(&ports[0], Control::default(), &mut || 7)?;
+            }
+            if tick == 64 {
+                let rope = w
+                    .mission
+                    .items
+                    .items
+                    .iter()
+                    .find(|i| i.code == 0x2748)
+                    .unwrap();
+                let body = w.mission.combat.object_mut(Some(id)).unwrap();
+                body.position = rope.body.position;
+                body.body = Hit::Sphere {
+                    center: body.position,
+                    radius: 10.,
+                };
+            }
+            if tick < 65 {
+                continue;
+            }
+            let victim = &w.roster.get(id - 0x100).unwrap().unit;
+            let c = &victim.actor;
+            let p = rin(&w, owner);
+            assert_eq!((c.action, c.motion, c.target), (0x47, 228, Some(owner)));
             if tick == 66 {
-                assert_eq!(w.partner.as_ref().unwrap().player.actor.motion, 227);
-                assert_ne!(c.damage.source, Some(1));
-                assert_eq!(c.damage.owner, Some(1));
+                assert_eq!(p.actor.motion, 227);
+                assert_ne!(c.damage.source, Some(owner));
+                assert_eq!(c.damage.owner, Some(owner));
+            }
+            if tick >= 345 {
+                // The hit retracts one point on t345. The new pause holds
+                // the two ropes at the animated hand and neck through t376.
+                let cord = p.cord.as_ref().unwrap();
+                assert_eq!(cord.start, p.model.bone_position(7));
+                assert_eq!(
+                    victim.cord.as_ref().unwrap().start,
+                    victim.model.bone_position(10)
+                );
+                assert_eq!(cord.count, if tick == 377 { 13 } else { 14 });
+                assert_eq!(
+                    w.mission.game.player_pauses,
+                    i16::from((346..=376).contains(&tick))
+                );
             }
         }
+        assert_eq!(w.mission.score.stealth_types[7], 1);
     }
-    assert_eq!(w.mission.score.stealth_types[7], 1);
+    Ok(())
 }
 
 fn active_guard(w: &World) -> (usize, u16, f32) {

@@ -50,36 +50,40 @@ impl Player {
         }
     }
 
-    pub(crate) fn update_cord(&mut self) {
+    pub(crate) fn update_cord(&mut self, paused: bool) {
         let Some(cord) = &mut self.cord else {
             return;
         };
+        let victim = cord.action == 0x47;
+        // Kumihimo_Disp reads the bone even through the pause handler.
+        // A newly created type 1 task establishes its anchor before an
+        // older ZanEn at the same priority can suspend it.
+        cord.start = self.model.bone_position(if victim { 10 } else { 7 });
+        if paused && (victim || cord.anchor.is_some()) {
+            return;
+        }
         if self.actor.action != cord.action {
             self.cord = None;
             return;
         }
-        if cord.action == 0x47 {
-            cord.start = self.model.bone_position(10);
+        if victim {
             if cord.finish {
                 cord.hidden += 1;
                 if cord.hidden >= 16 {
                     self.cord = None;
                 }
             }
-        } else {
-            cord.start = self.model.bone_position(7);
-            if cord.finish {
-                cord.count -= 1;
-                if cord.count <= 1 {
-                    self.cord = None;
-                }
-            } else {
-                let anchor = cord.anchor.get_or_insert_with(|| {
-                    let (s, c) = sin_cos(self.model.angles.y);
-                    self.model.bone_position(23) - Vec3::new(25.0 * s, 800.0, 25.0 * c)
-                });
-                cord.segment = normalized(*anchor - cord.start) * 20.0;
+        } else if cord.finish {
+            cord.count -= 1;
+            if cord.count <= 1 {
+                self.cord = None;
             }
+        } else {
+            let anchor = cord.anchor.get_or_insert_with(|| {
+                let (s, c) = sin_cos(self.model.angles.y);
+                self.model.bone_position(23) - Vec3::new(25.0 * s, 800.0, 25.0 * c)
+            });
+            cord.segment = normalized(*anchor - cord.start) * 20.0;
         }
     }
 

@@ -770,9 +770,6 @@ impl World {
                 }
             }
             if !m.game.event_active && m.game.player_pauses == 0 {
-                for actor in roster.actors_mut().chain(std::iter::once(&mut *player)) {
-                    actor.update_cord();
-                }
                 if *phase == Phase::Running {
                     m.tick_stealth_hud(player, data, stage, *show_hud, timer);
                     if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
@@ -805,6 +802,15 @@ impl World {
                 if let Some(p) = partner.as_deref_mut() {
                     p.selected(m, |_, m| m.tick_assassinations());
                 }
+                // Equal priorities run newest first. A lethal cord strike
+                // creates ZanEn after both Kumihimo display tasks.
+                let second = partner
+                    .as_deref_mut()
+                    .filter(|p| p.visible)
+                    .map(|p| &mut p.player);
+                for actor in roster.actors_mut().chain([&mut *player]).chain(second) {
+                    actor.update_cord(m.game.player_pauses != 0);
+                }
                 if m.game.player_pauses == 0 || !m.hit_events.is_empty() {
                     m.emit_particles();
                 }
@@ -834,9 +840,6 @@ impl World {
                     cast: story.as_ref().map(|s| &s.cast),
                 };
                 m.run_particles(stage, data, projection, Some(scene), timer);
-                if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
-                    p.player.update_cord();
-                }
             }
             if !m.game.event_active {
                 m.stealth.tick_behind(data, &mut m.random, timer);

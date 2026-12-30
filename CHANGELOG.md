@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rin’s cord now stays attached to her hand during the pause on a
+  successful Kurenai stealth kill in solo play and either co-op slot.
+
 - **F1 → Persistent effects → Bloody footprints** now works in Kurenai
   for both heroes and guards. Each sole leaves a fading trail after
   contact with a retained floor mark or pool.

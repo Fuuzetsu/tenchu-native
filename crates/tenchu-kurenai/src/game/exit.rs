@@ -57,12 +57,23 @@ impl Mission {
         match self.game.step {
             200 => {
                 if self.game.stage_read_status & 2 != 0
-                    || self.game.event_active
                     || !self.game.fade.finished()
                     || camera.event_camera()
-                    || partner.is_some_and(|p| p.visible && p.camera.event_camera())
+                    || partner
+                        .as_ref()
+                        .is_some_and(|p| p.visible && p.camera.event_camera())
                 {
                     return Ok(());
+                }
+                if self.game.event_active {
+                    // The last pursuit turn can time out while P2 is still
+                    // following. Game Over replaced the episode task. Release
+                    // the stranded group for the pair without warping the guard.
+                    if partner.is_none() || !self.game.special_end {
+                        return Ok(());
+                    }
+                    self.game.event_active = false;
+                    self.game.event_slot = None;
                 }
                 self.map_control(false);
                 self.game.step = 201;

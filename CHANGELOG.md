@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai episode 3 co-op, losing Juzo as the pursuit camera
+  starts no longer leaves a black screen after Game Over. In solo,
+  **F6 → Retry current session** recovers from this rare wait.
+
 - `play-kurenai` can reopen the last Kurenai ISO or prompt for one.
   Add `--quick` to open the F6 launcher. The shared `play` command
   with Kurenai and `--quick` now opens that launcher too. Use

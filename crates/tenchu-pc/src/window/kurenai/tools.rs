@@ -1194,6 +1194,61 @@ mod tests {
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_story_pursuit_f6() -> Result<()> {
+        use tenchu_kurenai::{
+            game::{Exit, Screen},
+            input::START,
+        };
+        let root = std::env::temp_dir().join(format!("tenchu-krn-pursuit-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut campaign = Campaign::open(disc, Storage::volatile(), None, false)?;
+        campaign.lose_pursuit_during_camera()?;
+        let mut s = Session::with_campaign(
+            campaign,
+            settings::Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Solo,
+            None,
+            settings::library::Manager::new(root.join("presets.json")),
+        );
+        // In solo WaitGameCtrlTask never clears event 1. F6 retries
+        // independently of the directgame step-200 wait.
+        s.pads.ports[0].digital.pressed = START;
+        for _ in 0..280 {
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+            s.pads.ports[0].digital.pressed = 0;
+        }
+        let g = &s.campaign.world().unwrap().mission.game;
+        assert_eq!(g.screen, Screen::Leaving(Exit::ItemSelect));
+        assert!(g.event_active && g.step == 200);
+        let request = s.campaign.quick_request();
+        s.key(Key::F6, true);
+        s.launcher.as_mut().unwrap().row = RETRY;
+        s.navigate(Action::Confirm);
+        assert!(!s.menu_active());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while s.campaign.world().is_none() {
+            assert!(std::time::Instant::now() < deadline);
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+            std::thread::yield_now();
+        }
+        for _ in 0..50 {
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        }
+        let w = s.campaign.world().unwrap();
+        assert_eq!(s.campaign.quick_request(), request);
+        assert!(w.gameplay() && !w.mission.game.event_active);
+        assert_eq!(w.mission.game.judgment, 0);
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_survival_late_throw_retry() -> Result<()> {
         use crate::kurenai::coop_tests::rounds::expiring_throw;
         use tenchu_kurenai::results::RoundStatus;

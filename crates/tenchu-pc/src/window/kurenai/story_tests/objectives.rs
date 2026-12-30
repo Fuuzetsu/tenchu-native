@@ -191,10 +191,10 @@ fn kurenai_disc_story_objective_stealth_and_disclosure() -> Result<()> {
     Ok(())
 }
 
-fn pursuit(c: &mut Campaign, coop: bool) -> Result<usize> {
+fn pursuit_opening(c: &mut Campaign) -> Result<usize> {
     let hero = hero(3)?;
     let mut bag = c.save.loadout(hero);
-    if coop {
+    if c.coop {
         bag.add_partner(&c.save.loadout(hero.other()));
     }
     c.start(
@@ -226,7 +226,12 @@ fn pursuit(c: &mut Campaign, coop: bool) -> Result<usize> {
     }
     let w = c.world_mut().unwrap();
     assert_eq!(w.mission.game.episode_step, 4);
-    let slot = w.mission.game.targets[1].unwrap();
+    Ok(w.mission.game.targets[1].unwrap())
+}
+
+fn pursuit(c: &mut Campaign) -> Result<usize> {
+    let slot = pursuit_opening(c)?;
+    let w = c.world_mut().unwrap();
     let id = w.roster.get(slot).unwrap().unit.actor.id;
     // Place the two actors outside the event. Let the target's own
     // movement carry him over the near edge of the rectangle.
@@ -255,7 +260,7 @@ fn kurenai_disc_story_paused_pursuit() -> Result<()> {
         (true, Some(0)),
     ] {
         let mut c = Campaign::with_disc(Arc::clone(&disc), Storage::volatile(), None, coop)?;
-        let slot = pursuit(&mut c, coop)?;
+        let slot = pursuit(&mut c)?;
         if let Some(line) = line {
             let w = c.world().unwrap();
             let view = w.camera.view();
@@ -316,6 +321,71 @@ fn kurenai_disc_story_paused_pursuit() -> Result<()> {
                 assert_eq!(g.flags & 1, 0);
             }
         }
+    }
+    Ok(())
+}
+
+impl Campaign {
+    /// Set up the final EP3 patrol turn and wait for the lead's distance
+    /// alarm to fire on the first field of episode step 6.
+    pub(in crate::window::kurenai) fn lose_pursuit_during_camera(&mut self) -> Result<()> {
+        let slot = pursuit_opening(self)?;
+        let w = self.world_mut().unwrap();
+        w.edit_actor(0, ActorEdit::Move(Vec3::new(5710., -1000., -6930.)))?;
+        if w.partner.is_some() {
+            w.edit_actor(1, ActorEdit::Move(Vec3::new(4640., -1000., -7030.)))?;
+        }
+        let id = w.roster.get(slot).unwrap().unit.actor.id;
+        w.edit_actor(id, ActorEdit::Move(Vec3::new(4330., -1000., -6930.)))?;
+        // Layout 0 commands 43–45 wait at the corner, turn and walk to
+        // the doorway. Leave the timeout counter and both players idle.
+        let patrol = &mut w.roster.get_mut(slot).unwrap().state.patrol;
+        patrol.index = 43;
+        patrol.flags &= !0x80000000;
+        advance(self, 0, 301)?;
+        let w = self.world().unwrap();
+        let target = &w.roster.get(slot).unwrap().unit.actor;
+        assert_eq!(target.stage_position.z, -6480.);
+        assert_eq!(target.status_time, 301);
+        assert!(!w.mission.game.special_end);
+        if let Some(p) = &w.partner {
+            assert!(p.visible && p.player.actor.position.distance(target.stage_position) < 700.);
+        }
+        advance(self, 0, 3)?;
+        let w = self.world().unwrap();
+        let g = &w.mission.game;
+        assert!(g.event_active && g.special_end && w.camera.scripted());
+        assert_eq!((g.episode_step, g.step), (6, 100));
+        advance(self, 0, 245)?;
+        let w = self.world().unwrap();
+        let g = &w.mission.game;
+        assert!(!w.camera.scripted() && g.event_active);
+        assert_eq!((g.screen, g.step), (Screen::GameOver, 106));
+        Ok(())
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_coop_lost_pursuit() -> Result<()> {
+    let disc = assets()?;
+    for (button, page) in [(START, Page::Items), (CROSS, Page::Title)] {
+        let mut c = Campaign::with_disc(Arc::clone(&disc), Storage::volatile(), None, true)?;
+        c.lose_pursuit_during_camera()?;
+        let before = c.save.game.missions[3];
+        advance(&mut c, button, 2)?;
+        for _ in 0..420 {
+            advance(&mut c, 0, 1)?;
+            if c.process.page() == Some(page) {
+                break;
+            }
+        }
+        assert_eq!(c.process.page(), Some(page));
+        assert_eq!(c.save.game.missions[3], before);
+        assert_eq!(
+            c.movie.as_ref().map(|m| m.part),
+            (page == Page::Title).then_some(Part::Title)
+        );
     }
     Ok(())
 }

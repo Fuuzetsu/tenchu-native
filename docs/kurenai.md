@@ -150,6 +150,12 @@ episodes. If the first branch is locked, try Down to check the other
 one. L1 and R1 change the difficulty. Story picks Ayame or Rin for
 each mission.
 
+In solo episode 3, losing sight of Juzo just as the pursuit camera starts
+can leave a black screen after Game Over. This also happens in the
+Japanese game. Use **F6 → Retry current session** to restart the mission.
+In co-op, the return to the title or item selection waits for both
+cameras to finish.
+
 At the end of the results screens, press Circle to continue, Start to
 choose items for another try, or Triangle for Mission Select. After
 the final mission, the credits play before results. Press Cross at the

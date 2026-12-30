@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai failed pursuit after camera activation (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_main,bs00_patrol_setup}.c`,
+`src/game/{episode_events,control,control_task,continue,direct}.c`
+and `src/task/{dispatch,lifecycle}.c`. In EP3, the distance failure
+tests the previous count against 300 while judgment is 1. With
+SLPS-25384 layout 0 patrol commands 43–45, the target can reach
+z = −6480 with count 301. Steps 4 and 5 clear the alarm, then the
+next check interrupts step 6 while event 1 runs. The camera finishes.
+GameCtrlContinueTask case 107 installs WaitGameCtrlTask. It cannot
+release the group that directgame waits for at 200.
+
+Keep this timing in solo. An isolated fixture confirms F6 Retry
+current session recovers from the wait. In the two-player extension,
+the lead alone owns that distance check even if the second hero is
+still close. Once the cameras finish, release the failed pursuit's
+group for the pair on exit. Leave the failure and selected destination
+intact. The JP fixtures check both Item Select and the title path.
+
 ## Kurenai R2 targets after crossing a room boundary (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

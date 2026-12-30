@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- With **Unarmed attacks while sheathed** enabled in Kurenai’s F1
+  Movement settings, both heroes can use Rin’s three standing strikes
+  without changing their equipped weapons.
+
 - After closing F1 or another host menu in Kurenai, a fresh button
   press now registers on the first gameplay tick.
 

@@ -98,6 +98,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     }
     for item in [
         Sheathing,
+        UnarmedAttacks,
         DoubleGuard,
         GuardDraw,
         UnarmedGuard,
@@ -113,6 +114,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     let stance = saved.kurenai_actions.sheathing;
     assert!(stance.guard_draw && !stance.unarmed_guard);
     let stow = stance.controls;
+    assert!(stow.unarmed);
     assert!(stow.enabled && stow.double_guard && stow.stay_sheathed && stow.one_hit);
     assert!(stow.speed > 100 && stow.visibility < 100 && stow.damage > 100);
     assert_eq!(saved.kurenai_walking.threshold, 55);
@@ -132,6 +134,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         (BackSpecial, "On"),
         (AlignAim, "On"),
         (Sheathing, "On"),
+        (UnarmedAttacks, "On"),
         (DoubleGuard, "On"),
         (UnarmedGuard, "Off"),
     ] {

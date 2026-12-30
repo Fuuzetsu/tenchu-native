@@ -52,17 +52,30 @@ impl Mission {
         self.weapon_display(id) == Some(false)
     }
 
+    pub(crate) fn unarmed_attack(&self, id: usize) -> bool {
+        self.practice.actions.sheathing.controls.unarmed && self.weapon_stowed(id)
+    }
+
+    pub fn weapon_override(&self, player: &Player) -> Option<bool> {
+        if player.unarmed_combo() && !self.in_cutscene {
+            Some(false)
+        } else {
+            self.weapon_display(player.actor.id)
+        }
+    }
+
     pub(crate) fn stow_input(&mut self, player: &Player) {
         let c = &player.actor;
         let buttons = player.input.buttons;
         let options = self.practice.actions.sheathing;
+        let fists = self.unarmed_attack(c.id);
         let Some(stance) = self.stances.get_mut(c.id) else {
             return;
         };
         if !options.controls.enabled
             || c.life < 1.
             || self.in_cutscene
-            || buttons.pressed & SQUARE != 0
+            || buttons.pressed & SQUARE != 0 && !fists
         {
             *stance = Stance::default();
             return;
@@ -94,14 +107,18 @@ impl Mission {
 
     pub(crate) fn finish_stow(&mut self, player: &Player) {
         let c = &player.actor;
+        let fists = c.action == 0x33 && self.unarmed_attack(c.id);
         let Some(stance) = self.stances.get_mut(c.id) else {
             return;
         };
         // A buffered attack can start without a new press on this field.
         if c.life < 1.
             || self.in_cutscene
-            || matches!(c.action,
-            0x32..=0x37 | 0x3d | 0x42 | 0x44 | 0x46 | 0x4a..=0x5a | 0x61 | 0x68)
+            || !fists
+                && matches!(
+                    c.action,
+                    0x32..=0x37 | 0x3d | 0x42 | 0x44 | 0x46 | 0x4a..=0x5a | 0x61 | 0x68
+                )
         {
             *stance = Stance::default();
         } else if std::mem::take(&mut stance.pending) && player.input.buttons.pressed & R3 != 0 {

@@ -161,3 +161,65 @@ fn kurenai_disc_weapon_ribbons() -> Result<()> {
     assert!(after.bytes()? == world_state(&w)?.bytes()?);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_unarmed_checkpoint() -> Result<()> {
+    use tenchu_kurenai::input::R3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = World::load(
+        &assets,
+        Hero::Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    w.enable_coop(&assets, 0)?;
+    let mut opts = w.mission.practice;
+    opts.actions.sheathing.controls.enabled = true;
+    opts.actions.sheathing.controls.unarmed = true;
+    w.mission.set_practice(opts);
+    let mut ports = [Port::default(), Port::default()];
+    let tick = |w: &mut World, ports: &mut [Port; 2], t: usize| {
+        for (i, p) in ports.iter_mut().enumerate() {
+            let buttons = match t {
+                14 if i == 0 => R3,
+                16..=64 if t.is_multiple_of(8) => SQUARE,
+                _ => 0,
+            };
+            p.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+        }
+        w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+    };
+    for t in 0..43 {
+        tick(&mut w, &mut ports, t)?;
+    }
+    let saved = world_state(&w)?;
+    let pads = ports.clone();
+    assert!(w.player.unarmed_combo());
+    assert!(!w.partner.as_ref().unwrap().player.unarmed_combo());
+    assert_eq!(w.player.actor.motion, 85);
+    let finish = |w: &mut World, ports: &mut [Port; 2]| -> Result<()> {
+        for t in 43..79 {
+            tick(w, ports, t)?;
+        }
+        assert_eq!(w.player.actor.motion, 86);
+        assert_eq!(
+            w.player.selected_motion,
+            w.partner.as_ref().unwrap().player.selected_motion
+        );
+        Ok(())
+    };
+    finish(&mut w, &mut ports)?;
+    let after = world_state(&w)?;
+    w.restore(saved.decode::<WorldSnapshot>()?)?;
+    w.mission.set_practice(opts);
+    ports = pads;
+    finish(&mut w, &mut ports)?;
+    super::compare(&w, &after, 0, 79)
+}

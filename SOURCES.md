@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai stowed strikes (2026-12-30)
+
+Checked 8ba3a03 `src/character/{pl00_combo,player_combo_branch,
+player_combo_main,player_combo_parameters,sequence_events}.c`. The
+first three SLPS-25384 chain rows at 0x351020 select motions 84–86.
+Bank 70 clips 23, 24 and 26 use attack shapes 7, 3 and 5. The two
+subsequent branches explicitly draw a weapon. The optional Movement
+switch reuses just the unarmed sequence, its cancel windows and sole
+adjustment on the active rig. The equipped weapon and neutral animations
+stay with the hero. As in the RFD borrowed strikes, the selected chain
+survives edits and a checkpoint until the action ends.
+
 ## Local input after closing a Kurenai host menu (2026-12-30)
 
 The desktop controls suppress held inputs until release. On the next

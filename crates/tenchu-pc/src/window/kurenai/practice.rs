@@ -284,6 +284,7 @@ impl Session {
                 | BackSpecial
                 | AlignAim
                 | Sheathing
+                | UnarmedAttacks
                 | DoubleGuard
                 | GuardDraw
                 | UnarmedGuard
@@ -405,9 +406,9 @@ impl Session {
                     .ok_or("Start a local mission.")?
                     .set_guard_behavior(self.debug.selected_actor, overrides)?;
             }
-            CircleAction | GuardControls | BackSpecial | AlignAim | Sheathing | DoubleGuard
-            | GuardDraw | UnarmedGuard | SheathedSpeed | SheathedVisibility | SheathedDamage
-            | SheathedOneHit | StaySheathed => {
+            CircleAction | GuardControls | BackSpecial | AlignAim | Sheathing | UnarmedAttacks
+            | DoubleGuard | GuardDraw | UnarmedGuard | SheathedSpeed | SheathedVisibility
+            | SheathedDamage | SheathedOneHit | StaySheathed => {
                 let actions = if seeded {
                     &mut self.debug.kurenai.actions
                 } else {
@@ -611,6 +612,7 @@ impl Session {
                         | BackSpecial
                         | AlignAim
                         | Sheathing
+                        | UnarmedAttacks
                         | DoubleGuard
                         | GuardDraw
                         | UnarmedGuard

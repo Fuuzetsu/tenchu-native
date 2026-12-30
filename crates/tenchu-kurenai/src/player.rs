@@ -21,7 +21,7 @@ use tenchu_assets::{
         input::InputTables,
         motion::{Bank, Clip, Rig},
         patrol::Layout,
-        player::{EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon},
+        player::{ComboMotion, EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon},
         sequence::Event,
     },
 };
@@ -61,6 +61,7 @@ pub use warp::Warp;
 
 pub struct Resources {
     pub definition: PlayerDefinition,
+    fists: [(ComboMotion, Motion); 3],
     pub(crate) player_archive: u16,
     pub items: tenchu_assets::kurenai::items::Items,
     pub effects: Vec<tenchu_assets::kurenai::effects::Recipe>,
@@ -125,11 +126,32 @@ impl Resources {
         {
             Self::load_rig(assets, &mut rigs, id)?;
         }
+        // Rin's first three standing attacks use only the body. The later
+        // branches explicitly draw a weapon or start a paired attack.
+        let rin = (hero != Hero::Rin)
+            .then(|| assets.player(Hero::Rin))
+            .transpose()?;
+        let style = rin.as_ref().unwrap_or(&definition);
+        let fist = |i: usize| -> Result<_> {
+            let combo = style.combo[i];
+            Ok((combo, style.motion(combo.id, false)?))
+        };
+        let fists = [fist(0)?, fist(1)?, fist(2)?];
+        for (_, entry) in &fists {
+            Self::load_rig(assets, &mut rigs, entry.sole)?;
+            if Self::load_bank(assets, &mut banks, entry)?
+                .clip(entry.id)
+                .is_none()
+            {
+                return Err(format!("Missing Rin combo motion {entry:?}"));
+            }
+        }
         let ambush_sole = assets.ambush_bind_sole()?;
         Self::load_rig(assets, &mut rigs, ambush_sole)?;
         Ok(Self {
             ambush_sole,
             definition,
+            fists,
             player_archive,
             camera: assets.camera(hero)?,
             items: assets.items()?,

@@ -486,6 +486,11 @@ bomb always gets the first use of R3. Attacking or using an item
 restores the usual weapon display. To switch with the guard button,
 turn on **Double guard draws / sheathes** and tap it twice without other buttons.
 
+With **Unarmed attacks while sheathed** on, tap Square to chain
+Rin’s three standing strikes with either hero. Draw to switch back to
+the equipped moves. Stealth kills and aerial attacks keep their usual
+moves. Turning the option off during a combo lets the combo finish.
+
 You can adjust movement speed, guard sight distance, damage and
 blocking while weapons are stowed. Each hero’s stance is independent.
 The switches start off, and network rooms keep the original controls.

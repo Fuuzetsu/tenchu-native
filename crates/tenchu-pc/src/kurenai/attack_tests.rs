@@ -1057,3 +1057,81 @@ fn kurenai_disc_heavy_hits() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stowed_unarmed_attacks() {
+    use tenchu_kurenai::input::R3;
+    fixture(|stage, data, _, control| {
+        for disable in [false, true] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let weapon = player.weapons.primary.kind;
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.practice.actions.sheathing.controls.enabled = true;
+            m.practice.actions.sheathing.controls.unarmed = true;
+            let mut run = |player: &mut Player, m: &mut Mission, buttons| {
+                port.update(Pad {
+                    buttons,
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, player, &mut || 0);
+            };
+            for _ in 0..6 {
+                run(&mut player, &mut m, 0);
+            }
+            for _ in 0..=usize::from(data.definition.hero == Hero::Rin) {
+                run(&mut player, &mut m, R3);
+                run(&mut player, &mut m, 0);
+            }
+            assert!(m.weapon_stowed(player.actor.id));
+            let mut changes = Vec::new();
+            let mut hits = Vec::new();
+            for tick in 0..=145 {
+                if disable && tick == 9 {
+                    m.set_practice(Default::default());
+                }
+                let previous = player.actor.motion;
+                run(
+                    &mut player,
+                    &mut m,
+                    if tick % 8 == 0 && tick < 55 {
+                        SQUARE
+                    } else {
+                        0
+                    },
+                );
+                if player.actor.motion != previous {
+                    changes.push((tick, player.actor.motion));
+                }
+                for event in &player.events {
+                    if let Event::AttackOn(a) = event {
+                        hits.push((a.shape, a.damage));
+                    }
+                }
+                if player.actor.action == 1 {
+                    break;
+                }
+                assert_eq!(m.weapon_override(&player), Some(false));
+            }
+            assert_eq!(changes, [(1, 84), (16, 85), (40, 86), (105, 0)]);
+            assert_eq!(hits, [(7, 5), (3, 5), (5, 10)]);
+            assert_eq!(player.weapons.primary.kind, weapon);
+            assert_eq!(m.weapon_stowed(player.actor.id), !disable);
+            if !disable {
+                run(&mut player, &mut m, R3);
+                run(&mut player, &mut m, 0);
+            }
+            run(&mut player, &mut m, SQUARE);
+            run(&mut player, &mut m, 0);
+            assert!(!player.unarmed_combo());
+            assert_eq!(
+                player.selected_motion,
+                data.definition.motion(84, false).unwrap()
+            );
+        }
+    });
+}

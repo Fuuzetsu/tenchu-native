@@ -23,17 +23,31 @@ enum Cancel {
     Action(usize),
 }
 
+// Normal and Lance use the former boolean's postcard tags. Latch the
+// selection for the whole chain, even across a mid-combo F1 change.
+#[derive(Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+enum Style {
+    #[default]
+    Normal,
+    Lance,
+    Fists,
+}
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Combo {
     current: usize,
     step: u8,
     cancel: Cancel,
-    lance: bool,
+    style: Style,
     second: bool,
     pub(super) variant: usize,
 }
 
 impl Player {
+    pub fn unarmed_combo(&self) -> bool {
+        self.actor.action == 0x33 && self.actor.step != 0 && self.attack.combo.style == Style::Fists
+    }
+
     fn attack_branch(&self, control: Control) -> bool {
         if self.input.level <= 1 {
             return false;
@@ -47,7 +61,18 @@ impl Player {
         let i = self.attack.combo.current;
         let branch = self.attack_branch(control);
         let unlocked = self.actor.abilities & 1 != 0;
-        let cancel = if self.attack.combo.lance {
+        let cancel = if self.attack.combo.style == Style::Fists {
+            if i >= 2 {
+                return;
+            }
+            if self.input.level > 0 && self.input.buttons.held & CROSS != 0 {
+                Cancel::Step
+            } else if key {
+                Cancel::Chain(i + 1)
+            } else {
+                return;
+            }
+        } else if self.attack.combo.style == Style::Lance {
             if i != 0 || !key {
                 return;
             }
@@ -130,9 +155,12 @@ impl Player {
     }
 
     fn combo_motion(&self, data: &Resources) -> ComboMotion {
+        if self.attack.combo.style == Style::Fists {
+            return data.fists[self.attack.combo.current].0;
+        }
         let table = if self.actor.selector.is_some() {
             &data.character(&self.actor).enemy_chains[usize::from(self.attack.combo.second)]
-        } else if self.attack.combo.lance {
+        } else if self.attack.combo.style == Style::Lance {
             &data.definition.lance
         } else {
             &data.definition.combo
@@ -140,10 +168,35 @@ impl Player {
         table[self.attack.combo.current]
     }
 
-    fn combo_start(&mut self, data: &Resources, control: Control) -> Result<()> {
-        let lance = self.actor.selector.is_none() && matches!(self.weapons.primary.kind, 19 | 25);
+    fn select_combo(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        if self.attack.combo.style != Style::Fists {
+            return self.change_motion(data, motion, blend);
+        }
+        let entry = data.fists[self.attack.combo.current].1;
+        self.select_entry(
+            data,
+            motion,
+            blend,
+            self.actor.action_flags & 0x44 == 4,
+            entry,
+        )?;
+        // Use the source clip's sole even if equipped with a lance.
+        self.actor.action_flags2 |= 0x20000000;
+        Ok(())
+    }
+
+    fn combo_start(&mut self, data: &Resources, control: Control, m: &Mission) -> Result<()> {
+        let style = if self.actor.selector.is_some() {
+            Style::Normal
+        } else if self.actor.action == 0x33 && m.unarmed_attack(self.actor.id) {
+            Style::Fists
+        } else if matches!(self.weapons.primary.kind, 19 | 25) {
+            Style::Lance
+        } else {
+            Style::Normal
+        };
         let current = if matches!(self.actor.definition, 0 | 1 | 8 | 11 | 13 | 14)
-            && !lance
+            && style == Style::Normal
             && self.attack_branch(control)
         {
             if matches!(self.actor.definition, 0 | 8) {
@@ -157,7 +210,7 @@ impl Player {
         self.attack.combo = Combo {
             current,
             variant: current,
-            lance,
+            style,
             second: self.actor.action == 0x34
                 || self.actor.definition == 6 && self.actor.guard.mode != 5,
             ..Default::default()
@@ -165,7 +218,7 @@ impl Player {
         self.attack.hits = [None; 3];
         self.actor.think(4);
         let motion = self.combo_motion(data);
-        self.change_motion(data, motion.id, 0)?;
+        self.select_combo(data, motion.id, 0)?;
         self.actor.action_flags = 0x10;
         self.actor.action_flags2 |= 8;
         self.model.hold(true);
@@ -205,7 +258,7 @@ impl Player {
                     } else {
                         next.id
                     };
-                    self.change_motion(data, motion, next.blend)?;
+                    self.select_combo(data, motion, next.blend)?;
                     self.actor.strike.slots = [None; 2];
                     self.weapons.flags &= !6;
                     self.attack.combo.step = 0;
@@ -239,7 +292,7 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if self.actor.step == 0 {
-            self.combo_start(data, control)?;
+            self.combo_start(data, control, m)?;
             self.attack_search(&m.combat);
             self.start_fixed_fall(10.0, 0.2);
         } else {

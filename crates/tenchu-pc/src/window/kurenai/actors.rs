@@ -389,7 +389,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 &p.weapons,
                 self.world
                     .mission
-                    .weapon_display(p.actor.id)
+                    .weapon_override(p)
                     .filter(|_| track.is_none()),
             )),
             track,
@@ -527,10 +527,7 @@ impl Actors {
                         p.archive(),
                         (&p.player.model, pose),
                         Some(p.player.actor.stage_position),
-                        Some((
-                            &p.player.weapons,
-                            world.mission.weapon_display(p.player.actor.id),
-                        )),
+                        Some((&p.player.weapons, world.mission.weapon_override(&p.player))),
                         None,
                     )?;
                 }

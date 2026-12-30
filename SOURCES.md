@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai grab checks on moving and uneven terrain (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03,
+`src/character/{offset_enemy_check,offset_selection,attachment_assassination}.c`,
+`movement_offset.c`, `enemy_offset_release.c` and
+`src/stage/{door_trigger,door_motion}.c`. The controlled episode 7 fixture
+uses the stage's BS08 template across a sliding panel with both heroes
+in turn. A peek leaves the grab trace obstructed. An open panel admits
+the same attack. The episode 29 cases move the grab ten units at a time
+along an arena drop to exercise a completed throw, release beyond the
+60-unit vertical separation and loss of footing during the grab.
+
 ## Kurenai stage particles and water contacts in co-op (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

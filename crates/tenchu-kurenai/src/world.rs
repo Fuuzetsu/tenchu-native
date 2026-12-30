@@ -504,7 +504,7 @@ impl World {
                 }
             }
         }
-        let before_story = player.actor.position;
+        let mut episode_warp = false;
         let continues = m.score.continues;
         if *phase != Phase::Player && stage.episode < 21 {
             let second_actor = partner
@@ -513,7 +513,7 @@ impl World {
                 .map(|p| &p.player.actor);
             let partner_dead = second_actor.is_some_and(|actor| actor.alive_check() > 1);
             if !partner_dead {
-                m.tick_episode(
+                episode_warp = m.tick_episode(
                     (player, second_actor),
                     roster,
                     data,
@@ -551,7 +551,7 @@ impl World {
             }
         }
         if matches!(phase, Phase::Objects | Phase::Running) {
-            streaming.tick_players(
+            let route_warp = streaming.tick_players(
                 stage,
                 data,
                 (
@@ -591,14 +591,12 @@ impl World {
                 }
             }
             m.game.record_position(stage, player);
-            // The lead can already be standing on the continue point.
+            // GameCtrlTask calls episode control even on a paused field.
             let resumed = continues != m.score.continues;
             if let Some(p) = partner.as_deref_mut()
-                && !paused
                 && (resumed
-                    || round.is_none()
-                        && tutorial.is_none()
-                        && before_story != player.actor.position)
+                    || episode_warp
+                    || (route_warp && round.is_none() && tutorial.is_none()))
             {
                 let warp = if resumed {
                     p.selected(m, |p, m| m.prepare_continue(&mut p.player))

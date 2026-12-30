@@ -321,9 +321,11 @@ impl Streaming {
         m: &mut Mission,
         reading_scene: bool,
     ) -> Result<()> {
-        self.tick_players(stage, data, (p, None), m, reading_scene)
+        self.tick_players(stage, data, (p, None), m, reading_scene)?;
+        Ok(())
     }
 
+    /// True on the field that commits a route's player warp.
     pub(crate) fn tick_players(
         &mut self,
         stage: &Stage,
@@ -331,20 +333,20 @@ impl Streaming {
         (p, partner): (&mut Player, Option<&Player>),
         m: &mut Mission,
         reading_scene: bool,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         self.event = if m.game.paused {
             0
         } else {
             self.event(stage, m, p, partner)
         };
-        self.stream(data, p, m, reading_scene)?;
+        let warped = self.stream(data, p, m, reading_scene)?;
         self.entered = if self.history == self.event {
             -1
         } else {
             self.event
         };
         self.history = self.event;
-        Ok(())
+        Ok(warped)
     }
 
     pub(crate) fn tick_gallery(
@@ -386,7 +388,7 @@ impl Streaming {
         p: &mut Player,
         m: &mut Mission,
         reading_scene: bool,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let g = &mut m.game;
         loop {
             match self.step {
@@ -467,10 +469,12 @@ impl Streaming {
                 Step::Warp | Step::Resume => return self.resume(data, p, m),
             }
         }
-        self.dynamic(m)
+        self.dynamic(m)?;
+        Ok(false)
     }
 
-    fn resume(&mut self, data: &Resources, p: &mut Player, m: &mut Mission) -> Result<()> {
+    fn resume(&mut self, data: &Resources, p: &mut Player, m: &mut Mission) -> Result<bool> {
+        let mut warped = false;
         if matches!(self.step, Step::Warp) {
             let req = self.current.unwrap();
             if let Some(point) = req.point {
@@ -480,6 +484,7 @@ impl Streaming {
                     Warp::Neutral
                 };
                 p.warp(data, m, point, kind)?;
+                warped = true;
             }
             if req.flags & 0x10 != 0 {
                 m.game.fade.start(15, 0x20000000, 0);
@@ -500,6 +505,6 @@ impl Streaming {
             self.current = None;
             self.step = Step::Check;
         }
-        Ok(())
+        Ok(warped)
     }
 }

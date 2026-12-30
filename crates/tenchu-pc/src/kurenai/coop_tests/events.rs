@@ -272,3 +272,91 @@ fn kurenai_disc_coop_three_bosses_grab() {
         assert!(w.mission.game.slots[1..4].iter().all(|s| !s.active));
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_paused_three_bosses_warp() {
+    use tenchu_kurenai::{input::START, pause::Pause, world::ActorEdit};
+
+    for disconnected in [false, true] {
+        let mut w = load(12, true);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let far = w.player.actor.position + Vec3::X * 330.;
+        w.edit_actor(1, ActorEdit::Move(far)).unwrap();
+        for slot in 0..3 {
+            let id = w.roster.get(slot).unwrap().unit.actor.id;
+            w.edit_actor(id, ActorEdit::Defeat).unwrap();
+        }
+        // Pause between completion of the three death motions and the
+        // priority 150 callback's next check of their shared flags.
+        for _ in 0..240 {
+            step(&mut w, &Port::default());
+            if (0..3).all(|slot| w.roster.get(slot).unwrap().unit.actor.action_flags & 0x20 != 0) {
+                break;
+            }
+        }
+        assert_eq!(w.mission.game.episode_step, 3);
+        if disconnected {
+            // Rejoining is still required when P1 already occupies the warp point.
+            let start = w.stage.start;
+            place_hero(&mut w, 0, start.position.into(), start.yaw);
+        }
+        let mut pause = Pause::default();
+        let mut port = Port::default();
+        let mut frame = |w: &mut World, buttons, connected| {
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            assert_eq!(pause.tick(w, &port, connected), None);
+            w.tick_coop(
+                [&port, &Port::default()],
+                [Control::default(); 2],
+                &mut || 7,
+            )
+            .unwrap();
+        };
+        frame(&mut w, if disconnected { 0 } else { START }, !disconnected);
+        assert!(w.mission.game.paused);
+        assert_eq!(w.mission.game.episode_step, 10);
+        assert!(
+            w.player
+                .actor
+                .position
+                .distance(w.partner.as_ref().unwrap().player.actor.position)
+                > 300.
+        );
+        frame(&mut w, 0, true);
+        assert!(w.mission.game.paused);
+        assert_eq!(w.mission.game.episode_step, 11);
+        assert_eq!(w.player.actor.position.to_array(), w.stage.start.position);
+        let p = w.partner.as_ref().unwrap();
+        assert!(p.visible);
+        assert!(w.player.actor.position.distance(p.player.actor.position) < 110.);
+        let rejoined = p.player.actor.position;
+        // Map control is disabled during this fade. Confirm Resume on
+        // the pause menu to release it, even after reconnecting.
+        frame(&mut w, START, true);
+        assert!(w.mission.game.paused);
+        frame(&mut w, CIRCLE, true);
+        assert!(w.mission.game.paused);
+        for _ in 0..20 {
+            frame(&mut w, 0, true);
+        }
+        assert!(!w.mission.game.paused);
+        assert_eq!(w.mission.game.episode_step, 100);
+        assert_eq!(w.mission.game.flags & 9, 0);
+        assert!(
+            w.partner
+                .as_ref()
+                .unwrap()
+                .player
+                .actor
+                .position
+                .distance(rejoined)
+                < 20.
+        );
+    }
+}

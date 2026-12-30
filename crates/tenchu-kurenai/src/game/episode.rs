@@ -259,6 +259,7 @@ impl Mission {
         }
     }
 
+    /// Report a scripted warp even when the lead occupies its destination.
     pub(crate) fn tick_episode(
         &mut self,
         (player, partner): (&mut Player, Option<&Character>),
@@ -267,20 +268,26 @@ impl Mission {
         stage: &crate::Stage,
         show_hud: bool,
         scripted: bool,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         if self.game.continuing
             || matches!(self.game.screen, Screen::Leaving(_))
             || player.actor.alive_check() > 1
         {
-            return Ok(());
+            return Ok(false);
         }
         let players = Players {
             lead: &player.actor,
             partner,
         };
         match self.episode {
-            2 => return self.eliminate(players, roster, show_hud),
-            3 => return self.pursuit(players, roster, data, scripted),
+            2 => {
+                self.eliminate(players, roster, show_hud)?;
+                return Ok(false);
+            }
+            3 => {
+                self.pursuit(players, roster, data, scripted)?;
+                return Ok(false);
+            }
             12 => return self.three_bosses(player, partner, roster, data, stage.start),
             _ => (),
         }
@@ -306,7 +313,7 @@ impl Mission {
                 self.game.requests.push(Request::LoopMusic(music));
             }
             if self.episode == 4 {
-                return Ok(());
+                return Ok(false);
             }
         }
         match self.episode {
@@ -316,7 +323,7 @@ impl Mission {
             16 | 17 => self.final_battles(players, roster)?,
             _ => (),
         }
-        Ok(())
+        Ok(false)
     }
 
     fn boss_fight(&mut self, players: Players<'_>, roster: &mut Roster) -> Result<()> {

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, player two now rejoins after the three-boss fight
+  even if you pause as it ends or a controller disconnects.
+
 - In Kurenai co-op, a disguise, substitution or combat flash now
   covers the affected player’s view. The other player can keep aiming.
 

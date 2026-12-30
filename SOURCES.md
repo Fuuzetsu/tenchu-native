@@ -431,6 +431,16 @@ The JP fixtures put armor over both saved outfits. Continuing keeps live
 inventory, restarting uses the chosen stacks, and returning to item
 selection reloads the saved rack.
 
+In `src/game/{control_task,control,episode_events}.c` at 8ba3a03,
+GameCtrlTask also handles pause and dispatches episode control before
+checking SYS_PAUSED. Epidode13CtrlProc can reach case 10 on that path.
+`src/character/start_warp.c` places the lead at SingleStartPos. Native
+co-op repositions the partner on that same field, even when the lead
+is already there. The fixture resumes via the menu while map control
+is disabled, following `src/system/frame.c` and `src/pause/actions.c`.
+The distinct gate transfer in `src/stage/warp_complete.c` still rejoins
+the partner on the field that applies the route's position and heading.
+
 ## Kurenai network extra modes (2026-12-30)
 
 The existing room protocol transmits a one-based mission number.

@@ -160,7 +160,7 @@ impl Mission {
         roster: &mut Roster,
         data: &Resources,
         start: Start,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let g = &mut self.game;
         if g.episode_step == 0 {
             g.requests.push(Request::LoopMusic(23));
@@ -200,7 +200,7 @@ impl Mission {
                 };
                 self.map_control(true);
             }
-            return Ok(());
+            return Ok(false);
         }
         if g.episode_step == 4 {
             g.fade.start(15, 0x40000000, 0);
@@ -221,10 +221,10 @@ impl Mission {
             }
             g.episode_step = 100;
         }
-        if (released || g.episode_step == 10)
+        let warp = (released || g.episode_step == 10)
             && players.cutscene_ready(g)
-            && g.target(roster, 0)?.action_flags & 0x20 != 0
-        {
+            && g.target(roster, 0)?.action_flags & 0x20 != 0;
+        if warp {
             g.fade.start(15, 0x20000000, 0);
             roster.clear_precaution(self);
             p.warp(data, self, start, Warp::Direct)?;
@@ -243,6 +243,6 @@ impl Mission {
             self.map_control(false);
             self.game.episode_step = 100;
         }
-        Ok(())
+        Ok(warp)
     }
 }

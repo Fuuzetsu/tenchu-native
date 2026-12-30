@@ -200,12 +200,13 @@ impl World {
                     }
                     .into());
                 }
-                // An F1 removal can precede either player's pickup on the same
-                // tick. The retiring task will never run the carried callback.
+                // Both heroes select grabs, clashes and bodies before enemy_reset
+                // runs. Unlink now, retaining the model through its normal teardown.
                 if m.combat.corpses.ids().any(|body| body == id) {
                     m.combat.corpses.delete(id);
                 }
-                self.roster.kill_enemy(slot);
+                enemy.retire();
+                enemy.unit.actor.leave_hit_list(&mut m.combat, false);
             }
             ActorEdit::Move(_) => {
                 let point = destination(actor, edit)?;
@@ -217,6 +218,7 @@ impl World {
                 actor.previous_life = actor.life;
                 m.end_life(actor);
                 actor.change_action(0x20);
+                actor.update_contact(&mut m.combat, false);
                 enemy.state.finish_defeat = true;
             }
         }

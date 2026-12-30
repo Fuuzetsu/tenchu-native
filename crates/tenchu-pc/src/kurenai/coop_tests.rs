@@ -1870,6 +1870,85 @@ fn kurenai_disc_coop_pit_pairs() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_edit_before_pair() {
+    use tenchu_kurenai::world::ActorEdit;
+    for edit in [ActorEdit::Remove, ActorEdit::Defeat] {
+        for clash in [false, true] {
+            for owner in 0..2 {
+                let (mut w, id, mut ports) = paired_combat(clash, [owner == 0, owner == 1]);
+                w.edit_actor(id, edit).unwrap();
+                for _ in 0..5 {
+                    w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+                        .unwrap();
+                    let hero = [&w.player, &w.partner.as_ref().unwrap().player][owner];
+                    assert!(!matches!(hero.actor.action, 0x42 | 0x4a));
+                    for port in &mut ports {
+                        port.update(Pad::default());
+                    }
+                }
+                let guard = w.roster.get(id - 0x100);
+                if matches!(edit, ActorEdit::Remove) {
+                    assert!(guard.is_none());
+                } else {
+                    let c = &guard.unwrap().unit.actor;
+                    assert_eq!((c.action, c.life), (0x20, 0.));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_retired_lock() {
+    for closer in [0, 1] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        w.mission.enemy_control = 1;
+        let at = Vec3::new(3487.5, -1300., -1487.5);
+        place_hero(&mut w, closer, at, 0.);
+        place_hero(&mut w, 1 - closer, at + Vec3::X * 130., 0.);
+        let first = w
+            .spawn_actor(0, at - Vec3::Z * 260., 180, &mut || 7)
+            .unwrap();
+        let next = w
+            .spawn_actor(0, at - Vec3::Z * 410., 180, &mut || 7)
+            .unwrap();
+        let mut port = Port::default();
+        for tick in 0..8 {
+            if tick == 4 {
+                assert!(w.roster.kill_enemy(first - 0x100));
+            }
+            if matches!(tick, 0 | 5) {
+                w.mission.master.precaution = 17;
+                w.mission.pending_precaution = 17;
+            }
+            port.update(Pad {
+                buttons: R2,
+                ..Default::default()
+            });
+            w.tick_coop([&port; 2], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let p = w.partner.as_ref().unwrap();
+            let locks = [&w.player, &p.player].map(|h| h.lock_target.map(|t| t.id));
+            let gauges = [&w.mission.lock_gauge, &p.lock_gauge].map(|g| (g.target, g.alpha));
+            match tick {
+                3 => assert_eq!(locks, [Some(first); 2]),
+                4 => assert_eq!(locks, [None; 2]),
+                5 => assert_eq!(locks, [Some(next); 2]),
+                6 => assert_eq!(gauges, [(Some(first), 124); 2]),
+                7 => assert_eq!(gauges, [(Some(next), 128); 2]),
+                _ => (),
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_cannot_remove_guard_mid_throw() {
     use tenchu_kurenai::world::ActorEdit;
 

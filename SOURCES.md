@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai co-op target retirement (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{enemy_lifecycle,target,target_checks,player_main}.c.
+enemy_reset clears glbPlayer's lock on the first retirement field.
+Run that check for both heroes, regardless of which hero the enemy
+was pursuing. The HUD still consumes its delayed pointer.
+
+F1 can remove a guard between the previous enemy tick and the next
+player tick. Close its hit entry and corpse registration right away,
+then let enemy_reset release the slot and model on the original fields.
+Defeat publishes zero life before grabs and clashes can replace the
+death action. Episode 0 tests cover both inputs on both controllers
+and the transfer of both locks and gauges to a second guard.
+
 ## Kurenai impact directions during turns (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_damage_effects,effect_hit_quake,

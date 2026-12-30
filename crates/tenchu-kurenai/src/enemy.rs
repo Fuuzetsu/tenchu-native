@@ -120,6 +120,13 @@ pub struct Roster {
     pub semimaru: Option<Box<Enemy>>,
 }
 
+impl Enemy {
+    pub(crate) fn retire(&mut self) {
+        self.unit.actor.action_flags2 |= 0x1000000;
+        self.state.retire_step = Some(0);
+    }
+}
+
 impl Roster {
     pub(crate) fn compatible(&self, old: &Self) -> bool {
         if self.slots.len() > 128 || self.order.len() != self.slots.iter().flatten().count() {
@@ -257,8 +264,7 @@ impl Roster {
         let Some(enemy) = self.get_mut(slot) else {
             return false;
         };
-        enemy.unit.actor.action_flags2 |= 0x1000000;
-        enemy.state.retire_step = Some(0);
+        enemy.retire();
         true
     }
 
@@ -291,7 +297,7 @@ impl Roster {
         if !matches!(entry, Some(Task::Running(_))) {
             return Ok(());
         }
-        self.run_enemy(slot, data, stage, player, m, timer)?;
+        self.run_enemy(slot, data, stage, (player, None), m, timer)?;
         if self.slots[slot].is_none() {
             self.order.retain(|&id| id != slot);
         }
@@ -309,7 +315,7 @@ impl Roster {
         slot: usize,
         data: &Resources,
         stage: &Stage,
-        player: &mut Actor,
+        (player, other): (&mut Actor, Option<&mut Actor>),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -327,8 +333,10 @@ impl Roster {
                         *target = None;
                     }
                 }
-                if player.lock_target.is_some_and(|target| target.id == c.id) {
-                    player.lock_target = None;
+                for hero in [Some(player), other].into_iter().flatten() {
+                    if hero.lock_target.is_some_and(|target| target.id == c.id) {
+                        hero.lock_target = None;
+                    }
                 }
                 c.action = -1;
                 c.motion = -1;
@@ -383,11 +391,19 @@ impl Roster {
                     && enemy.follows_partner(stage, player, p, m)
                 {
                     p.selected(m, |p, m| {
-                        self.run_enemy(slot, &p.data, stage, &mut p.player, m, timer)
+                        self.run_enemy(
+                            slot,
+                            &p.data,
+                            stage,
+                            (&mut p.player, Some(player)),
+                            m,
+                            timer,
+                        )
                     })?;
                     m.respond_to(player, first);
                 } else {
-                    self.run_enemy(slot, data, stage, player, m, timer)?;
+                    let other = partner.as_deref_mut().map(|p| &mut p.player);
+                    self.run_enemy(slot, data, stage, (player, other), m, timer)?;
                     if let Some(p) = partner.as_deref_mut() {
                         p.respond_to_hits(m, first);
                     }

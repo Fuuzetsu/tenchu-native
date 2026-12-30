@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, removing a guard in F1 as a grab or clash begins no
+  longer interrupts play. Defeated guards finish their death animation.
+  Both co-op players can lock onto the next enemy at the same time.
+
 - Kurenai hit effects now follow the attacker’s animation during a turn.
   Ground shockwaves also turn with the target.
 

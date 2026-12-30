@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai item pause on a boss counter (2026-12-30)
+
+SLPS-25384 and the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/character/{enemy_creation,sequence_events,stealth_cut,pause}.c`,
+`src/task/dispatch.c`, `src/animal/lifecycle.c`, `src/item/manager.c`
+and `src/particle/{create_stage_task,create_hit_task}.c`. BS08 motion
+190 selects bank 18 clip ID 24, whose first command invokes
+createSwordSlash2. That sets glbTSK_GameTaskPause in the priority
+9100 enemy callback. TaskSysMain checks that flag again for animals
+at 9350, items at 10000 and particles at 15011 and 23000.
+
+A controlled episode 25 disc fixture attacks into that counter while
+the other hero throws spread shuriken or caltrops. The fourth blade
+spawns on the opening slash field. The caltrop case waits one field
+from the slash until its fourth spike. Item timers and weather wait
+until the group resumes. Moving animal fixtures also check the group
+pause before the existing system pause cases.
+
 ## Kurenai shared Continue at the final gate (2026-12-30)
 
 Compared `tenchu-kurenai-decomp` 8ba3a03

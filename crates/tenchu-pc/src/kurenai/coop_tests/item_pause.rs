@@ -1,13 +1,16 @@
 use super::{
-    Hero, Pad, Port, World, party,
+    Control, Hero, Pad, Port, Vec3, World, party,
     pickup::dropped_weapon,
+    place_hero,
+    rounds::arena_with_hero,
     traps::{actor, advance},
 };
 use crate::kurenai::checkpoint_tests::{compare, world_state};
 use tenchu_assets::Result;
 use tenchu_kurenai::{
     combat::Hit,
-    input::{START, TRIANGLE},
+    input::{SQUARE, START, TRIANGLE},
+    math::wrap,
     pause::Pause,
 };
 
@@ -24,6 +27,27 @@ fn sample(
     });
     assert_eq!(ui.tick(w, port, true), None);
     advance(w, owner, port)
+}
+
+fn equip(w: &mut World, owner: usize, code: i16) {
+    let c = if owner == 0 {
+        &mut w.player.actor
+    } else {
+        &mut w.partner.as_mut().unwrap().player.actor
+    };
+    let bag = &mut c.inventory;
+    assert!(bag.add(code, 1));
+    bag.selected = bag.active().iter().position(|s| s.item == code).unwrap() as i8;
+    bag.last_cursor = bag.selected;
+}
+
+fn spawned(w: &World, code: i16) -> usize {
+    w.mission
+        .items
+        .items
+        .iter()
+        .filter(|i| i.code == code)
+        .count()
 }
 
 #[test]
@@ -94,27 +118,11 @@ fn kurenai_disc_paused_spread_and_caltrops() -> Result<()> {
         }
         w.mission.enemy_control = 1;
         w.mission.game.flags = 0;
-        let c = if owner == 0 {
-            &mut w.player.actor
-        } else {
-            &mut w.partner.as_mut().unwrap().player.actor
-        };
-        let bag = &mut c.inventory;
-        assert!(bag.add(code, 1));
-        bag.selected = bag.active().iter().position(|s| s.item == code).unwrap() as i8;
-        bag.last_cursor = bag.selected;
+        equip(&mut w, owner, code);
         let mut ui = Pause::default();
         let mut pad = Port::default();
         sample(&mut w, owner, &mut ui, &mut pad, TRIANGLE)?;
-        let spawned = |w: &World| {
-            w.mission
-                .items
-                .items
-                .iter()
-                .filter(|i| i.code == code)
-                .count()
-        };
-        assert_eq!(spawned(&w), 2);
+        assert_eq!(spawned(&w, code), 2);
         let phase = w.mission.items.phase;
         let hit = w.mission.items.hit_phase;
         let active = world_state(&w)?;
@@ -122,7 +130,7 @@ fn kurenai_disc_paused_spread_and_caltrops() -> Result<()> {
         // An event suppresses both callbacks for the group 17 item manager.
         w.mission.game.event_active = true;
         advance(&mut w, owner, &Port::default())?;
-        assert_eq!(spawned(&w), 2);
+        assert_eq!(spawned(&w, code), 2);
         w.restore(active.decode()?)?;
 
         if group_pause {
@@ -138,10 +146,10 @@ fn kurenai_disc_paused_spread_and_caltrops() -> Result<()> {
             assert_eq!((m.items.phase, m.items.hit_phase), (phase, hit));
             assert_eq!(actor(&w, owner).0.model.index, 1);
             let new = if blades { t } else { t / 2 };
-            assert_eq!(spawned(&w), (2 + new).min(count + 1));
+            assert_eq!(spawned(&w, code), (2 + new).min(count + 1));
             if t == 3 {
                 // Two more stage placements initialize during the pause.
-                assert_eq!(m.items.items.len() - spawned(&w), 9);
+                assert_eq!(m.items.items.len() - spawned(&w, code), 9);
                 let paused = world_state(&w)?;
                 w.restore(paused.decode()?)?;
                 compare(&w, &paused, 7, t)?;
@@ -168,7 +176,7 @@ fn kurenai_disc_paused_spread_and_caltrops() -> Result<()> {
             for _ in 0..25 {
                 sample(&mut w, owner, &mut ui, &mut pad, 0)?;
             }
-            assert_eq!(spawned(&w), count);
+            assert_eq!(spawned(&w, code), count);
             let first = w
                 .mission
                 .items
@@ -184,6 +192,67 @@ fn kurenai_disc_paused_spread_and_caltrops() -> Result<()> {
             }
             sample(&mut w, owner, &mut ui, &mut pad, START)?;
             assert_ne!(w.mission.items.item(id).unwrap().body.position, position);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_paused_items_during_boss_counter() -> Result<()> {
+    // BS08 counters one hero as the other throws a spread or caltrops.
+    // The manager runs even on the first field of the slash, before
+    // the next player update.
+    for (caught, slash, code) in [(0, 67, 0x2742), (1, 69, 0x2714)] {
+        let mut w = arena_with_hero(25, Hero::Ayame);
+        let enemy = &w.roster.get(0).unwrap().unit;
+        let yaw = wrap(enemy.model.angles.y + std::f32::consts::PI);
+        let (x, z) = yaw.sin_cos();
+        let center = enemy.actor.position + Vec3::new(x, 0., z) * 88.;
+        let side = Vec3::new(z, 0., -x) * 16.;
+        place_hero(&mut w, 0, center + side, yaw);
+        place_hero(&mut w, 1, center - side, yaw);
+        equip(&mut w, 1 - caught, code);
+        let mut ports = [Port::default(), Port::default()];
+        let mut before = (0, 0);
+        for t in 0..=slash + 33 {
+            for (i, port) in ports.iter_mut().enumerate() {
+                port.update(Pad {
+                    buttons: match (i == caught, t) {
+                        (true, 52) => SQUARE,
+                        (false, 64) => TRIANGLE,
+                        _ => 0,
+                    },
+                    ..Pad::default()
+                });
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 0)?;
+            let m = &w.mission;
+            let clocks = (m.items.phase, m.particles.stage.weather_fields());
+            if t + 1 == slash {
+                before = clocks;
+                assert_eq!(m.game.player_pauses, 0);
+            }
+            if t >= 64 {
+                let children = if caught == 0 {
+                    (t - 63).min(8)
+                } else {
+                    ((t - 64) / 2 + 1).min(4)
+                };
+                assert_eq!(spawned(&w, code), children + 1, "field {t}");
+            }
+            if (slash..=slash + 32).contains(&t) {
+                let boss = &w.roster.get(0).unwrap().unit;
+                assert_eq!(
+                    (boss.actor.action, boss.actor.motion, boss.model.index),
+                    (0x46, 190, 1)
+                );
+                assert_eq!(actor(&w, caught).0.actor.action, 0x47);
+                assert_eq!(m.game.player_pauses, i16::from(t < slash + 32));
+                assert_eq!(clocks, before);
+            } else if t == slash + 33 {
+                assert_eq!(m.items.phase, before.0.wrapping_add(1));
+            }
         }
     }
     Ok(())

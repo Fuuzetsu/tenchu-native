@@ -739,24 +739,6 @@ impl World {
                 m,
             );
         }
-        if !m.game.event_active && (paused || m.game.player_pauses != 0) {
-            if matches!(phase, Phase::Objects | Phase::Running) {
-                m.run_items(
-                    stage,
-                    data,
-                    (player, partner.as_deref_mut()),
-                    Some(roster),
-                    ItemPass::Paused,
-                    timer,
-                )?;
-            }
-            let view = story
-                .as_ref()
-                .and_then(Story::projection)
-                .unwrap_or_else(|| camera.projection(&m.quake));
-            let other = partner.as_deref().and_then(|p| p.projection(m));
-            m.particles.pause_sprites(view, other, &mut m.random, timer);
-        }
         if !paused
             && m.game.player_pauses == 0
             && !m.game.event_active
@@ -788,10 +770,30 @@ impl World {
                 timer,
             )?;
         }
-        if !paused {
+        if !paused && matches!(phase, Phase::Objects | Phase::Running) {
+            animals.tick(stage, &player.actor, partner.as_deref(), m, timer);
+        }
+        // A 9100 enemy sequence can pause group 17 on this field.
+        // Sample again for items (10000) and effects (15011 and 23000).
+        if !m.game.event_active && (paused || m.game.player_pauses != 0) {
             if matches!(phase, Phase::Objects | Phase::Running) {
-                animals.tick(stage, &player.actor, partner.as_deref(), m, timer);
+                m.run_items(
+                    stage,
+                    data,
+                    (player, partner.as_deref_mut()),
+                    Some(roster),
+                    ItemPass::Paused,
+                    timer,
+                )?;
             }
+            let view = story
+                .as_ref()
+                .and_then(Story::projection)
+                .unwrap_or_else(|| camera.projection(&m.quake));
+            let other = partner.as_deref().and_then(|p| p.projection(m));
+            m.particles.pause_sprites(view, other, &mut m.random, timer);
+        }
+        if !paused {
             if !m.game.event_active && m.game.player_pauses == 0 {
                 player.check_bow(data)?;
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {

@@ -211,6 +211,10 @@ fn reactions(coop: bool) -> Result<()> {
         };
         let moving = pose(&world).unwrap();
         assert!(moving.0.distance(start) > 30.);
+        world.mission.game.player_pauses = 1;
+        tick(&mut world)?;
+        assert_eq!(pose(&world), Some(moving));
+        world.mission.game.player_pauses = 0;
         world.mission.game.paused = true;
         tick(&mut world)?;
         assert_eq!(pose(&world), Some(moving));

@@ -517,9 +517,7 @@ impl Streaming {
                     self.step = Step::Warp;
                 }
                 Step::Warp | Step::Resume => {
-                    let passage =
-                        coop && p.actor.action_flags & self.active_passage(m.episode) != 0;
-                    return self.resume(data, p, m, passage);
+                    return self.resume(data, p, m, coop);
                 }
             }
         }
@@ -545,18 +543,21 @@ impl Streaming {
         data: &Resources,
         p: &mut Player,
         m: &mut Mission,
-        passage: bool,
+        coop: bool,
     ) -> Result<bool> {
         let mut warped = false;
         if matches!(self.step, Step::Warp) {
             let req = self.current.unwrap();
             if let Some(point) = req.point {
+                // Our file reads can finish before player_hofuku_main consumes
+                // the 100-unit entry shift. At STG03 that would move the
+                // player sideways through the floor of the turning duct.
+                let rider = p.actor.action_flags & self.active_passage(m.episode) != 0;
+                if rider && p.actor.action == 10 && p.actor.step < 12 {
+                    return Ok(false);
+                }
+                let passage = coop && rider;
                 let kind = if passage {
-                    // STG03 turns the passage through a right angle. Let the
-                    // rider finish the 100-unit move on the entry axis first.
-                    if p.actor.action == 10 && p.actor.step < 12 {
-                        return Ok(false);
-                    }
                     Warp::Passage
                 } else if req.flags & 1 != 0 {
                     Warp::Direct

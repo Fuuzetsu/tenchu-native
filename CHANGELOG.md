@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai solo missions, finish entering a crawlspace before moving
+  to the next area. This fixes an unintended ledge catch in Episode 7
+  and incorrect landing positions at other exits.
+
 - Add **F1 → Movement → Repeat air jumps** for local Kurenai practice.
   Press Jump again during a second jump to keep going. This optional
   mode replaces wall kicks and wall runs while enabled.

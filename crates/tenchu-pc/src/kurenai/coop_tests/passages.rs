@@ -89,6 +89,108 @@ fn arrival(w: &World, rider: usize, route: usize) {
     }
 }
 
+fn solo_duct(mut w: World, route: usize, entry: [f32; 3], yaw: f32) -> Result<()> {
+    use super::traps::{advance, face};
+    use tenchu_kurenai::world::ActorEdit;
+
+    let episode = w.stage.episode;
+    let point = w.streaming.plan.routes[route].warp;
+    let exit = Vec3::from(point.position);
+    let here = format!("episode {episode} route {route}");
+    w.mission.enemy_control = 1;
+    // Set up the approach and its banks, then use the normal character
+    // update for the entire entry, cross-room read and exit.
+    face(&mut w, 0, yaw);
+    w.edit_actor(0, ActorEdit::Move(entry.into()))?;
+    let mut port = Port::default();
+    for _ in 0..23 {
+        advance(&mut w, 0, &port)?;
+    }
+    assert_eq!(w.player.actor.action, 1, "{here}");
+    assert!((w.player.actor.position.y - entry[1]).abs() < 2., "{here}");
+    for _ in 0..128 {
+        port.update(crawl(true));
+        advance(&mut w, 0, &port)?;
+        let a = &w.player.actor;
+        if a.action == 10 && a.step == 11 {
+            break;
+        }
+    }
+    let a = &w.player.actor;
+    assert_eq!((a.action, a.step), (10, 11), "{here}");
+    assert!(a.position.distance(Vec3::from(entry)) < 400., "{here}");
+    assert_eq!(w.mission.game.stage_read_status, 0x4000, "{here}");
+    let pending = world_state(&w)?;
+    let mut saved = port.clone();
+    let finish = |w: &mut World, port: &mut Port| -> Result<()> {
+        port.update(crawl(true));
+        advance(w, 0, port)?;
+        let a = &w.player.actor;
+        assert_eq!((a.action, a.step), (10, 12), "{here}");
+        assert_eq!(a.position, exit, "{here}");
+        assert_eq!(a.stage_position, exit, "{here}");
+        assert!((a.rotation.y - point.yaw).cos() > 0.99999);
+        assert_eq!(w.player.camera_action, 0);
+        assert!(w.projection_for(0).eye.distance(exit) < 120.);
+        for _ in 0..128 {
+            port.update(crawl(true));
+            advance(w, 0, port)?;
+            assert_ne!(w.player.actor.action, 0x1a, "{here}");
+            if w.player.actor.action == 9 {
+                break;
+            }
+        }
+        assert_eq!(w.player.actor.action, 9, "{here}");
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        Ok(())
+    };
+    finish(&mut w, &mut port)?;
+    let expected = world_state(&w)?;
+    w.restore(pending.decode::<WorldSnapshot>()?)?;
+    finish(&mut w, &mut saved)?;
+    compare(&w, &expected, i16::from(episode), route)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_solo_crawl_approaches() -> Result<()> {
+    // STG03 turns through a right angle. Start outside the entrance
+    // bounds on BOH roof 194 and approach at an angle in a crouch.
+    for skip in [false, true] {
+        let mut w = super::party(7, true, 0, super::Hero::for_episode(7).unwrap(), false);
+        let mut port = Port::default();
+        for field in 0..if skip { 63 } else { 1600 } {
+            port.update(Pad {
+                buttons: if skip && field % 4 == 1 {
+                    tenchu_kurenai::input::START
+                } else {
+                    0
+                },
+                ..Default::default()
+            });
+            super::traps::advance(&mut w, 0, &port)?;
+        }
+        assert_eq!(w.mission.game.cutscene_status, 0);
+        solo_duct(w, 6, [6422., -1822., -2492.], 2.2)?;
+    }
+    // The two-sided STG00 seam, the return trip and all STG07 entrances.
+    for (ep, route, start, yaw) in [
+        (0, 3, [4979., -1907., -1450.], FRAC_PI_2),
+        (1, 2, [4500., -1907., -1440.], -FRAC_PI_2),
+        (2, 2, [4500., -1907., -1440.], -FRAC_PI_2),
+        (8, 7, [17640., -3000., -2120.], 0.),
+        (15, 1, [9950., -1400., -15440.], PI),
+        (15, 3, [9950., -1400., -14265.], 0.),
+        (15, 4, [6850., -2100., -11664.], PI),
+        (15, 5, [7950., -2100., -11664.], PI),
+        (15, 6, [19350., -2200., -7645.], 0.),
+        (15, 7, [22240., -2200., -7645.], 0.),
+    ] {
+        solo_duct(setup(ep, false)?, route, start, yaw)?;
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_crawl_destinations() -> Result<()> {

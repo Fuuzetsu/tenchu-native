@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai solo crawl arrival (2026-12-30)
+
+Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_stage07,background_stream,warp_complete}.c`,
+`src/engine/age_io.c`, `src/io/{read,complete}.c` and
+`src/character/{player_crawl,player_crawl_action,player_crawl_helpers,warp,action_control}.c`.
+Player_HofukuLoadOK can start the read during entry. Player_HofukuZensin
+step 11 moves the stage position 100 units along the entry heading.
+BackMdlCtrlProc polls AGE_InitOfsNext for each file before loading its
+models. _BackLoadOutActSet then uses Player_DirectAreaWarp.
+
+Native reads can already be complete before step 11. In episode 7,
+entering from BOH group 194 let the STG03 route 6 warp happen during
+step 2. The pending shift then moved the player sideways off the floor
+at X 17549, followed by an unintended ledge catch. Keep the completed
+read waiting at the warp until the entry shift finishes, as in the
+co-op path. Solo keeps the direct warp, CmnJob_StateClear camera
+reset and original arrival fade. This ordering rule does not model
+optical drive latency. Check both STG03 directions, the two-sided
+STG00 seam, all six STG07 ducts and restoring just before the shift.
+
 ## Kurenai repeated air jumps (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

@@ -325,6 +325,12 @@ Both views share the stain count and memory budget. A pool uses four
 marks. **Clear blood** clears the history, including in the other view.
 Rewind and save states restore the marks.
 
+**Retained original blood follows surfaces** fits stored Original and
+Original HD marks to the visible stage, including slopes and ledges.
+Turn it off to keep the original flat patches. Modern marks always
+follow the stage. Where there is no fixed surface, the game keeps
+the original placement.
+
 In **F1 → Contact effects**, **Detailed rope / hook** draws a braided
 rope along the grappling hook’s path in flight and during the pull.
 It also rounds the hook using the disc model and its original textures.

@@ -490,6 +490,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         Item::BloodAmount,
         Item::BloodDeathSize,
         Item::BloodRetain,
+        Item::BloodConform,
         Item::BloodFadeSeconds,
         Item::BloodMarks,
         Item::BloodMemory,
@@ -498,7 +499,6 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    assert!(rows.iter().all(|row| row.item != Item::BloodConform));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
         assert!(settings.rendering().graphics.models.heroes);
@@ -631,6 +631,10 @@ fn kurenai_disc_blood_layers() -> Result<()> {
         Some(&tracks),
     )?;
     different(&retained, &off);
+    g.options.blood.conform_retained = false;
+    let flat = draw_tracks(&mut g, &assets, &w, &target, "blood-flat", Some(&tracks))?;
+    different(&retained, &flat);
+    g.options.blood.conform_retained = true;
     assert!(state == snapshot()?);
 
     // The JP task owns a finite pool ring. The retired sample must draw

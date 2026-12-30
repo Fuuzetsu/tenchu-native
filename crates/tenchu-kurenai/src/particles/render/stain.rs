@@ -47,6 +47,21 @@ impl Stain {
         self.color[3]
     }
 
+    fn sample(&self, pool_scale: f32) -> Particle {
+        let mut sample = Particle::default();
+        sample.position = self.position;
+        sample.angle = self.angle;
+        sample.size =
+            Vec3::new(self.size[0], self.size[1], 0.) * if self.pool { pool_scale } else { 1. };
+        sample.axis = self.normal;
+        sample
+    }
+
+    /// World corners in the same texture order as the projected SSP quad.
+    pub fn corners(&self, pool_scale: f32) -> [Vec3; 4] {
+        self.sample(pool_scale).normal_quad(self.normal)
+    }
+
     pub fn draw(
         &self,
         world: &World,
@@ -58,17 +73,13 @@ impl Stain {
         if !view.particle_range(self.position) {
             return;
         }
-        let (kind, layer, scale) = if self.pool {
-            (281, Layer::BloodPool, pool_scale)
+        let (kind, layer) = if self.pool {
+            (281, Layer::BloodPool)
         } else {
-            (126, Layer::BloodMark, 1.)
+            (126, Layer::BloodMark)
         };
-        let mut sample = Particle::default();
+        let mut sample = self.sample(pool_scale);
         sample.life = 1;
-        sample.position = self.position;
-        sample.axis = self.normal;
-        sample.angle = self.angle;
-        sample.size = Vec3::new(self.size[0], self.size[1], 0.) * scale;
         sample.color = self.color;
         sample.color[3] = (f32::from(self.opacity()) * alpha).round() as u8;
         sample.uv = self.uv;

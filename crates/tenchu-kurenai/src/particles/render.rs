@@ -95,9 +95,14 @@ fn vertices(positions: [Vec4; 4], uv: [f32; 2], extent: [f32; 2], color: [u8; 4]
     })
 }
 
+/// Project a world-space effect vertex onto the same GS grid as a particle.
+pub fn project(view: Projection, p: Vec3) -> Option<Vec4> {
+    view.project(p).map(quantize)
+}
+
 impl Draw<'_> {
     fn project(&self, p: Vec3) -> Option<Vec4> {
-        self.view.project(p).map(quantize)
+        project(self.view, p)
     }
 
     /// RPSCA1 also produces screen coordinates for clipped strip vertices.

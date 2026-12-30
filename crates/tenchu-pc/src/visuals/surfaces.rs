@@ -333,6 +333,18 @@ impl Surfaces {
     ) -> Vec<Vertex> {
         let tangent = (tangent - stamp.normal * tangent.dot(stamp.normal)).normalize_or_zero();
         let bitangent = stamp.normal.cross(tangent);
+        self.project_axes(stamp, tangent, bitangent, half_size)
+    }
+
+    /// Opposite edge pairs of a parallelogram can use non-orthogonal
+    /// normals. Both the clip planes and texture coordinates use these axes.
+    pub(crate) fn project_axes(
+        &self,
+        stamp: &Stamp,
+        tangent: Vec3,
+        bitangent: Vec3,
+        half_size: glam::Vec2,
+    ) -> Vec<Vertex> {
         let projection = StampProjection {
             stamp,
             tangent,

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai retained marks on SMP surfaces (2026-12-30)
+
+The source in tenchu-kurenai-decomp 8ba3a03, src/particle/animation_position.c,
+and the SLPS-25384 recipes for types 126 and 281 select the contact plane,
+angle, size and texture. Reuse the existing normal_quad corners. The pool
+parts have unequal diagonals, so each texture coordinate comes from the
+normal to the opposite pair of edges. Undo the 1.5 cm lift before clipping.
+
+Optional PC presentation uses the shared Surfaces stamp clipper on the
+same visible fixed opaque SMP triangles as roof runoff and snow tracks.
+Keep the original placement on missing receivers. Cache per camera and
+room selection, independently of frame count and history. The default
+disc timing and unretained effect path are unchanged.
+
 ## Kurenai partner hook at story entry (2026-12-30)
 
 Checked 8ba3a030 `src/character/player_main.c` and

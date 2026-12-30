@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **F1 → Persistent effects** can fit retained floor marks
+  and pools to slopes and ledges. Both cameras use the original texture
+  and size of each patch.
+
 - Restarting a Kurenai timed round at full health clears bleeding for
   both players. Continuing to the next Boss Survival fight preserves
   existing wounds.

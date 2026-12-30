@@ -20,6 +20,15 @@ struct Entry {
     scene: Page,
 }
 
+pub(super) struct Effects<'a> {
+    pub precipitation: bool,
+    pub blood: &'a crate::settings::Blood,
+    pub replaced_ropes: &'a [usize],
+    pub tracks: Option<&'a super::super::tracks::Tracks>,
+    pub weather: &'a mut super::weather::Atmosphere,
+    pub map: &'a super::geometry::StageDraw<'a>,
+}
+
 pub(super) struct Overlay {
     pages: HashMap<usize, Entry>,
     slots: HashMap<i32, Entry>,
@@ -75,12 +84,14 @@ impl Overlay {
         view: Projection,
         viewer: glam::Vec3,
         camera: usize,
-        (precipitation, blood, replaced_ropes, tracks): (
-            bool,
-            &crate::settings::Blood,
-            &[usize],
-            Option<&super::super::tracks::Tracks>,
-        ),
+        Effects {
+            precipitation,
+            blood,
+            replaced_ropes,
+            tracks,
+            weather,
+            map,
+        }: Effects<'_>,
     ) -> Vec<(usize, Capture)> {
         let mut captures = Vec::new();
         let mut sampling = false;
@@ -99,7 +110,23 @@ impl Overlay {
                         if let Texture::Page(page) = texture
                             && let Some(p) = self.pages.get(&page)
                         {
-                            mesh.layered_effect(p.scene, blend, primitive, layer, blood);
+                            let style = if stamp.pool {
+                                blood.death
+                            } else {
+                                blood.ground
+                            };
+                            let mut draw =
+                                |shape| mesh.layered_effect(p.scene, blend, shape, layer, blood);
+                            if (blood.conform_retained
+                                || style == crate::settings::BloodStyle::Modern)
+                                && let render::Primitive::Quad(quad) = primitive
+                            {
+                                weather
+                                    .floor(camera, map)
+                                    .draw(stamp, pool_scale, view, quad, draw);
+                            } else {
+                                draw(primitive);
+                            }
                         }
                     },
                 );

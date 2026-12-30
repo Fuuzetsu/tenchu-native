@@ -34,6 +34,8 @@ mod lights;
 #[path = "motion_tests.rs"]
 mod motion_tests;
 pub(super) use lights::room_lights;
+#[path = "floor_marks.rs"]
+mod floor_marks;
 #[cfg(test)]
 #[path = "lettering_tests.rs"]
 mod lettering_tests;
@@ -872,7 +874,14 @@ impl Graphics {
                 view,
                 player.into(),
                 index,
-                (!replace, &self.options.blood, &replaced_ropes, ui.tracks),
+                overlay::Effects {
+                    precipitation: !replace,
+                    blood: &self.options.blood,
+                    replaced_ropes: &replaced_ropes,
+                    tracks: ui.tracks,
+                    weather: &mut stage.weather,
+                    map: &map,
+                },
             );
             impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
             stage.weather.leaves(

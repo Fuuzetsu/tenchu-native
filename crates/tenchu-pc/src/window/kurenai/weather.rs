@@ -39,6 +39,25 @@ struct Roofs {
     preview: bool,
     runoff: Runoff,
     soles: soles::Soles,
+    patches: super::floor_marks::Patches,
+}
+
+impl Roofs {
+    fn current<'a>(slot: &'a mut Option<Self>, stage: &StageDraw<'_>) -> &'a mut Self {
+        if slot
+            .as_ref()
+            .is_some_and(|r| r.visible != stage.visible || r.preview != stage.preview)
+        {
+            *slot = None;
+        }
+        slot.get_or_insert_with(|| Self {
+            visible: stage.visible.to_vec(),
+            preview: stage.preview,
+            runoff: Runoff::new(stage.roofs()),
+            soles: Default::default(),
+            patches: Default::default(),
+        })
+    }
 }
 
 fn cover_faces(stage: &tenchu_assets::kurenai::Stage) -> impl Iterator<Item = [Vec3; 3]> {
@@ -186,6 +205,18 @@ impl Atmosphere {
         self.surface.as_ref().filter(|_| self.active)
     }
 
+    pub(super) fn floor(
+        &mut self,
+        index: usize,
+        stage: &StageDraw<'_>,
+    ) -> super::floor_marks::Floor<'_> {
+        let room = Roofs::current(&mut self.roofs[index], stage);
+        super::floor_marks::Floor {
+            surfaces: room.runoff.surfaces(),
+            patches: &mut room.patches,
+        }
+    }
+
     pub(super) fn draw(
         &mut self,
         mesh: &mut Mesh,
@@ -215,17 +246,8 @@ impl Atmosphere {
             && settings.runoff
             && settings.runoff_amount > 0
             && settings.amount > 0;
-        if (drips || tracks.is_some() || steps.is_some())
-            && roofs
-                .as_ref()
-                .is_none_or(|r| r.visible != stage.visible || r.preview != stage.preview)
-        {
-            *roofs = Some(Roofs {
-                visible: stage.visible.to_vec(),
-                preview: stage.preview,
-                runoff: Runoff::new(stage.roofs()),
-                soles: Default::default(),
-            });
+        if drips || tracks.is_some() || steps.is_some() {
+            Roofs::current(roofs, stage);
         }
         if let (Some(tracks), Some(room)) = (tracks, roofs.as_mut()) {
             room.soles.draw(

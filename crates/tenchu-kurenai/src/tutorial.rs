@@ -225,10 +225,15 @@ impl Tutorial {
         self.show_hud
     }
 
-    pub(crate) fn sensor(&self, m: &mut Mission) {
+    pub(crate) fn sensor(&self, m: &mut Mission, partner: Option<&mut Partner>) {
         if self.sensor_status != 1 {
             m.master.status = self.sensor_status;
             m.master.distance = 1000.;
+            // Both cockpits read the lesson's simulated range. The second
+            // swaps in its own distance immediately before its sensor tick.
+            if let Some(p) = partner {
+                p.enemy_distance = m.master.distance;
+            }
         }
     }
 

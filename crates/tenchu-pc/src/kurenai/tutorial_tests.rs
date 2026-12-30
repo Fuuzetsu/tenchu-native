@@ -1,5 +1,7 @@
 #[path = "tutorial_tests/held.rs"]
 mod held;
+#[path = "tutorial_tests/reset.rs"]
+mod reset;
 use super::Assets;
 use tenchu_assets::kurenai::{player::Hero, tutorial::COMMON};
 use tenchu_kurenai::{
@@ -224,13 +226,8 @@ fn areas_and_progress(coop: bool) {
                 .find(|q| q.xy[0] == [216., 44.])
                 .unwrap();
             assert_eq!(q.color[0][3], 0);
-            world
-                .mission
-                .combat
-                .object_mut(Some(item.id))
-                .unwrap()
-                .item_flags = 0;
-            step(&mut world, 0);
+            world.mission.combat.targets.retain(|b| b.id != item.id);
+            held::hit_target(&mut world, tables.target).unwrap();
             let marker = world
                 .tutorial
                 .as_ref()
@@ -240,7 +237,6 @@ fn areas_and_progress(coop: bool) {
                 .find(|q| q.xy[0] == [216., 44.])
                 .unwrap();
             assert_eq!(marker.color[0][3], 128);
-            world.mission.combat.targets.retain(|b| b.id != 0x4321);
         }
         if index == 3 {
             if let Some(p) = world.partner.as_mut() {
@@ -291,11 +287,16 @@ fn areas_and_progress(coop: bool) {
         }
         if index == 6 {
             let sensor = |w: &World, u| {
+                let visible =
+                    |q: &tenchu_assets::kurenai::ui::Quad| q.page == 2 && q.uv[0] == [u, 192.5];
                 w.display
                     .hud
                     .quads(&w.mission, &w.player)
                     .iter()
-                    .any(|q| q.page == 2 && q.uv[0] == [u, 192.5])
+                    .any(visible)
+                    && w.partner
+                        .as_ref()
+                        .is_none_or(|p| p.hud_quads().iter().any(visible))
             };
             step(&mut world, 0);
             assert!(sensor(&world, 0.5));

@@ -465,7 +465,7 @@ fn place_partner(w: &mut World, position: Vec3, yaw: f32) {
     place_hero(w, 1, position, yaw);
 }
 
-fn place_hero(w: &mut World, index: usize, position: Vec3, yaw: f32) {
+pub(super) fn place_hero(w: &mut World, index: usize, position: Vec3, yaw: f32) {
     let unit = if index == 0 {
         &mut w.player
     } else {

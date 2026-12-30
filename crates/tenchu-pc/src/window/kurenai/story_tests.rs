@@ -8,6 +8,8 @@ mod inventory;
 mod objectives;
 #[path = "story_tests/racks.rs"]
 mod racks;
+#[path = "story_tests/training.rs"]
+mod training;
 #[path = "story_tests/unlocks.rs"]
 mod unlocks;
 use super::*;

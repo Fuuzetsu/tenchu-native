@@ -367,7 +367,7 @@ impl World {
                 .tick_items(m, player, &data.items, *show_hud, port.repeat)?;
             display.hud.tick_lock(m, roster, camera);
             if let Some(tutorial) = tutorial {
-                tutorial.sensor(m);
+                tutorial.sensor(m, partner.as_deref_mut());
             }
             display.hud.tick(m, *show_hud, timer);
             if let Some(p) = partner.as_deref_mut() {

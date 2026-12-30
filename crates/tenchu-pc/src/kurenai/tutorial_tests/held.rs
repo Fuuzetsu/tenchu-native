@@ -33,6 +33,43 @@ fn start_lesson(w: &mut World, prompt: usize) {
     panic!("Missing projectile lesson prompt");
 }
 
+pub(super) fn hit_target(w: &mut World, target: [f32; 3]) -> Result<()> {
+    // Throw at close range so both heroes hit the STG50 cylinder
+    // before hitting the backstop. Wait out the prior lesson's purge.
+    let owner = usize::from(w.partner.is_some());
+    for _ in 0..12 {
+        step(w, 0);
+    }
+    crate::kurenai::coop_tests::place_hero(
+        w,
+        owner,
+        glam::Vec3::from(target) + glam::Vec3::new(110., 90., 0.),
+        std::f32::consts::FRAC_PI_2,
+    );
+    let mut pads = [Port::default(), Port::default()];
+    for t in 0..=38 {
+        pads[owner].update(Pad {
+            buttons: match t {
+                0 => RIGHT,
+                1..=24 => TRIANGLE,
+                _ => 0,
+            },
+            ..Default::default()
+        });
+        if w.partner.is_some() {
+            w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 7)?;
+        } else {
+            w.tick(&pads[0], Control::default(), &mut || 7)?;
+        }
+    }
+    let shot = &w.mission.items.items[0];
+    assert_eq!((shot.code, shot.owner), (10003, Some(owner)));
+    assert_eq!(shot.body.flags & 0x80000, 0);
+    step(w, 0);
+    assert_ne!(w.mission.items.items[0].body.flags & 0x80000, 0);
+    Ok(())
+}
+
 fn input(
     w: &mut World,
     pads: &mut [Port; 2],

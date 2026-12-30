@@ -1,0 +1,114 @@
+//! ProcessTutorial keeps a single dirty flag for the whole training visit.
+use super::*;
+
+fn advance(c: &mut Campaign, buttons: u16, fields: usize) -> Result<()> {
+    let mut pads = [Port::default(), Port::default()];
+    for field in 0..fields {
+        pads[0].digital.pressed = if field == 0 { buttons } else { 0 };
+        pads[0].menu_repeat = pads[0].digital.pressed;
+        c.tick(&mut pads, &mut || 7)?;
+    }
+    Ok(())
+}
+
+fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
+    let mut pads = [Port::default(), Port::default()];
+    advance(c, 0, 48)?;
+    // Back out of the first explanation page and re-open it. This
+    // alone does not count as a new completion.
+    pads[0].menu_repeat = DOWN;
+    for _ in 0..7 {
+        c.tick(&mut pads, &mut || 7)?;
+    }
+    pads[0].menu_repeat = 0;
+    let mut progress = c.save.game.clone();
+    for button in [CROSS, START] {
+        advance(c, CIRCLE, 65)?;
+        let t = c.world().unwrap().tutorial.as_ref().unwrap();
+        assert_eq!(t.lesson(), 7);
+        assert!(!t.apply(&mut progress));
+        advance(c, button, 49)?;
+    }
+    let w = c.world().unwrap();
+    assert_eq!(w.roster.active_count(), 2);
+    assert!(w.tutorial.as_ref().unwrap().playing());
+    pads[1].digital.pressed = START;
+    c.tick(&mut pads, &mut || 7)?;
+    assert!(c.world().unwrap().tutorial.as_ref().unwrap().playing());
+    pads[1].digital.pressed = 0;
+    advance(c, START, 49)?;
+    let w = c.world().unwrap();
+    assert!(!w.show_hud);
+    assert_eq!(w.roster.active_count(), 0);
+    let tutorial = w.tutorial.as_ref().unwrap();
+    assert_eq!(tutorial.apply(&mut progress), rewarded);
+    assert_eq!(progress.tutorial, [1; 8]);
+    assert!(progress.characters.iter().all(|ch| ch.stock[36] == 1));
+    // Utusemi has its own acknowledgement the first time.
+    if rewarded {
+        advance(c, CROSS, 2)?;
+        assert!(!c.world().unwrap().tutorial.as_ref().unwrap().finished());
+    }
+    advance(c, CROSS, 1)?;
+    for _ in 0..150 {
+        c.tick(&mut pads, &mut || 7)?;
+        if c.world().is_none() {
+            return Ok(());
+        }
+    }
+    panic!("Training failed to return to the menu")
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tutorial_card_return() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("tenchu-krn-training-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let card = root.join(CARD_FILE);
+    let disc = assets()?;
+    let open = || Campaign::with_disc(Arc::clone(&disc), Storage::at(card.clone()), None, true);
+    let mut save = Save::default();
+    save.game.tutorial[..7].fill(1);
+    fs::write(&card, save.encode()).unwrap();
+
+    // Take Training from the initial Story options. Hold L1 when the
+    // prompt hands control to the process to put Ayame on pad one.
+    let mut c = open()?;
+    c.title(true)?;
+    let mut pads = [Port::default(), Port::default()];
+    advance(&mut c, 0, 35)?;
+    advance(&mut c, CIRCLE, 311)?;
+    assert_eq!(c.process.page(), Some(Page::Options));
+    for (buttons, fields) in [(START, 14), (CIRCLE, 19), (CROSS, 2)] {
+        advance(&mut c, buttons, fields)?;
+    }
+    assert_eq!(c.process.page(), Some(Page::Options));
+    advance(&mut c, CIRCLE, 1)?;
+    pads[0].digital.held = L1;
+    c.tick(&mut pads, &mut || 7)?;
+    let w = c.world().unwrap();
+    assert_eq!(w.data.definition.hero, Hero::Ayame);
+    assert_eq!(w.partner.as_ref().unwrap().data.definition.hero, Hero::Rin);
+    last_lesson(&mut c, true)?;
+    assert_eq!(fs::read(&card).unwrap(), save.encode());
+    commit_save(&mut c)?;
+    assert_eq!(c.process.page(), Some(Page::Missions));
+    let written = fs::read(&card).unwrap();
+    drop(c);
+
+    // Re-open the physical slot from Title. The same completion with
+    // Rin leading neither offers the reward nor opens another save.
+    let mut c = open()?;
+    open_title(&mut c, 2)?;
+    let w = c.world().unwrap();
+    assert_eq!(w.data.definition.hero, Hero::Rin);
+    assert_eq!(
+        w.partner.as_ref().unwrap().data.definition.hero,
+        Hero::Ayame
+    );
+    last_lesson(&mut c, false)?;
+    assert_eq!(c.process.page(), Some(Page::Title));
+    assert_eq!(fs::read(&card).unwrap(), written);
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}

@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai Training resets, noise and completion (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/tutorial/{control,game,lesson_basic,lesson_combat,lesson_projectile}.c`,
+`src/character/{cutscene_control,enemy_noise_tutorial}.c`,
+`src/hud/cockpit.c`, `src/survival/enemies.c` and
+`src/process/tutorial.c`. TutorialStep04Run can accept Select during
+lesson setup. It takes map control and releases it when the six new
+guards are ready and their fade has finished. The portable area load
+can resume both controllers in between. Keep the reset's lock through
+that overlap so a new paired attack cannot retain a retired guard.
+The JP fixtures supply close positions directly for the guard and for
+a shuriken. The target reads the hit before the shuriken bounces.
+
+TutorialStep07Run supplies a distance of 1000 and a 180-field noise
+timer to CockpitMainTask. Apply this demonstration to each local HUD.
+Use the normal per-camera ranges again outside that lesson.
+
+The JP card fixture begins with seven lesson marks, takes the Story
+prompt and completes the last lesson. Check the two Utusemi stocks,
+reward acknowledgement, deferred save and return to mission selection.
+Reopen the temporary slot from Title with the other lead and verify a
+repeat awards nothing and skips the card prompt.
+
 ## Kurenai projectile visibility during story playback (2026-12-30)
 
 Checked 8ba3a030 `src/cutscene/{read_sound,character_playback}.c`,

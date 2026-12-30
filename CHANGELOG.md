@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Training keeps controls locked while replacing guards
+  after an early reset. Both heroes now see the simulated noise in
+  Lesson 7.
+
 - In Kurenai story scenes, projectiles stuck in a hero now follow
   the moving character and disappear with a hidden partner.
 

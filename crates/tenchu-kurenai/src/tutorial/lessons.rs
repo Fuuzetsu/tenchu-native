@@ -193,6 +193,10 @@ impl Tutorial {
             }
             return Ok(());
         }
+        // Select can start a reset during setup. The area warp and
+        // TutorialGame can both release map control before these guards
+        // retire. Keep the reset lock until the replacement fade ends.
+        m.map_control(true);
         if self.lesson_state == 0 {
             m.game.fade.start(10, 0x40000000, 0);
             self.lesson_state = 1;

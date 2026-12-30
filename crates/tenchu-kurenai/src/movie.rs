@@ -153,9 +153,18 @@ impl Part {
     }
 }
 
+/// A task at a later priority than ProcessInit posted this request.
+pub enum Launch {
+    Startup,
+    Title,
+    Narration(u8),
+    Result(Part),
+}
+
 // main2 continues its current field after StrMovieClose. Each remaining
 // callback, including the process exit, occupies another game field.
 enum ReturnStep {
+    PollTask,
     CheckLogoList,
     ReadSound,
     RestoreVolume,
@@ -181,6 +190,26 @@ pub struct Sequence {
 }
 
 impl Sequence {
+    /// The process at -32766 first sees a title, selector, result or
+    /// card word on the following field. Startup and Result have one
+    /// more callback after that poll before entering the new process.
+    pub fn after_task(launch: Launch) -> Self {
+        use ReturnStep::{Exit, PollTask};
+        let (part, step) = match launch {
+            Launch::Startup => (Part::Company, PollTask),
+            Launch::Title => (Part::Title, Exit),
+            Launch::Narration(episode) => (Part::Narration(episode), Exit),
+            Launch::Result(part) => (part, PollTask),
+        };
+        Self {
+            handoff: Some(Handoff {
+                step,
+                next: Some(part),
+            }),
+            ..Self::new(part)
+        }
+    }
+
     pub fn new(part: Part) -> Self {
         Self {
             part,
@@ -254,7 +283,7 @@ impl Sequence {
     fn resume(&mut self, mut handoff: Handoff, audio: &mut Audio) {
         use ReturnStep::*;
         handoff.step = match handoff.step {
-            CheckLogoList => Exit,
+            PollTask | CheckLogoList => Exit,
             ReadSound => RestoreVolume,
             RestoreVolume => {
                 // The common bank remains resident. nexttimeMain and

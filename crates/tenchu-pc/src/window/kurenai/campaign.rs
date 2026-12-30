@@ -19,7 +19,7 @@ use tenchu_kurenai::{
     input::{Context, Pads, Port},
     menu::{self, Action, Menu, Request, Tick},
     mission::{GameMode, Mission},
-    movie::{Part, Sequence},
+    movie::{Launch, Part, Sequence},
     pause::{self, Pause},
     player::Control,
     practice::SupplyBag,
@@ -80,7 +80,7 @@ pub(super) struct Campaign {
     backup: Option<Box<Save>>,
     pub(super) coop: bool,
     process: Process,
-    after_card: Option<Part>,
+    after_card: Option<Launch>,
     movie: Option<Sequence>,
     playhouse: Option<Box<Playhouse>>,
     disconnected: bool,
@@ -433,13 +433,13 @@ impl Campaign {
 
     pub fn intro(&mut self) {
         if self.process.page() == Some(Page::Startup) {
-            self.after_card = Some(Part::Company);
+            self.after_card = Some(Launch::Startup);
         } else {
             self.play_movie(Part::Company);
         }
     }
 
-    fn offer_save(&mut self, movie: Option<Part>) {
+    fn offer_save(&mut self, movie: Option<Launch>) {
         if self.backup.is_none() && self.storage.auto_save_enabled(&self.save) {
             let Process::Menu(menu) = &mut self.process else {
                 unreachable!()
@@ -447,8 +447,13 @@ impl Campaign {
             self.save.game.check_gallery(&self.tables);
             menu.begin_save();
             self.after_card = movie;
-        } else if let Some(part) = movie {
-            self.play_movie(part);
+        } else if let Some(launch) = movie {
+            // ProcessGame has already polled its exit word. With no
+            // card task it enters the title process immediately.
+            self.movie = Some(match launch {
+                Launch::Title => Sequence::new(Part::Title),
+                _ => Sequence::after_task(launch),
+            });
         }
     }
 
@@ -638,8 +643,10 @@ impl Campaign {
         match action {
             Action::Play(request, loadout) => self.prepare(request, *loadout)?,
             Action::Save => self.offer_save(None),
-            Action::Narration(episode) => self.play_movie(Part::Narration(episode)),
-            Action::TitleMovie => self.play_movie(Part::Title),
+            Action::Narration(episode) => {
+                self.movie = Some(Sequence::after_task(Launch::Narration(episode)))
+            }
+            Action::TitleMovie => self.movie = Some(Sequence::after_task(Launch::Title)),
             Action::Practice => self.process = Process::Menu(Box::new(Menu::practice())),
             Action::Tutorial => {
                 let request = Request {
@@ -768,7 +775,7 @@ impl Campaign {
             }
         };
         if exit == Exit::GameOver {
-            self.offer_save(Some(Part::Title));
+            self.offer_save(Some(Launch::Title));
         } else if save {
             self.offer_save(None);
         }
@@ -802,7 +809,7 @@ impl Campaign {
             Destination::TitleMovie => (Menu::title(false), Some(Part::Title)),
         };
         self.process = Process::Menu(Box::new(menu));
-        self.offer_save(movie);
+        self.offer_save(movie.map(Launch::Result));
         Ok(())
     }
 
@@ -843,6 +850,15 @@ impl Campaign {
                 &mut self.save,
                 &mut self.audio,
             )?;
+            // main2 dispatches the model list during waits and on the
+            // field returning from MPEG, but readMpeg owns the decoder loop.
+            if sequence.movie.is_none() {
+                let random = match &mut self.process {
+                    Process::Results(score, _) => &mut score.random,
+                    _ => &mut self.random,
+                };
+                random.weapon_highlights(timer);
+            }
             if sequence.finished() {
                 self.movie = None;
             }
@@ -924,9 +940,9 @@ impl Campaign {
                     .service_card(menu, &mut self.save, self.backup.is_none());
                 if matches!(page, Page::Startup | Page::AutoSave)
                     && menu.screen() != page
-                    && let Some(part) = self.after_card.take()
+                    && let Some(launch) = self.after_card.take()
                 {
-                    self.play_movie(part);
+                    self.movie = Some(Sequence::after_task(launch));
                 }
                 for event in self.events.iter().copied() {
                     // The options preview calls PadActuateSet2 before the flag is stored.

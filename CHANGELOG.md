@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s opening, attract movie, Story narration and results screen
+  follow the Japanese process timing when starting or returning from a movie.
+
 - **Rin voice** and **Ayame voice** under Kurenai’s **F1 → Player
   model** change action sounds independently. Story dialogue and narration
   keep their original voices.

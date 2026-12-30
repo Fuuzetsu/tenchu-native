@@ -31,7 +31,7 @@ impl Random {
 
     // modelListDisplay rolls all four corners before inspecting the first
     // request. This includes frames that only have 2D menu sprites.
-    pub(crate) fn weapon_highlights(&mut self, timer: &mut dyn FnMut() -> u16) -> [u8; 4] {
+    pub fn weapon_highlights(&mut self, timer: &mut dyn FnMut() -> u16) -> [u8; 4] {
         self.weapon_x = self.weapon_x.wrapping_sub(4);
         if self.weapon_x < -20 {
             self.weapon_x = 290;

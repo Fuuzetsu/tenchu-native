@@ -29,6 +29,27 @@ fn assets() -> Result<Arc<Disc>> {
     )?)?))
 }
 
+/// Count normal task fields up to the first decoded picture. Model-list
+/// highlights still tick during process handoffs, never inside readMpeg.
+pub(super) fn first_picture(c: &mut Campaign, part: Part, field: i32) -> Result<()> {
+    let phase = |c: &Campaign| match &c.process {
+        Process::Results(score, _) => score.random.weapon_x(),
+        _ => c.random.weapon_x(),
+    };
+    let mut ports = [Port::default(), Port::default()];
+    let mut visible_tasks = 0;
+    for n in 1..=field {
+        let before = phase(c);
+        c.tick(&mut ports, &mut || 7)?;
+        let sequence = c.movie.as_ref().unwrap();
+        assert_eq!(sequence.part, part);
+        assert_eq!(sequence.movie.is_some(), n == field, "{part:?} field {n}");
+        visible_tasks += i32::from(phase(c) != before);
+    }
+    assert_eq!(visible_tasks, field - 1, "{part:?} menu fields");
+    Ok(())
+}
+
 pub(super) fn skip_movie(c: &mut Campaign, expected: Part) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
     for _ in 0..64 {
@@ -130,6 +151,7 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
     }
     assert_eq!(c.process.page(), Some(Page::Items));
     assert_eq!(c.save.game.movies[usize::from(mission_number(episode))], -1);
+    first_picture(c, Part::Narration(episode), 31)?;
     skip_movie(c, Part::Narration(episode))?;
     assert!(!c.playing_movie());
     Ok(())
@@ -236,6 +258,7 @@ fn record(c: &mut Campaign, next: u8) -> Result<()> {
         };
         assert_eq!(&c.save.game.cutscenes[38..41], &scenes);
         assert_eq!(c.save.game.movies[30], -1);
+        first_picture(c, Part::StaffRoll, 5)?;
         skip_movie(c, Part::StaffRoll)?;
         assert_eq!(c.save.game.movies[30], 0);
     }
@@ -333,6 +356,7 @@ fn route(path: [u8; 12], difficulty: i16, coop: bool) -> Result<()> {
         assert!(progress.title_enabled(1));
         if next == 100 {
             assert_eq!(c.process.page(), Some(Page::Title));
+            first_picture(&mut c, Part::Title, 23)?;
             skip_movie(&mut c, Part::Title)?;
             assert!(c.at_title());
             break;
@@ -346,7 +370,9 @@ fn route(path: [u8; 12], difficulty: i16, coop: bool) -> Result<()> {
             c = open()?;
             open_story(&mut c, next, difficulty)?;
         } else {
+            first_picture(&mut c, Part::Preview(next), 7)?;
             skip_movie(&mut c, Part::Preview(next))?;
+            first_picture(&mut c, Part::Narration(next), 30)?;
             skip_movie(&mut c, Part::Narration(next))?;
             assert!(!c.playing_movie());
         }

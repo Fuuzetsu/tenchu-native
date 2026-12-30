@@ -194,7 +194,9 @@ fn kurenai_disc_startup_before_company_logo() -> Result<()> {
     advance(&mut empty, 3, 0, &[11])?;
     empty.tick(&mut ports, &mut || 0)?;
     assert_eq!(empty.movie.as_ref().unwrap().part, Part::Company);
+    story_tests::first_picture(&mut empty, Part::Company, 35)?;
     story_tests::skip_movie(&mut empty, Part::Company)?;
+    story_tests::first_picture(&mut empty, Part::Title, 21)?;
     story_tests::skip_movie(&mut empty, Part::Title)?;
     assert!(empty.at_title());
     assert!(empty.storage.load()?.is_none());
@@ -339,7 +341,7 @@ fn kurenai_disc_save_dialog_suspends_the_gallery_and_movies() -> Result<()> {
 
     // Lose and recover the slot during the Game Over save confirmation.
     game.main_menu()?;
-    game.offer_save(Some(Part::Title));
+    game.offer_save(Some(Launch::Title));
     game.load_art()?;
     advance(&mut game, 3, 0, &[11])?;
     let Process::Menu(menu) = &game.process else {
@@ -410,6 +412,7 @@ fn kurenai_disc_title_attract_and_movie_return() -> Result<()> {
             assert_eq!(game.playing_movie(), elapsed == limit + 62);
         }
         assert!(game.events.contains(&Event::StopMusic));
+        story_tests::first_picture(&mut game, Part::Title, 22)?;
         story_tests::skip_movie(&mut game, Part::Title)?;
         assert!(game.at_title());
         game.tick(&mut ports, &mut || 7)?;

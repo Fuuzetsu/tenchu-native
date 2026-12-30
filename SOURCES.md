@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai movie request callbacks (2026-12-30)
+
+Compared Japanese process and task ordering in tenchu-kurenai-decomp
+8ba3a03 `src/process/{initialize,transition,title,selection,startup,result,
+game,movie,narration,interludes}.c`, `src/title/{request,control}.c`,
+`src/menu/{mission_select_init,mission_select_main,result_main}.c`,
+`src/save/{menu_requests,load_menu,save_menu}.c`, `src/system/frame.c`
+and `src/model/list_display.c`. The process at −32766 observes a title
+or mission result at 15000, or the card task at 31000, on the next
+field. Startup and Results have another exit callback after that poll.
+Game Over without a card and the staff roll enter directly from
+ProcessGame. A title timeout already issued its own stop. Model-list
+highlights run on the process fields and on return from StrMovieClose.
+The MPEG decoder has its own private input loop while it holds control.
+
 ## Kurenai local action voices (2026-12-30)
 
 Compared the player definitions in SLPS-25384 and both SOUND/PLAYER.SJ1

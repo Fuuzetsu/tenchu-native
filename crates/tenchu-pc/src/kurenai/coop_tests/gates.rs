@@ -1,0 +1,192 @@
+use super::{
+    Control, Hero, Pad, Port, Vec3, World, place_hero,
+    rounds::arena_with_hero,
+    traps::{actor, advance, setup},
+    traversal::equip_hook,
+};
+use crate::kurenai::checkpoint_tests::{compare, world_state};
+use std::f32::consts::{FRAC_PI_2, PI};
+use tenchu_assets::Result;
+use tenchu_kurenai::{checkpoint::WorldSnapshot, input::TRIANGLE, results::RoundStatus};
+
+fn place(w: &mut World, hero: usize, event: u8) {
+    let (p, yaw) = match event {
+        80 => ([7430., -1900., -15050.], PI),
+        82 => ([7445., -1900., -14700.], 0.),
+        88 => ([20800., -2200., -5850.], PI),
+        89 => ([850., -900., -6715.], PI),
+        90 => ([2656., -800., -2861.], FRAC_PI_2),
+        91 => ([953., -900., -6575.], 0.),
+        92 => ([2450., -800., -2960.], -FRAC_PI_2),
+        93 => ([1100., -600., -1900.], PI),
+        _ => unreachable!(),
+    };
+    assert_eq!(w.stage.events[1].lookup(p), event);
+    place_hero(w, hero, p.into(), yaw);
+}
+
+fn finish_read(w: &mut World, event: u8) -> Result<()> {
+    assert_eq!(w.mission.game.stage_read_status, 4);
+    assert_eq!(w.mission.game.flags & 9, 9);
+    let index = usize::from(event - 80);
+    let mut arrived = false;
+    for _ in 0..60 {
+        advance(w, 0, &Port::default())?;
+        if !arrived && w.mission.game.stage_read_status == 0x4000 {
+            let route = &w.streaming.plan.routes[index];
+            let lead = &w.player.actor;
+            let other = &actor(w, 1).0.actor;
+            assert_eq!(lead.position, Vec3::from(route.warp.position));
+            assert!((other.rotation.y - route.warp.yaw).cos() > 0.999);
+            assert!((90.0..120.0).contains(&lead.position.distance(other.position)));
+            assert!(
+                w.stage
+                    .object_visible(lead.position.into(), other.position.into())
+            );
+            assert!(
+                w.mission.combat.poses[&other.id]
+                    .world_bounds
+                    .iter()
+                    .all(|b| b.distance(other.position) < 250.)
+            );
+            for block in &route.blocks {
+                assert_eq!(w.streaming.resident.block(block.bank), Some(block.block));
+            }
+            arrived = true;
+        }
+        if w.mission.game.stage_read_status == 1 {
+            break;
+        }
+    }
+    assert!(arrived);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    assert_eq!(w.mission.game.flags & 9, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_return_reads() -> Result<()> {
+    for ep in [15, 16, 17] {
+        let mut w = setup(ep, true)?;
+        w.mission.enemy_control = 1;
+        let gates: &[u8] = if ep == 15 {
+            &[80, 82]
+        } else {
+            // The lead owns the one-way approach and the arena. Even an
+            // upper gate needs the right entry bank before P2 can lead.
+            for event in [88, 90, 93] {
+                place(&mut w, 1, event);
+                advance(&mut w, 1, &Port::default())?;
+                assert_eq!(w.mission.game.stage_read_status, 1);
+                assert_eq!(w.streaming.landscape, 0);
+            }
+            place(&mut w, 0, 88);
+            advance(&mut w, 0, &Port::default())?;
+            finish_read(&mut w, 88)?;
+            &[89, 91, 90, 92]
+        };
+        for &event in gates {
+            place(&mut w, 1, event);
+            advance(&mut w, 1, &Port::default())?;
+            let lead = w.stage.events[1].lookup(w.player.actor.position.into());
+            assert_eq!(w.streaming.event, lead as i8);
+            if lead == event {
+                // Route 89 can leave both players in the return cell.
+                let facing = w.player.model.rotation.y - actor(&w, 1).0.model.rotation.y;
+                assert!(facing.cos() < 0.);
+            }
+            assert_eq!(w.streaming.landscape, 0);
+            if ep == 17 && event == 92 {
+                let source = world_state(&w)?;
+                finish_read(&mut w, event)?;
+                let result = world_state(&w)?;
+                w.restore(source.decode::<WorldSnapshot>()?)?;
+                finish_read(&mut w, event)?;
+                compare(&w, &result, 17, 36)?;
+            } else {
+                finish_read(&mut w, event)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_during_lead_grab() -> Result<()> {
+    let mut w = setup(15, true)?;
+    super::events::grab(&mut w, 0, 1);
+    place(&mut w, 1, 80);
+    advance(&mut w, 1, &Port::default())?;
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    assert_eq!(w.player.actor.action, 0x42);
+    for _ in 0..220 {
+        advance(&mut w, 1, &Port::default())?;
+        if w.mission.game.stage_read_status == 4 {
+            break;
+        }
+    }
+    assert!(w.player.actor.offset_partner.is_none());
+    assert!(w.roster.get(1).unwrap().unit.actor.offset_partner.is_none());
+    finish_read(&mut w, 80)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_during_lead_hook() -> Result<()> {
+    let mut w = setup(15, true)?;
+    w.mission.enemy_control = 1;
+    equip_hook(&mut w, 0);
+    let mut ports = [Port::default(), Port::default()];
+    for field in 0..180 {
+        if field == 30 {
+            // Approach event 80 from the courtyard until the wall stops us.
+            place_hero(&mut w, 1, Vec3::new(7430., -1900., -15130.), PI);
+        }
+        ports[0].update(Pad {
+            buttons: if field < 140 { TRIANGLE } else { 0 },
+            ..Pad::default()
+        });
+        ports[1].update(if (30..140).contains(&field) {
+            super::east(actor(&w, 1).1.view().yaw + FRAC_PI_2, 0)
+        } else {
+            Pad::default()
+        });
+        w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+        if field < 140 {
+            assert_eq!(w.mission.game.stage_read_status, 1);
+            if field >= 80 {
+                let p = actor(&w, 1).0.actor.position;
+                assert_eq!(w.stage.events[1].lookup(p.into()), 80);
+                assert!((-15000.0..-14990.0).contains(&p.z));
+                assert_eq!((w.player.actor.action, w.player.actor.step), (0x61, 3));
+            }
+        } else if w.mission.game.stage_read_status == 4 {
+            break;
+        }
+    }
+    assert_ne!(w.player.actor.action, 0x61);
+    finish_read(&mut w, 80)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_reused_arena_cells() -> Result<()> {
+    for ep in [30, 31, 33, 34, 35, 36, 37, 38, 39] {
+        let mut w = arena_with_hero(ep, Hero::Ayame);
+        assert!(w.streaming.plan.routes.is_empty());
+        let resident = w.streaming.resident;
+        if matches!(ep, 30 | 31 | 38 | 39) {
+            // STG25 and STG26 retain the STG07 cell numbers.
+            place(&mut w, 1, 90);
+        }
+        for _ in 0..4 {
+            advance(&mut w, 1, &Port::default())?;
+        }
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        assert_eq!(w.streaming.resident, resident);
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    }
+    Ok(())
+}

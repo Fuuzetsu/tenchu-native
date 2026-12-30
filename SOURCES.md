@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai reciprocal land gates in co-op (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_stage07,event_data,map07,episode_gates,warp_request,background_stream,warp_complete}.c`
+and `src/character/{warp,warp_checks}.c` define the event cells, return
+banks, direction masks, thresholds and player readiness conditions.
+The original one-player callbacks use the lead's cell for progression.
+CheckCutSceneEpisode16 through 18 use F, G and stage flags. Neither
+the one-way event 88 nor the arena 93/94 is a reciprocal land gate.
+
+A partner walking into the EP15 wall at event 80 stops near Z −14997.
+The co-op extension lets either hero request the existing party read
+for 80/82 in episode 15 and 89/91 or 90/92 in episodes 16 and 17.
+Keep the lead's story event. A partner request needs both actors free,
+the source bank present and the destination absent. The JP openings
+in EP16/17 can request the upper bank before play. Paired actions,
+a held hook, a scene or a pending map operation can delay it.
+On a shared route rejoin only, try the same wall, floor and visibility
+checks ahead if the two sides and back are blocked. At the narrow exit
+of 92 this separates the heroes by 100 units. The JP challenge maps
+reuse numbered cells without these reads. Direct state fixtures cover
+all return pairs, the boss threshold, approach during a lead grab and
+hook aim, a mid-read restore, boss practice and timed Survival.
+
 ## Kurenai timing on in-game prompts (2026-12-30)
 
 The host uses the existing menu and round states ported from the supplied

@@ -161,6 +161,11 @@ item at the end. Other inventory stays separate. Either player can find
 the Beniya spy in episode 16. The encounter waits until player one is
 free to enter a story scene.
 
+Each hero can crawl through a tunnel independently. In episodes 7 and 8,
+the two heroes can also swim between pools in either direction. In episodes
+15–17, either hero can lead the party through two-way ground gates once
+both are free to travel. Player one still leads story transitions.
+
 When players reach different rooms, water and animated textures
 keep moving in both. Animals, nearby guards and stage hazards respond
 to either hero. Hiding one hero leaves the guards on alert if they can

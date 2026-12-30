@@ -380,7 +380,11 @@ impl Streaming {
         self.event = if m.game.paused {
             0
         } else {
-            self.event(stage, m, p, partner)
+            let event = self.event(stage, m, p, partner);
+            if let Some(other) = partner {
+                self.partner_gate(stage, m, p, other);
+            }
+            event
         };
         let passage =
             partner.is_some() && p.actor.action_flags & self.active_passage(m.episode) != 0;

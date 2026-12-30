@@ -99,7 +99,7 @@ impl Partner {
 
 // Try the two sides of the story start, then behind the lead. A narrow
 // start with no unobstructed neighbour can share the authored point.
-fn alongside(stage: &Stage, lead: &Player, radius: f32) -> Start {
+fn alongside(stage: &Stage, lead: &Player, radius: f32, route: bool) -> Start {
     let p = lead.actor.stage_position;
     let yaw = lead.model.angles.y;
     let (s, c) = sin_cos(yaw);
@@ -115,7 +115,13 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32) -> Start {
         player: true,
     };
     let ground = Ground::new(stage);
-    for direction in [right, -right, Vec3::new(s, 0., c)] {
+    // The STG07 return from gate 92 has a wall behind and on both
+    // sides. Try ahead before putting the two bodies in the same place.
+    let back = Vec3::new(s, 0., c);
+    for direction in [right, -right, back]
+        .into_iter()
+        .chain(route.then_some(-back))
+    {
         let offset = direction * (lead.actor.body_radius + radius + 10.);
         let hits = path.search(
             &stage.groups,
@@ -206,7 +212,7 @@ impl World {
         let hero = data.definition.hero;
         let mut player = Player::new(
             &data,
-            alongside(&self.stage, &self.player, data.definition.radius),
+            alongside(&self.stage, &self.player, data.definition.radius, false),
         )?;
         player.actor.id = PARTNER;
         player.actor.abilities = unlocked_abilities(hero, 0);
@@ -430,7 +436,12 @@ impl Partner {
         if self.visible && warp.is_none() {
             return Ok(());
         }
-        let point = alongside(stage, lead, self.player.actor.body_radius);
+        let point = alongside(
+            stage,
+            lead,
+            self.player.actor.body_radius,
+            warp == Some(Warp::Rejoin),
+        );
         self.selected(m, |p, m| {
             p.player
                 .warp(&p.data, m, point, warp.unwrap_or(Warp::Neutral))?;

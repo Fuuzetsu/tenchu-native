@@ -1,7 +1,7 @@
 use super::{Control, Pad, Port, Vec3, World, load, place_hero, step};
 use tenchu_kurenai::{input::CIRCLE, math::wrap};
 
-fn grab(w: &mut World, owner: usize, slot: usize) {
+pub(super) fn grab(w: &mut World, owner: usize, slot: usize) {
     let boss = &w.roster.get(slot).unwrap().unit;
     let yaw = wrap(boss.model.angles.y + std::f32::consts::PI);
     let (x, z) = yaw.sin_cos();

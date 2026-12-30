@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Either Kurenai co-op player can lead the party through two-way gates in
+  episodes 15–17. Both heroes wait for active grabs or hooks to finish.
+  Returning through a narrow gate now gives them room to stand apart.
+
 - Kurenai fast-forward returns to normal speed at Pause, Continue, Training
   selection and round results. Accelerated movies also yield between frames
   to keep the controls responsive.

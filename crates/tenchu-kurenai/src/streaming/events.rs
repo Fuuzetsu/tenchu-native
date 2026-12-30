@@ -107,6 +107,55 @@ impl Streaming {
             .then_some(route.warp)
     }
 
+    // STG07's reciprocal ground gates end at collision walls. Either
+    // hero can request the party read there, but only the lead supplies
+    // the story cell, the one-way entry (88) and the arena (93/94).
+    pub(super) fn partner_gate(
+        &mut self,
+        stage: &Stage,
+        m: &mut Mission,
+        lead: &Player,
+        other: &Player,
+    ) {
+        if !matches!(stage.episode, 15..=17)
+            || self.shared_map_control(m)
+            || m.game.flags & 9 != 0
+            || m.game.cutscene_status & 0x205 != 0
+            || m.game.stage_events & 0xff != 0
+            || m.game.event_active
+        {
+            return;
+        }
+        let pos = other.actor.position;
+        let Some(grid) = stage.events.get(1) else {
+            return;
+        };
+        let event = grid.lookup(pos.into());
+        let origin = match (stage.episode, event) {
+            (15, 80) => 82,
+            (15, 82) => 80,
+            (16 | 17, 89 | 90) => event + 2,
+            (16 | 17, 91 | 92) => event - 2,
+            _ => return,
+        };
+        // Check the ordinary return bank too. The upper rooms belong to
+        // the party only after the lead's one-way read has completed.
+        if !self.loaded(&self.plan.routes[usize::from(origin - 80)].blocks[0])
+            || (lead.actor.action_flags | other.actor.action_flags) & 0x20040000 != 0
+            || !m.game.can_shift(&lead.actor)
+        {
+            return;
+        }
+        let index = usize::from(event - 80);
+        let route = &self.plan.routes[index];
+        if pos.y >= route.minimum_height
+            && !self.loaded(&route.blocks[0])
+            && route.directions & direction(other) != 0
+        {
+            self.request(m, other, Load::Route(index), 0x15);
+        }
+    }
+
     pub(super) fn event(
         &mut self,
         stage: &Stage,

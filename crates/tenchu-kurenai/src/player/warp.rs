@@ -15,6 +15,7 @@ pub enum Warp {
     Direct,
     Passage,
     Neutral,
+    Rejoin,
     Continue,
 }
 
@@ -137,7 +138,7 @@ impl Player {
         point: Start,
         kind: Warp,
     ) -> Result<()> {
-        if kind == Warp::Neutral {
+        if matches!(kind, Warp::Neutral | Warp::Rejoin) {
             self.actor.ground_type = 0;
         }
         if !matches!(kind, Warp::Direct | Warp::Passage)
@@ -207,7 +208,7 @@ impl Player {
         self.actor.death_cause = 0;
         self.actor.behavior_step = 0;
         self.clear_state();
-        if kind == Warp::Passage {
+        if matches!(kind, Warp::Passage | Warp::Rejoin) {
             // Move bones and bounds before contact and item tasks run.
             // Keep the swimmer visible and player_hofuku_main hidden.
             self.model.passage_pose();

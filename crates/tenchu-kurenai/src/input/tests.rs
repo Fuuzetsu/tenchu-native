@@ -55,6 +55,30 @@ fn presses_persist_for_six_updates_and_survive_clear() {
 }
 
 #[test]
+fn only_the_partner_ages_disconnected_press_history() {
+    let tables = tenchu_assets::kurenai::input::InputTables {
+        cheats: Default::default(),
+        commands: Default::default(),
+    };
+    for missed in [4, 5] {
+        let mut pads = Pads::default();
+        pads.read([Some(digital(CROSS | UP)); 2], None, &tables);
+        for _ in 0..missed {
+            pads.read([None; 2], None, &tables);
+        }
+        pads.read([Some(Pad::default()); 2], None, &tables);
+        let [first, second] = &pads.ports;
+        assert_eq!(first.digital.buffered, CROSS | UP);
+        assert_eq!(first.analog.buffered, CROSS);
+        assert_eq!(
+            second.digital.buffered,
+            if missed == 4 { CROSS | UP } else { 0 }
+        );
+        assert_eq!(second.analog.buffered, if missed == 4 { CROSS } else { 0 });
+    }
+}
+
+#[test]
 fn menu_repeat_counts_individual_keys_across_chord_changes() {
     let mut port = Port::default();
     let mut repeats = Vec::new();

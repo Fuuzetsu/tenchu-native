@@ -251,9 +251,13 @@ impl Port {
         }
         self.analog
             .update(buttons, &mut self.analog_history, self.cursor);
-        self.cursor = (self.cursor + 1) % 6;
+        self.advance_history();
         self.vibration.tick();
         self.menu_repeat = self.button_repeat();
+    }
+
+    fn advance_history(&mut self) {
+        self.cursor = (self.cursor + 1) % self.digital_history.len();
     }
 
     fn button_repeat(&mut self) -> u16 {

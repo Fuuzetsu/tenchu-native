@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Reconnecting the second Kurenai controller after a pause can no longer
+  trigger an old jump or attack after its normal input window has expired.
+
 - Kurenai co-op maps now show a blue arrow for your partner on the same
   map page. Toggle it in F1 → Graphics → Partner on map.
 

@@ -220,6 +220,58 @@ fn kurenai_disc_options_recover_card_mapping_and_relaunch_both_players() -> Resu
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_partner_press_expires_while_disconnected() -> Result<()> {
+    let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, true)?;
+    let request = Request::default();
+    c.start(request, c.save.loadout(request.hero))?;
+    inventory::ready(&mut c)?;
+    c.world_mut().unwrap().mission.game.flags = 0;
+    let mut pads = Pads::default();
+    let button = |buttons| {
+        Some(Pad {
+            buttons,
+            ..Default::default()
+        })
+    };
+    let partner_action = |c: &Campaign| {
+        c.world()
+            .unwrap()
+            .partner
+            .as_ref()
+            .unwrap()
+            .player
+            .actor
+            .action
+    };
+
+    // P1 pauses on the same field as P2's jump, before player_main.
+    c.read(&mut pads, [button(START), button(CROSS)]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(c.world().unwrap().mission.game.paused);
+    assert_eq!(partner_action(&c), 1);
+    assert_eq!(pads.ports[1].analog.buffered, CROSS);
+
+    // Resume with P2 unplugged. More than six PadRead calls elapse
+    // before the partner rejoins using Start.
+    for i in 0..12 {
+        c.read(&mut pads, [button(if i == 1 { START } else { 0 }), None]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+    }
+    assert!(!c.world().unwrap().mission.game.paused);
+    assert_eq!(partner_action(&c), 1);
+    c.read(&mut pads, [button(0), button(START)]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(partner_action(&c), 1);
+    assert_eq!(pads.ports[1].analog.buffered, START);
+
+    c.read(&mut pads, [button(0), button(CROSS)]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(partner_action(&c), 0x13);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_partner_inventory_disconnect() -> Result<()> {
     let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, true)?;
     let request = Request::default();

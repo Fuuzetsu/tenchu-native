@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai co-op press history across a disconnect (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/{clear,update}.c`,
+`src/system/frame.c` and `src/character/{player_main,player_neutral}.c`.
+The primary's buffered presses survive PadDataClear. The JP game pauses
+when this controller goes away. The native co-op partner instead stays
+in the mission. Age both of that port's press histories with empty inputs
+during disconnection. This retains the six-field window for a short
+interruption. An isolated EP0 fixture caught a jump from an old Cross
+press after a twelve-field interruption on reconnect with only Start.
+The primary controller's original buffered presses remain unchanged.
+
 ## Kurenai co-op partner cursor (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/minimap/{task,control,draw,

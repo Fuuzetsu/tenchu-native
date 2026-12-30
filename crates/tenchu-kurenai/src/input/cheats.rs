@@ -60,11 +60,17 @@ impl Pads {
                 port.disconnect();
             }
         }
-        // PadDataClear leaves g_padRepeat intact. The JP game pauses on
-        // primary loss, but a disconnected co-op partner's item selector
-        // keeps running and must not replay that direction every field.
+        // PadDataClear keeps g_padRepeat and both press rings. The JP
+        // game pauses on primary loss. Co-op keeps running on partner
+        // loss, so stop the item repeat and age old presses as in idle play.
         if samples[1].is_none() {
-            self.ports[1].repeat = 0;
+            let p = &mut self.ports[1];
+            p.repeat = 0;
+            if p.digital_history != [0; 6] || p.analog_history != [0; 6] {
+                p.digital_history[p.cursor] = 0;
+                p.analog_history[p.cursor] = 0;
+                p.advance_history();
+            }
         }
         let Some(context) = context else {
             return 0;

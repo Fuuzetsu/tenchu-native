@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai combo before a quick bow shot (2026-12-30)
+
+In the supplied tenchu-kurenai-decomp 8ba3a03, see
+`include/game_character.h` and `src/character/{player_combo_main,
+pl00_combo,pl01_combo,item_use_arrow,item_use_support}.c`. Entering
+Player_ComboAttackRutin_NoFall clears reserved1684, the same float as
+itemTurnProgress. The first swing retains the previous aim, speed and
+side. A quick shot after melee uses those values with fresh progress.
+The next motion in the same chain skips this initialization.
+
+Episode 3 disc checks use the three arrows from placement 2. After
+sighting left or right, swing once and tap Triangle. The second shot
+finishes turning on the second field in either direction. Check the
+projectile at release in solo and both co-op seats, including a reload
+between the two fields. The same check covers waiting and running.
+
 ## Kurenai bow turns after a run or hook (2026-12-30)
 
 Compared the supplied `tenchu-kurenai-decomp` 8ba3a030,

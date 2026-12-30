@@ -9,7 +9,7 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::Result;
 use tenchu_kurenai::{
     camera::Camera,
-    input::{R1, RIGHT, TRIANGLE},
+    input::{R1, RIGHT, SQUARE, TRIANGLE},
 };
 
 fn archer(owner: usize, coop: bool) -> Result<World> {
@@ -31,20 +31,45 @@ fn archer(owner: usize, coop: bool) -> Result<World> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_bow_turn_after_running() -> Result<()> {
+fn kurenai_disc_bow_turn_after_running_or_attacking() -> Result<()> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum BetweenShots {
+        Wait,
+        Run,
+        Attack,
+    }
+    use BetweenShots::*;
+    // First turn, number of turning fields, horizontal velocity at release.
+    let cases = [
+        (0, Run, -0.21763, None, (-11.039, -16.678)),
+        (255, Run, -0.07704, Some(1), (-15.652, 12.450)),
+        (0, Wait, -0.00023, Some(1), (-8.850, 0.752)),
+        (0, Attack, -0.21763, Some(2), (-19.633, -3.816)),
+        (255, Attack, 0.21762, Some(2), (-12.450, 15.652)),
+    ];
     for (owner, coop) in [(0, false), (0, true), (1, true)] {
         let mut w = archer(owner, coop)?;
         let start = world_state(&w)?;
-        for (aim, sprint) in [(0, true), (255, true), (0, false)] {
+        for (aim, between, correction, turn_fields, (x, z)) in cases {
             w.restore(start.decode()?)?;
-            let tap = if sprint { 149 } else { 123 };
+            let tap = match between {
+                Wait => 123,
+                Run => 149,
+                Attack => 209,
+            };
             let mut pad = Port::default();
             for t in 0..=tap + 36 {
                 pad.update(Pad {
-                    buttons: if t < 63 || t == tap { TRIANGLE } else { 0 },
+                    buttons: if t < 63 || t == tap {
+                        TRIANGLE
+                    } else if between == Attack && t == 129 {
+                        SQUARE
+                    } else {
+                        0
+                    },
                     left: if (24..36).contains(&t) {
                         [aim, 127]
-                    } else if sprint && (126..154).contains(&t) {
+                    } else if between == Run && (126..154).contains(&t) {
                         [127, 0]
                     } else {
                         [127; 2]
@@ -56,31 +81,26 @@ fn kurenai_disc_bow_turn_after_running() -> Result<()> {
                 if t == 64 {
                     assert_eq!((p.camera_action, p.actor.time), (0x25, 1));
                 }
-                if sprint && t == 148 {
+                if between == Attack && t == 130 {
+                    assert_eq!((p.actor.action, p.actor.step), (0x33, 1));
+                }
+                if between == Run && t == 148 {
                     assert_eq!((p.actor.action, p.actor.step), (3, 3));
                 }
             }
 
             let p = actor(&w, owner).0;
             assert_eq!((p.actor.action, p.actor.step, p.actor.time), (0x61, 4, 0));
-            assert_eq!(p.camera_action, if sprint { 0 } else { 0x25 });
+            assert_eq!(p.camera_action, if between == Wait { 0x25 } else { 0 });
             assert_eq!(p.actor.inventory.count(0x2765), 1);
             let arrow = p.item.held.unwrap();
             let yaw = p.actor.rotation.y;
             let idle = Port::default();
             advance(&mut w, owner, &idle)?;
             let c = &actor(&w, owner).0.actor;
-            let left = aim == 0 && sprint;
-            assert_eq!(c.time, i16::from(!left));
-            // Running leaves the right comparison active, even when the
-            // preceding sighted shot left a negative angular velocity.
-            let correction = if left {
-                -0.21763
-            } else if sprint {
-                -0.07704
-            } else {
-                -0.00023
-            };
+            // Running selects the right comparison even for negative speed.
+            // A combo clears accumulated rotation but keeps speed and side.
+            assert_eq!(c.time, i16::from(turn_fields == Some(1)));
             assert!((c.rotation.y - yaw - correction).abs() < 0.0001);
 
             let turn = world_state(&w)?;
@@ -89,21 +109,15 @@ fn kurenai_disc_bow_turn_after_running() -> Result<()> {
                 if expected.is_some() {
                     w.restore(turn.decode()?)?;
                 }
-                for _ in 0..28 {
+                for field in 2..=29 {
                     advance(&mut w, owner, &idle)?;
+                    let done = turn_fields.is_some_and(|n| field >= n);
+                    assert_eq!(actor(&w, owner).0.actor.time, i16::from(done));
                 }
-                let c = &actor(&w, owner).0.actor;
-                assert_eq!((c.step, c.time), (5, i16::from(!left)));
+                assert_eq!(actor(&w, owner).0.actor.step, 5);
                 let shot = w.mission.items.item(arrow).unwrap();
                 assert_eq!(shot.owner, Some(owner));
                 let v = shot.body.velocity;
-                let (x, z) = if left {
-                    (-11.039, -16.678)
-                } else if sprint {
-                    (-15.652, 12.450)
-                } else {
-                    (-8.850, 0.752)
-                };
                 assert!((v.x - x).abs() < 0.002 && (v.z - z).abs() < 0.002, "{v:?}");
                 if let Some(state) = &expected {
                     compare(&w, state, 3, tap + 65)?;

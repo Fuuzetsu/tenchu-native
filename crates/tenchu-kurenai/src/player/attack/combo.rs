@@ -225,6 +225,7 @@ impl Player {
         self.camera_action = 0;
         self.actor.flags |= 0x30000;
         self.attack.angle = 0.0;
+        self.item.turn_progress = 0.0;
         self.attack.hit_phase = 0;
         self.actor.step = 1;
         Ok(())

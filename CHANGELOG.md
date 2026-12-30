@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Correct the direction of a quick bow shot after a melee combo in
+  Kurenai. The first swing resets how far the archer has turned.
+
 - In Kurenai, a quick bow shot now follows the turn left by running,
   aiming, releasing a wall or using the grappling hook. Older mid-aim
   checkpoints may use the previous running direction until you aim or

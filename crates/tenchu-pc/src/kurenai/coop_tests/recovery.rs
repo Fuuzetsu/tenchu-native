@@ -1,6 +1,21 @@
-use super::{Pad, Port, RoundStatus, Save, World, arena, face_opponent, place_hero, step};
+use super::{
+    Control, Hero, Pad, Port, RoundStatus, Save, World, arena, arena_players, face_opponent,
+    place_hero, step,
+};
 use tenchu_core::game::bleeding::Settings;
 use tenchu_kurenai::{input::TRIANGLE, results::RoundResult};
+
+fn finish(w: &mut World) -> tenchu_assets::Result<RoundResult> {
+    w.mission.game.mode_timer.start(1);
+    for _ in 0..440 {
+        w.tick(&Port::default(), Control::default(), &mut || 7)?;
+        let round = w.round.as_ref().unwrap();
+        if round.record_ready() {
+            return RoundResult::new(round, w, &mut Save::default());
+        }
+    }
+    panic!("Survival result did not open");
+}
 
 fn wound_test(episode: u8) -> World {
     let mut w = arena(episode);
@@ -103,16 +118,7 @@ fn kurenai_disc_coop_survival_partner_medicine() {
     assert_eq!(w.player.actor.inventory.count(10001), 5);
     assert_eq!(p.player.actor.inventory.count(10001), 4);
 
-    w.mission.game.mode_timer.start(1);
-    for _ in 0..440 {
-        step(&mut w, &Port::default());
-        if w.round.as_ref().unwrap().record_ready() {
-            break;
-        }
-    }
-    let round = w.round.as_ref().unwrap();
-    assert!(round.record_ready());
-    let result = RoundResult::new(round, &w, &mut Save::default()).unwrap();
+    let result = finish(&mut w).unwrap();
     assert!(!result.unused);
     assert_eq!(
         (result.items, result.total, result.rank),
@@ -123,7 +129,7 @@ fn kurenai_disc_coop_survival_partner_medicine() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_practice_item_transfer() -> tenchu_assets::Result<()> {
-    use super::{Control, Hero, Vec3, arena_with_hero};
+    use super::{Vec3, arena_with_hero};
     use crate::kurenai::checkpoint_tests::{compare, world_state};
     use tenchu_kurenai::{
         checkpoint::WorldSnapshot,
@@ -192,16 +198,7 @@ fn kurenai_disc_practice_item_transfer() -> tenchu_assets::Result<()> {
                 compare(&w, &saved, 34, t)?;
             }
         }
-        w.mission.game.mode_timer.start(1);
-        for _ in 0..440 {
-            step(&mut w, &Port::default());
-            if w.round.as_ref().unwrap().record_ready() {
-                break;
-            }
-        }
-        let round = w.round.as_ref().unwrap();
-        assert!(round.record_ready());
-        let result = RoundResult::new(round, &w, &mut Save::default())?;
+        let result = finish(&mut w)?;
         assert!(!result.unused);
         assert_eq!(
             (result.items, result.total, result.rank),
@@ -220,6 +217,87 @@ fn kurenai_disc_practice_item_transfer() -> tenchu_assets::Result<()> {
             rack.store_remaining(bag, &mut [])?;
         }
         assert_eq!(rack.get(8), Some(-1));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_survival_smoke_recovery() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::world::ActorEdit;
+
+    for (lead, owner, recipient, coop, dropped) in [
+        (Hero::Ayame, 0, 1, true, 86),
+        (Hero::Ayame, 1, 1, true, 86),
+        (Hero::Rin, 1, 0, true, 86),
+        (Hero::Rin, 0, 1, true, 86),
+        (Hero::Rin, 0, 0, false, 94),
+    ] {
+        let mut w = arena_players(34, lead, coop);
+        let c = if owner == 0 {
+            &mut w.player.actor
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor
+        };
+        let spawn = c.position;
+        assert_eq!(c.inventory.active()[3].item, 10019);
+        c.inventory.selected = 3;
+        c.inventory.cursor = 3;
+        face_opponent(&mut w, owner, 0, 128.);
+        w.roster.get_mut(0).unwrap().unit.actor.change_action(0x35);
+
+        // Let the strike interrupt the throw, then move out of range.
+        // This timer sample leaves the dropped smoke bomb intact.
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..190 {
+            if t == 35 {
+                place_hero(&mut w, owner, spawn, 0.);
+            }
+            ports[owner].update(Pad {
+                buttons: if t == 19 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            if coop {
+                w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || {
+                    u16::MAX
+                })?;
+            } else {
+                w.tick(&ports[0], Control::default(), &mut || u16::MAX)?;
+            }
+            if t == 27 {
+                let c = if owner == 0 {
+                    &w.player.actor
+                } else {
+                    &w.partner.as_ref().unwrap().player.actor
+                };
+                assert!(c.life < c.maximum_life);
+                assert_eq!((c.action, c.inventory.count(10019)), (0x24, 2));
+            }
+            if t == dropped {
+                let item = w
+                    .mission
+                    .items
+                    .items
+                    .iter()
+                    .find(|i| i.code == 10019 && i.body.flags & 4 != 0)
+                    .unwrap();
+                w.edit_actor(recipient, ActorEdit::Move(item.body.position))?;
+            }
+        }
+        let bag = if recipient == 0 {
+            &w.player.actor.inventory
+        } else {
+            &w.partner.as_ref().unwrap().player.actor.inventory
+        };
+        assert_eq!(bag.count(10019), 3 + u8::from(owner != recipient));
+        assert_eq!(bag.count(10016), 0);
+        let result = finish(&mut w)?;
+        assert!(!result.unused);
+        let score = if coop { 6200 } else { 3100 };
+        assert_eq!(
+            (result.items, result.total, result.rank),
+            (score, score, (!coop).then_some(0))
+        );
     }
     Ok(())
 }

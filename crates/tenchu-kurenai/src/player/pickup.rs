@@ -4,7 +4,7 @@ use crate::{
     coop::PARTNER,
     input::R1,
     items::Item,
-    mission::{HitEvent, Mission},
+    mission::{GameMode, HitEvent, Mission},
 };
 use tenchu_assets::{Result, kurenai::player::Hero};
 
@@ -16,12 +16,17 @@ fn scroll(code: i16) -> Option<i16> {
     }
 }
 
-fn pickup_contents(c: &Character, item: &Item) -> Option<(i16, u8)> {
+fn pickup_contents(c: &Character, item: &Item, mode: GameMode) -> Option<(i16, u8)> {
     let (code, count) = if item.code == 0x2774 {
         (item.stored_code, item.stored_count as u8)
     } else {
         (item.code, 1)
     };
+    // Survival stages A–C give both heroes 10019. An interrupted throw
+    // can drop this bomb, even when Rin owns or recovers it.
+    if mode == GameMode::Survival && code == 10019 {
+        return Some((code, count));
+    }
     // Placements have already been converted for the lead. Keep the
     // shared package intact in case the partner's pickup is interrupted.
     if c.control_type == 0 && c.id == PARTNER {
@@ -79,7 +84,7 @@ impl Player {
                 _ => (),
             }
         }
-        let Some((code, _)) = pickup_contents(c, item) else {
+        let Some((code, _)) = pickup_contents(c, item, m.mode) else {
             return false;
         };
         if scroll(item.code).is_none() && !c.inventory.has_room(code) {
@@ -113,7 +118,7 @@ impl Player {
             return Ok(());
         }
         let (code, count) =
-            pickup_contents(c, item).ok_or("Invalid Kurenai pickup for this hero")?;
+            pickup_contents(c, item, m.mode).ok_or("Invalid Kurenai pickup for this hero")?;
         let category = item.code;
         c.receive_item(code, count, item.temporary, &mut m.selection);
         if !primary {

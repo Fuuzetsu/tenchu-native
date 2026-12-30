@@ -721,6 +721,10 @@ remaining item in the five-entry JP value table. Native practice kits
 can supply other items. Apply the same displaced counts and subsequent
 pickups as the Story rack when calculating this bonus. Stage A gives
 both heroes 10019, which remains in Rin's bag during a practice edit.
+Stages A–C use that same smoke bomb for either hero. When an interrupted
+throw drops a recoverable bomb, the pickup retains 10019 for the JP
+score table. Story placements continue to use the other hero's variant.
+See `src/item/drop_move.c` and `src/character/item_acquire.c`.
 
 `src/item/{held,placement}.c` return failed throws and placements through
 `Player_GetItemSet` in `src/character/player_item_pickup.c`, also used by

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Survival now scores a smoke bomb correctly when Rin recovers
+  it after a hit interrupts either player’s throw.
+
 - **Metal weapon reflections** adds sky and lamp highlights to Kurenai
   blades and weapon tips in both views. Modern High and Ultra enable it.
 

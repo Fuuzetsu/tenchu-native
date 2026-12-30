@@ -1249,6 +1249,7 @@ mod tests {
         assert_eq!(s.options().weapon_reflections, amount);
         s.apply_edit(Edit::Reset(Item::WeaponReflections))?;
         for item in [
+            Item::BloodRunoff,
             Item::BloodModels,
             Item::BloodWeapons,
             Item::WeaponBloodMetalOnly,
@@ -1260,17 +1261,23 @@ mod tests {
         }
         let stain = s.options().blood;
         assert!(
-            stain.model_stains
+            stain.runoff
+                && stain.model_stains
                 && stain.weapons
                 && stain.weapon_metal_only
                 && stain.weapon_coverage > 100
                 && stain.weapon_flow > 0
         );
         s.settings.retro = true;
-        assert!(!s.options().blood.weapons && !s.options().blood.model_stains);
+        assert!(
+            !s.options().blood.runoff
+                && !s.options().blood.weapons
+                && !s.options().blood.model_stains
+        );
         s.settings.retro = false;
         assert_eq!(s.options().blood.weapon_coverage, stain.weapon_coverage);
         for item in [
+            Item::BloodRunoff,
             Item::BloodModels,
             Item::BloodWeapons,
             Item::WeaponBloodMetalOnly,

@@ -146,11 +146,7 @@ impl Particle {
             self.angle = angle as f32;
         }
         if kind == 126 {
-            self.uv = match ctx.integer(3) {
-                0 => [0x90, 0x20],
-                1 => [0x80, 0x30],
-                _ => [0x90, 0x30],
-            };
+            self.uv = super::render::Stain::tile(ctx.integer(3));
         }
     }
 }

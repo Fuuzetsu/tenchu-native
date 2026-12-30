@@ -64,6 +64,9 @@ impl Runtime {
                 Item::DistantDoors => {
                     "Show sliding doors beyond both players’ rooms with Always load all areas and the F2 free camera. Panels keep their last positions. Door locks, sound and collision follow the players."
                 }
+                Item::BloodRunoff => {
+                    "Let spray striking fixed walls and retained marks on slopes run downhill. Requires retained or timed ground blood. Switching off stops new trails. Clear blood also removes existing trails."
+                }
                 Item::BloodModels => {
                     "Keep soft stains at fresh hit contacts on both heroes and guards. They follow body motion and clothing detail. Separate gear and loose cloth stay clean. Clear blood removes the stains."
                 }
@@ -1321,8 +1324,8 @@ impl Runtime {
             return match item {
                 DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
-                BloodModels | BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage
-                | WeaponBloodFlow => None,
+                BloodRunoff | BloodModels | BloodWeapons | WeaponBloodMetalOnly
+                | WeaponBloodCoverage | WeaponBloodFlow => None,
                 SkyTint
                 | DirectionalIntensity
                 | DirectionalColor

@@ -312,6 +312,7 @@ fn kurenai_disc_retained_floor_marks() -> Result<()> {
             .5
             .is_none()
     );
+    let start = snapshot(&c)?;
     let victim = &mut c
         .world_mut()
         .unwrap()
@@ -359,6 +360,45 @@ fn kurenai_disc_retained_floor_marks() -> Result<()> {
         .kill_practice_blood();
     step(&mut c, &s)?;
     assert_eq!(count(&c, &s), 0);
+
+    // Rewind an active wall trickle. Only the contacts and flow cursors
+    // travel with the save. The terrain index is rebuilt from the disc.
+    c.restore(start.decode()?, false, true)?;
+    let mut runoff = s.clone();
+    runoff.graphics.blood.runoff = true;
+    let snapshot = |c: &Campaign| c.checkpoint(&Pads::default(), &runoff, &mut Recorder::default());
+    let trails = |c: &Campaign| {
+        let Process::Game(run) = &c.process else {
+            unreachable!()
+        };
+        run.tracks.stains.trails(&runoff.graphics.blood).count()
+    };
+    let w = c.world_mut().unwrap();
+    super::super::graphics::runoff_tests::hit(w, glam::Vec3::new(17226., -1000., -8800.))?;
+    for _ in 0..32 {
+        step(&mut c, &runoff)?;
+    }
+    let first = snapshot(&c)?;
+    let count = trails(&c);
+    assert!(count > 0);
+    let saved = c.decode_checkpoint(&first.bytes()?)?;
+    assert!(saved.graphics.0.blood.runoff);
+    for _ in 0..48 {
+        step(&mut c, &runoff)?;
+    }
+    assert!(trails(&c) > count);
+    let later = snapshot(&c)?.bytes()?;
+    c.restore(saved, false, true)?;
+    assert!(snapshot(&c)?.bytes()? == first.bytes()?);
+    for _ in 0..48 {
+        step(&mut c, &runoff)?;
+    }
+    assert!(snapshot(&c)?.bytes()? == later);
+    step(&mut c, &limited)?;
+    assert_eq!(trails(&c), 2);
+    c.clear_blood();
+    step(&mut c, &runoff)?;
+    assert_eq!(trails(&c), 0);
     Ok(())
 }
 

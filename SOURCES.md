@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai optional runoff on the fixed map (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/particle/{create_hit,wall_blood,animation_end,task_update,
+recipe_data,texture_recipe_data}.c. Effect 54 emits free billboards
+(type 2), joint-bound spray and a pending ground contact. Pair each
+active type-2 sample retained before tnEffectMove with its new position
+after the move. Types 7 and 8 follow joints. Keep those out of terrain
+queries. Types 126 and 281 already have the surface normal and a
+1.5 cm lift. Reuse the three 16×16 cells for type 126 on GTEX page 4.
+
+Runoff is an optional host effect. Feed these contacts to the shared
+30 Hz blood flow in millimetres using the fixed BOH faces, projectile
+mask 0x60000 and JP ground query. Exclude water and moving objects.
+Clip retained points to visible opaque SMP triangles in each view.
+At the episode 3 gate a smooth 45° ramp sits 17.7 to 31.8 cm above
+the modelled steps. Allow up to 32 cm behind sloping floors and 15 cm
+behind walls. Only the world contacts and live flows go into recordings.
+The shared terrain index and per-camera triangles rebuild on demand.
+
 ## Kurenai pickup reservations and retired weapons (2026-12-30)
 
 Checked SLPS-25384 against tenchu-kurenai-decomp 8ba3a03,

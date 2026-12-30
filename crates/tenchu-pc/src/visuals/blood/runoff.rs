@@ -3,7 +3,7 @@ use super::*;
 const LIMIT: usize = 32;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
-pub(super) struct Runoff {
+pub(crate) struct Runoff {
     part: Option<Part>,
     position: Vec3,
     normal: Vec3,
@@ -12,23 +12,105 @@ pub(super) struct Runoff {
     seed: u32,
 }
 
-fn downhill(surface: &Surfaces, position: Vec3, normal: Vec3, step: f32) -> Option<surfaces::Hit> {
+fn downhill(
+    mut cast: impl FnMut(Vec3, Vec3) -> Option<surfaces::Hit>,
+    position: Vec3,
+    normal: Vec3,
+    step: f32,
+) -> Option<surfaces::Hit> {
     let gravity = Vec3::Y - normal * normal.y;
     if gravity.length_squared() < 0.02 || normal.y > 0.3 {
         return None;
     }
     let end = position + gravity.normalize() * step;
     let offset = normal * 3.0;
-    surface
-        .cast_excluding(position + offset, end + offset, render_mesh::WATER)
-        .or_else(|| {
-            surface.cast_excluding(end + normal * 12.0, end - normal * 20.0, render_mesh::WATER)
-        })
+    cast(position + offset, end + offset)
+        .or_else(|| cast(end + normal * 12.0, end - normal * 20.0))
         .filter(|hit| {
             hit.position.y >= position.y - 0.5
                 && hit.position.distance_squared(position) < (step + 24.0).powi(2)
                 && hit.normal.y <= 0.3
         })
+}
+
+impl Runoff {
+    pub(crate) fn start(
+        flows: &mut Vec<Self>,
+        hinge: Option<(Part, Matrix)>,
+        hit: surfaces::Hit,
+        radius: f32,
+        seed: u32,
+    ) -> bool {
+        if flows.len() >= LIMIT
+            || hit.normal.y < -0.98
+            || hit.normal.y > 0.3
+            || hit.flags & render_mesh::WATER != 0
+        {
+            return false;
+        }
+        let (part, position, normal) = if let Some((key, matrix)) = hinge {
+            let r = rotation(matrix);
+            if r.determinant().abs() < 0.0001 {
+                return false;
+            }
+            (
+                Some(key),
+                r.inverse() * (hit.position - translation(matrix)),
+                r.transpose() * hit.normal,
+            )
+        } else {
+            (None, hit.position, hit.normal)
+        };
+        if flows.iter().any(|flow| {
+            flow.part == part && flow.position.distance_squared(position) < 200.0_f32.powi(2)
+        }) {
+            return false;
+        }
+        flows.push(Self {
+            part,
+            position,
+            normal,
+            radius: (radius * 0.25).clamp(8.0, 28.0),
+            life: 90,
+            seed,
+        });
+        true
+    }
+
+    /// Advance one 30 Hz sample. The receiver supplies dry intersections
+    /// in millimetres and retains a point using its own texture and budget.
+    pub(crate) fn step(
+        &mut self,
+        matrix: Option<Matrix>,
+        cast: impl FnMut(Vec3, Vec3) -> Option<surfaces::Hit>,
+        emit: impl FnOnce(surfaces::Hit, f32, u32),
+    ) -> bool {
+        if self.life == 0 {
+            return false;
+        }
+        let (position, normal) = matrix.map_or((self.position, self.normal), |matrix| {
+            (
+                rotation(matrix) * self.position + translation(matrix),
+                (rotation(matrix) * self.normal).normalize_or_zero(),
+            )
+        });
+        let radius = self.radius * (0.4 + 0.6 * f32::from(self.life) / 90.0);
+        let Some(hit) = downhill(cast, position, normal, radius * 0.4) else {
+            return false;
+        };
+        (self.position, self.normal) = matrix.map_or((hit.position, hit.normal), |matrix| {
+            let r = rotation(matrix);
+            (
+                r.inverse() * (hit.position - translation(matrix)),
+                r.transpose() * hit.normal,
+            )
+        });
+        self.life -= 1;
+        if self.life.is_multiple_of(2) || hit.normal.y < -0.98 {
+            emit(hit, radius, self.seed);
+        }
+        true
+    }
 }
 
 impl Blood {
@@ -39,41 +121,13 @@ impl Blood {
         hit: surfaces::Hit,
         radius: f32,
     ) {
-        if !self.settings.runoff
-            || self.runoff.len() >= LIMIT
-            || hit.normal.y < -0.98
-            || hit.normal.y > 0.3
-            || hit.flags & render_mesh::WATER != 0
-        {
-            return;
+        if self.settings.runoff {
+            let attachment = hinge.map(|i| {
+                let (key, matrix, _) = &surfaces.hinges[i];
+                (*key, *matrix)
+            });
+            Runoff::start(&mut self.runoff, attachment, hit, radius, self.seed);
         }
-        let (part, position, normal) = if let Some(index) = hinge {
-            let (key, matrix, _) = &surfaces.hinges[index];
-            let r = rotation(*matrix);
-            if r.determinant().abs() < 0.0001 {
-                return;
-            }
-            (
-                Some(*key),
-                r.inverse() * (hit.position - translation(*matrix)),
-                r.transpose() * hit.normal,
-            )
-        } else {
-            (None, hit.position, hit.normal)
-        };
-        if self.runoff.iter().any(|flow| {
-            flow.part == part && flow.position.distance_squared(position) < 200.0_f32.powi(2)
-        }) {
-            return;
-        }
-        self.runoff.push(Runoff {
-            part,
-            position,
-            normal,
-            radius: (radius * 0.25).clamp(8.0, 28.0),
-            life: 90,
-            seed: self.seed,
-        });
     }
 
     pub(super) fn advance_runoff(
@@ -84,9 +138,6 @@ impl Blood {
     ) {
         let mut flows = std::mem::take(&mut self.runoff);
         flows.retain_mut(|flow| {
-            if flow.life == 0 {
-                return false;
-            }
             let hinge = flow
                 .part
                 .and_then(|key| surfaces.hinges.iter().position(|(part, _, _)| *part == key));
@@ -96,36 +147,21 @@ impl Blood {
             let (surface, matrix) = hinge.map_or((surfaces.world, None), |i| {
                 (&surfaces.hinges[i].2, Some(surfaces.hinges[i].1))
             });
-            let (position, normal) = matrix.map_or((flow.position, flow.normal), |matrix| {
-                (
-                    rotation(matrix) * flow.position + translation(matrix),
-                    (rotation(matrix) * flow.normal).normalize_or_zero(),
-                )
-            });
-            let radius = flow.radius * (0.4 + 0.6 * f32::from(flow.life) / 90.0);
-            let Some(hit) = downhill(surface, position, normal, radius * 0.4) else {
-                return false;
-            };
-            (flow.position, flow.normal) = matrix.map_or((hit.position, hit.normal), |matrix| {
-                let r = rotation(matrix);
-                (
-                    r.inverse() * (hit.position - translation(matrix)),
-                    r.transpose() * hit.normal,
-                )
-            });
-            flow.life -= 1;
-            if flow.life.is_multiple_of(2) || hit.normal.y < -0.98 {
-                let mut mark = Self::project_contact(surfaces, hinge, hit, radius, flow.seed);
-                if self.settings.ground.uses_original() {
-                    Self::original_texture(
-                        &mut mark,
-                        images[(flow.seed as usize % 2) * 2],
-                        self.settings.ground,
-                    );
-                }
-                self.retain(mark, limit);
-            }
-            true
+            flow.step(
+                matrix,
+                |a, b| surface.cast_excluding(a, b, render_mesh::WATER),
+                |hit, radius, seed| {
+                    let mut mark = Self::project_contact(surfaces, hinge, hit, radius, seed);
+                    if self.settings.ground.uses_original() {
+                        Self::original_texture(
+                            &mut mark,
+                            images[(seed as usize % 2) * 2],
+                            self.settings.ground,
+                        );
+                    }
+                    self.retain(mark, limit);
+                },
+            )
         });
         self.runoff = flows;
     }
@@ -160,7 +196,7 @@ mod tests {
             let mut normal = Vec3::new(0.0, -slope, 1.0).normalize();
             let start = position;
             let mut steps = 0;
-            while let Some(hit) = downhill(&surface, position, normal, 15.0) {
+            while let Some(hit) = downhill(|a, b| surface.cast(a, b), position, normal, 15.0) {
                 assert!(hit.position.y > position.y);
                 assert!((hit.position.z - hit.position.y * slope).abs() < 0.01);
                 position = hit.position;
@@ -183,9 +219,15 @@ mod tests {
             Vec3::new(-500.0, 0.0, 500.0),
         ]));
         let surface = Surfaces::new(&geometry);
-        let hit = downhill(&surface, Vec3::new(0.0, -8.0, 0.0), Vec3::Z, 15.0).unwrap();
+        let hit = downhill(
+            |a, b| surface.cast(a, b),
+            Vec3::new(0.0, -8.0, 0.0),
+            Vec3::Z,
+            15.0,
+        )
+        .unwrap();
         assert!(hit.position.y.abs() < 0.01 && hit.normal == Vec3::NEG_Y);
-        assert!(downhill(&surface, hit.position, hit.normal, 15.0).is_none());
+        assert!(downhill(|a, b| surface.cast(a, b), hit.position, hit.normal, 15.0).is_none());
     }
 
     #[test]

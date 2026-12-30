@@ -59,6 +59,9 @@ mod materials;
 #[path = "overlay.rs"]
 mod overlay;
 #[cfg(test)]
+#[path = "runoff_tests.rs"]
+pub(super) mod runoff_tests;
+#[cfg(test)]
 #[path = "screen_tests.rs"]
 mod screen_tests;
 #[path = "sky.rs"]
@@ -91,6 +94,7 @@ use tenchu_kurenai::{
     Assets, game::Fade, menu::Preview, mission::Mission, player::Control, projection::Projection,
     save::Save, skin, world::World,
 };
+pub(super) use weather::UNITS;
 
 #[derive(Clone)]
 pub(super) struct Options {

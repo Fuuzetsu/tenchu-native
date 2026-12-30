@@ -1,8 +1,9 @@
 //! Project the original floor particles onto the visible fixed stage mesh.
-use super::weather::UNITS;
+use super::{super::stains::Trail, weather::UNITS};
 use crate::visuals::surfaces::{Stamp, Surfaces};
 use glam::{Vec2, Vec3};
 use std::collections::HashMap;
+use tenchu_assets::kurenai::effects::Recipe;
 use tenchu_kurenai::{
     particles::render::{self, Primitive, Stain, Vertex},
     projection::Projection,
@@ -47,7 +48,10 @@ fn clip(floor: &Surfaces, [a, b, c]: [Vec3; 3]) -> Vec<[Point; 3]> {
         seed: 0,
         shape: None,
     };
-    let vertices = floor.project_axes(&stamp, u, v, half);
+    points(&floor.project_axes(&stamp, u, v, half))
+}
+
+fn points(vertices: &[crate::render_mesh::Vertex]) -> Vec<[Point; 3]> {
     if vertices.len() > 3072 {
         return Vec::new();
     }
@@ -67,7 +71,89 @@ fn clip(floor: &Surfaces, [a, b, c]: [Vec3; 3]) -> Vec<[Point; 3]> {
         .collect()
 }
 
+impl Patches {
+    fn clipped(
+        &mut self,
+        key: [[u32; 3]; 3],
+        project: impl FnOnce() -> Vec<[Point; 3]>,
+    ) -> &[[Point; 3]] {
+        if self.count >= 16_384 || self.triangles.len() >= 1024 {
+            *self = Self::default();
+        }
+        self.triangles.entry(key).or_insert_with(|| {
+            let triangles = project();
+            self.count += triangles.len();
+            triangles
+        })
+    }
+}
+
 impl Floor<'_> {
+    pub fn trail(
+        &mut self,
+        trail: Trail,
+        view: Projection,
+        recipe: &Recipe,
+        alpha: f32,
+        emit: impl FnMut(Primitive),
+    ) {
+        let Trail {
+            position,
+            normal,
+            radius,
+            seed,
+        } = trail;
+        let key = [
+            position.to_array().map(f32::to_bits),
+            normal.to_array().map(f32::to_bits),
+            [radius.to_bits(), seed, u32::MAX],
+        ];
+        let triangles = self.patches.clipped(key, || {
+            // The BOH hull can stand slightly proud of the SMP wall.
+            // Snap only to an aligned receiver in this camera's room.
+            // The smooth ramp of the episode 3 gate stands as much as
+            // 31.8 cm above the stone steps beneath it. Limit the longer
+            // reach to sloping floors, never across two vertical walls.
+            let depth = if normal.y < -0.3 { 320. } else { 150. };
+            let Some(hit) = self
+                .surfaces
+                .cast(position + normal * 150., position - normal * depth)
+            else {
+                return Vec::new();
+            };
+            if hit.normal.dot(normal) < 0.5 || hit.flags & crate::render_mesh::WATER != 0 {
+                return Vec::new();
+            }
+            // The smallest cell on JP page 4 has only four opaque rows
+            // of sixteen. Align its long axis with the fall so the 30 Hz
+            // flow leaves an unbroken stripe across successive samples.
+            let side = normal.cross(Vec3::Y);
+            let tangent = if side.length_squared() > 0.001 {
+                side
+            } else {
+                hit.normal.any_orthonormal_vector()
+            };
+            let half = Vec2::new(radius, 2. * radius);
+            points(&self.surfaces.project_rectangle(
+                &Stamp {
+                    center: hit.position,
+                    normal: hit.normal,
+                    radius: half.length(),
+                    depth: 15.,
+                    seed: 0,
+                    shape: None,
+                },
+                tangent,
+                half,
+            ))
+        });
+        let start = Vec2::from(Stain::tile((seed % 3) as i32).map(f32::from));
+        let extent = Vec2::from(recipe.texture.extent.map(f32::from));
+        let mut color = recipe.colors[0];
+        color[3] = (f32::from(color[3].min(128)) * alpha).round() as u8;
+        draw(triangles, view, start, extent, color, emit);
+    }
+
     pub fn draw(
         &mut self,
         stain: &Stain,
@@ -78,15 +164,7 @@ impl Floor<'_> {
     ) {
         let [a, b, c, _] = stain.corners(scale);
         let key = [a, b, c].map(|p| p.to_array().map(f32::to_bits));
-        let patches = &mut *self.patches;
-        if patches.count >= 16_384 || patches.triangles.len() >= 1024 {
-            *patches = Patches::default();
-        }
-        let triangles = patches.triangles.entry(key).or_insert_with(|| {
-            let triangles = clip(self.surfaces, [a, b, c]);
-            patches.count += triangles.len();
-            triangles
-        });
+        let triangles = self.patches.clipped(key, || clip(self.surfaces, [a, b, c]));
         if triangles.is_empty() {
             // A moving prop or an untextured collision plane may have no
             // corresponding fixed SMP face.
@@ -95,19 +173,30 @@ impl Floor<'_> {
         }
         let start = Vec2::from(quad[0].uv);
         let extent = Vec2::from(quad[3].uv) - start;
-        let project = |p: Point| {
-            let mut color = quad[0].color;
-            color[3] = (f32::from(color[3]) * p.opacity).round() as u8;
-            Some(Vertex {
-                position: render::project(view, p.position)?,
-                uv: (start + extent * p.uv).to_array(),
-                color,
-            })
-        };
-        for tri in triangles {
-            if let [Some(a), Some(b), Some(c)] = tri.map(project) {
-                emit(Primitive::Triangle([a, b, c]));
-            }
+        draw(triangles, view, start, extent, quad[0].color, emit);
+    }
+}
+
+fn draw(
+    triangles: &[[Point; 3]],
+    view: Projection,
+    start: Vec2,
+    extent: Vec2,
+    base: [u8; 4],
+    mut emit: impl FnMut(Primitive),
+) {
+    let project = |p: Point| {
+        let mut color = base;
+        color[3] = (f32::from(color[3]) * p.opacity).round() as u8;
+        Some(Vertex {
+            position: render::project(view, p.position)?,
+            uv: (start + extent * p.uv).to_array(),
+            color,
+        })
+    };
+    for tri in triangles {
+        if let [Some(a), Some(b), Some(c)] = tri.map(project) {
+            emit(Primitive::Triangle([a, b, c]));
         }
     }
 }

@@ -20,7 +20,7 @@ use glam::{Mat4, Vec3};
 use tenchu_kurenai::ground::Ground;
 
 /// Weather works in millimetres, the Kurenai map in centimetres.
-pub(super) const UNITS: f32 = 10.;
+pub(in crate::window::kurenai) const UNITS: f32 = 10.;
 
 #[derive(Default)]
 pub(super) struct Atmosphere {

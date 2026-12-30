@@ -131,6 +131,35 @@ impl Overlay {
                     },
                 );
             }
+            let mut trails = s
+                .trails(blood)
+                .filter(|(t, _)| {
+                    view.billboard(
+                        t.position / super::UNITS,
+                        glam::Vec2::splat(t.radius / super::UNITS),
+                        None,
+                    )
+                })
+                .peekable();
+            let recipe = &world.data.effects[126];
+            if trails.peek().is_some()
+                && let Some(p) = self.pages.get(&usize::from(recipe.environment))
+            {
+                mesh.screen_boundary();
+                let mut floor = weather.floor(camera, map);
+                for (trail, alpha) in trails {
+                    floor.trail(trail, view, recipe, alpha, |shape| {
+                        mesh.layered_effect(
+                            p.scene,
+                            render::Blend::Alpha,
+                            shape,
+                            render::Layer::BloodMark,
+                            blood,
+                        );
+                    });
+                }
+                mesh.screen_boundary();
+            }
             if blood.water() {
                 weather.blood_water(mesh, camera, map, s, blood);
             }

@@ -1,9 +1,12 @@
 //! Optional history of the settled ground particles. Each effect task has
 //! already selected the surface, texture, angle and size on its own tick.
+#[path = "blood_runoff.rs"]
+mod runoff;
 #[path = "bloody_steps.rs"]
 mod steps;
 use crate::settings::{Blood, BloodStyle};
 use glam::Vec3;
+pub(super) use runoff::Trail;
 use std::collections::VecDeque;
 pub(super) use steps::Print;
 use tenchu_kurenai::{
@@ -25,6 +28,7 @@ enum Mark {
     Print(Print),
     Smear(Print, f32),
     Water { position: Vec3, pool: bool },
+    Runoff(Trail),
 }
 
 fn load_mark<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Mark, D::Error> {
@@ -70,6 +74,8 @@ pub(super) struct Stains {
     enabled: [bool; 2],
     #[serde(default)]
     wet: Vec<steps::Contact>,
+    #[serde(default)]
+    streams: runoff::Streams,
 }
 
 fn in_water(world: &World, position: Vec3) -> bool {
@@ -98,12 +104,16 @@ fn lifetime(blood: &Blood, pool: bool) -> Option<u32> {
 
 impl Stains {
     pub fn empty(&self) -> bool {
-        self.marks.is_empty() && self.live.is_empty() && self.wet.is_empty()
+        self.marks.is_empty()
+            && self.live.is_empty()
+            && self.wet.is_empty()
+            && self.streams.flows.is_empty()
     }
 
     pub fn clear(&mut self) {
         self.marks.clear();
         self.wet.clear();
+        self.streams.flows.clear();
     }
 
     pub fn replaces(&self, layer: Layer, blood: &Blood) -> bool {
@@ -165,6 +175,7 @@ impl Stains {
                         pool: stamp.pool,
                     }
                 } else if retain {
+                    self.start_stream(world, &stamp, blood);
                     Mark::Particle(stamp)
                 } else {
                     continue;
@@ -183,6 +194,7 @@ impl Stains {
                 self.next = self.next.wrapping_add(1);
             }
         }
+        self.advance_streams(world, blood);
         self.footsteps(world, blood);
         let limit = Self::limit(blood);
         self.marks.drain(..self.marks.len().saturating_sub(limit));
@@ -211,7 +223,7 @@ impl Stains {
     pub fn visible<'a>(&'a self, blood: &'a Blood) -> impl Iterator<Item = (&'a Stain, f32)> {
         self.marks(blood).filter_map(|(m, alpha)| match m {
             Mark::Particle(p) => Some((p, alpha)),
-            Mark::Print(_) | Mark::Smear(..) | Mark::Water { .. } => None,
+            _ => None,
         })
     }
 

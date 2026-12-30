@@ -9,7 +9,7 @@ mod burning;
 mod cloth;
 pub use cloth::cloth;
 mod stain;
-pub use stain::{Stain, stains};
+pub use stain::{Stain, spray_segments, stains};
 mod explosion;
 mod fireworks;
 mod framebuffer;

@@ -61,7 +61,7 @@ impl Stains {
         if !(blood.footprints || blood.smears) || !blood.retained_ground() {
             self.wet.clear();
             self.marks
-                .retain(|m| matches!(m.stamp, Mark::Particle(_) | Mark::Water { .. }));
+                .retain(|m| !matches!(m.stamp, Mark::Print(_) | Mark::Smear(..)));
             return;
         }
         if !world.playing() || world.mission.game.hidden || world.mission.particles.no_blood {

@@ -44,7 +44,7 @@ mod weapons;
 pub(crate) use weapons::WeaponFilm;
 mod wounds;
 use gush::Gush;
-use runoff::Runoff;
+pub(crate) use runoff::Runoff;
 use storage::Marks;
 #[cfg(test)]
 use storage::VERTEX_LIMIT;

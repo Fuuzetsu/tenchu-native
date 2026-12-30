@@ -515,6 +515,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     let rows = rows_for(runtime, page, &settings, &Default::default(), false);
     for item in [
         Item::BloodPreset,
+        Item::BloodRunoff,
         Item::BloodModels,
         Item::BloodWeapons,
         Item::WeaponBloodMetalOnly,
@@ -556,7 +557,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         assert!(effects.scatter);
         assert!(effects.splashes && effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
-        assert!(b.model_stains && b.weapons && b.weapon_metal_only);
+        assert!(b.runoff && b.model_stains && b.weapons && b.weapon_metal_only);
         assert_eq!((b.water_seconds, b.water_flow), (4, 100));
         assert_eq!((b.weapon_coverage, b.weapon_flow), (140, 100));
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
@@ -672,6 +673,11 @@ fn kurenai_disc_blood_layers() -> Result<()> {
     );
     let mut old = serde_json::to_value(&tracks).unwrap();
     old["stains"].as_object_mut().unwrap().remove("wet");
+    old["stains"]
+        .as_object_mut()
+        .unwrap()
+        .remove("streams")
+        .unwrap();
     for sample in old["stains"]["marks"].as_array_mut().unwrap() {
         sample["stamp"] = sample["stamp"]["Particle"].take();
     }

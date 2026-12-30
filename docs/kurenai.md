@@ -348,6 +348,11 @@ spread in shallow water. Choose 1 to 30 seconds for them to dissolve.
 including the canals in episode 3. At 0% the cloud spreads in place.
 Modern High and Ultra use four seconds and 100% drift.
 
+**Blood runs down surfaces** adds trails where spray hits fixed walls
+or marks land on a slope. Use retained or timed ground blood. Turning
+this option off stops new trails. **Clear blood** also clears the ones
+already flowing. Modern High and Ultra enable this effect.
+
 Turn on **Retain original blood** to keep floor marks and pools after
 the game reuses its effect slots. Modern High and Ultra keep them by
 default. With retention off, **Temporary blood fade** gives Original and

@@ -15,6 +15,32 @@ pub struct Stain {
     uv: [u16; 2],
 }
 
+/// The lead blood billboards carry free droplets. Tasks 7 and 8
+/// instead track a bone and clamp each position to one unit from it.
+/// Pair the displayed pose with the subsequent tnEffectMove result so a
+/// culled or delayed particle never repeats its last displacement.
+pub fn spray_segments(world: &World) -> impl Iterator<Item = [Vec3; 2]> + '_ {
+    world
+        .mission
+        .particles
+        .tasks
+        .iter()
+        .filter_map(|task| match task {
+            Task::Animation(a) if a.kind == 2 && a.delay == 0 => Some(a),
+            _ => None,
+        })
+        .flat_map(|a| {
+            a.frame
+                .samples
+                .iter()
+                .zip(&a.particles)
+                .filter(|(p, q)| {
+                    p.delay == 0 && p.life > 0 && p.color[3] > 0 && p.position != q.position
+                })
+                .map(|(p, q)| [p.position, q.position])
+        })
+}
+
 pub fn stains(world: &World) -> impl Iterator<Item = Stain> + '_ {
     world
         .mission
@@ -43,6 +69,19 @@ pub fn stains(world: &World) -> impl Iterator<Item = Stain> + '_ {
 }
 
 impl Stain {
+    pub fn normal(&self) -> Vec3 {
+        self.normal
+    }
+
+    /// tnEffectSetAnimEnd's three 16×16 cells for type 126.
+    pub fn tile(index: i32) -> [u16; 2] {
+        match index {
+            0 => [0x90, 0x20],
+            1 => [0x80, 0x30],
+            _ => [0x90, 0x30],
+        }
+    }
+
     pub fn opacity(&self) -> u8 {
         self.color[3]
     }

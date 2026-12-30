@@ -1,6 +1,12 @@
 use super::*;
 use tenchu_assets::texture::Image;
 
+impl settings::Blood {
+    pub(crate) fn drop_radius(&self) -> f32 {
+        40. + f32::from(self.amount.min(200)) / 100. * 25.
+    }
+}
+
 impl Drop {
     fn advance(&mut self) -> bool {
         self.previous = self.position;
@@ -28,18 +34,14 @@ impl Blood {
             },
             start,
             end,
-            self.drop_radius(),
+            self.settings.drop_radius(),
             self.settings.mark_limit(),
         )
     }
 
-    fn drop_radius(&self) -> f32 {
-        40. + f32::from(self.settings.amount.min(200)) / 100. * 25.
-    }
-
     pub(super) fn advance_drops(&mut self, tick: u64, images: &[Image], receivers: &Receivers<'_>) {
         let limit = self.settings.mark_limit();
-        let radius = self.drop_radius();
+        let radius = self.settings.drop_radius();
         let mut drops = std::mem::take(&mut self.drops);
         drops.retain_mut(|drop| {
             if !drop.advance() {

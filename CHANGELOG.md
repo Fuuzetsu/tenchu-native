@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Blood runs down surfaces** now follows fixed walls and
+  slopes. Both cameras and rewind keep the same trails.
+
 - Kurenai now finishes picking up a dropped bow or polearm when its
   owner disappears. Interrupted pickups and guards reaching for rice
   leave another player’s new item alone.

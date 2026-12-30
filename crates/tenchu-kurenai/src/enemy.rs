@@ -338,6 +338,12 @@ impl Roster {
                 if c.flags & 0x800 == 0 {
                     m.enemies.alive = m.enemies.alive.wrapping_sub(1);
                 }
+                if let Some(dog) = self.semimaru.as_mut()
+                    && dog.unit.actor.target == Some(c.id)
+                {
+                    // Release the old identity before this slot can be reused.
+                    dog.unit.actor.target = None;
+                }
                 // A settled body continues publishing its pose off the hit
                 // list until enemy_reset releases the skin.
                 m.combat.poses.remove(&c.id);

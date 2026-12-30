@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Removing Semimaru’s target in Kurenai’s F1 editor no longer stops
+  the game. He returns to Ayame until his next search, even when she’s
+  player two.
+
 - Kurenai now supports local co-op in Boss Practice, Survival and Boss
   Survival. Both heroes keep their own supplies and share a round timer.
   Co-op clears count toward unlocks. Solo times and scores stay separate.

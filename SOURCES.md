@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai Semimaru and enemy retirement (2026-12-30)
+
+Traced 8ba3a030 `src/character/{semimaru_main,enemy_near_target,
+enemy_lifecycle,enemy_think_kill}.c`. F1 can release a live opponent
+between the companion's 16-field searches. Clear its identity on
+the final retirement callback. Until the next scheduled search use
+the no-enemy branch of `EnemyTargetNearSerch`, with Ayame's player
+slot and distance. The SLPS-25384 fixture exercises both controllers,
+including immediate reuse of the removed actor ID.
+
 ## Kurenai local co-op in timed rounds (2026-12-30)
 
 Reference the supplied SLPS-25384 decompilation at 8ba3a03,

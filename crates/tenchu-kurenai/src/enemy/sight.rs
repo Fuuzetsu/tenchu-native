@@ -262,6 +262,13 @@ impl Enemy {
         player: &Actor,
     ) {
         let c = &mut self.unit.actor;
+        if c.companion() && c.flags & 0x80000000 != 0 && roster.actor(c.target, player).is_none() {
+            // The target retired between Semimaru's 16-field scans.
+            // Keep the no-enemy branch until the next scheduled search.
+            c.target = Some(player.actor.id);
+            c.target_distance = self.state.player_distance;
+            c.flags &= !0x80000000;
+        }
         if !c.companion()
             && (c.action_flags & 0x4000000c020 != 0 || (m.ignore_player() && !c.chase_exempt))
         {

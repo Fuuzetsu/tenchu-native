@@ -21,11 +21,15 @@ fn load(ep: u8, scene: bool) -> World {
 }
 
 fn layout(ep: u8, scene: bool, route: u8) -> World {
+    layout_hero(ep, scene, route, Hero::for_episode(ep).unwrap())
+}
+
+fn layout_hero(ep: u8, scene: bool, route: u8, hero: Hero) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut world = World::load(
         &assets,
-        Hero::for_episode(ep).unwrap(),
+        hero,
         route,
         Mission::new(i16::from(ep), 1),
         0,

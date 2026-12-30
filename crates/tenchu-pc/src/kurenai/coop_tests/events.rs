@@ -119,6 +119,63 @@ fn kurenai_disc_coop_route_defeat() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_semimaru_retirement() {
+    use super::{Hero, active_guard, layout_hero};
+    use tenchu_kurenai::{input::TRIANGLE, world::ActorEdit};
+
+    for (owner, lead) in [(0, Hero::Ayame), (1, Hero::Rin)] {
+        let mut w = layout_hero(0, false, 0, lead);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let (template, _, _) = active_guard(&w);
+        let hero = if owner == 0 {
+            &mut w.player
+        } else {
+            &mut w.partner.as_mut().unwrap().player
+        };
+        assert!(hero.actor.inventory.add(0x274b, 1));
+        let point = hero.actor.position + Vec3::X * 250.;
+        let id = w.spawn_actor(template, point, 0, &mut || 7).unwrap();
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..=117 {
+            ports[owner].update(Pad {
+                buttons: if t == 0 { TRIANGLE } else { 0 },
+                ..Pad::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            let dog = &w.roster.semimaru.as_ref().unwrap().unit.actor;
+            match t {
+                105 => {
+                    assert_eq!(dog.target, Some(id));
+                    assert_eq!(dog.behavior_state, 17);
+                    w.edit_actor(id, ActorEdit::Remove).unwrap();
+                }
+                108 => {
+                    assert!(w.roster.get(id - 0x100).is_none());
+                    if owner == 1 {
+                        // Reusing the same actor ID cannot transfer the lock.
+                        assert_eq!(w.spawn_actor(template, point, 0, &mut || 7).unwrap(), id);
+                    }
+                }
+                109..=116 => {
+                    assert_eq!(dog.target, Some(owner));
+                    assert_eq!(dog.flags & 0x80000000, 0);
+                }
+                117 => {
+                    // The regularly scheduled search finds the patrol guard.
+                    assert_eq!(dog.target, Some(0x101));
+                    assert_ne!(dog.flags & 0x80000000, 0);
+                }
+                _ => (),
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_battle_event_grab() {
     for episode in [0, 15] {
         for owner in 0..2 {

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai Story pause and both inventories (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `src/system/frame.c`,
+`src/character/{cutscene_control,player_initialize}.c`,
+`src/game/{costume,direct}.c`, `src/items/carry_initialize.c` and
+`src/process/selection.c`. The JP frame rejects Start for shift results
+2 and 4 through 8. Co-op extends this gate to both visible players.
+The JP fixtures put armor over both saved outfits. Continuing keeps live
+inventory, restarting uses the chosen stacks, and returning to item
+selection reloads the saved rack.
+
 ## Kurenai network extra modes (2026-12-30)
 
 The existing room protocol transmits a one-based mission number.

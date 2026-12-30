@@ -1,5 +1,7 @@
 //! Process boundary fixtures on the JP disc. Set branch conditions directly
 //! and drive the ending scenes from the final story battle's handoff.
+#[path = "story_tests/inventory.rs"]
+mod inventory;
 use super::*;
 use std::fs;
 use tenchu_kurenai::{

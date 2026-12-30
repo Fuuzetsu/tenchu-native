@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai waits for player two’s death or substitution to finish before
+  opening the shared pause menu.
+
 - Kurenai network rooms can start Boss Practice, Survival, Boss Survival
   and Training. Each player gets a separate camera during play.
 

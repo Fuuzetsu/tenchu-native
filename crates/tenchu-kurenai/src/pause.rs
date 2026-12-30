@@ -98,11 +98,19 @@ impl Pause {
         if loading {
             return None;
         }
+        // main2 rejects Start during death or substitution. Apply the
+        // same check to each active controller before pausing the team.
+        let blocks_pause =
+            |actor: &crate::character::Character| matches!(g.cutscene_shift(actor), 2 | 4..=8);
         let may_pause = game
             && !blocked
             && !g.event_active
             && g.flags & 1 == 0
-            && !matches!(g.cutscene_shift(&world.player.actor), 2 | 4..=8);
+            && !blocks_pause(&world.player.actor)
+            && !world
+                .partner
+                .as_deref()
+                .is_some_and(|p| p.visible && blocks_pause(&p.player.actor));
         let start = port.digital.pressed & START != 0;
         if (self.resume && g.paused) || (may_pause && (start || (!g.paused && !connected))) {
             g.paused = !g.paused;

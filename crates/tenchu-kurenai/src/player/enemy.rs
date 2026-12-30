@@ -153,6 +153,10 @@ impl Enemy {
             port: 2,
             game_flags: m.game.flags,
             cutscene_status: m.game.cutscene_status,
+            stage_read_status: m.game.stage_read_status,
+            // A menu pause skips this callback entirely. A streaming pause
+            // can begin after dispatch but before an active enemy runs.
+            stage_load_paused: m.game.paused,
             precaution: m.master.precaution,
             pending_precaution: m.pending_precaution,
             ..Default::default()

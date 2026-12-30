@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai guards now wait for the route fade or loading pause to clear
+  before reacting to poison. Normal background loading leaves them active.
+
 - When a projectile hits the other player in Kurenai co-op, the thrower
   now briefly slows too. A reflected shot uses its new owner.
 

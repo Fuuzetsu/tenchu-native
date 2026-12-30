@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai enemy poison during area loads (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_main,status,status_time}.c`,
+`src/stage/{display,dynamic_loading,background_stream}.c` and
+`src/task/dispatch.c`. CmnJob_SibireCheck skips a new poison reaction
+while glbStgReadStatus contains bit 4 or SYS_STAGE_LOAD_PAUSE is set.
+The active enemy still reaches its status countdown on the field that
+sets the loading pause. The SLPS-25384 stage 00 checks use event 90 for
+the gate, 105 for a completion wait and 1 for an ordinary prefetch.
+
 ## Kurenai projectile hit-stop in co-op (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_damage_helpers,enemy_damage_normal,

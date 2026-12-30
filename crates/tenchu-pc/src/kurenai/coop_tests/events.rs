@@ -360,3 +360,65 @@ fn kurenai_disc_coop_paused_three_bosses_warp() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_poison_during_route_change() {
+    for (event, destination) in [
+        (90, [5750., -1400., -11250.]),
+        (105, [6850., -500., -4350.]),
+        (1, [3150., -500., -11050.]),
+    ] {
+        let mut w = load(0, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        // Keep the guard active in the old area while the lead crosses
+        // the gate, a completion cell or a normal prefetch strip.
+        let (slot, _, _) = super::active_guard(&w);
+        let start = w.roster.get(slot).unwrap().unit.actor.stage_position;
+        place_hero(&mut w, 1, start + Vec3::X * 200., 0.);
+        place_hero(
+            &mut w,
+            0,
+            Vec3::from(destination),
+            -std::f32::consts::FRAC_PI_4,
+        );
+        if event == 1 {
+            step(&mut w, &Port::default());
+        }
+        let guard = &mut w.roster.get_mut(slot).unwrap().unit;
+        let life = guard.actor.life;
+        w.mission
+            .poison(&mut guard.actor, &guard.model, 20, 0, 2, Some(1));
+
+        step(&mut w, &Port::default());
+        assert_eq!(w.streaming.event, event);
+        if event == 105 {
+            assert!(w.streaming.load_pause && w.mission.game.paused);
+            let c = &w.roster.get(slot).unwrap().unit.actor;
+            assert_eq!(
+                (c.life, c.poison_duration, c.poison_interval),
+                (life, 1319, 0)
+            );
+            continue;
+        }
+        if event == 90 {
+            for field in 0..19 {
+                assert_eq!(w.mission.game.stage_read_status, 4);
+                let c = &w.roster.get(slot).unwrap().unit.actor;
+                assert_eq!(
+                    (c.life, c.poison_duration, c.poison_interval),
+                    (life, 1319 - field, 0)
+                );
+                step(&mut w, &Port::default());
+            }
+            assert_eq!(w.mission.game.stage_read_status, 0x4000);
+        } else {
+            assert_eq!(w.mission.game.stage_read_status, 2);
+        }
+        let c = &w.roster.get(slot).unwrap().unit.actor;
+        assert_eq!((c.action, c.poison_interval), (0x26, 179));
+        assert!(c.life < life);
+    }
+}

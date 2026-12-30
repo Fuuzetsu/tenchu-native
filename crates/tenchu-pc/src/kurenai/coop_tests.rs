@@ -1157,6 +1157,68 @@ fn kurenai_disc_coop_shared_route_item() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_move_during_pitfall() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::world::ActorEdit;
+    let idle = Port::default();
+    let pit = ActorEdit::Move(Vec3::new(6750., -1599., -4650.));
+    let mut w = load(5, false);
+    w.mission.practice.stealth = true;
+    for _ in 0..20 {
+        step(&mut w, &idle);
+    }
+    w.mission.game.flags = 0;
+    for (id, fields) in [(0, 1), (1, 38)] {
+        let home = w.mission.combat.players[id].as_ref().unwrap().position;
+        w.edit_actor(id, pit)?;
+        for _ in 0..fields {
+            step(&mut w, &idle);
+        }
+        assert!(w.mission.combat.players[id].is_none());
+        w.edit_actor(id, ActorEdit::Move(home))?;
+        for _ in 0..120 {
+            let c = &w.mission.combat;
+            assert_eq!(c.players.map(|p| p.unwrap().id), [0, 1]);
+            assert!(c.poses.contains_key(&id));
+            step(&mut w, &idle);
+        }
+    }
+
+    let bank = Vec3::new(6625., -1433., -4525.);
+    w.edit_actor(0, ActorEdit::Move(bank))?;
+    let (template, _) = w
+        .actor_templates()
+        .find(|(_, d)| (1000..5100).contains(&d.category))
+        .unwrap();
+    let guard = w.spawn_actor(template, bank + Vec3::X * 100., 0, &mut || 7)?;
+    for _ in 0..5 {
+        step(&mut w, &idle);
+    }
+    w.edit_actor(guard, pit)?;
+    for _ in 0..5 {
+        step(&mut w, &idle);
+    }
+    let registered = |w: &World| {
+        w.mission
+            .combat
+            .targets
+            .iter()
+            .filter(|c| c.id == guard)
+            .count()
+    };
+    assert!(w.roster.get(guard - 0x100).unwrap().unit.actor.pitfall);
+    assert_eq!(registered(&w), 0);
+    w.edit_actor(guard, ActorEdit::Move(bank))?;
+    for _ in 0..120 {
+        assert_eq!(registered(&w), 1);
+        assert!(w.mission.combat.poses.contains_key(&guard));
+        step(&mut w, &idle);
+    }
+    assert_eq!(w.mission.score.continues, 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_overlapping_pitfalls() -> tenchu_assets::Result<()> {
     use tenchu_kurenai::{input::CIRCLE, world::ActorEdit};
     let idle = Port::default();

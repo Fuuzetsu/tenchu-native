@@ -210,8 +210,9 @@ impl World {
             }
             ActorEdit::Move(_) => {
                 let point = destination(actor, edit)?;
+                let falling = actor.pitfall;
                 enemy.warp(&self.data, m, point)?;
-                moved_pose(&mut enemy.unit, &self.data, m, &self.display);
+                moved_pose(&mut enemy.unit, &self.data, m, &self.display, falling);
             }
             ActorEdit::Defeat => {
                 check_live(actor)?;
@@ -265,8 +266,20 @@ fn moved_pose(
     data: &Resources,
     m: &mut Mission,
     display: &super::display::Display,
+    falling: bool,
 ) {
     use tenchu_assets::kurenai::skin::Geometry;
+    if falling {
+        // AbyssCheck unlinks the body before the fatal drop. Warp only
+        // relinks dead actors. An inactive guard must wait for its room.
+        unit.camera_dummy_height = None;
+        let c = &mut unit.actor;
+        if c.control_type != 0 && c.flags & 0x4000 != 0 {
+            c.flags |= 0x2000;
+        } else {
+            c.enter_hit_list(&mut m.combat, c.control_type == 0);
+        }
+    }
     unit.model.finish_pose(true);
     unit.model.cloth = Default::default();
     if let Some(skin) = display.skins.get(&unit.actor.model_resource)
@@ -290,12 +303,13 @@ fn move_player(
     point: Start,
     display: &super::display::Display,
 ) -> Result<()> {
+    let falling = player.actor.pitfall;
     player.warp(data, m, point, Warp::Neutral)?;
     player.check_bow(data)?;
     player.item.held = None;
     player.reticle = None;
     m.items.interrupt_use(player.actor.id);
-    moved_pose(player, data, m, display);
+    moved_pose(player, data, m, display, falling);
     *camera = Camera::new(player, &data.camera);
     Ok(())
 }

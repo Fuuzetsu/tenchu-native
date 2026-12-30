@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai moving a falling actor (2026-12-30)
+
+Checked 8ba3a030 `src/character/{abyss_check,warp,enemy_activity}.c`.
+CmnJob_AbyssCheck removes the character from contact detection before
+life reaches zero. The source warp restores the contact when it revives
+the actor. A native F1 move can interrupt the live fall, so restore that
+contact before publishing the new body and pose. For a guard in an
+inactive room, leave reactivation to the normal visibility check.
+Japanese episode 5 covers a guard and both player slots.
+
 ## Kurenai Training resets, noise and completion (2026-12-30)
 
 Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03

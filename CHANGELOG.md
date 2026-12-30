@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Heroes and guards moved out of a pit with Kurenai’s F1 tools can
+  take hits again after landing.
+
 - Kurenai Training keeps controls locked while replacing guards
   after an early reset. Both heroes now see the simulated noise in
   Lesson 7.

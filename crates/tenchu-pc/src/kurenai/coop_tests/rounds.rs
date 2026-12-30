@@ -1,0 +1,71 @@
+use super::{Assets, Hero, Mission, Port, Vec3, World, place_hero, step};
+use tenchu_kurenai::{math::wrap, mission::GameMode, results::RoundStatus, save::Save};
+
+fn arena(episode: u8) -> World {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let save = Save::default();
+    let loadout = save.loadout(Hero::Ayame);
+    let mut m = Mission::new(i16::from(episode), 1);
+    m.mode = GameMode::BossPractice;
+    let mut w = loadout.load_world(&assets, 0, m, &save).unwrap();
+    loadout.enable_partner(&assets, &mut w, &save).unwrap();
+    for _ in 0..640 {
+        step(&mut w, &Port::default());
+        if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+            return w;
+        }
+    }
+    panic!("Arena {episode} did not enter combat");
+}
+
+fn face_boss(w: &mut World, hero: usize, distance: f32) {
+    let boss = &w.roster.get(0).unwrap().unit;
+    let yaw = wrap(boss.model.angles.y + std::f32::consts::PI);
+    let (x, z) = yaw.sin_cos();
+    let position = boss.actor.position + Vec3::new(x, 0., z) * distance;
+    place_hero(w, hero, position, yaw);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_grab_contacts() {
+    // Put both heroes inside the same attack capsule. A regular strike
+    // can hit both. A grab needs one target for the entire sequence.
+    for (episode, victim) in [(21, None), (23, Some(0)), (23, Some(1))] {
+        let mut w = arena(episode);
+        face_boss(&mut w, 0, 128.);
+        face_boss(&mut w, 1, 128.);
+        w.roster.get_mut(0).unwrap().unit.actor.change_action(0x35);
+        for t in 0..=371 {
+            if t == 95 && victim == Some(1) {
+                w.player.actor.damage.invulnerable = 3;
+            }
+            step(&mut w, &Port::default());
+            let actors = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            let Some(victim) = victim else {
+                if t == 30 {
+                    assert!(actors.iter().all(|c| c.life < 100. && c.action == 0x2c));
+                    break;
+                }
+                continue;
+            };
+            let c = &w.roster.get(0).unwrap().unit.actor;
+            let caught = actors[victim];
+            let free = actors[1 - victim];
+            if (95..369).contains(&t) {
+                assert_eq!((c.action, caught.action), (0x44, 0x45));
+                assert_eq!(c.target, Some(caught.id));
+                assert_eq!(c.damage.target, Some(caught.id));
+                assert_eq!(c.offset_partner, Some(caught.id));
+                assert_eq!(caught.offset_partner, Some(c.id));
+                assert_eq!((free.action, free.offset_partner), (1, None));
+            } else if t == 371 {
+                assert!(caught.life < 100.);
+                assert_eq!(caught.action, 0x2c);
+                assert_eq!(free.life, 100.);
+                assert_eq!((c.offset_partner, caught.offset_partner), (None, None));
+            }
+        }
+    }
+}

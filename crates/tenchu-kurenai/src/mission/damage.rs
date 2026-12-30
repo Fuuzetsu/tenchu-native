@@ -383,6 +383,24 @@ impl Mission {
         self.hit_events.push(HitEvent::Shape(c.id));
     }
 
+    fn stop_pair_attack(&mut self, c: &mut Character, victim: usize) {
+        c.strike.slots = [None; 2];
+        // Co-op queues both contacts before either player runs. Once the
+        // first grab succeeds, the disabled strike cannot start a second
+        // pair. Keep the other contact if the first hero evaded the grab.
+        if let [Some(first), Some(other)] = &mut self.combat.players
+            && first.id == victim
+            && other.last_hit == Some(c.id)
+            && other.hit_confirmed != 0
+        {
+            other.last_hit = None;
+            other.hit_confirmed = 0;
+            if c.strike.hit_object == Some(other.id) {
+                c.strike.hit_object = Some(victim);
+            }
+        }
+    }
+
     /// Apply the paired write to the other actor before the next task.
     pub fn apply_response(
         &mut self,
@@ -540,7 +558,7 @@ impl Mission {
                 c.flags |= 0x40;
                 c.damage.target = Some(c.id);
                 c.damage.source = Some(defender);
-                c.strike.slots = [None; 2];
+                self.stop_pair_attack(c, defender);
             }
             Grab {
                 target,
@@ -553,7 +571,7 @@ impl Mission {
                 if !by_item {
                     c.flags |= 0x40;
                     c.action_flags2 |= 0x800000;
-                    c.strike.slots = [None; 2];
+                    self.stop_pair_attack(c, target);
                 }
             }
             Slow => model.set_slow_frames(4),

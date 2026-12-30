@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A Kurenai boss can grab only one hero with a single-target strike.
+  A successful grab no longer pulls the other player into the same move.
+
 - Kurenai’s swimming hook now uses the correct release height when a low
   anchor follows a wall exit.
 

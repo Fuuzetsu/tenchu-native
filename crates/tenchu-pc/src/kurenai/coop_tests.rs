@@ -4,6 +4,8 @@ mod attachments;
 mod events;
 #[path = "coop_tests/objects.rs"]
 mod objects;
+#[path = "coop_tests/rounds.rs"]
+mod rounds;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;

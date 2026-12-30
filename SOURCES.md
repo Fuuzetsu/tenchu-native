@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op attack contacts in Boss Practice (2026-12-30)
+
+Checked 8ba3a030 `src/character/{damage_hit,attack}.c` cases 11, 12,
+14 and guard 9. A successful grab sets a single target and clears
+both attack slots. Co-op checks contacts for both heroes before
+either can respond. Discard the other hero's queued hit from that
+attacker when the first grab succeeds. The SLPS-25384 fixture uses
+the episode 23 boss's motion 93, both with and without an invulnerable
+lead. Episode 21 checks the regular strike against both heroes.
+
 ## Kurenai wall exit facing and the swimming hook drop (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03 `include/game_character.h` and

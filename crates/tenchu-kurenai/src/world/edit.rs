@@ -184,6 +184,20 @@ impl World {
             .filter(|e| e.unit.actor.id == id && !e.state.sleep && e.state.retire_step.is_none())
             .ok_or("Select an active mission enemy.")?;
         let actor = &mut enemy.unit.actor;
+        // The guard has unlinked but the next player callback still reads
+        // its escape. Remove retains that callback's view until enemy_reset.
+        if actor.action == 0x48
+            && !matches!(edit, ActorEdit::Remove)
+            && std::iter::once(&self.player.actor)
+                .chain(self.partner.as_ref().map(|p| &p.player.actor))
+                .any(|hero| {
+                    hero.action == 0x42
+                        && matches!(hero.step, 2 | 3)
+                        && hero.damage.target == Some(id)
+                })
+        {
+            return Err("Wait for the guard to escape the throw.".into());
+        }
         match edit {
             ActorEdit::Remove => {
                 // A throw can reduce HP to zero well before both callbacks finish.

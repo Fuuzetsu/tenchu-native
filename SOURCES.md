@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai grapple escape before an actor edit (2026-12-30)
+
+Checked 8ba3a030 `src/character/{pl00_offset_attack,pl01_offset_attack,offset_life}.c`.
+CmnJob_OffsetNukerareCheck reads the defender's 0x48 action on the
+next attack callback, even when the offset link has ended. F1 now
+blocks moving or defeating that guard until the callback reads the
+escape. Removal retains the action until the enemy task retires. The
+Japanese episode 0 fixture restores both local hero orders at the
+break, checks the 0x49 response and resumes the edited fight.
+
 ## Kurenai F6 supply pages (2026-12-30)
 
 F6 and network rooms use the same host-side SupplyBag and the Japanese

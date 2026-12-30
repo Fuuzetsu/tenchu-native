@@ -6,6 +6,56 @@ use tenchu_kurenai::{checkpoint::WorldSnapshot, input::SQUARE, world::ActorEdit}
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_actor_edits_at_guard_escape() -> Result<()> {
+    for (owner, lead) in [(0, Hero::Ayame), (1, Hero::Rin)] {
+        let mut w = party(0, false, 0, lead, true);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        let template = active_guard(&w).0;
+        let at = w.player.actor.position + Vec3::X * 200.;
+        let (mut w, id, mut controls) =
+            super::pair_at(w, template, at, false, [owner == 0, owner == 1]);
+        let tick = |w: &mut super::World, ports: &[Port; 2]| {
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 0)
+        };
+        tick(&mut w, &controls)?;
+        controls[owner].update(Pad::default());
+        tick(&mut w, &controls)?;
+        let guard = &w.roster.get(id - 0x100).unwrap().unit.actor;
+        assert_eq!(
+            (guard.action, guard.step, guard.offset_partner),
+            (0x48, 0, None)
+        );
+        let moved = ActorEdit::Move(guard.stage_position + Vec3::X * 260.);
+        let before = world_state(&w)?;
+        for remove in [false, true] {
+            w.restore(before.decode::<WorldSnapshot>()?)?;
+            if remove {
+                w.edit_actor(id, ActorEdit::Remove)?;
+            } else {
+                assert!(w.edit_actor(id, moved).is_err());
+                assert!(w.edit_actor(id, ActorEdit::Defeat).is_err());
+            }
+            tick(&mut w, &controls)?;
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            assert_eq!((heroes[owner].action, heroes[owner].step), (0x49, 0));
+            if !remove {
+                w.edit_actor(id, if owner == 0 { moved } else { ActorEdit::Defeat })?;
+            }
+            for _ in 0..72 {
+                tick(&mut w, &controls)?;
+            }
+            for c in [&w.player.actor, &w.partner.as_ref().unwrap().player.actor] {
+                assert_eq!((c.action, c.life, c.offset_partner), (1, 100., None));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_actor_edits_before_stealth() -> Result<()> {
     for coop in [false, true] {
         let mut w = party(0, false, 0, Hero::Ayame, coop);

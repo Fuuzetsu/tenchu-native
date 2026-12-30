@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F1 Move and Defeat wait until the hero finishes reacting
+  to a guard escaping a throw.
+
 - **F6 → Rin supplies** and **Ayame supplies** now pack Kurenai practice
   missions. Both bags return on retry. Hosting from practice copies the
   starting supplies into the room without spending campaign items.

@@ -1,15 +1,20 @@
 use super::{Combat, Player, Resources};
-use crate::{combat::Opponent, input::SQUARE, math::wrap};
+use crate::{combat::Opponent, coop::RoomHolds, input::SQUARE, math::wrap};
 use tenchu_assets::{Result, kurenai::sequence::Attack};
 
 impl Player {
-    fn arcana_target<'a>(&self, combat: &'a Combat) -> Option<&'a Opponent> {
+    fn arcana_target<'a>(
+        &self,
+        combat: &'a Combat,
+        rooms: Option<&RoomHolds>,
+    ) -> Option<&'a Opponent> {
         let mut fallback = None;
         let radius = 500.0 + self.actor.radius;
         for target in &combat.targets {
             if !(1000..10000).contains(&target.category)
                 || target.action_flags & 0x1c020 != 0
                 || target.action_flags2 & 0x800000 != 0
+                || rooms.is_some_and(|r| !r.can_target(self.actor.id, target.id))
             {
                 continue;
             }
@@ -59,6 +64,7 @@ impl Player {
         &mut self,
         data: &Resources,
         combat: &mut Combat,
+        rooms: Option<&RoomHolds>,
     ) -> Result<()> {
         const END: [i32; 6] = [25, 24, 23, 22, 21, 0];
         let step = self.actor.step;
@@ -103,7 +109,7 @@ impl Player {
                     if self.air.steer_delay < 5
                         && self.actor.time == 1
                         && self.actor.action_flags2 & 0x200000000 != 0
-                        && let Some(next) = self.arcana_target(combat)
+                        && let Some(next) = self.arcana_target(combat, rooms)
                     {
                         self.actor.target = Some(next.id);
                         let delta = self.actor.stage_position - next.position;

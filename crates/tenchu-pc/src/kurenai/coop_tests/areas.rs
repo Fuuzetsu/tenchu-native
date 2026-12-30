@@ -689,3 +689,95 @@ fn kurenai_disc_guard_room_lock() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_arcana_room_targets() -> Result<()> {
+    use super::traps::actor;
+    use crate::kurenai::checkpoint_tests::compare;
+    use tenchu_kurenai::{
+        input::SQUARE,
+        world::{ActorEdit, SkinActor},
+    };
+
+    let other = 0x100 + 18;
+    for (seat, coop) in [(0, false), (0, true), (1, true)] {
+        let first = if seat == 0 { Hero::Ayame } else { Hero::Rin };
+        let mut w = party(14, false, 0, first, coop);
+        let mut pads = [Port::default(), Port::default()];
+        for _ in 0..6 {
+            tick(&mut w, &pads, 7)?;
+        }
+        w.mission.game.flags = 0;
+        w.mission.enemy_control |= 1;
+        w.mission.game.requests.clear();
+        w.mission.hit_events.clear();
+        w.edit_actor(seat, ActorEdit::Move(OUTSIDE))?;
+        if coop {
+            w.edit_actor(1 - seat, ActorEdit::Move(INSIDE))?;
+        }
+        let (template, _) = w
+            .actor_templates()
+            .find(|(_, d)| (1000..5100).contains(&d.category))
+            .unwrap();
+        let local = w.spawn_actor(template, OUTSIDE + Vec3::Z * 260., 0, &mut || 7)?;
+        let guard = &mut w.roster.get_mut(local - 0x100).unwrap().unit.actor;
+        guard.flags |= 0x8000;
+        guard.guard.enabled = false;
+        guard.change_action(1);
+        guard.update_contact(&mut w.mission.combat, false);
+        for _ in 0..18 {
+            tick(&mut w, &pads, 7)?;
+        }
+        let ayame = if seat == 0 {
+            &mut w.player
+        } else {
+            &mut w.partner.as_mut().unwrap().player
+        };
+        ayame.actor.rotation.y = std::f32::consts::PI;
+        ayame.model.set_direction(ayame.actor.rotation);
+        ayame.actor.abilities |= 0x80;
+        let attack = |w: &mut World, pads: &mut [Port; 2], field| {
+            let unit = actor(w, seat).0;
+            let chain = unit.actor.motion == 142 && unit.model.index == 15;
+            pads[seat].update(Pad {
+                buttons: if field < 76 || chain { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            tick(w, pads, 7)
+        };
+        for field in 0..=134 {
+            attack(&mut w, &mut pads, field)?;
+        }
+        // Guard 18 is the preferred target in the shared list, but only
+        // the partner can see it. The first victim is still a fallback.
+        assert_eq!(w.mission.combat.target(Some(other)).is_some(), coop);
+        if coop {
+            assert!(!w.skin_in_room(SkinActor::Enemy(18), seat));
+        }
+        let life = |w: &World| w.roster.get(local - 0x100).unwrap().unit.actor.life;
+        let first_hit = life(&w);
+        let before = world_state(&w)?;
+        let follow = |w: &mut World| -> Result<()> {
+            let mut pads = pads.clone();
+            attack(w, &mut pads, 135)?;
+            let a = &actor(w, seat).0.actor;
+            assert_eq!((a.action, a.step, a.target), (0x3d, 2, Some(local)));
+            for field in 136..=163 {
+                attack(w, &mut pads, field)?;
+            }
+            assert!(life(w) < first_hit);
+            // The return strike crosses the room boundary. The original
+            // priority order takes effect again on the next chain.
+            assert!(w.skin_in_room(SkinActor::Enemy(18), seat));
+            assert_eq!(actor(w, seat).0.actor.target, Some(other));
+            Ok(())
+        };
+        follow(&mut w)?;
+        let after = world_state(&w)?;
+        w.restore(before.decode()?)?;
+        follow(&mut w)?;
+        compare(&w, &after, 14, 163)?;
+    }
+    Ok(())
+}

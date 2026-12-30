@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai Last Arcana target eligibility (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{pl01_arcana,pl01_arcana_search,enemy_activity}.c`.
+Ayame's chain walks the enemy hit list in order, returning the first
+preferred opponent or the last eligible fallback. Inactive guards leave
+that list. For the native co-op extension apply each hero's prior enemy
+activity to that search, as for R2. The other camera may keep the shared
+entry alive. Combat contacts and the single-player order stay unchanged.
+
+An isolated SLPS-25384 Episode 14 fixture holds Square and chains motion
+142. With the other player near guard 18, the first follow-up at field
+135 used to turn away from the first victim. Both player orders now
+match solo, including the next strike selecting 18 once Ayame crosses
+the room boundary. Replay from the preceding saved field matches.
+
 ## Kurenai Story selector process order (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

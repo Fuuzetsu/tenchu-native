@@ -60,7 +60,7 @@ impl Player {
     }
 
     pub(super) fn lock_on(&mut self, m: &mut Mission, rooms: Option<&crate::coop::RoomHolds>) {
-        let active = |id| rooms.is_none_or(|r| r.can_lock(self.actor.id, id));
+        let active = |id| rooms.is_none_or(|r| r.can_target(self.actor.id, id));
         let held = self.input.buttons.held & R2 != 0;
         let target = if let Some(t) = self.lock_target {
             m.lock_gauge.pending = Some(t.id);

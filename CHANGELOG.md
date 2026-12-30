@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, Ayame’s charged combo no longer veers toward
+  a guard active only in her partner’s room.
+
 - If a disc fails to open from Gaisen’s F6 launcher, show the error
   in **Connect game discs** so you can select another file.
 

@@ -917,7 +917,7 @@ impl Player {
             0x39 => self.hide_run(data, stage, mission, timer)?,
             0x3b => self.search_or_whistle(data, mission, timer)?,
             0x3d if data.definition.hero == Hero::Rin => self.aerial_attack(data)?,
-            0x3d => self.arcana(data, combat)?,
+            0x3d => self.arcana(data, combat, rooms)?,
             _ if self.stealth_cancel.is_some() => self.cancel_stealth(data, stage, mission)?,
             0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 => self.single_stealth(data, mission)?,
             0x57 | 0x59 => self.double_stealth(data, mission)?,

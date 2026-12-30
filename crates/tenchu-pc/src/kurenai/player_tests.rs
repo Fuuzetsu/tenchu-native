@@ -220,6 +220,66 @@ fn kurenai_disc_jump() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_wall_rebound() {
+    fixture(|stage, data, _, mut control| {
+        let mut start = stage.start;
+        start.position = [4000., -1300., -1487.5];
+        start.yaw = -std::f32::consts::FRAC_PI_2;
+        control.view.yaw = start.yaw;
+        let ayame = data.definition.hero == Hero::Ayame;
+        // Player_TriangleJumpAndKabekakeJumpCheck samples the wall-run
+        // release before advancing motion, while the frame index is < 9.
+        for (skill, release, landing) in [
+            (0, 32, if ayame { 96 } else { 93 }),
+            (0x40, 39, if ayame { 112 } else { 108 }),
+            (0x40, 40, 85),
+        ] {
+            let mut player = Player::new(data, start).unwrap();
+            player.actor.abilities = unlocked_abilities(data.definition.hero, skill);
+            let mut mission = Mission::new(0, 1);
+            mission.register_player(&mut player.actor);
+            let mut port = Port::default();
+            for tick in 0..=landing + 17 {
+                port.update(Pad {
+                    buttons: if matches!(tick, 0 | 15) || (30..release).contains(&tick) {
+                        CROSS
+                    } else {
+                        0
+                    },
+                    left: [127, if tick < 34 { 254 } else { 127 }],
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+                let c = &player.actor;
+                match tick {
+                    29 => {
+                        assert_eq!((c.action, c.motion), (0x16, 0x4c));
+                        assert_eq!(c.action_flags2 & 0x20400, 0x400);
+                        assert!(c.wall_normal.x < -1.);
+                    }
+                    30 => assert_eq!(c.action, if skill == 0 { 0x18 } else { 0x3a }),
+                    38 if skill != 0 => assert_eq!((c.motion, player.model.index), (0xe0, 8)),
+                    40 => match release {
+                        32 => assert_eq!((c.action, c.motion), (0x18, 0x51)),
+                        39 => assert_eq!((c.action, c.motion), (0x18, 0x50)),
+                        _ => assert_eq!((c.action, c.motion), (0x3a, 0xe0)),
+                    },
+                    t if t == landing => {
+                        assert_eq!((c.motion, c.position.y), (0x49, -1300.));
+                        assert_eq!(c.position.x < 4000., release < 40);
+                    }
+                    _ => (),
+                }
+            }
+            assert_eq!((player.actor.action, player.camera_action), (1, 0));
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_air_actions() {
     fixture(|stage, data, _, control| {
         for (key, press, flight, land, landing_motion) in

@@ -206,12 +206,13 @@ impl Inventory {
     }
 
     fn decrement(&mut self, index: usize) -> bool {
-        if self.held(self.slots[index].item) {
-            return false;
-        }
+        let held = self.held(self.slots[index].item);
         let slot = &mut self.slots[index];
         if let Some(bag) = &mut self.practice {
-            bag.spend(slot.item);
+            bag.spend(slot.item, held);
+        }
+        if held {
+            return false;
         }
         slot.count = slot.count.wrapping_sub(1);
         if slot.count != 0 {
@@ -241,7 +242,11 @@ impl Inventory {
     }
 
     pub fn cancel(&mut self, items: &Items, item: i16) -> Result<()> {
-        if self.held(item) {
+        if self
+            .practice
+            .as_mut()
+            .is_some_and(|bag| bag.cancel_free_use(item))
+        {
             return Ok(());
         }
         if let Some(i) = self.index(item) {

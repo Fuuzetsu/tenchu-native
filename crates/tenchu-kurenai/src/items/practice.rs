@@ -16,6 +16,8 @@ pub(super) struct PracticeBag {
 // A stack picked up from another actor can contain both ordinary loot and
 // practice supplies. Spend borrowed units first. The item task is allocated
 // after the action has already removed a unit, sometimes the whole stack.
+// A temporary issue against an edited stack means no unit was deducted.
+// A temporary issue against an ordinary stack spent one borrowed unit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Transfers {
     counts: [u8; SUPPLIES.len()],
@@ -42,14 +44,22 @@ impl PracticeBag {
         }
     }
 
-    pub(super) fn spend(&mut self, item: i16) {
-        self.transfers.issued = None;
+    pub(super) fn spend(&mut self, item: i16, held: bool) {
+        self.transfers.issued = held.then_some(item);
         if let Some(i) = supply(item)
             && self.transfers.counts[i] > 0
         {
             self.transfers.counts[i] -= 1;
             self.transfers.issued = Some(item);
         }
+    }
+
+    pub(super) fn cancel_free_use(&mut self, item: i16) -> bool {
+        if self.edited(item) && self.transfers.issued == Some(item) {
+            self.transfers.issued = None;
+            return true;
+        }
+        false
     }
 
     pub(super) fn cancel(&mut self, item: i16) {
@@ -196,6 +206,23 @@ impl Inventory {
                 };
                 self.count += 1;
             }
+        }
+        Ok(())
+    }
+}
+
+impl crate::player::Player {
+    pub fn restore_supplies(&mut self, hero: Hero, counts: &Counts) -> Result<()> {
+        let bag = &mut self.actor.inventory;
+        bag.edit_supplies(hero, counts)?;
+        // F1 can refill the bag during aim. Cancelling that throw must
+        // not add another unit to a stack that has just been replaced.
+        let item = self.item.code;
+        if self.actor.action == 0x61
+            && supply(item).is_some_and(|i| counts[i].is_some() && allows(hero, SUPPLIES[i]))
+            && let Some(bag) = &mut bag.practice
+        {
+            bag.transfers.issued = Some(item);
         }
         Ok(())
     }

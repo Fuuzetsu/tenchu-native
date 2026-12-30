@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai practice supply refunds (2026-12-30)
+
+Checked the JP use, remove and cancel order in 8ba3a03
+`src/items/{player_use,carry_remove}.c` and
+`src/character/item_use_aimed_throw.c`. The stack spends a unit on
+selection and can receive it back from the aim task. When fixed practice
+supplies bypass that debit, or reloading those counts replaces the stack
+during aim, keep the existing issue marker with the player. On an edited
+stack this marks a free use. The same marker on an unedited stack still
+identifies a borrowed practice item. No changes to the card or checkpoint
+layout.
+
 ## Kurenai clash on a round retry (2026-12-30)
 
 Checked `tenchu-kurenai-decomp` 8ba3a03

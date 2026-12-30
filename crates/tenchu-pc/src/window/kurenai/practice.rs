@@ -14,13 +14,17 @@ use tenchu_kurenai::{
     world::World,
 };
 
-fn players(world: &mut World) -> impl Iterator<Item = (Hero, &mut Character)> {
-    std::iter::once((world.data.definition.hero, &mut world.player.actor)).chain(
+fn units(world: &mut World) -> impl Iterator<Item = (Hero, &mut tenchu_kurenai::player::Player)> {
+    std::iter::once((world.data.definition.hero, &mut world.player)).chain(
         world
             .partner
             .as_deref_mut()
-            .map(|p| (p.data.definition.hero, &mut p.player.actor)),
+            .map(|p| (p.data.definition.hero, &mut p.player)),
     )
+}
+
+fn players(world: &mut World) -> impl Iterator<Item = (Hero, &mut Character)> {
+    units(world).map(|(hero, player)| (hero, &mut player.actor))
 }
 
 fn current<'a>(world: &'a mut World, debug: &Debug) -> Result<(Hero, &'a mut Character)> {
@@ -115,20 +119,25 @@ impl Session {
             .set_practice(gameplay::kurenai_options(&self.settings, debug));
         let bleeding = gameplay::kurenai_bleeding(&self.settings, debug);
         let seed = world.mission.episode as u32;
-        for (hero, c) in players(world) {
-            c.wound.configure(bleeding, seed << 8 | hero as u32);
+        for (hero, player) in units(world) {
+            player
+                .actor
+                .wound
+                .configure(bleeding, seed << 8 | hero as u32);
             let counts = saved
                 .kurenai_items(hero)
                 .filter(|_| !self.randomizer.active());
             if restore_counts
                 && let Some(counts) = &counts
-                && let Err(error) = c.inventory.edit_supplies(hero, counts)
+                && let Err(error) = player.restore_supplies(hero, counts)
             {
                 self.notice = Some(error);
-                c.inventory.hold_supplies(None);
+                player.actor.inventory.hold_supplies(None);
                 continue;
             }
-            c.inventory
+            player
+                .actor
+                .inventory
                 .hold_supplies(counts.as_ref().filter(|_| !saved.reduce_item_counts));
         }
     }

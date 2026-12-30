@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai returns the right number of items when you cancel a throw
+  after changing **Reduce item counts** or loading a state mid-aim.
+
 - Retrying Kurenai Boss Practice or Boss Survival during a weapon
   clash now returns to the fight without a missing-opponent error.
 

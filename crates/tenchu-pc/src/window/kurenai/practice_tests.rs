@@ -930,3 +930,91 @@ fn kurenai_disc_practice_remembered_round_bags() -> Result<()> {
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_aim_refund() -> Result<()> {
+    use tenchu_kurenai::input::{Pad, SQUARE, TRIANGLE};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let root = std::env::temp_dir().join(format!("tenchu-krn-aim-{}", std::process::id()));
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let step = |s: &mut Session, buttons| -> Result<()> {
+        s.campaign.read(
+            &mut s.pads,
+            [Some(Pad {
+                buttons,
+                ..Default::default()
+            }); 2],
+        );
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        Ok(())
+    };
+    for fixed in [false, true] {
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut s = Session::with_campaign(
+            Campaign::open(disc, Storage::volatile(), Some((3, 0)), true)?,
+            Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            crate::settings::library::Manager::new(root.join("presets.json")),
+        );
+        for _ in 0..90 {
+            step(&mut s, 0)?;
+        }
+        s.sync_practice(false);
+        let counts = [1, 25];
+        for n in counts {
+            let index = SUPPLIES.binary_search(&3).unwrap();
+            s.practice_edit(&Edit::Change(Item::Inventory(index), n))?;
+            s.practice_edit(&Edit::Change(Item::KurenaiPlayer, 1))?;
+        }
+        s.practice_edit(&Edit::Change(Item::RememberItems, 1))?;
+        let toggle = Edit::Change(Item::ReduceItemCounts, 1);
+        if fixed {
+            s.practice_edit(&toggle)?;
+        }
+        let w = s.campaign.world_mut().unwrap();
+        for (_, c) in players(w) {
+            let bag = &mut c.inventory;
+            bag.selected = bag.active().iter().position(|s| s.item == 10003).unwrap() as i8;
+            bag.cursor = bag.selected;
+        }
+        for _ in 0..30 {
+            step(&mut s, TRIANGLE)?;
+        }
+        for ((_, c), n) in players(s.campaign.world_mut().unwrap()).zip(counts) {
+            assert_eq!(c.action, 0x61);
+            assert_eq!(c.inventory.count(10003), n as u8 - u8::from(!fixed));
+        }
+        let save = |s: &Session| {
+            s.campaign
+                .checkpoint(&s.pads, &s.settings, &mut Recorder::default())
+        };
+        let aiming = save(&s)?;
+        s.practice_edit(&toggle)?;
+        let switched = save(&s)?;
+        for (state, rewind) in [(aiming, true), (switched, false)] {
+            let mut checkpoint = s.campaign.decode_checkpoint(&state.bytes()?)?;
+            s.pads = std::mem::take(&mut checkpoint.pads);
+            s.campaign.restore(checkpoint, false, rewind)?;
+            s.sync_practice(true);
+            step(&mut s, TRIANGLE | SQUARE)?;
+            for _ in 0..18 {
+                step(&mut s, 0)?;
+            }
+            for ((_, c), n) in players(s.campaign.world_mut().unwrap()).zip(counts) {
+                assert_ne!(c.action, 0x61);
+                assert_eq!(
+                    c.inventory.count(10003),
+                    n as u8,
+                    "fixed {fixed}, rewind {rewind}"
+                );
+            }
+        }
+    }
+    std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+    Ok(())
+}

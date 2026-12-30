@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai indoor follow camera (2026-12-30)
+
+Compared 8ba3a03 src/stage/{task,display,create_callbacks,indoor_regions}.c,
+src/game/system.c and src/camera/player_main.c with SLPS-25384. Procedure
++0 selects CreateBackTaskStage04, including arenas 26, 27 and 36. Its
+camera starts indoors. Procedure +32 selects the regional checks at
+priority 200, before moving props and the player camera. Read STG00,
+STG02 and STG07 from 0x345550, 0x3548e0 and 0x355200. STG00 takes its
+upper Z from two rows past the table (bits 3). STG02 and STG07 use
+the first mode throughout. STG03 compares X against 10700. Only the
+zero-offset follow presets switch to offset 1. Sample both local heroes
+independently, including during pause.
+
+A controlled STG00 remote charge on a sleeping guard reaches the same
+contact at field 85 and src/character/life.c subtracts the same 45 base
+damage with a different random multiplier. The indoor view changes the
+preceding attachment, stage emitter and display draws. Both traces use
+draw 481 for life. The camera step and effect updates run in simulation
+without a rendered frame.
+
 ## Kurenai delayed shooter HP bars (2026-12-30)
 
 Checked 8ba3a030 `src/character/{attack_ids,damage_work,enemy_damage_helpers,poison}.c`

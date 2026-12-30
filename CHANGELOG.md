@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s follow camera switches to indoor framing at the original
+  room boundaries, including in reused arenas. Each co-op view follows
+  its own player’s room.
+
 - Kurenai keeps the correct health bar for shots that land after the
   shooter has left play. A new state containing that shooter’s details
   needs an updated build.

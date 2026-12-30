@@ -248,6 +248,7 @@ impl World {
             eye: Vec3::ZERO,
             camera_target: Vec3::ZERO,
         });
+        partner.camera.indoor = self.camera.indoor;
         partner.selected(&mut self.mission, |p, m| {
             m.equip_loadout(&p.data.items, &mut p.player.actor, costume)
         });

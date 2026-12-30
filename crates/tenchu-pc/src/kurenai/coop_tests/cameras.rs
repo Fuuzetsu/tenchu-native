@@ -8,6 +8,43 @@ use tenchu_kurenai::{
     mission::HitEvent,
 };
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_indoor_camera_views() -> Result<()> {
+    let pad = Port::default();
+    for hero in [Hero::Rin, Hero::Ayame] {
+        let mut w = super::layout_hero(0, false, 0, hero);
+        let modes = |w: &World| [w.camera.indoor, w.partner.as_ref().unwrap().camera.indoor];
+        for _ in 0..12 {
+            step(&mut w, &pad);
+        }
+        assert_eq!(modes(&w), [true; 2]);
+        // A map callback still runs with the camera paused.
+        w.mission.game.paused = true;
+        for i in 0..2 {
+            let eye = w.camera.view().eye;
+            place_hero(&mut w, i, Vec3::new(3101., -1508., -7698.), 0.);
+            place_hero(&mut w, i ^ 1, Vec3::new(2730., -1508., -7698.), 0.);
+            step(&mut w, &pad);
+            assert_eq!(modes(&w), [i != 0, i == 0]);
+            assert_eq!(w.camera.view().eye, eye);
+        }
+        w.mission.game.paused = false;
+        let saved = world_state(&w)?;
+        for _ in 0..24 {
+            step(&mut w, &pad);
+        }
+        let expected = world_state(&w)?;
+        w.restore(saved.decode::<WorldSnapshot>()?)?;
+        assert_eq!(modes(&w), [true, false]);
+        for _ in 0..24 {
+            step(&mut w, &pad);
+        }
+        compare(&w, &expected, 0, 24)?;
+    }
+    Ok(())
+}
+
 fn simultaneous_throws(lead: Hero) -> World {
     let mut w = arena_with_hero(34, lead);
     let mut angles = [0.; 2];

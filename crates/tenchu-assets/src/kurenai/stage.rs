@@ -18,6 +18,7 @@ pub struct Stage {
     pub object_visibility: [u32; 32],
     pub pitfalls: Vec<super::Pitfall>,
     pub crawl: Vec<super::CrawlRegion>,
+    pub indoor: super::camera::Indoor,
     pub groups: Vec<Group>,
     pub spear: Option<super::items::SpearTrap>,
 }
@@ -191,6 +192,7 @@ impl<S: ReadAt> Assets<S> {
             object_visibility,
             pitfalls: self.pitfalls(init, procedures)?,
             crawl: self.crawl_regions(procedures)?,
+            indoor: self.indoor_camera(procedures)?,
             spear: (stage_number(episode) == Some(4))
                 .then(|| self.spear_trap())
                 .transpose()?,

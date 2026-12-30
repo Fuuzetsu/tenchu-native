@@ -5,6 +5,61 @@ pub use script::{Cut, Events, Pattern, Shot, Techniques};
 use super::{Assets, player::Hero};
 use crate::{ReadAt, Result, darkness::float, u32_le};
 
+#[derive(Debug, Default)]
+pub enum Indoor {
+    #[default]
+    Outside,
+    Always,
+    Gate,
+    Rooms(Vec<[f32; 4]>),
+}
+
+impl Indoor {
+    pub fn contains(&self, [x, _, z]: [f32; 3]) -> bool {
+        match self {
+            Self::Outside => false,
+            Self::Always => true,
+            Self::Gate => x >= 10700.,
+            Self::Rooms(rooms) => rooms.iter().any(|&[left, right, back, front]| {
+                left <= x && x <= right && back <= z && z <= front
+            }),
+        }
+    }
+}
+
+impl<S: ReadAt> Assets<S> {
+    pub(super) fn indoor_camera(&self, procedures: usize) -> Result<Indoor> {
+        // CreateBackTaskStage04 sets the mode once, including in reused arenas.
+        if self.pointer(procedures)? == 0x233020 {
+            return Ok(Indoor::Always);
+        }
+        let (base, count) = match self.pointer(procedures + 32)? {
+            0 => return Ok(Indoor::Outside),
+            0x17b7f0 => return Ok(Indoor::Gate),
+            0x17ab70 => (0x345550, 1),
+            0x230640 => (0x3548e0, 5),
+            0x2311e0 => (0x355200, 2),
+            _ => return Err("Unknown Kurenai indoor camera procedure".into()),
+        };
+        let rows = self.table(base, count * 28)?;
+        // Every match reads the first row's mode, even on STG02 and STG07.
+        if u32_le(rows, 24)? as u16 == 0 {
+            return Ok(Indoor::Outside);
+        }
+        let mut rooms = Vec::with_capacity(count);
+        for row in rows.chunks_exact(28) {
+            let front = if base == 0x345550 {
+                // GetInDoorStage00 uses row 2's upper Z in a one-row table.
+                float(self.table(base + 2 * 28 + 16, 4)?, 0)?
+            } else {
+                float(row, 16)?
+            };
+            rooms.push([float(row, 0)?, float(row, 4)?, float(row, 20)?, front]);
+        }
+        Ok(Indoor::Rooms(rooms))
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Mode {
     pub state: i32,

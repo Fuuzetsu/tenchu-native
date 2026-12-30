@@ -19,6 +19,7 @@ fn standing(heights: [f32; 4]) -> (Character, Stage) {
         object_visibility: [u32::MAX; 32],
         pitfalls: Vec::new(),
         crawl: Vec::new(),
+        indoor: Default::default(),
         initial: Vec::new(),
     };
     (

@@ -502,7 +502,12 @@ fn kurenai_disc_coop_remote_charge_during_sleep() {
     // The bomb is mounted on the sleeping guard. The guard itself
     // has no hit entry, but the nearby hero is in range of the blast.
     assert_eq!(w.roster.get(id - 0x100).unwrap().unit.actor.life, life);
-    assert!((w.partner.unwrap().player.actor.life - 68.409).abs() < 0.001);
+    // Both cameras are inside the STG00 room. Their projection changes
+    // the particle and attachment draws leading into this damage roll.
+    let partner = w.partner.as_ref().unwrap();
+    assert!(w.camera.indoor && partner.camera.indoor);
+    assert_eq!(partner.player.actor.damage.source, Some(shot));
+    assert!((partner.player.actor.life - 60.814175).abs() < 0.001);
 }
 
 #[test]

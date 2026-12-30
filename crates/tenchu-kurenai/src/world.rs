@@ -154,6 +154,10 @@ impl World {
             item_map,
             rack: Some(rack.clone()),
         };
+        world.camera.indoor = matches!(
+            world.stage.indoor,
+            tenchu_assets::kurenai::camera::Indoor::Always
+        );
         world.mission.particles.stage = crate::particles::StageEffects::new(
             episode,
             &world.display.environment,
@@ -632,6 +636,12 @@ impl World {
                     Some(warp),
                 )?;
                 objects.interrupt_wall(streaming, true);
+            }
+            // MapManDispTask samples the actor, before the moving objects
+            // and the player camera, including during a paused field.
+            camera.indoor = stage.indoor.contains(player.actor.position.into());
+            if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
+                p.camera.indoor = stage.indoor.contains(p.player.actor.position.into());
             }
             display.wind.region(player.actor.position);
             display.wind.partner_region(

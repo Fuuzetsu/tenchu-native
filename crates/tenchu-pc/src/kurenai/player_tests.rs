@@ -702,6 +702,43 @@ fn kurenai_disc_step() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_indoor_camera_regions() -> tenchu_assets::Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let room = assets.stage(0)?.indoor;
+    assert!(room.contains([2400., 2000., -8200.]));
+    // The upper Z access on this map reads 0x00000003 past the last row,
+    // extending the room beyond the -7000 edge in the actual record.
+    assert!(room.contains([3100., -15000., -400.]));
+    assert!(room.contains([2730., 0., 0.]));
+    assert!(!room.contains([2730., 0., 1.]));
+    assert!(!room.contains([2399., 0., -7900.]));
+    for ep in [5, 6, 21, 23, 24, 35] {
+        let room = assets.stage(ep)?.indoor;
+        assert!(room.contains([655., -500., -7847.]));
+        assert!(room.contains([2100., 0., -7450.]));
+        assert!(!room.contains([2101., 0., -7450.]));
+    }
+    for ep in [7, 8, 25] {
+        let room = assets.stage(ep)?.indoor;
+        assert!(room.contains([10700., 0., 0.]));
+        assert!(!room.contains([10699., 0., 0.]));
+    }
+    for ep in [9, 10, 26, 27, 36] {
+        let stage = assets.stage(ep)?;
+        assert!(stage.indoor.contains(stage.start.position));
+    }
+    for ep in [15, 16, 17, 29, 30, 31, 38, 39] {
+        let room = assets.stage(ep)?.indoor;
+        assert!(room.contains([5800., 0., -9000.]));
+        assert!(room.contains([20784., 0., -8465.]));
+        assert!(!room.contains([12155., 0., -1578.]));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_crawl_regions() {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();

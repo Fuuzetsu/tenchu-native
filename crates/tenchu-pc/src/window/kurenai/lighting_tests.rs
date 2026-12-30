@@ -35,13 +35,13 @@ fn kurenai_stage_lighting_presets() {
         Item::HeatShimmer,
         Item::LightResolution,
         Item::ShadowCount,
+        Item::ShadowPreview,
         Item::ShadowSoftness,
         Item::LightSourceSize,
     ] {
         assert!(rows.iter().any(|r| r.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    assert!(rows.iter().all(|r| r.item != Item::ShadowPreview));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
         let g = &settings.rendering().graphics;
@@ -455,5 +455,85 @@ fn kurenai_stage_lighting_shadow_cutout() -> Result<()> {
     assert!(unloaded.iter().all(|&v| v > 60), "{unloaded:?}");
     assert!(moved.iter().all(|&v| v > 30), "{moved:?}");
     assert!(third > second && second > count);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_shadow_preview() -> Result<()> {
+    let (mut g, assets, mut w) = super::screen_tests::coop()?;
+    let rin = &mut w.partner.as_mut().unwrap().player;
+    rin.weapons.event(
+        tenchu_assets::kurenai::sequence::Event::Weapon(true),
+        &rin.actor,
+        &mut rin.model,
+    );
+    rin.weapons
+        .update(&rin.model, &w.data.weapons, w.mission.total_count);
+    let target = g.gpu.capture_target([1280, 480]);
+    let draw =
+        |g: &mut Graphics, w: &World, name| super::screen_tests::draw(g, &assets, w, &target, name);
+    g.options.hud = false;
+    let before = checkpoint(&w)?;
+    let original = draw(&mut g, &w, "")?;
+    let saved = g.options.clone();
+    g.options.preview_shadows();
+    let pos = w.player.actor.position;
+    g.options.debug_light = Some(Light {
+        position: (pos + Vec3::new(200., -400., 200.)).to_array(),
+        color: [2.5, 2.2, 1.75],
+        radius: 1200.,
+        flags: 0,
+        mode: 0,
+        enabled: true,
+    });
+    g.options.lighting.shadow_count = 0;
+    let unblocked = draw(&mut g, &w, "preview-clear")?;
+    g.options.lighting.shadow_count = 1;
+    let both = draw(&mut g, &w, "preview-cast")?;
+    assert!(w.partner.as_ref().unwrap().player.weapons.primary.visible);
+    for (caster, name) in ["preview-rin", "preview-ayame", "preview-no-sword"]
+        .into_iter()
+        .enumerate()
+    {
+        let show = |w: &mut World, visible: bool| {
+            let rin = &mut w.partner.as_mut().unwrap().player;
+            match caster {
+                0 => w.player.model.skipped_request = !visible,
+                1 => rin.model.skipped_request = !visible,
+                _ => rin.weapons.primary.visible = visible,
+            }
+        };
+        // Keep the camera, lamp, room masks and simulation fixed. A
+        // disappearing caster must clear its depth on this same frame.
+        show(&mut w, false);
+        let single = draw(&mut g, &w, name)?;
+        assert!(single == draw(&mut g, &w, "")?);
+        g.options.lighting.shadow_count = 0;
+        let clear = draw(&mut g, &w, "")?;
+        let mut darker = [0; 2];
+        for (i, ((a, b), (c, d))) in unblocked
+            .chunks_exact(4)
+            .zip(clear.chunks_exact(4))
+            .zip(both.chunks_exact(4).zip(single.chunks_exact(4)))
+            .enumerate()
+        {
+            // Exclude the model itself, even where it obscures the floor.
+            if a == b && c[0].saturating_add(4) < d[0] {
+                darker[(i % 1280) / 640] += 1;
+            }
+        }
+        if caster < 2 {
+            assert!(darker[caster] > 100, "{name} {darker:?}");
+        } else {
+            assert!(darker[0] + darker[1] > 5, "{name} {darker:?}");
+        }
+        show(&mut w, true);
+        g.options.lighting.shadow_count = 1;
+        assert!(both == draw(&mut g, &w, "")?);
+    }
+    g.options = saved;
+    assert!(original == draw(&mut g, &w, "")?);
+    assert!(before.bytes()? == checkpoint(&w)?.bytes()?);
     Ok(())
 }

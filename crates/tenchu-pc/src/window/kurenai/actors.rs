@@ -1,3 +1,7 @@
+#[path = "actor_request.rs"]
+mod actor_request;
+use actor_request::{Character, with_sheath};
+
 #[path = "hook.rs"]
 mod hook;
 
@@ -100,30 +104,6 @@ struct Drawing<'a, S> {
 }
 
 impl<'a, S: ReadAt> Drawing<'a, S> {
-    fn part(&mut self, key: Key) -> Result<Option<&Part>> {
-        Ok(match self.actors.objects.entry(key) {
-            Entry::Occupied(e) => e.into_mut(),
-            Entry::Vacant(e) => {
-                let skin = match key {
-                    Key::Item(slot, index) => self.assets.legacy_skin(slot, index)?,
-                    Key::Weapon(kind) => self.assets.weapon_skin(kind)?,
-                    Key::Knuckle => self.assets.weapon_skin(3)?,
-                    Key::Prop(id, stage) => {
-                        self.assets.prop_skin(self.world.stage.episode, id, stage)?
-                    }
-                };
-                e.insert(skin.map(|mut skin| {
-                    let base = self.gpu.upload_world(&skin.textures, &[]);
-                    for image in &mut skin.textures {
-                        image.rgba = Vec::new();
-                    }
-                    Part { base, skin }
-                }))
-            }
-        }
-        .as_ref())
-    }
-
     fn request(
         &mut self,
         group: RigidGroup,
@@ -136,7 +116,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         let view = self.view;
         let margin = self.margin;
         let paused = self.world.mission.game.paused;
-        if let Some(part) = self.part(key)?
+        if let Some(part) =
+            self.actors
+                .part(self.gpu, self.assets, self.world.stage.episode, key)?
             && let Some(order) = group.request(&part.skin, matrix, &view, margin, paused)
         {
             self.queue.push((
@@ -240,27 +222,6 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         }
     }
 
-    fn secondary(&self, model: &Model) -> skin::SecondaryMotion {
-        let s = self.motion;
-        let mut motion = skin::SecondaryMotion {
-            hair: s.hair,
-            cloth: s.cloth,
-            equipment: s.equipment,
-            strength: f32::from(s.strength) / 100.,
-            response: f32::from(s.response) / 100.,
-            breeze: Vec3::ZERO,
-        };
-        if s.wind > 0 && s.strength > 0 && (s.hair || s.cloth || s.equipment) {
-            let fields = self.world.mission.particles.stage.weather_fields();
-            let direction =
-                crate::visuals::motion::breeze(f64::from(fields) / 60., model.position * 10.);
-            // As for the shared spring, the breeze can contribute a
-            // quarter of the allowed travel (a quarter link length).
-            motion.breeze = direction * (f32::from(s.wind) / 1600.);
-        }
-        motion
-    }
-
     fn model(
         &mut self,
         id: u16,
@@ -269,18 +230,8 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         owner: Option<usize>,
         light: ModelLighting,
     ) {
-        // Part 7 is the stowed weapon mesh. Do not change the sequence's
-        // own draw flags, which a later item or cutscene can restore.
-        let mut alternate;
-        let model = if let Some(drawn) = drawn
-            && drawn == (model.parts & 0x80 != 0)
-        {
-            alternate = model.clone();
-            alternate.parts ^= 0x80;
-            &alternate
-        } else {
-            model
-        };
+        let pose = with_sheath(model, drawn);
+        let model = pose.as_ref();
         let skin = &self.world.display.skins[&id];
         let base = *self
             .actors
@@ -288,7 +239,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             .entry(id)
             .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
-        let motion = self.secondary(model);
+        let motion = secondary(self.world, self.motion, model);
         let paint = &mut self.actors.paint;
         paint.prepare(
             self.wounds,
@@ -335,16 +286,16 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         [a, b, material.light]
     }
 
-    fn character(
-        &mut self,
-        order: (u8, u16),
-        id: u16,
-        (current, pose): (&'a Model, Option<&'a Model>),
-        stage_position: Option<Vec3>,
-        weapons: Option<(&Weapons, Option<bool>, Option<usize>)>,
-        track: Option<&Track>,
-    ) -> Result<()> {
-        let model = pose.unwrap_or(current);
+    fn character(&mut self, order: (u8, u16), actor: Character<'a>) -> Result<()> {
+        let Character {
+            model,
+            id,
+            track,
+            drawn,
+            owner,
+            stage_position,
+            ..
+        } = actor;
         if let Some(track) = track {
             for prop in track.props.models() {
                 let def = prop.definition;
@@ -369,15 +320,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         if self.world.mission.game.fade.models_hidden() {
             return Ok(());
         }
-        let drawn = weapons.and_then(|(_, drawn, _)| drawn);
-        let owner = weapons.and_then(|(_, _, owner)| owner);
-        let weapons = weapons.filter(|_| drawn != Some(false)).map(|(w, _, _)| w);
         // The knuckles check lastRequestFrame even if the owner's bounds
         // missed the view. Equal-priority tasks run newest first.
-        if !model.skipped_request
-            && let Some(pair) =
-                weapons.and_then(|w| w.knuckles(model, self.world.mission.game.cutscene_status))
-        {
+        if let Some(pair) = actor.knuckles(self.world.mission.game.cutscene_status) {
             for matrix in pair.into_iter().rev() {
                 let light = self
                     .environment
@@ -433,62 +378,145 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 light,
             },
         ));
-        if let Some(weapons) = weapons {
-            let sources = self.sources(model.weapon_lights, material, point);
-            for mount in weapons
-                .secondary
-                .iter()
-                .chain(std::iter::once(&weapons.primary))
-            {
-                if mount.visible || drawn == Some(true) {
-                    let matrix = pose.map_or(mount.matrix, |m| mount.matrix_for(m));
-                    let origin = matrix.w_axis.truncate().into();
-                    let mut light = ModelLighting::points(material.ambient, origin, sources);
-                    if let Some(key) = &key {
-                        key.apply(&mut light);
+        let mut sources = None;
+        for (mount, matrix) in actor.mounts() {
+            let sources =
+                *sources.get_or_insert_with(|| self.sources(model.weapon_lights, material, point));
+            let origin = matrix.w_axis.truncate().into();
+            let mut light = ModelLighting::points(material.ambient, origin, sources);
+            if let Some(key) = &key {
+                key.apply(&mut light);
+            }
+            self.request(
+                RigidGroup::Mounted,
+                Key::Weapon(mount.kind),
+                matrix,
+                light,
+                [1.; 4],
+                owner
+                    .zip(self.blades)
+                    .and_then(|(owner, blades)| blades.sample(self.blood, owner, mount)),
+            )?;
+        }
+        Ok(())
+    }
+}
+
+fn secondary(world: &World, s: &crate::settings::Motion, model: &Model) -> skin::SecondaryMotion {
+    let mut motion = skin::SecondaryMotion {
+        hair: s.hair,
+        cloth: s.cloth,
+        equipment: s.equipment,
+        strength: f32::from(s.strength) / 100.,
+        response: f32::from(s.response) / 100.,
+        breeze: Vec3::ZERO,
+    };
+    if s.wind > 0 && s.strength > 0 && (s.hair || s.cloth || s.equipment) {
+        let fields = world.mission.particles.stage.weather_fields();
+        let direction =
+            crate::visuals::motion::breeze(f64::from(fields) / 60., model.position * 10.);
+        // As for the shared spring, the breeze can contribute a
+        // quarter of the allowed travel (a quarter link length).
+        motion.breeze = direction * (f32::from(s.wind) / 1600.);
+    }
+    motion
+}
+
+impl Actors {
+    fn part(
+        &mut self,
+        gpu: &mut Gpu,
+        assets: &Assets<impl ReadAt>,
+        episode: u8,
+        key: Key,
+    ) -> Result<Option<&Part>> {
+        Ok(match self.objects.entry(key) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => {
+                let skin = match key {
+                    Key::Item(slot, index) => assets.legacy_skin(slot, index)?,
+                    Key::Weapon(kind) => assets.weapon_skin(kind)?,
+                    Key::Knuckle => assets.weapon_skin(3)?,
+                    Key::Prop(id, stage) => assets.prop_skin(episode, id, stage)?,
+                };
+                e.insert(skin.map(|mut skin| {
+                    let base = gpu.upload_world(&skin.textures, &[]);
+                    for image in &mut skin.textures {
+                        image.rgba = Vec::new();
                     }
-                    self.request(
-                        RigidGroup::Mounted,
-                        Key::Weapon(mount.kind),
-                        matrix,
-                        light,
-                        [1.; 4],
-                        owner
-                            .zip(self.blades)
-                            .and_then(|(owner, blades)| blades.sample(self.blood, owner, mount)),
-                    )?;
+                    Part { base, skin }
+                }))
+            }
+        }
+        .as_ref())
+    }
+
+    pub fn cast(
+        &mut self,
+        gpu: &mut Gpu,
+        assets: &Assets<impl ReadAt>,
+        world: &World,
+        poses: &super::super::interpolation::Poses,
+        (mesh, light): (&mut Mesh, Light),
+        motion: &crate::settings::Motion,
+    ) -> Result<()> {
+        if world.mission.game.fade.models_hidden() {
+            return Ok(());
+        }
+        let eye = Vec3::from(light.position);
+        let mut emit = |base, mut material: skin::Material, triangle| {
+            material.lit = false;
+            mesh.triangle(
+                base,
+                &ModelLighting::default(),
+                material,
+                triangle,
+                Default::default(),
+            );
+        };
+        for (_, actor) in world.skin_requests() {
+            let request = Character::request(world, poses, actor);
+            let model = request.model;
+            let Some(skin) = world.display.skins.get(&request.id) else {
+                continue;
+            };
+            if request.track.is_some_and(|t| !t.visible)
+                || model.skipped_request
+                || model.render_flags & 0x23000 != 0
+                || model.position.distance_squared(eye) > (light.radius + 400.).powi(2)
+            {
+                continue;
+            }
+            let base = *self
+                .characters
+                .entry(request.id)
+                .or_insert_with(|| gpu.upload_world(&skin.textures, &[]));
+            let pose = with_sheath(model, request.drawn);
+            skin::draw_with_motion(
+                skin,
+                &pose,
+                eye,
+                450.,
+                secondary(world, motion, model),
+                |mat, tri| emit(base, mat, tri),
+            );
+            let knuckles = request
+                .knuckles(world.mission.game.cutscene_status)
+                .into_iter()
+                .flatten()
+                .map(|matrix| (Key::Knuckle, matrix));
+            let mounts = request
+                .mounts()
+                .map(|(mount, matrix)| (Key::Weapon(mount.kind), matrix));
+            for (key, matrix) in knuckles.chain(mounts) {
+                if let Some(part) = self.part(gpu, assets, world.stage.episode, key)? {
+                    skin::draw_weapon(&part.skin, matrix, |mat, tri| emit(part.base, mat, tri));
                 }
             }
         }
         Ok(())
     }
 
-    fn player(
-        &mut self,
-        order: (u8, u16),
-        p: &'a Player,
-        track: Option<&Track>,
-        pose: Option<&'a Model>,
-    ) -> Result<()> {
-        self.character(
-            order,
-            self.world.display.archive(p.actor.model_resource),
-            (&p.model, pose),
-            Some(p.actor.stage_position),
-            Some((
-                &p.weapons,
-                self.world
-                    .mission
-                    .weapon_override(p)
-                    .filter(|_| track.is_none()),
-                track.is_none().then_some(p.actor.id),
-            )),
-            track,
-        )
-    }
-}
-
-impl Actors {
     pub fn draw(
         &mut self,
         gpu: &mut Gpu,
@@ -595,69 +623,8 @@ impl Actors {
                 None,
             )?;
         }
-        let cast = world.story.as_ref().map(|s| &s.cast);
         for (order, actor) in world.skin_requests() {
-            let pose = poses.model(actor);
-            match actor {
-                SkinActor::Player => {
-                    drawing.player(
-                        order,
-                        &world.player,
-                        cast.map(|c| &c.player).filter(|t| t.active),
-                        pose,
-                    )?;
-                }
-                SkinActor::Member(index) => {
-                    let actor = &cast.unwrap().members[index];
-                    drawing.character(
-                        order,
-                        actor.archive,
-                        (&actor.model, None),
-                        None,
-                        actor.weapons.as_ref().map(|w| (w, None, None)),
-                        Some(&actor.track),
-                    )?;
-                }
-                SkinActor::Spy => {
-                    let model = &world.objects.spy.as_deref().unwrap().model;
-                    drawing.character(
-                        order,
-                        tenchu_kurenai::objects::Spy::RESOURCE,
-                        (model, pose),
-                        None,
-                        None,
-                        None,
-                    )?;
-                }
-                SkinActor::Animal(index) => {
-                    let (slot, model) = world.animals.model(index).unwrap();
-                    drawing.character(order, slot, (model, pose), None, None, None)?;
-                }
-                SkinActor::Partner => {
-                    let p = world.partner.as_deref().unwrap();
-                    drawing.character(
-                        order,
-                        p.archive(),
-                        (&p.player.model, pose),
-                        Some(p.player.actor.stage_position),
-                        Some((
-                            &p.player.weapons,
-                            world.mission.weapon_override(&p.player),
-                            Some(p.player.actor.id),
-                        )),
-                        None,
-                    )?;
-                }
-                SkinActor::Enemy(slot) => {
-                    drawing.player(order, &world.roster.get(slot).unwrap().unit, None, pose)?
-                }
-                SkinActor::Semimaru => drawing.player(
-                    order,
-                    &world.roster.semimaru.as_deref().unwrap().unit,
-                    None,
-                    pose,
-                )?,
-            }
+            drawing.character(order, Character::request(world, poses, actor))?;
         }
         for item in world.item_models(view.eye, viewer) {
             let matrix = poses.item(item);

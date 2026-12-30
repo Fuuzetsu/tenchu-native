@@ -661,6 +661,13 @@ impl Session {
         self.reset_input();
     }
 
+    pub(super) fn end_shadow_preview(&mut self) {
+        if let Some((light, follow)) = self.debug.kurenai.shadow_preview.take() {
+            self.debug.light = light;
+            self.debug.light_follow = follow;
+        }
+    }
+
     fn apply_edit(&mut self, edit: Edit) -> Result<()> {
         use Item::*;
         if let Some(error) = RUNTIME.unavailable_edit(&edit) {
@@ -722,6 +729,15 @@ impl Session {
                 });
                 return self.apply_edit(Edit::Preset(list[index].0));
             }
+            Edit::Change(ShadowPreview, _) => {
+                if self.debug.kurenai.shadow_preview.is_some() {
+                    self.end_shadow_preview();
+                } else {
+                    let old = (self.debug.light, self.debug.light_follow);
+                    self.apply_edit(Edit::Change(PlayerLight, 1))?;
+                    self.debug.kurenai.shadow_preview = Some(old);
+                }
+            }
             Edit::Change(FocusLight, _) => self.focus_light()?,
             Edit::Change(item @ (PickActorPosition | PickTeleport), _) => self.arm_pick(item)?,
             Edit::Coordinate(axis, value) => self.debug.target[axis] = value,
@@ -744,6 +760,9 @@ impl Session {
                     .world()
                     .ok_or("Start a mission before inspecting the scene.")?;
                 self.debug.change_tool(world, item, delta)?;
+                if item == DebugLight {
+                    self.debug.kurenai.shadow_preview = None;
+                }
             }
             Edit::Reset(
                 item @ (Target(_) | SnapFloor | Hitboxes | Sight | SightStance | Collision
@@ -752,6 +771,9 @@ impl Session {
             ) => {
                 if let Some(world) = self.campaign.world() {
                     self.debug.reset_tool(world, item)?;
+                    if item == DebugLight {
+                        self.debug.kurenai.shadow_preview = None;
+                    }
                 }
             }
             Edit::Change(StateSlot, delta) => {
@@ -900,9 +922,12 @@ impl Session {
         }
         self.motion
             .cameras(&self.campaign, &self.settings, &mut options.cinematic);
-        let lighting = &s.graphics.lighting;
-        if !self.settings.retro
-            && !self.multiplayer.active()
+        let tools = !self.settings.retro && !self.multiplayer.active();
+        if tools && self.debug.kurenai.shadow_preview.is_some() {
+            options.preview_shadows();
+        }
+        let lighting = &options.lighting;
+        if tools
             && lighting.intensity > 0
             && let Some(world) = self.campaign.world()
             && let Some(position) = self.debug.light_position(world)
@@ -1360,6 +1385,23 @@ mod tests {
         s.apply_edit(Edit::Reset(Item::DebugLight))?;
         s.apply_edit(Edit::Reset(Item::LightMarkers))?;
         assert!(s.options().debug_light.is_none() && !s.debug.light_follow);
+        let original = s.settings.graphics.clone();
+        s.apply_edit(Edit::Change(Item::FollowLight, 1))?;
+        let prior = s.options().debug_light.unwrap();
+        s.apply_edit(Edit::Change(Item::ShadowPreview, 1))?;
+        let preview = s.options();
+        assert!(preview.debug_light.is_some() && preview.lighting.enabled && preview.shading);
+        assert!(!preview.shadows && !preview.lighting.fires && !preview.lighting.lamps);
+        assert_eq!(preview.lighting.shadow_count, 1);
+        s.settings.retro = true;
+        assert!(s.options().debug_light.is_none() && s.options().shadows);
+        s.settings.retro = false;
+        s.apply_edit(Edit::Change(Item::ShadowPreview, 1))?;
+        assert_eq!(original, s.settings.graphics);
+        assert!(s.debug.light_follow && s.options().debug_light == Some(prior));
+        s.apply_edit(Edit::Change(Item::ShadowPreview, 1))?;
+        s.apply_edit(Edit::Reset(Item::DebugLight))?;
+        assert!(!s.options().lighting.enabled && s.options().debug_light.is_none());
         s.key(Key::F2, true);
         s.apply_edit(Edit::Change(Item::ActorPosition, 1))?;
         let from = s.debug.target;

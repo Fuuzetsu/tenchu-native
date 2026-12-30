@@ -164,6 +164,9 @@ impl Session {
         }
         let generation = self.campaign.generation;
         let fresh = self.debug.kurenai.generation != Some(generation);
+        if fresh || self.campaign.world().is_none() {
+            self.end_shadow_preview();
+        }
         let Some(world) = self.campaign.world_mut() else {
             self.debug.kurenai = Default::default();
             self.debug.bandages = None;

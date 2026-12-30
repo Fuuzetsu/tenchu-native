@@ -3178,7 +3178,13 @@ pub fn rows_for(
                 ),
                 (
                     Item::ShadowPreview,
-                    "Preview model shadows",
+                    if runtime == super::runtime::Runtime::Kurenai
+                        && d.kurenai.shadow_preview.is_some()
+                    {
+                        "End shadow preview"
+                    } else {
+                        "Preview model shadows"
+                    },
                     "Enter".into(),
                     "Lit player, dark ambient, blob shadows off.",
                 ),

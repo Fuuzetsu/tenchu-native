@@ -698,9 +698,15 @@ through doorways and around walls. Modern High uses six and Ultra uses eight.
 The movable light takes priority. In split screen, the cameras take turns
 choosing the remaining lights and share the result. **Shadow resolution**
 sets the maximum detail. Increase **Emitter radius** for softer shadows
-farther from a wall. Moving props, characters and animated or translucent
+farther from a wall. Moving props and animated or translucent stage
 surfaces do not block these lights. Lights beyond the limit can shine
 through walls. F8 restores the original view.
+
+Choose **Preview model shadows** to place a light above player one and
+see how both heroes, nearby guards and their weapons cast shadows on
+the scenery. The preview dims the ambient light and hides the original
+projected shadows. Choose **End shadow preview** to restore your previous
+light and graphics settings. The preview leaves your saved preset intact.
 
 Turn on **Light source markers** to see where
 stage and effect lights are and how far they reach. **Inspect nearest
@@ -709,7 +715,9 @@ Press **F2** to return. **Movable light** places a temporary light at
 the camera. You can also place it above player one, move it in half-metre
 steps or have it follow the camera. **Lamp / movable light radius** sets
 its reach. The two closest eligible lights still illuminate
-each character or object. Character shadows and guard detection stay
+each character or object. With dynamic lighting and at least one shadow
+slot, the movable light also casts character and weapon shadows. Regular
+lamp and fire shadows use the stage alone. Guard detection stays
 unchanged. F8 and network play hide the test light and markers.
 
 Use **F1 → Overlays** to inspect hitboxes, terrain, object collision,

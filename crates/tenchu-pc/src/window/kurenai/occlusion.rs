@@ -1,5 +1,4 @@
-//! Lamp and sky-light blockers are the unprojected, opaque stage strips.
-//! The GS vertex path clips them to the eye and cannot be used here.
+//! Project from the light before GS clipping can discard off-camera casters.
 use super::{Gpu, Mesh, Mode, Vertex, w};
 use crate::renderer::{
     Frustum,
@@ -14,6 +13,7 @@ pub(in crate::window::kurenai::graphics) struct Casters {
     rooms: Vec<usize>,
     painted: bool,
     batches: Vec<Vec<Draw>>,
+    pub models: Mesh,
     #[cfg(test)]
     pub updates: usize,
 }
@@ -117,6 +117,7 @@ impl Casters {
             rooms: Vec::new(),
             painted: false,
             batches,
+            models: Mesh::default(),
             #[cfg(test)]
             updates: 0,
         }
@@ -131,6 +132,12 @@ impl Casters {
                 layer.invalidate();
             }
         }
+        let models = &self.models;
+        let bounds: Vec<_> = models
+            .batches
+            .iter()
+            .map(|batch| models.batch_bounds(batch.indices.clone()))
+            .collect();
         let mut encoder = None;
         for face in faces {
             // The sun occupies the final slot even on a stage with no
@@ -142,14 +149,22 @@ impl Casters {
                 Layer::new(&gpu.device, &self.pipeline.get_bind_group_layout(2))
             });
             let clip = face.matrix * Mat4::from_scale(Vec3::splat(super::super::weather::UNITS));
-            if !layer.update(&gpu.queue, clip, face.size, face.generation) {
+            let frustum = Frustum::new(clip);
+            // Only the movable light uses live models. The remaining
+            // point lights and the sun can keep their static maps.
+            let moving = face.index < 6 && bounds.iter().any(|&b| frustum.contains(b, 0.));
+            if !layer.update(&gpu.queue, clip, face.size, face.generation) && !moving {
                 continue;
+            }
+            if moving {
+                // Clear the old silhouette even if every actor leaves
+                // this face before its next submission.
+                layer.invalidate();
             }
             #[cfg(test)]
             {
                 self.updates += 1;
             }
-            let frustum = Frustum::new(clip);
             let encoder = encoder
                 .get_or_insert_with(|| gpu.device.create_command_encoder(&Default::default()));
             let readable = face
@@ -202,6 +217,16 @@ impl Casters {
                     );
                     pass.set_bind_group(1, &gpu.material(batch.image).binding, &[]);
                     pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+                }
+            }
+            if moving {
+                models.bind(&mut pass);
+                pass.set_bind_group(0, &gpu.global, &[]);
+                for (batch, &bounds) in models.batches.iter().zip(&bounds) {
+                    if frustum.contains(bounds, 0.) {
+                        pass.set_bind_group(1, &gpu.material(batch.image).binding, &[]);
+                        pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+                    }
                 }
             }
         }

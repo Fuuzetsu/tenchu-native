@@ -72,6 +72,15 @@ fn source(lamp: &Light, effect: bool, sources: &mut Sources) {
 }
 
 impl Options {
+    pub(in crate::window::kurenai) fn preview_shadows(&mut self) {
+        self.shading = true;
+        self.shadows = false;
+        self.lighting.shadow_preview();
+        self.lighting.shadows = false;
+        self.lighting.directional.intensity = 0;
+        self.sky.enabled = false;
+    }
+
     pub(in crate::window::kurenai) fn stage_lights(&self, world: &World) -> Vec<lighting::Light> {
         if !self.shading
             || !self.lighting.enabled

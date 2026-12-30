@@ -927,18 +927,24 @@ pub(crate) fn cycle<T: Copy + PartialEq>(value: T, choices: &[T], direction: i32
     choices[(index as i32 + direction).rem_euclid(choices.len() as i32) as usize]
 }
 
+impl super::Lighting {
+    pub fn shadow_preview(&mut self) {
+        self.enabled = true;
+        self.count = self.count.max(1);
+        self.shadows = true;
+        self.fires = false;
+        self.lamps = false;
+        self.shadow_count = 1;
+        self.ambient = 25;
+        self.intensity = 250;
+        self.radius = 12;
+        self.resolution = 1024;
+    }
+}
+
 impl Settings {
     pub fn shadow_preview(&mut self) {
-        self.graphics.lighting.enabled = true;
-        self.graphics.lighting.count = self.graphics.lighting.count.max(1);
-        self.graphics.lighting.shadows = true;
-        self.graphics.lighting.fires = false;
-        self.graphics.lighting.lamps = false;
-        self.graphics.lighting.shadow_count = 1;
-        self.graphics.lighting.ambient = 25;
-        self.graphics.lighting.intensity = 250;
-        self.graphics.lighting.radius = 12;
-        self.graphics.lighting.resolution = 1024;
+        self.graphics.lighting.shadow_preview();
         self.graphics.blob_shadows = false;
     }
 }

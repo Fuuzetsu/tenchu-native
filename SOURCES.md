@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai movable light and shadow preview (2026-12-30)
+
+The shared PC shadow preview uses Kurenai's existing native character
+and rigid mesh decoders, poses, scabbard visibility, mounted weapons,
+hair and cloth motion. The lamp uses the unprojected geometry from
+`skin::draw_with_motion` and `skin::draw_weapon`, with the same palette
+and alpha thresholds as the eye. Each light face is cleared on the draw
+after a live model occupies it. This optional host effect is independent
+of the JP projected shadow list, actor updates and gameplay lighting.
+The static maps for the stage lamps, flames and sky remain in use.
+
 ## Kurenai partner effects during story scenes (2026-12-30)
 
 Checked 8ba3a030 `src/character/{item_use_recovery,status_time,options}.c`

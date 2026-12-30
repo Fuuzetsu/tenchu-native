@@ -23,6 +23,7 @@ pub struct InventorySlot {
 
 #[derive(Default)]
 pub struct KurenaiPractice {
+    pub shadow_preview: Option<(Option<Vec3>, bool)>,
     pub seeded: bool,
     pub reinforcement_call: tenchu_core::roster::ReinforcementCall,
     pub reinforcement_limit: u16,

@@ -497,7 +497,7 @@ impl Runtime {
                     "Allow up to 16 overlapping lights per region. Zero disables point lights on scenery. Shadowed lights have a separate budget."
                 }
                 Item::ShadowCount => {
-                    "Up to eight nearby lights can cast shadows from opaque scenery. The movable light has priority, then the cameras take turns. Zero disables point-light shadows. Moving props and actors do not block these lights."
+                    "Up to eight nearby lights can cast shadows from opaque scenery. The movable light has priority, then the cameras take turns. Zero disables point-light shadows. Only the movable light also casts shadows from characters and weapons."
                 }
                 Item::LightResolution => {
                     "Maximum pixels per side of each shadow face. Distant lights use smaller maps. Choosing more than two shadowed lights lowers the maximum to limit memory."
@@ -524,7 +524,10 @@ impl Runtime {
                     "Vary brightness and sway the shadow edges of flames and flickering lamps on scenery. Zero keeps the original flicker. The effect follows the stage clock."
                 }
                 Item::DebugLight => {
-                    "Let the movable light compete for the two nearest lights on each model. Dynamic lighting also gives it the first scenery shadow slot. Stealth and character shadows stay unchanged."
+                    "Let the movable light compete for the two nearest lights on each model. With dynamic lighting and at least one shadow slot, characters and weapons also block this light on scenery. Stealth stays unchanged."
+                }
+                Item::ShadowPreview => {
+                    "Temporarily light player one from above and show model and weapon shadows on scenery. Select again to restore your lighting. F8 and network play hide the preview."
                 }
                 Item::PlayerLight => "Place the movable light above and beside player one.",
                 Item::FollowLight => {
@@ -1386,15 +1389,15 @@ impl Runtime {
                 | HeatShimmer | ShadowCount | LightResolution | LightSourceSize
                 | ShadowSoftness | LightRadius | LightIntensity | LightMarkers | FocusLight
                 | DebugLight | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2)
-                | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
-                | ActorPosition | SnapFloor | Teleport | SpawnActor | MoveActor | KillActor
-                | RemoveActor | PickTeleport | PickActorPosition | ClickKill | ClickTeleport
-                | LoadState | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
-                | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
-                | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
-                | ClearItems | Inventory(_) | RememberExperiment | RememberItems
-                | ReduceItemCounts | SightDistance | KeepEnemiesActive | MultiTargetAttacks
-                | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
+                | ShadowPreview | StateSlot | SaveState | Target(0..=2) | PlayerPosition
+                | CameraPosition | ActorPosition | SnapFloor | Teleport | SpawnActor
+                | MoveActor | KillActor | RemoveActor | PickTeleport | PickActorPosition
+                | ClickKill | ClickTeleport | LoadState | RewindHistory | RewindSpeed
+                | Randomizer | Rewind | KurenaiPlayer | KurenaiWidescreen | KurenaiAllAreas
+                | KurenaiHudSize | SharpText | KurenaiHealth | KurenaiSkills | GodMode
+                | Stealth | Armor | GiveItems | ClearItems | Inventory(_) | RememberExperiment
+                | RememberItems | ReduceItemCounts | SightDistance | KeepEnemiesActive
+                | MultiTargetAttacks | QuickShurikenDodge | StrictCorpseSight | DetectionDamage
                 | DetectionDamageLimit | AttackAssist | IndependentAttacks | Filtering
                 | BehaviorProfiles | BehaviorCombat | BehaviorIdle | BehaviorProgression
                 | BehaviorSeed | BehaviorQuickTurns | BehaviorShuriken | ActorCombat

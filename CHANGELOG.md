@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, choose **F1 → Lighting → Preview model shadows** to
+  see characters and weapons cast shadows on scenery. Both cameras
+  share the movable light. Ending the preview restores your lighting.
+
 - Kurenai pauses the partner’s fire and status effects while a story scene hides them, then resumes the same effects on return.
 
 - Kurenai keeps poison and fire effects on guards outside the active area and clears their blood effects before reusing a Survival slot.

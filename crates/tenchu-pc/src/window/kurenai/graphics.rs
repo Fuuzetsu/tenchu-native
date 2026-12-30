@@ -643,6 +643,20 @@ impl Graphics {
                         stage.scene.chunks[chunk].animated_texture.is_some()
                     })
                 });
+                casters.models.clear();
+                if let Some(light) = self.options.debug_light
+                    && faces.iter().any(|f| f.index < 6)
+                {
+                    stage.actors.cast(
+                        &mut self.gpu,
+                        assets,
+                        world,
+                        &self.poses,
+                        (&mut casters.models, light),
+                        &self.options.motion,
+                    )?;
+                    casters.models.upload(&self.gpu);
+                }
                 casters.draw(&self.gpu, &stage.stage, rooms, &faces);
             }
             stage.projected.configure_plants(

@@ -343,8 +343,9 @@ impl Missions {
     }
 
     pub(super) fn tick(&mut self, r: &mut Request, tick: &mut Tick) -> Option<bool> {
-        if self.load < 2 {
-            if self.load == 1 {
+        const READY: u8 = super::scene_read_fields(18);
+        if self.load <= READY {
+            if self.load == READY {
                 self.init(r, tick);
             }
             self.load += 1;

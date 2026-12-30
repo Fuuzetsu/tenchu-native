@@ -9,7 +9,7 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     open_story(&mut c, 0, 1)?;
     let mut pads = Pads::default();
     let blank = [Some(Pad::default()); 2];
-    for _ in 0..10 {
+    for _ in 0..46 {
         c.read(&mut pads, blank);
         c.tick(&mut pads.ports, &mut || 7)?;
     }

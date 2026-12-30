@@ -39,6 +39,13 @@ use tenchu_assets::kurenai::{
 };
 pub use title::{Choice, Title};
 
+/// From sceneFileRead to the ready poll. The loader at priority 4096
+/// starts next field, then submits and finishes each sheet separately.
+/// The completed table and the two final callbacks take one field each.
+pub(crate) const fn scene_read_fields(sheets: u8) -> u8 {
+    2 * sheets + 3
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     Music { id: u8, repeat: bool },
@@ -565,7 +572,7 @@ impl Menu {
                 match choice {
                     Some(ItemChoice::MissionSelect) => {
                         if let Some(bag) = lead.take() {
-                            **page = ItemSelect::new(*bag);
+                            **page = ItemSelect::resident(*bag);
                         } else {
                             *self = Self::missions(self.request);
                         }
@@ -577,7 +584,8 @@ impl Menu {
                         }
                         if second.is_some() {
                             *lead = Some(Box::new(page.loadout.clone()));
-                            **page = ItemSelect::new(tick.save.loadout(self.request.hero.other()));
+                            **page =
+                                ItemSelect::resident(tick.save.loadout(self.request.hero.other()));
                         } else {
                             return Ok(Some(Action::Play(
                                 self.request,

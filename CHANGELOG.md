@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, the title, Options, Mission Select and Item Select now wait
+  for their original loading steps before taking input. Switching bags in
+  local co-op keeps the item screen ready.
+
 - Kurenai’s English training tips now show your keyboard bindings for both
   sticks, walking, swimming, the map and combat. Menu controls keep their
   usual buttons after you remap an action.

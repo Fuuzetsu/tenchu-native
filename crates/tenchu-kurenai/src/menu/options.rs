@@ -281,8 +281,10 @@ impl Options {
         match self.state {
             State::Load => {
                 tick.events.push(Event::SetSoundOption);
+                self.timer = i16::from(super::scene_read_fields(7)) - 1;
                 self.state = State::Start;
             }
+            State::Start if self.timer != 0 => self.timer -= 1,
             State::Start => {
                 tick.events.push(Event::Music {
                     id: 7,

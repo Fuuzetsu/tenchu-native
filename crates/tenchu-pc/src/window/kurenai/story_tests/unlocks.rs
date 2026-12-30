@@ -110,7 +110,7 @@ fn kurenai_disc_all_missions_bonus_movie() -> Result<()> {
     }
     assert_eq!(c.process.page(), Some(Page::Missions));
     ports[0] = Port::default();
-    for _ in 0..25 {
+    for _ in 0..63 {
         c.tick(&mut ports, &mut || 7)?;
     }
     ports[0].menu_repeat = DOWN;
@@ -152,7 +152,7 @@ fn kurenai_disc_all_missions_bonus_movie() -> Result<()> {
     );
     assert!(!c.playing_movie());
     ports[0].digital.pressed = START;
-    for _ in 0..100 {
+    for _ in 0..136 {
         c.tick(&mut ports, &mut || 7)?;
         if c.process.page() != Some(Page::Items) {
             break;
@@ -198,7 +198,7 @@ fn kurenai_disc_story_imported_rank() -> Result<()> {
     let mut c = Campaign::with_disc(assets()?, Storage::at(card.clone()), None, false)?;
     open_title(&mut c, 0)?;
     let mut ports = [Port::default(), Port::default()];
-    for _ in 0..35 {
+    for _ in 0..73 {
         c.tick(&mut ports, &mut || 7)?;
     }
     let Process::Menu(menu) = &c.process else {
@@ -262,7 +262,7 @@ pub(super) fn replay_after_credits(mut c: Campaign) -> Result<()> {
         advance(&mut c, 1, 0)?;
     }
     assert_eq!(c.process.page(), Some(Page::Missions));
-    advance(&mut c, 25, 0)?;
+    advance(&mut c, 63, 0)?;
     for _ in 0..11 {
         advance(&mut c, 1, RIGHT)?;
     }
@@ -290,6 +290,7 @@ pub(super) fn replay_after_credits(mut c: Campaign) -> Result<()> {
             layout: 1,
         }
     );
+    advance(&mut c, 36, 0)?;
     advance(&mut c, 65, START)?;
     wait_for_world(&mut c)?;
     result_preview(&mut c, 500, 4, 0)?;

@@ -147,7 +147,7 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
         );
         Ok(())
     };
-    for _ in 0..80 {
+    for _ in 0..100 {
         advance(&mut title, &mut save, false)?;
     }
     let quads = title.draw(&save, &art);
@@ -358,8 +358,8 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
     let mut events = Vec::new();
     // The first visit consumes the difficulty prompt. Re-enter with the same save.
     for (name, mut menu, dark_fields, music, cue) in [
-        ("first", Menu::missions(Default::default()), 2, 2, 38),
-        ("map", Menu::missions(Default::default()), 2, 2, 2),
+        ("first", Menu::missions(Default::default()), 40, 2, 76),
+        ("map", Menu::missions(Default::default()), 40, 2, 40),
         ("practice", Menu::practice(), 0, 8, 1),
         ("survival", Menu::survival(), 0, 8, 1),
     ] {
@@ -369,8 +369,8 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
             if field != 0 {
                 let mut port = Port::default();
                 port.digital.pressed = match field {
-                    3 if dark_fields > 0 => L1,
-                    20 => CIRCLE,
+                    3 | 41 if dark_fields > 0 => L1,
+                    58 => CIRCLE,
                     _ => 0,
                 };
                 menu.tick(&mut Tick {
@@ -384,8 +384,8 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
                     timer: &mut || 7,
                     events: &mut events,
                 })?;
-                if dark_fields > 0 && field == 3 {
-                    assert_eq!(menu.request.difficulty, 0);
+                if dark_fields > 0 && matches!(field, 40 | 41) {
+                    assert_eq!(menu.request.difficulty, i16::from(field == 40));
                 }
                 assert_eq!(
                     events.contains(&Event::Music {
@@ -396,8 +396,8 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
                 );
             }
             // The difficulty → map handoff starts a second fade after cue 2.
-            let fade: i32 = if field >= 38 {
-                field - 38
+            let fade: i32 = if name == "first" && field >= cue {
+                field - cue
             } else {
                 field - dark_fields
             };

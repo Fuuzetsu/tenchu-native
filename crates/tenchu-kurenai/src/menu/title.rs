@@ -63,7 +63,7 @@ pub struct Title {
     strips: [f32; 14],
     petals: Vec<Particle>,
     blood: Vec<Particle>,
-    started: bool,
+    load: u8,
 }
 
 fn reveal(alpha: &mut [f32; 4], speed: f32, threshold: f32, reversed: bool) -> bool {
@@ -244,15 +244,20 @@ impl Title {
     }
 
     pub fn tick(&mut self, tick: &mut Tick) -> Option<Choice> {
-        if !self.started {
-            self.started = true;
-            tick.events.push(Event::Music {
-                id: 0,
-                repeat: false,
-            });
-            self.fade.mode = 0x20000000;
-            self.fade.remaining = -1;
-            self.fade.alpha = 128.;
+        // _sceneTitleRead requests the font before the eight title sheets.
+        const READY: u8 = 1 + super::scene_read_fields(8);
+        if self.load <= READY {
+            if self.load == 0 {
+                self.fade.mode = 0x20000000;
+                self.fade.remaining = -1;
+                self.fade.alpha = 128.;
+            } else if self.load == READY {
+                tick.events.push(Event::Music {
+                    id: 0,
+                    repeat: false,
+                });
+            }
+            self.load += 1;
             return None;
         }
         // titleMain load step 99 gates the background and input together.

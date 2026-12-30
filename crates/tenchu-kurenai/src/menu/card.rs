@@ -105,7 +105,7 @@ impl Card {
             // Nine MEMCARDJ sheets plus stage 100 and the final two
             // scene callbacks. Boot includes the initial submit. Options
             // and ProcessGame already submit on the creating field.
-            remaining: 2 * 9 + 3 + u8::from(operation == Operation::Startup),
+            remaining: super::scene_read_fields(9) + u8::from(operation == Operation::Startup),
             choice: None,
             message: None,
             secondary: None,

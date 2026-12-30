@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai first-session menu reads (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/scene/{lifecycle,menu_loaders,menu_texture_tables,texture_stream}.c`,
+`src/task/{dispatch,lifecycle}.c`, `src/title/{request,control}.c` and
+`src/menu/{option_state,mission_select_init,mission_select_first,item_select_create,item_select_main}.c`.
+The initial menu task submits sceneFileRead. Starting in the next field,
+the loader at priority 4096 runs before the creating task. Each sheet
+takes a submit and a completion poll. The final table callback and the
+two completion stages take another three fields. Title also submits
+k2texfont_read before the first sheet. Exclude variable disc latency.
+
+SLPS-25384 title_tbl has eight sheets, option_tex_tbl seven and
+msel_tex_tbl eighteen. Item Select reads six from gtex_tbl and eleven
+from isel_tex_tbl0. Counting the initial task as field 1, the ready
+polls thus fall on fields 21, 18, 40 and 38. Keep the nine MEMCARDJ
+sheets in the distinct card scene. Only the first bag in a local
+two-player visit triggers the Item Select read. Changing bags uses
+the same resident art.
+
 ## Kurenai grab checks on moving and uneven terrain (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03,

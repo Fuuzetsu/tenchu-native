@@ -284,7 +284,7 @@ fn kurenai_disc_story_coop_default_bag_through_temporary_results() -> Result<()>
 
 fn take_starting_supplies(c: &mut Campaign) -> Result<()> {
     assert_eq!(c.process.page(), Some(Page::Items));
-    advance(c, 0, 15)?;
+    advance(c, 0, 51)?;
     advance(c, CIRCLE, 2)?;
     advance(c, CIRCLE, 2)?;
     advance(c, START, 80)?;
@@ -398,7 +398,7 @@ fn kurenai_disc_story_death_then_inventory_or_award() -> Result<()> {
                 save.game.characters[id].points + i32::from(tables.scroll_points[0])
             );
             assert_eq!(earned.unlocks, 1 << data.ability[0]);
-            advance(&mut c, 0, 15)?;
+            advance(&mut c, 0, 51)?;
             advance(&mut c, START, 80)?;
             wait_for_world(&mut c)?;
             inventory::ready(&mut c)?;
@@ -460,16 +460,56 @@ fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
     let mut catalog = Catalog::load(primary.clone())?;
     let fresh = catalog.create("Fresh", None)?;
     let mut manager = Manager::default();
-    let mut c = Campaign::with_disc(assets()?, Storage::at(primary.clone()), None, false)?;
-    advance(&mut c, 0, 209)?;
-    assert!(c.at_title());
+    let disc = assets()?;
+    let start_story = |card_fields| -> Result<Campaign> {
+        let mut c =
+            Campaign::with_disc(Arc::clone(&disc), Storage::at(primary.clone()), None, false)?;
+        c.intro();
+        advance(&mut c, 0, card_fields)?;
+        first_picture(&mut c, Part::Company, 35)?;
+        skip_movie(&mut c, Part::Company)?;
+        first_picture(&mut c, Part::Title, 21)?;
+        skip_movie(&mut c, Part::Title)?;
+        assert!(c.at_title());
+        // A fresh Start during sceneFileRead must not open the title menu.
+        advance(&mut c, START, 20)?;
+        assert!(c.events.is_empty());
+        advance(&mut c, 0, 1)?;
+        assert_eq!(
+            c.events,
+            [menu::Event::Music {
+                id: 0,
+                repeat: false
+            }]
+        );
+        advance(&mut c, 0, 29)?;
+        advance(&mut c, START, 16)?;
+        advance(&mut c, START, 2)?;
+        advance(&mut c, CIRCLE, 1)?;
+        for _ in 0..60 {
+            if !c.at_title() {
+                break;
+            }
+            advance(&mut c, 0, 1)?;
+        }
+        Ok(c)
+    };
+    let mut c = start_story(209)?;
+    assert_eq!(c.process.page(), Some(Page::Options));
+    advance(&mut c, START, 17)?;
+    assert!(c.save.settings.show_initial_options);
+    advance(&mut c, 0, 1)?;
+    assert!(!c.save.settings.show_initial_options);
+    assert_eq!(
+        c.events,
+        [menu::Event::Music {
+            id: 7,
+            repeat: true
+        }]
+    );
     // On first entry the memory row is an auto-save toggle. Declining
     // auto-save still allows an explicit save at the end of setup.
-    advance(&mut c, 0, 30)?;
-    advance(&mut c, START, 16)?;
-    advance(&mut c, START, 2)?;
-    advance(&mut c, CIRCLE, 135)?;
-    assert_eq!(c.process.page(), Some(Page::Options));
+    advance(&mut c, 0, 90)?;
     for key in [UP, UP, RIGHT] {
         advance(&mut c, key, 1)?;
     }
@@ -484,7 +524,20 @@ fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
     assert!(setup.settings.show_initial_mission_select);
     advance(&mut c, CROSS, 2)?;
     assert_eq!(c.process.page(), Some(Page::Missions));
-    advance(&mut c, 0, 20)?;
+    // Quit before the scene read consumes the difficulty prompt.
+    drop(c);
+    let mut c = start_story(405)?;
+    assert_eq!(c.save, setup);
+    assert_eq!(c.process.page(), Some(Page::Missions));
+    advance(&mut c, L1, 39)?;
+    assert!(c.save.settings.show_initial_mission_select);
+    advance(&mut c, 0, 1)?;
+    assert!(!c.save.settings.show_initial_mission_select);
+    let Process::Menu(menu) = &c.process else {
+        unreachable!()
+    };
+    assert_eq!(menu.request.difficulty, 1);
+    advance(&mut c, 0, 18)?;
     advance(&mut c, CIRCLE, 45)?;
     enter_ep0(&mut c)?;
     // Isolate the EP0 clear and scroll totals, then use the actual
@@ -513,10 +566,10 @@ fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
     assert_eq!(i16::from(ayame.stock[1]), 1 + refill.count);
     assert_eq!(c.save.game.characters[0], setup.game.characters[0]);
 
-    advance(&mut c, 0, 30)?;
+    advance(&mut c, 0, 68)?;
     advance(&mut c, CROSS, 55)?;
     open_title(&mut c, 5)?;
-    advance(&mut c, 0, 92)?;
+    advance(&mut c, 0, 108)?;
     for _ in 0..4 {
         advance(&mut c, DOWN, 1)?;
     }
@@ -535,7 +588,7 @@ fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
     c.switch(&mut manager, 0)?;
     assert_eq!(c.save, saved);
     open_title(&mut c, 0)?;
-    advance(&mut c, 0, 30)?;
+    advance(&mut c, 0, 68)?;
     enter_ep0(&mut c)?;
     let w = c.world().unwrap();
     assert_eq!(

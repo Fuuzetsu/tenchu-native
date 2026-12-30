@@ -208,9 +208,12 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
         })
         .unwrap()
     };
-    for _ in 0..7 {
-        tick(&mut screen, 0, &mut flags);
+    for field in 1..=42 {
+        let buttons = if field == 12 { START } else { 0 };
+        assert_eq!(tick(&mut screen, buttons, &mut flags), None);
+        assert!(!screen.active());
     }
+    tick(&mut screen, 0, &mut flags);
     assert!(screen.active());
     assert_eq!((screen.cursor, screen.item, screen.stock[31]), (31, 1, 2));
     tick(&mut screen, CIRCLE, &mut flags);
@@ -771,6 +774,10 @@ fn kurenai_disc_frontend_textures_and_title() {
         })
     };
     port.menu_repeat = START;
+    for _ in 0..20 {
+        assert_eq!(tick(&mut title, &port, &mut events), None);
+        assert!(events.is_empty());
+    }
     tick(&mut title, &port, &mut events);
     music.set(tenchu_kurenai::audio::Status::Ready);
     for _ in 0..3 {
@@ -892,11 +899,11 @@ fn kurenai_disc_first_options_to_story_loadout() {
         maxima[idx] = maxima[idx].max(quads.len());
         action
     };
-    for _ in 0..3 {
+    for _ in 0..23 {
         tick(&mut menu, 0);
     }
     tick(&mut menu, CIRCLE);
-    for _ in 0..310 {
+    for _ in 0..326 {
         tick(&mut menu, 0);
     }
     assert_eq!(menu.screen(), Screen::Options);
@@ -913,7 +920,7 @@ fn kurenai_disc_first_options_to_story_loadout() {
     tick(&mut menu, CROSS);
     tick(&mut menu, 0);
     assert_eq!(menu.screen(), Screen::Missions);
-    for _ in 0..20 {
+    for _ in 0..58 {
         tick(&mut menu, 0);
     }
     tick(&mut menu, R1);
@@ -2196,10 +2203,10 @@ fn kurenai_disc_manual_card_prompts_protect_the_campaign() {
         last
     };
     // Title → options → memory. Enter the first save confirmation.
-    advance(&mut save, 3, 0, true);
+    advance(&mut save, 23, 0, true);
     advance(&mut save, 1, UP, true);
     advance(&mut save, 1, CIRCLE, true);
-    advance(&mut save, 115, 0, true);
+    advance(&mut save, 131, 0, true);
     advance(&mut save, 4, DOWN, true);
     advance(&mut save, 1, CIRCLE, true);
     advance(&mut save, 38, 0, true);

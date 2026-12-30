@@ -93,6 +93,7 @@ pub struct ItemSelect {
     previous_item: u8,
     wave: [f32; 2],
     ticks: u32,
+    read: u8,
     repeat: u8,
     choice: ItemChoice,
 }
@@ -100,6 +101,17 @@ pub struct ItemSelect {
 impl ItemSelect {
     pub fn new(loadout: Loadout) -> Self {
         Self {
+            // Scene 6 reads both gtex_tbl and isel_tex_tbl0. Step 1
+            // starts the fade on the last poll.
+            read: crate::menu::scene_read_fields(6 + 11) - 1,
+            ..Self::resident(loadout)
+        }
+    }
+
+    /// Local bag exchanges keep the same scene resident.
+    pub(crate) fn resident(loadout: Loadout) -> Self {
+        Self {
+            read: 0,
             loadout,
             cursor: 31,
             item: 1,
@@ -308,6 +320,7 @@ impl ItemSelect {
         let mut draw = false;
         match self.step {
             0 => self.step = 1,
+            1 if self.read != 0 => self.read -= 1,
             1 => {
                 self.fade.start(60, 0x20000000, 0);
                 self.step = 2;

@@ -404,13 +404,21 @@ fn kurenai_disc_title_attract_and_movie_return() -> Result<()> {
     let assets = Arc::new(Disc::open(crate::source::open_disc(path.as_ref())?)?);
     let mut game = Campaign::with_disc(assets, Storage::volatile(), None, false)?;
     let mut ports = [Port::default(), Port::default()];
-    for (resume, limit) in [(false, 5040), (true, 10800)] {
-        game.title(resume)?;
-        game.tick(&mut ports, &mut || 7)?;
+    let read_title = |game: &mut Campaign, ports: &mut [Port; 2]| -> Result<()> {
+        for _ in 0..20 {
+            game.tick(ports, &mut || 7)?;
+            assert!(game.events.is_empty());
+        }
+        game.tick(ports, &mut || 7)?;
         assert!(game.events.contains(&Event::Music {
             id: 0,
             repeat: false
         }));
+        Ok(())
+    };
+    for (resume, limit) in [(false, 5040), (true, 10800)] {
+        game.title(resume)?;
+        read_title(&mut game, &mut ports)?;
         for _ in 0..64 {
             if game.audio.music_status() == audio::Status::Playing {
                 break;
@@ -437,11 +445,7 @@ fn kurenai_disc_title_attract_and_movie_return() -> Result<()> {
         story_tests::first_picture(&mut game, Part::Title, 22)?;
         story_tests::skip_movie(&mut game, Part::Title)?;
         assert!(game.at_title());
-        game.tick(&mut ports, &mut || 7)?;
-        assert!(game.events.contains(&Event::Music {
-            id: 0,
-            repeat: false
-        }));
+        read_title(&mut game, &mut ports)?;
     }
     Ok(())
 }

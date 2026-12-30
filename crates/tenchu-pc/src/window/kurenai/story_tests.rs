@@ -110,7 +110,7 @@ fn open_title(c: &mut Campaign, row: u8) -> Result<()> {
         c.save.settings.show_initial_mission_select = false;
     }
     ports[0].menu_repeat = START;
-    for _ in 0..30 {
+    for _ in 0..50 {
         c.tick(&mut ports, &mut || 7)?;
     }
     ports[0].menu_repeat = DOWN;
@@ -133,7 +133,7 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
     open_title(c, 0)?;
     assert_eq!(c.process.page(), Some(Page::Missions));
     let mut ports = [Port::default(), Port::default()];
-    for _ in 0..30 {
+    for _ in 0..68 {
         c.tick(&mut ports, &mut || 7)?;
     }
     ports[0].menu_repeat = DOWN;
@@ -537,7 +537,7 @@ fn kurenai_disc_story_pause_returns_keep_live_unlocks_only() -> Result<()> {
     // ProcessReset keeps title_flag, so no second Start prompt.
     let mut ports = [Port::default(), Port::default()];
     ports[0].digital.pressed = CIRCLE;
-    for _ in 0..40 {
+    for _ in 0..60 {
         c.tick(&mut ports, &mut || 7)?;
     }
     assert_eq!(c.process.page(), Some(Page::Missions));
@@ -564,7 +564,7 @@ fn kurenai_disc_coop_item_pages_retry_state_and_returns() -> Result<()> {
     };
     // The partner selector is inactive through narration and the lead
     // selector's initial scene read. iselMain requests music on step 12.
-    step(&mut c, 1, CIRCLE, 5)?;
+    step(&mut c, 1, CIRCLE, 41)?;
     assert!(c.events.is_empty());
     step(&mut c, 1, CIRCLE, 1)?;
     assert_eq!(

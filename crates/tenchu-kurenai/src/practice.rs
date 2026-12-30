@@ -1,6 +1,8 @@
 //! Optional local practice controls. The host reapplies these switches to
 //! local sessions. Inventory edits and temporary equipment belong to the
 //! character and therefore survive a checkpoint.
+mod bag;
+pub use bag::SupplyBag;
 mod stow;
 use crate::{character::Character, mission::Mission, world::World};
 pub use stow::Sheathing;

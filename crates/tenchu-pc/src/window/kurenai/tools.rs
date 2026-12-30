@@ -14,6 +14,9 @@ use glam::Vec3;
 use tenchu_assets::{Result, kurenai::player::Hero};
 use tenchu_kurenai::{menu::Request, mission::GameMode, player::View, save::mission_number};
 
+#[path = "quick_bags.rs"]
+mod quick_bags;
+
 const RUNTIME: Runtime = Runtime::Kurenai;
 
 const MODE: usize = 0;
@@ -24,7 +27,9 @@ const PLAYERS: usize = 4;
 const LEAD: usize = 5;
 const RIN: usize = 6;
 const AYAME: usize = 7;
-const LAUNCH: usize = 8;
+const FIRST_BAG: usize = 8;
+const SECOND_BAG: usize = 9;
+const LAUNCH: usize = 10;
 const RETRY: usize = LAUNCH + 1;
 const TITLE: usize = RETRY + 1;
 
@@ -44,6 +49,8 @@ pub(super) struct Launcher {
     players: Players,
     lead: Option<Hero>,
     costumes: [Option<u8>; 2],
+    bags: [tenchu_kurenai::practice::SupplyBag; 2],
+    supply: Option<usize>,
     row: usize,
     scroll: bool,
 }
@@ -52,7 +59,8 @@ impl Launcher {
     fn available(&self, row: usize) -> bool {
         match row {
             STAGE => self.request.mode != GameMode::Tutorial,
-            LAYOUT => self.request.episode < 18,
+            LAYOUT | FIRST_BAG => self.request.episode < 18,
+            SECOND_BAG => self.request.episode < 18 && self.players != Players::Solo,
             DIFFICULTY => !matches!(self.request.mode, GameMode::Tutorial | GameMode::Survival),
             _ => true,
         }
@@ -174,6 +182,8 @@ impl Session {
             request,
             lead,
             costumes: self.campaign.practice_costumes(),
+            bags: self.campaign.practice_bags(),
+            supply: None,
             row: if request.mode == GameMode::Tutorial {
                 MODE
             } else {
@@ -204,6 +214,12 @@ impl Session {
     }
 
     fn back(&mut self) {
+        if let Some(launcher) = &mut self.launcher
+            && launcher.supply.is_some()
+        {
+            launcher.pack_action(Action::Back);
+            return;
+        }
         if self.panel.combat_sounds.open {
             self.close_audio();
         } else if self.panel.touch_controls {
@@ -334,7 +350,15 @@ impl Session {
         let Some(launcher) = &mut self.launcher else {
             return;
         };
+        if launcher.supply.is_some() {
+            launcher.pack_action(action);
+            return;
+        }
         match action {
+            Action::Confirm if matches!(launcher.row, FIRST_BAG | SECOND_BAG) => {
+                launcher.supply = Some(0);
+                launcher.scroll = true;
+            }
             Action::Back => self.close(),
             Action::Up | Action::Down => {
                 let by = if matches!(action, Action::Up) {
@@ -354,6 +378,7 @@ impl Session {
                 }
                 let request = launcher.request;
                 let costumes = launcher.costumes;
+                let bags = launcher.bags;
                 if let Err(e) = self.restore_death() {
                     self.notice = Some(e);
                     return;
@@ -364,7 +389,7 @@ impl Session {
                     self.campaign.retry()
                 } else {
                     self.campaign
-                        .launch_with_costumes(request, players != Players::Solo, costumes)
+                        .launch_practice(request, players != Players::Solo, costumes, bags)
                 };
                 match result {
                     Ok(()) => {
@@ -416,6 +441,10 @@ impl Session {
             .max_height((ctx.screen_rect().height() - 72.).max(120.))
             .show(ctx, |ui| {
                 ui.set_min_width(335.);
+                if launcher.supply.is_some() {
+                    launcher.pack_ui(ui);
+                    return;
+                }
                 ui.label("Start a practice session or choose players for the title screen.");
                 ui.weak("Practice leaves campaign progress unchanged.");
                 ui.separator();
@@ -488,6 +517,25 @@ impl Session {
                             ui.end_row();
                         }
                     });
+                for i in [FIRST_BAG, SECOND_BAG] {
+                    if !launcher.available(i) {
+                        continue;
+                    }
+                    let hero = launcher.bag_hero(i);
+                    let n = launcher.bags[hero as usize].items().len();
+                    let button = ui.add(
+                        egui::Button::new(format!("{hero:?} supplies · {n}/7"))
+                            .selected(launcher.row == i)
+                            .min_size(egui::vec2(ui.available_width(), 30.)),
+                    );
+                    if launcher.scroll && launcher.row == i {
+                        button.scroll_to_me(None);
+                    }
+                    if button.clicked() {
+                        launcher.row = i;
+                        action = Some(Action::Confirm);
+                    }
+                }
                 ui.separator();
                 for (i, name) in [
                     (
@@ -1091,6 +1139,8 @@ mod tests {
             players: Players::Solo,
             lead: None,
             costumes: [None; 2],
+            bags: Default::default(),
+            supply: None,
             row: MODE,
             scroll: false,
         };
@@ -1641,6 +1691,18 @@ mod tests {
         s.navigate(Action::Left);
         s.navigate(Action::Down);
         s.navigate(Action::Left);
+        for _ in 0..2 {
+            s.navigate(Action::Down);
+            s.navigate(Action::Confirm);
+            // The last available supply is different on each page.
+            s.navigate(Action::Up);
+            for _ in 0..4 {
+                s.navigate(Action::Right);
+            }
+            s.navigate(Action::Left);
+            s.navigate(Action::Back);
+        }
+        s.navigate(Action::Down);
         s.navigate(Action::Confirm);
         let check = |s: &Session| {
             let w = s.campaign.world().unwrap();
@@ -1649,6 +1711,17 @@ mod tests {
             assert_eq!(w.display.archive(0), 2);
             assert_ne!(w.player.actor.status & 1, 0);
             assert_eq!(w.partner.as_ref().unwrap().archive(), 9);
+            assert_eq!(w.player.actor.inventory.count(10057), 2);
+            assert_eq!(
+                w.partner
+                    .as_ref()
+                    .unwrap()
+                    .player
+                    .actor
+                    .inventory
+                    .count(10061),
+                2
+            );
         };
         check(&s);
         for _ in 0..160 {
@@ -1659,6 +1732,8 @@ mod tests {
         assert_eq!(s.campaign.world().unwrap().mission.game.flags & 9, 0);
         s.key(Key::F6, true);
         assert_eq!(s.launcher.as_ref().unwrap().costumes, [Some(2), Some(4)]);
+        assert_eq!(s.launcher.as_ref().unwrap().bags[0].items(), &[57, 57]);
+        assert_eq!(s.launcher.as_ref().unwrap().bags[1].items(), &[61, 61]);
         s.navigate(Action::Up);
         s.navigate(Action::Up);
         s.navigate(Action::Up);
@@ -1675,6 +1750,7 @@ mod tests {
         s.key(Key::F6, true);
         let launcher = s.launcher.as_ref().unwrap();
         assert_eq!((launcher.lead, launcher.costumes), (None, [None; 2]));
+        assert!(launcher.bags.iter().all(|b| b.items().is_empty()));
         for (expected, mode) in [
             (21, GameMode::BossPractice),
             (34, GameMode::Survival),

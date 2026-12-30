@@ -377,3 +377,65 @@ fn kurenai_disc_network_local_effects() -> Result<()> {
     assert_ne!(a, b);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_network_bags_from_practice() -> Result<()> {
+    use tenchu_kurenai::practice::SupplyBag;
+    let mut s = session(3, Players::Solo)?;
+    let mut bags = [SupplyBag::default(); 2];
+    for _ in 0..2 {
+        bags[1].add(Hero::Ayame, 61)?;
+    }
+    bags[0].add(Hero::Rin, 56)?;
+    let request = Request::quick(3, 0, Some(Hero::Ayame))?;
+    s.campaign
+        .launch_practice(request, false, [None; 2], bags)?;
+    let w = s.campaign.world_mut().unwrap();
+    assert!(w.partner.is_none());
+    w.player.actor.inventory.scatter(10061);
+    assert_eq!(w.player.actor.inventory.count(10061), 1);
+    s.open_room();
+    let mut config = s.multiplayer.configuration.clone();
+    config.options.character = 1;
+    let equipment = config.kurenai_equipment()?;
+    assert!(equipment.bags[0].items().is_empty());
+    assert_eq!(equipment.bags[1].items(), &[61, 61]);
+    let room = s
+        .campaign
+        .for_network(config.kurenai_request()?, equipment)?;
+    let w = room.world().unwrap();
+    assert_eq!(w.data.definition.hero, Hero::Rin);
+    assert_eq!(w.player.actor.inventory.count(10056), 0);
+    let other = &w.partner.as_ref().unwrap().player.actor;
+    assert_eq!(other.inventory.count(10061), 2);
+    s.room_action(Event::Close);
+    assert_eq!(
+        s.campaign
+            .world()
+            .unwrap()
+            .player
+            .actor
+            .inventory
+            .count(10061),
+        1
+    );
+    s.campaign.retry()?;
+    assert_eq!(
+        s.campaign
+            .world()
+            .unwrap()
+            .player
+            .actor
+            .inventory
+            .count(10061),
+        2
+    );
+    s.campaign.main_menu()?;
+    s.open_room();
+    assert_eq!(
+        s.multiplayer.configuration.kurenai_equipment()?,
+        Default::default()
+    );
+    Ok(())
+}

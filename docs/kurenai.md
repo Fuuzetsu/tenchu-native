@@ -57,6 +57,18 @@ Armor also changes damage as it does in the game. These choices stay
 with the mission when you retry, save a state or rewind. Returning to
 the title restores the campaign and its costume unlocks.
 
+For a practice mission, select **Rin supplies** or **Ayame supplies**
+in F6. In co-op both bags are available. Use Up and Down to select an
+item, then Left and Right or **−** and **+** to adjust the count.
+Return with Enter, the menu confirm or back button, or **Done**.
+Each hero can bring up to seven items of five types plus the hook.
+
+Changing the lead keeps the bags with their heroes. **Retry current
+session** restores the starting supplies. Opening a network room from
+practice copies those starting choices. Returning to the title discards
+the practice stock. Training, Boss Practice and Survival provide their
+own equipment.
+
 ## Continuing Story
 
 Choose the first title entry for Story. After loading your campaign,

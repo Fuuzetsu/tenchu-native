@@ -63,6 +63,32 @@ impl Save {
 }
 
 impl Loadout {
+    pub fn practice_bag(&self, hero: Hero) -> crate::practice::SupplyBag {
+        let mut bag = crate::practice::SupplyBag::default();
+        let chosen = if self.hero == hero {
+            &self.chosen
+        } else if let Some(partner) = &self.partner {
+            &partner.chosen
+        } else {
+            return bag;
+        };
+        for stack in &chosen[1..] {
+            let Some(id) = stack
+                .item
+                .checked_sub(BASE)
+                .and_then(|n| u8::try_from(n).ok())
+            else {
+                continue;
+            };
+            for _ in 0..stack.count {
+                if bag.add(hero, id).is_err() {
+                    break;
+                }
+            }
+        }
+        bag
+    }
+
     pub fn add_partner(&mut self, other: &Self) {
         debug_assert_eq!(other.hero, self.hero.other());
         self.partner = Some(Box::new(PartnerItems {

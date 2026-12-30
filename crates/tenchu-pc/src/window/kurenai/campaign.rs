@@ -22,6 +22,7 @@ use tenchu_kurenai::{
     movie::{Part, Sequence},
     pause::{self, Pause},
     player::Control,
+    practice::SupplyBag,
     random::Random,
     results::{Destination, Results, RoundChoice, RoundResult},
     save::{Loadout, Save, mission_number},
@@ -130,33 +131,7 @@ impl Campaign {
     ) -> Result<Self> {
         let mut room = Self::with_disc(Arc::clone(&self.assets), Storage::volatile(), None, true)?;
         let outfits = equipment.outfits.map(|n| (n != 0).then_some(n));
-        if matches!(
-            request.mode,
-            GameMode::BossPractice | GameMode::Survival | GameMode::Tutorial
-        ) {
-            room.launch_with_costumes(request, true, outfits)?;
-            return Ok(room);
-        }
-        let mut lead = room.save.loadout(request.hero);
-        lead.practice_costumes = outfits;
-        let mut other = room.save.loadout(request.hero.other());
-        for loadout in [&mut lead, &mut other] {
-            for (id, count) in equipment.bags[loadout.hero as usize].stacks() {
-                let item = tenchu_assets::kurenai::items::BASE + i16::from(id);
-                // Only the private room rack supplies the chosen items.
-                let stock = loadout.rack.get(item).unwrap_or(0).max(0);
-                if stock < i16::from(count) {
-                    loadout.rack.add(item, i16::from(count) - stock)?;
-                }
-                for _ in 0..count {
-                    loadout.take(&room.tables.item_menu, item).map_err(|e| {
-                        format!("Cannot equip {:?} with item {id} ({e:?})", loadout.hero)
-                    })?;
-                }
-            }
-        }
-        lead.add_partner(&other);
-        room.launch_with_items(request, true, lead)?;
+        room.launch_practice(request, true, outfits, equipment.bags)?;
         Ok(room)
     }
 
@@ -379,6 +354,18 @@ impl Campaign {
         self.save.game.characters.each_ref().map(|c| c.unlocks)
     }
 
+    pub(super) fn practice_bags(&self) -> [SupplyBag; 2] {
+        if let Process::Game(run) = &self.process
+            && self.backup.is_some()
+            && self.challenge.is_none()
+            && run.request.episode < 18
+        {
+            [Hero::Rin, Hero::Ayame].map(|hero| run.loadout.practice_bag(hero))
+        } else {
+            Default::default()
+        }
+    }
+
     pub(super) fn practice_costumes(&self) -> [Option<u8>; 2] {
         match &self.process {
             Process::Game(run) => run.loadout.practice_costumes,
@@ -396,9 +383,29 @@ impl Campaign {
         coop: bool,
         costumes: [Option<u8>; 2],
     ) -> Result<()> {
-        let mut loadout = self.save.loadout(request.hero);
-        loadout.practice_costumes = costumes;
-        self.launch_with_items(request, coop, loadout)
+        self.launch_practice(request, coop, costumes, Default::default())
+    }
+
+    pub(super) fn launch_practice(
+        &mut self,
+        request: Request,
+        coop: bool,
+        costumes: [Option<u8>; 2],
+        bags: [SupplyBag; 2],
+    ) -> Result<()> {
+        let mut lead = self.save.loadout(request.hero);
+        lead.practice_costumes = costumes;
+        if request.episode < 18 {
+            let menu = &self.tables.item_menu;
+            bags[request.hero as usize].pack(&mut lead, menu)?;
+            let partner = bags[request.hero.other() as usize];
+            if coop && !partner.items().is_empty() {
+                let mut other = self.save.loadout(request.hero.other());
+                partner.pack(&mut other, menu)?;
+                lead.add_partner(&other);
+            }
+        }
+        self.launch_with_items(request, coop, lead)
     }
 
     fn launch_with_items(&mut self, request: Request, coop: bool, loadout: Loadout) -> Result<()> {

@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai F6 supply pages (2026-12-30)
+
+F6 and network rooms use the same host-side SupplyBag and the Japanese
+carry check described below. Only a temporary copy of the rack covers
+missing supplies. Reopening F6 or hosting reads each original selection
+from the practice loadout, including the co-op partner's own stacks.
+Campaign stock and other extra modes keep their existing paths.
+
 ## Kurenai network mission supplies (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 src/menu/{item_select_carry,

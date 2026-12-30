@@ -115,7 +115,9 @@ supply** to fill both bags. Each hero carries a grappling hook and up to
 seven items of five types. The list shows supplies that fit in that hero’s
 bag, including the rope snare for Rin and fire arrows for Ayame. Use **−**
 and **+** to adjust counts. Changing the lead keeps each hero’s choices.
-Retry restores both bags. Room stock is separate from your campaign.
+When you host from F6 practice, the room starts with that mission’s
+original bag choices. Retry restores both bags. Room stock is separate
+from your campaign.
 
 The extra modes follow the [same stage numbers as F6](kurenai.md).
 Pick Rin or Ayame for player one. Boss Practice lets you set the difficulty.

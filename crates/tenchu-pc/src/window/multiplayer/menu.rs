@@ -240,7 +240,7 @@ fn kurenai_bags(
     ui: &mut egui::Ui,
     lead: tenchu_assets::kurenai::player::Hero,
     episode: u8,
-    bags: &mut [crate::netplay::protocol::KurenaiBag; 2],
+    bags: &mut [tenchu_kurenai::practice::SupplyBag; 2],
 ) {
     use crate::randomizer::Source;
     use tenchu_assets::kurenai::player::Hero;

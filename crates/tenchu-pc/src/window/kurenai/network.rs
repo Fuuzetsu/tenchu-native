@@ -59,6 +59,7 @@ impl Session {
         let mut room = Multiplayer::two_player(Title::Kurenai, &self.settings);
         let mut equipment = crate::netplay::protocol::KurenaiEquipment::default();
         if self.campaign.challenge.is_none() {
+            equipment.bags = self.campaign.practice_bags();
             equipment.outfits = self
                 .campaign
                 .practice_costumes()

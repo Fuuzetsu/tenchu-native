@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F6 → Rin supplies** and **Ayame supplies** now pack Kurenai practice
+  missions. Both bags return on retry. Hosting from practice copies the
+  starting supplies into the room without spending campaign items.
+
 - Kurenai network missions offer 31 starting supplies across the two
   heroes. Bags follow the hero when switching the lead. Rooms honor each
   item’s carry limit and leave the offline campaign’s stock alone.

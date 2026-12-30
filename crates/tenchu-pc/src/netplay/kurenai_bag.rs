@@ -2,69 +2,13 @@
 //! campaign applies every choice again through the JP item menu.
 use super::{Configuration, GAISEN_INVENTORY};
 use tenchu_assets::{Result, kurenai::player::Hero};
-use tenchu_kurenai::practice;
+use tenchu_kurenai::practice::SupplyBag;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct KurenaiEquipment {
     /// Indexed by hero so swapping the lead keeps exclusive items legal.
-    pub bags: [KurenaiBag; 2],
+    pub bags: [SupplyBag; 2],
     pub outfits: [u8; 2],
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct KurenaiBag([u8; 7]);
-
-impl KurenaiBag {
-    pub fn items(&self) -> &[u8] {
-        let used = self
-            .0
-            .iter()
-            .position(|&id| id == 0)
-            .unwrap_or(self.0.len());
-        &self.0[..used]
-    }
-
-    pub fn stacks(&self) -> impl Iterator<Item = (u8, u8)> {
-        self.items()
-            .chunk_by(|a, b| a == b)
-            .map(|s| (s[0], s.len() as u8))
-    }
-
-    pub fn can_add(&self, hero: Hero, id: u8) -> bool {
-        if id == 0 || !practice::allows(hero, id) || self.0.last() != Some(&0) {
-            return false;
-        }
-        let limit = match id {
-            36 => 1,
-            33 | 39 | 40 | 54 => 2,
-            16 | 32 | 38 | 52 | 53 | 56 | 57 | 61 => 3,
-            6 | 8 | 15 | 31 | 50 | 59 => 5,
-            _ => 15,
-        };
-        for (item, n) in self.stacks() {
-            if id == item {
-                return n < limit;
-            }
-        }
-        self.stacks().count() < 5
-    }
-
-    pub fn add(&mut self, hero: Hero, id: u8) -> Result<()> {
-        if !self.can_add(hero, id) {
-            return Err(format!("Cannot pack item {id} for {hero:?}."));
-        }
-        let at = self.0.iter().position(|&n| n == 0 || n == id).unwrap();
-        self.0[at..].rotate_right(1);
-        self.0[at] = id;
-        Ok(())
-    }
-
-    pub fn remove(&mut self, id: u8) {
-        if let Some(i) = self.items().iter().position(|&n| n == id) {
-            self.0.copy_within(i + 1.., i);
-            self.0[6] = 0;
-        }
-    }
 }
 
 // The original room layout stored counts by player in two ten-byte
@@ -97,7 +41,7 @@ impl Configuration {
                         bag.add(hero, id)?;
                     }
                 }
-                if bag.0 != slot[1..8] {
+                if !slot[1..8].starts_with(bag.items()) {
                     return Err("Invalid Kurenai starting stacks.".into());
                 }
             } else {
@@ -131,7 +75,8 @@ impl Configuration {
         for (i, slot) in self.inventory.chunks_exact_mut(10).enumerate() {
             if packed {
                 slot[0] = PACKED;
-                slot[1..8].copy_from_slice(&equipment.bags[i].0);
+                let ids = equipment.bags[i].items();
+                slot[1..1 + ids.len()].copy_from_slice(ids);
             }
             slot[9] = equipment.outfits[i];
         }
@@ -142,6 +87,7 @@ impl Configuration {
 mod tests {
     use super::super::{Title, decode, encode};
     use super::*;
+    use tenchu_kurenai::practice;
 
     #[test]
     fn kurenai_switch_lead_and_restore_bags() -> Result<()> {
@@ -199,7 +145,7 @@ mod tests {
         let menu = assets.save_tables()?.item_menu;
         for hero in [Hero::Rin, Hero::Ayame] {
             for id in practice::SUPPLIES {
-                let mut bag = KurenaiBag::default();
+                let mut bag = SupplyBag::default();
                 let mut loadout = Save::default().loadout(hero);
                 let item = BASE + i16::from(id);
                 loadout.rack.add(item, 8)?;

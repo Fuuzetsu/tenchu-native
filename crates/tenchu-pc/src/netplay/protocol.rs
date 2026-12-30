@@ -97,7 +97,6 @@ const GAISEN_INVENTORY: [u8; 20] = [
 
 #[path = "kurenai_bag.rs"]
 mod kurenai_bag;
-pub(crate) use kurenai_bag::KurenaiBag;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use kurenai_bag::KurenaiEquipment;
 

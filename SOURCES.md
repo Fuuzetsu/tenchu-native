@@ -1,5 +1,12 @@
 # Source provenance
 
+The kill credit gate in `life.c` requires the player as damage owner
+and excludes the player as victim. The native co-op equivalent covers
+both heroes on each side, using the `CmnJob_PlayerCheck` control type
+from `src/character/effect_lifetime.c` for the victim. A player killed
+by an item follows the JP accident path, including the enemy accident
+count. Combat kill and evaluation counters stay unchanged.
+
 ## Kurenai co-op item camera shakes (2026-12-30)
 
 Checked 8ba3a030 `src/camera/player_quake.c`, `src/particle/create_hit.c`

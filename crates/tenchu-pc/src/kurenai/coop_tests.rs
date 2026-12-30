@@ -8,6 +8,8 @@ mod events;
 mod objects;
 #[path = "coop_tests/rounds.rs"]
 mod rounds;
+#[path = "coop_tests/scoring.rs"]
+mod scoring;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;
@@ -29,6 +31,10 @@ fn layout(ep: u8, scene: bool, route: u8) -> World {
 }
 
 fn layout_hero(ep: u8, scene: bool, route: u8, hero: Hero) -> World {
+    party(ep, scene, route, hero, true)
+}
+
+fn party(ep: u8, scene: bool, route: u8, hero: Hero, coop: bool) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let mut world = World::load(
@@ -46,7 +52,9 @@ fn layout_hero(ep: u8, scene: bool, route: u8, hero: Hero) -> World {
         world.mission.game.cutscene_mode = 0;
         world.mission.game.hidden = false;
     }
-    world.enable_coop(&assets, 0).unwrap();
+    if coop {
+        world.enable_coop(&assets, 0).unwrap();
+    }
     world
 }
 

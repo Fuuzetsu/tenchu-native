@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed Kurenai co-op scoring after a lethal hit from a teammate’s
+  shuriken, bomb, mine or fire scroll. It no longer counts as an enemy
+  kill or removes the no-kill bonus.
+
 - Nearby explosions now shake each Kurenai co-op camera in range,
   including player two’s. Distant cameras stay steady.
 

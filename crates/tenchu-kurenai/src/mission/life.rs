@@ -211,14 +211,14 @@ impl Mission {
         &mut self,
         c: &mut Character,
         cause: Cause,
-        owned: bool,
+        credited: bool,
         stealth: bool,
         timer: &mut impl FnMut() -> u16,
     ) {
         const RECORDED: u64 = 0x100000000;
         let fresh = c.action_flags2 & RECORDED == 0;
         let boss = (9000..10000).contains(&c.category);
-        if owned && cause.owner != Some(c.id) {
+        if credited {
             if (100..1000).contains(&c.category) {
                 if fresh {
                     self.score.unjust_kill();
@@ -338,7 +338,8 @@ impl Mission {
         let dead = c.life < 1.0;
         if dead {
             self.end_life(c);
-            self.record_death(c, cause, owned, stealth, timer);
+            // life.c excludes the player as victim even for a player-owned item.
+            self.record_death(c, cause, owned && !player, stealth, timer);
         }
         if player {
             if c.poison_flags & 3 != 0 {

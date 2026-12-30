@@ -216,7 +216,8 @@ impl Missions {
     }
 
     pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art) {
-        if self.load < 2 {
+        // MissionSelectInit and the First → Main handoff submit no sprites.
+        if self.step == 0 {
             return;
         }
         let g = &art.missions;

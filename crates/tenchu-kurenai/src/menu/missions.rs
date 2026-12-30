@@ -353,6 +353,9 @@ impl Missions {
         self.difficulty(r, tick);
         if self.first {
             self.first(tick);
+            if !self.first {
+                return None;
+            }
         } else {
             if let Some(proceed) = self.controls(r, tick) {
                 return Some(proceed);

@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai Mission Select entry (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 `src/menu/mission_select_init.c`,
+`mission_select_first.c` and `mission_select_main.c` against the JP
+selector. Loading the difficulty page or the map installs its task
+without submitting sprites. The first draw comes on the next field
+with a 15-field fade. First step 200 starts music 2 and returns before
+the difficulty arrows move. The selector fixture checks the displayed
+brightness, first L1 press and music handoff on initial and repeat visits.
+For Boss Practice and Survival, `src/game/menu.c` creates the selector
+after loading its scene. The first field of `src/boss_practice/menu.c` or
+`src/survival/menu.c` starts the fade before drawing the hero and rankings.
+
 ## Kurenai STG01 co-op and pursuit split (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

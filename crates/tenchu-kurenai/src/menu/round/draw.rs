@@ -157,6 +157,9 @@ impl RoundSelector {
     }
 
     pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art) {
+        if self.step == 0 {
+            return;
+        }
         let Some(index) = index(r) else { return };
         let practice = r.mode == GameMode::BossPractice;
         self.backdrop.draw(out, art.page(4), 0.);

@@ -285,3 +285,89 @@ fn kurenai_disc_selector_saved_costumes() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_mission_select_fade() -> Result<()> {
+    use tenchu_kurenai::{
+        input::{CIRCLE, L1},
+        menu::{Event, Menu, Tick},
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let tables = assets.save_tables()?;
+    let mut graphics = graphics()?;
+    let target = graphics.gpu.capture_target([640, 480]);
+    let mut save = Save::default();
+    let mut random = Default::default();
+    let mut events = Vec::new();
+    // The first visit consumes the difficulty prompt. Re-enter with the same save.
+    for (name, mut menu, dark_fields, music, cue) in [
+        ("first", Menu::missions(Default::default()), 2, 2, 38),
+        ("map", Menu::missions(Default::default()), 2, 2, 2),
+        ("practice", Menu::practice(), 0, 8, 1),
+        ("survival", Menu::survival(), 0, 8, 1),
+    ] {
+        let art = assets.menu_art(menu.screen())?;
+        // Field zero is presented by the host before the first task callback.
+        for field in 0..=(dark_fields + 15).max(cue + 1) {
+            if field != 0 {
+                let mut port = Port::default();
+                port.digital.pressed = match field {
+                    3 if dark_fields > 0 => L1,
+                    20 => CIRCLE,
+                    _ => 0,
+                };
+                menu.tick(&mut Tick {
+                    save: &mut save,
+                    tables: &tables,
+                    art: &art,
+                    port: &port,
+                    music: tenchu_kurenai::audio::Status::Playing,
+                    flags: &mut 0,
+                    random: &mut random,
+                    timer: &mut || 7,
+                    events: &mut events,
+                })?;
+                if dark_fields > 0 && field == 3 {
+                    assert_eq!(menu.request.difficulty, 0);
+                }
+                assert_eq!(
+                    events.contains(&Event::Music {
+                        id: music,
+                        repeat: true
+                    }),
+                    field == cue
+                );
+            }
+            // The difficulty → map handoff starts a second fade after cue 2.
+            let fade: i32 = if field >= 38 {
+                field - 38
+            } else {
+                field - dark_fields
+            };
+            if !matches!(fade, 0 | 1 | 15) {
+                continue;
+            }
+            graphics.menu(&art, &menu.draw(&save, &art), menu.fade(), None, &target)?;
+            let gpu = &graphics.gpu;
+            let pixels = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+            let peak = pixels.chunks_exact(4).map(|p| p[0]).max().unwrap();
+            match fade {
+                0 => assert_eq!(peak, 0, "{name} field {field}"),
+                1 => assert!((1..32).contains(&peak), "{name} field {field}"),
+                _ => assert!(peak > 128, "{name} field {field}"),
+            }
+            if let Some(root) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+                capture::read_image(
+                    &gpu.device,
+                    &gpu.queue,
+                    &target,
+                    &Path::new(&root).join(format!("kurenai-episode-{name}-{field}.png")),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}

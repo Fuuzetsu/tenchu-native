@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Mission Select, Boss Practice and Survival now fade in from
+  black without a flash of the full menu.
+
 - Either Kurenai co-op player can lead the team through the two-way
   gate in episode 4. Player one still triggers the pursuit in episode 3
   and the boss entrance.

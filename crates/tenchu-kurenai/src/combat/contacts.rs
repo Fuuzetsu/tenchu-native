@@ -158,6 +158,7 @@ impl Combat {
             player_contacts(
                 player,
                 &mut self.targets,
+                &self.rooms,
                 &mut self.breakables,
                 &mut self.spikes,
                 self.range[0],
@@ -182,6 +183,7 @@ impl Combat {
 fn player_contacts(
     player: &mut Opponent,
     targets: &mut [Opponent],
+    rooms: &crate::coop::RoomHolds,
     breakables: &mut [Opponent],
     spikes: &mut [Opponent],
     range: f32,
@@ -192,7 +194,7 @@ fn player_contacts(
     let low = player.position.z - range;
     let high = player.position.z + range;
     for other in &mut *targets {
-        if other.position.z < low {
+        if other.position.z < low || !rooms.can_target(player.id, other.id) {
             continue;
         }
         if other.position.z > high {
@@ -224,7 +226,7 @@ fn player_contacts(
     }
     let mut shared_pickup = None;
     for other in targets {
-        if other.position.z < low {
+        if other.position.z < low || !rooms.can_target(player.id, other.id) {
             continue;
         }
         if other.position.z > high {

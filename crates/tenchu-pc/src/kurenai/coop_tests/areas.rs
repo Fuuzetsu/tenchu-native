@@ -782,14 +782,61 @@ fn kurenai_disc_arcana_room_targets() -> Result<()> {
     Ok(())
 }
 
+fn across_boundary(
+    ep: u8,
+    slot: usize,
+    outside: Vec3,
+    seat: usize,
+    coop: bool,
+    overlap: bool,
+) -> Result<(World, f32)> {
+    use super::traps::{advance, face};
+    use tenchu_kurenai::world::{ActorEdit, SkinActor};
+    let hero = Hero::for_episode(ep).unwrap();
+    let mut w = party(
+        ep,
+        false,
+        1,
+        if seat == 0 { hero } else { hero.other() },
+        coop,
+    );
+    let pad = Port::default();
+    for _ in 0..6 {
+        advance(&mut w, seat, &pad)?;
+    }
+    w.mission.game.flags = 0;
+    w.mission.enemy_control |= 1;
+    w.mission.game.requests.clear();
+    w.mission.hit_events.clear();
+    let guard = w.roster.get(slot).unwrap().unit.actor.stage_position;
+    let delta = outside - guard;
+    w.edit_actor(seat, ActorEdit::Move(outside))?;
+    if coop {
+        w.edit_actor(1 - seat, ActorEdit::Move(guard - delta.normalize() * 185.))?;
+    }
+    if overlap {
+        w.edit_actor(0x100 + slot, ActorEdit::Move(outside + Vec3::X * 35.))?;
+    }
+    for _ in 0..18 {
+        advance(&mut w, seat, &pad)?;
+    }
+    let yaw = delta.x.atan2(delta.z) + 0.6;
+    face(&mut w, seat, yaw);
+    let id = 0x100 + slot;
+    assert_eq!(w.mission.combat.target(Some(id)).is_some(), coop);
+    if coop {
+        assert!(!w.skin_in_room(SkinActor::Enemy(slot), seat));
+        assert!(w.skin_in_room(SkinActor::Enemy(slot), 1 - seat));
+        w.restore(world_state(&w)?.decode()?)?;
+    }
+    Ok((w, yaw))
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_guard_room_swing_and_stealth() -> Result<()> {
-    use super::traps::{actor, advance, face};
-    use tenchu_kurenai::{
-        input::SQUARE,
-        world::{ActorEdit, SkinActor},
-    };
+    use super::traps::{actor, advance};
+    use tenchu_kurenai::{input::SQUARE, world::SkinActor};
 
     // Layout 2 has a guard just beyond the block boundary at each point.
     // Slot 7 can turn the opening swing. Slots 13 and 12 are in kill range.
@@ -800,40 +847,8 @@ fn kurenai_disc_guard_room_swing_and_stealth() -> Result<()> {
     ] {
         let mut solo = Vec::new();
         for (seat, coop) in [(0, false), (0, true), (1, true)] {
-            let hero = Hero::for_episode(ep).unwrap();
-            let mut w = party(
-                ep,
-                false,
-                1,
-                if seat == 0 { hero } else { hero.other() },
-                coop,
-            );
+            let (mut w, yaw) = across_boundary(ep, slot, outside, seat, coop, false)?;
             let mut pad = Port::default();
-            for _ in 0..6 {
-                advance(&mut w, seat, &pad)?;
-            }
-            w.mission.game.flags = 0;
-            w.mission.enemy_control |= 1;
-            w.mission.game.requests.clear();
-            w.mission.hit_events.clear();
-            let guard = w.roster.get(slot).unwrap().unit.actor.stage_position;
-            let delta = outside - guard;
-            w.edit_actor(seat, ActorEdit::Move(outside))?;
-            if coop {
-                w.edit_actor(1 - seat, ActorEdit::Move(guard - delta.normalize() * 185.))?;
-            }
-            for _ in 0..18 {
-                advance(&mut w, seat, &pad)?;
-            }
-            let yaw = delta.x.atan2(delta.z) + 0.6;
-            face(&mut w, seat, yaw);
-            let id = 0x100 + slot;
-            assert_eq!(w.mission.combat.target(Some(id)).is_some(), coop);
-            if coop {
-                assert!(!w.skin_in_room(SkinActor::Enemy(slot), seat));
-                assert!(w.skin_in_room(SkinActor::Enemy(slot), 1 - seat));
-                w.restore(world_state(&w)?.decode()?)?;
-            }
             let (player, data) = if seat == 0 {
                 (&w.player, &w.data)
             } else {
@@ -867,6 +882,43 @@ fn kurenai_disc_guard_room_swing_and_stealth() -> Result<()> {
                 }
             }
             assert!(w.skin_in_room(SkinActor::Enemy(slot), seat));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_body_contact() -> Result<()> {
+    use super::traps::{actor, advance};
+    use tenchu_kurenai::world::SkinActor;
+
+    let outside = Vec3::new(2580., -1100., -4800.);
+    let mut solo = Vec::new();
+    for (seat, coop) in [(0, false), (0, true), (1, true)] {
+        let (mut w, _) = across_boundary(17, 12, outside, seat, coop, true)?;
+        let mut pad = Port::default();
+        // The two cylinders overlap across x=2600. The player crosses
+        // during movement. EnemyHitTask sees the guard one field later.
+        for field in 0..=9 {
+            pad.update(east(actor(&w, seat).1.view().yaw, 0));
+            advance(&mut w, seat, &pad)?;
+            let p = &actor(&w, seat).0.actor;
+            let guard = &w.roster.get(12).unwrap().unit.actor;
+            if field < 7 {
+                assert_eq!(guard.position, outside + Vec3::X * 35.);
+                assert_eq!(p.flags & 0x2000000, 0);
+            }
+            if coop {
+                assert_eq!(w.skin_in_room(SkinActor::Enemy(12), seat), field >= 7);
+            }
+            assert_eq!(p.last_hit, (field >= 8).then_some(guard.id));
+            let state = (p.position, guard.position, p.flags & 0x2000000);
+            if coop {
+                assert_eq!(state, solo[field], "seat {seat} field {field}");
+            } else {
+                solo.push(state);
+            }
         }
     }
     Ok(())

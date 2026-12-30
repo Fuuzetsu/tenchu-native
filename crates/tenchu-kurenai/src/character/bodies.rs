@@ -201,7 +201,7 @@ impl Character {
         combat
             .targets
             .iter_mut()
-            .filter(|t| Some(t.id) != skip)
+            .filter(|t| Some(t.id) != skip && combat.rooms.can_target(self.id, t.id))
             .take_while(|t| t.position.z - t.radius <= maximum)
             .find(|t| query.intersects(t.body))
             .filter(|t| (100..10000).contains(&t.category))
@@ -248,6 +248,7 @@ impl Character {
         };
         if let Some(other) = combat.players.iter().flatten().find(|other| {
             other.category != 0
+                && combat.rooms.can_target(other.id, self.id)
                 && query.intersects(other.body)
                 && other.action_flags & 0x80000000000 == 0
         }) {

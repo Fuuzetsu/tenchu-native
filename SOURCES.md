@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai physical contact at a split room boundary (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/enemy_activity.c` and
+`src/collision/{hit_lists,hit_prepare,hit_main,hit_queries}.c`.
+The hit task uses the previous field's registrations. The player's
+movement query precedes the guard activity check. The guard can then
+see an arriving player during its own movement. Keep that order in
+co-op by checking the existing activity counts in the two hit passes
+and both body searches. This leaves a linked pair active.
+
+An isolated SLPS-25384 Episode 17 layout 2 case places guard 12 and the
+player 35 units apart across X = 2600. A second player keeps the guard
+active. Before the change, the first player moved roughly 1.94 units on
+the first running field instead of 6.46. With either controller the
+guard now starts reacting on entry field 7, followed by hit-list contact
+on field 8 as in solo. The starting overlap uses the actor editor.
+
 ## Kurenai EP2 final hit during a shared gate (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

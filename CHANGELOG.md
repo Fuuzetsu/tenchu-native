@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai split screen, guards in the other player’s room no longer
+  push, block or hit you through a room boundary.
+
 - Fix an Episode 2 co-op stall in Kurenai when one player takes a gate
   on the same field that the other player defeats the last guard.
 

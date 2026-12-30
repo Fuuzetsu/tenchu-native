@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai co-op boss camera draws (2026-12-30)
+
+Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_activity,bs07_charge,bs04_event,player_camera_requests}.c`
+and `src/camera/{tech_create,tech_main}.c`. The priority 11000 technique
+camera samples k2_randi once on entry to each weighted cut, including
+single-pattern cuts. The boss victory and intimidation request (42) has
+three alternatives. BS04's gunner defeat request (53) has three successive
+cuts. Split-screen views sharing an enemy-only request reuse that field's
+sample when both actor IDs and the cut index agree. Each camera still places
+its own shot. Hitter and victim requests bound to a local hero stay separate.
+No stored fields change. Older co-op replays reaching a shared cut can drift
+because the previous version consumed an extra random draw there.
+
 ## Kurenai submerged projectiles and repeat mask attacks (2026-12-30)
 
 Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,

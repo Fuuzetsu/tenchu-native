@@ -26,6 +26,14 @@ pub(super) struct Script {
     event_group: bool,
 }
 
+// Both cameras run their own script. Only the weighted draw for a shared
+// boss shot belongs to the one TechCam task on this field.
+pub(crate) struct SharedCut {
+    actors: [usize; 2],
+    index: usize,
+    ticket: i32,
+}
+
 impl Mission {
     fn other_camera_owner(&self, player: usize) -> Option<usize> {
         // Drowning and pit falls remove the hit entry before requesting
@@ -197,6 +205,7 @@ impl Camera {
         data: &Presets,
         stage: &Stage,
         m: &mut Mission,
+        shared_cut: &mut Option<SharedCut>,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let mut stop = self.script_requests(player, data, m)?;
@@ -247,7 +256,20 @@ impl Camera {
                     &target.ok_or("Missing Kurenai technique target")?.model,
                 ];
                 let cut = &data.techniques.cuts[index];
-                let ticket = m.random.integer(cut.weight, timer());
+                let ticket = match shared_cut {
+                    Some(shot) if shot.actors == ids && shot.index == index => shot.ticket,
+                    _ => {
+                        let ticket = m.random.integer(cut.weight, timer());
+                        if !ids.contains(&player.actor.id) {
+                            *shared_cut = Some(SharedCut {
+                                actors: ids,
+                                index,
+                                ticket,
+                            });
+                        }
+                        ticket
+                    }
+                };
                 s.select(&data.techniques, stage, models, cut, ticket);
             } else {
                 let (frames, shot) = data.events.cuts[index];

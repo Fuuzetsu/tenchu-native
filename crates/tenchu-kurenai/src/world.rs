@@ -844,22 +844,23 @@ impl World {
             if *phase == Phase::Player {
                 m.quake.tick(&mut m.random, timer);
             } else {
+                let mut shared_cut = None;
                 camera.tick_with_input(
                     (player, roster),
-                    &data.camera,
-                    stage,
+                    (&data.camera, stage),
                     (port, streaming.player_flags(m, player) & 1 == 0),
                     m,
+                    &mut shared_cut,
                     timer,
                 )?;
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.selected(m, |p, m| {
                         p.camera.tick_with_input(
                             (&p.player, roster),
-                            &p.data.camera,
-                            stage,
+                            (&p.data.camera, stage),
                             (second_port, streaming.player_flags(m, &p.player) & 1 == 0),
                             m,
+                            &mut shared_cut,
                             timer,
                         )
                     })?;

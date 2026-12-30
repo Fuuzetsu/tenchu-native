@@ -193,10 +193,10 @@ impl Camera {
     ) -> Result<()> {
         self.tick_with_input(
             (player, roster),
-            data,
-            stage,
+            (data, stage),
             (port, m.game.flags & 1 == 0),
             m,
+            &mut None,
             timer,
         )
     }
@@ -204,13 +204,13 @@ impl Camera {
     pub(crate) fn tick_with_input(
         &mut self,
         (player, roster): (&Player, &crate::enemy::Roster),
-        data: &Presets,
-        stage: &Stage,
+        (data, stage): (&Presets, &Stage),
         (port, enabled): (&Port, bool),
         m: &mut Mission,
+        shared_cut: &mut Option<script::SharedCut>,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        self.update_script((player, roster), data, stage, m, timer)?;
+        self.update_script((player, roster), data, stage, m, shared_cut, timer)?;
         m.quake.tick(&mut m.random, timer);
         if m.game.event_active || m.game.player_pauses != 0 {
             return Ok(());

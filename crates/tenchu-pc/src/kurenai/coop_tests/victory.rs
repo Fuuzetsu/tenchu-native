@@ -161,6 +161,33 @@ pub(super) fn shots(w: &World, mode: u8) -> Vec<usize> {
         .collect()
 }
 
+// On these two boss transitions only TechCam adds a Timer 0 read. Compare
+// the same field with its request disabled, then restore and run both views.
+pub(super) fn shared_shot(w: &mut World, second: &Port) -> Result<()> {
+    let counts = |w: &mut World| -> Result<usize> {
+        let mut reads = 0;
+        w.tick_coop(
+            [&Port::default(), second],
+            [Control::default(); 2],
+            &mut || {
+                reads += 1;
+                7
+            },
+        )?;
+        Ok(reads)
+    };
+    let before = world_state(w)?;
+    w.mission.tech_camera_enabled = false;
+    let ordinary = counts(w)?;
+    w.restore(before.decode::<WorldSnapshot>()?)?;
+    assert_eq!(counts(w)?, ordinary + 1);
+    let p = w.partner.as_ref().unwrap();
+    assert!(w.camera.scripted() && p.camera.scripted());
+    assert_eq!(w.camera.view().eye, p.camera.view().eye);
+    assert_eq!(w.camera.view().target, p.camera.view().target);
+    Ok(())
+}
+
 fn victory(w: &World, slot: usize) {
     let c = &w.roster.get(slot).unwrap().unit.actor;
     assert_eq!(w.mission.current_boss().unwrap().id, c.id);
@@ -474,9 +501,10 @@ fn kurenai_disc_coop_boss_victory_and_interruption() -> Result<()> {
         let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
         boss.target = Some(victim);
         boss.change_action(0x35);
-        for _ in 0..=273 {
+        for _ in 0..273 {
             w.tick(&Port::default(), Control::default(), &mut || 7)?;
         }
+        shared_shot(&mut w, &Port::default())?;
         victory(&w, 0);
         let before = world_state(&w)?;
         let survivor = 1 - victim;

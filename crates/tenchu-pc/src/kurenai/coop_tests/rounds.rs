@@ -731,7 +731,11 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
                 buttons: if !editor && t == 0 { SQUARE } else { 0 },
                 ..Default::default()
             });
-            step(&mut w, &port);
+            if t == 17 && !editor {
+                victory::shared_shot(&mut w, &port).unwrap();
+            } else {
+                step(&mut w, &port);
+            }
             let m = &w.mission;
             let remaining = &w.roster.get(0).unwrap().unit.actor;
             // Both player tasks consume the hide request on the next field.
@@ -754,6 +758,11 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
                     assert_eq!((remaining.motion, remaining.guard.mode), (0x90, 46));
                     assert_eq!(m.enemy_control & 0x30, 0x20);
                     assert_ne!(m.game.flags & 1, 0);
+                }
+                227 | 367 => {
+                    // The next cuts start after 210 and 140 fields.
+                    assert_eq!(w.camera.view().eye, p.camera.view().eye);
+                    assert_eq!(w.camera.view().target, p.camera.view().target);
                 }
                 488 => {
                     // BS04's shared drama camera returns both views to combat.

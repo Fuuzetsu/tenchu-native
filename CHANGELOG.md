@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Both Kurenai co-op cameras now use one shot choice for a shared boss event. Two simultaneous player actions still choose their own shots.
+
 - Kurenai fire arrows and cannon rounds now slow correctly underwater. Submerged masks and spinning tops last as long as darts, preventing an early second mask throw.
 
 - When Kurenai is paused, distant guards and Semimaru now follow the original drawing distance even in the free camera.

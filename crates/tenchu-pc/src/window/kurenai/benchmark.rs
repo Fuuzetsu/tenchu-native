@@ -27,7 +27,7 @@ impl Scene {
         let mut game = campaign.benchmark(episode, layout)?;
         let mut pads = Pads::default();
         for _ in 0..120 {
-            tick(&mut game, &mut pads)?;
+            game.idle_tick(&mut pads)?;
         }
         let world = game.world().ok_or("No Kurenai benchmark world")?;
         let start = world.camera().ok_or("No Kurenai benchmark camera")?;
@@ -59,14 +59,6 @@ impl Scene {
         camera.pitch += 0.10;
         camera
     }
-}
-
-fn tick(game: &mut Campaign, pads: &mut Pads) -> Result<()> {
-    game.read(pads, [Some(Default::default()), None]);
-    // Exercise the full mixer but keep the host output silent. Use the
-    // fixed timer sample from render-kurenai across machines and trials.
-    std::hint::black_box(game.tick(&mut pads.ports, &mut || 7)?);
-    Ok(())
 }
 
 pub(super) struct Benchmarks {
@@ -191,7 +183,7 @@ impl Benchmarks {
         timing.interval = self.last.replace(start).map_or(0., ms);
         run.frame += 1;
         scene.motion.capture(&scene.game, &run.settings);
-        tick(&mut scene.game, &mut scene.pads)?;
+        scene.game.idle_tick(&mut scene.pads)?;
         scene.motion.advance(0.5);
         scene.wardrobe.update(&scene.game, &run.settings)?;
         scene.springs.advance(

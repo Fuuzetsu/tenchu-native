@@ -81,7 +81,9 @@ mod weather_tests;
 use actors::Actors;
 use geometry::{Mesh, Page};
 use gpu::Gpu;
-use std::{ops::Range, path::Path};
+use std::ops::Range;
+#[cfg(test)]
+use std::path::Path;
 use tenchu_assets::{
     ReadAt, Result,
     kurenai::{
@@ -92,9 +94,10 @@ use tenchu_assets::{
     },
 };
 use tenchu_kurenai::{
-    Assets, game::Fade, menu::Preview, mission::Mission, player::Control, projection::Projection,
-    save::Save, skin, world::World,
+    Assets, game::Fade, menu::Preview, projection::Projection, skin, world::World,
 };
+#[cfg(test)]
+use tenchu_kurenai::{mission::Mission, player::Control, save::Save};
 pub(super) use weather::UNITS;
 
 #[derive(Clone)]
@@ -532,6 +535,7 @@ impl Graphics {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn draw(
         &mut self,
         assets: &Assets<impl ReadAt>,
@@ -1259,61 +1263,6 @@ impl Graphics {
         );
         Ok(())
     }
-}
-
-pub(crate) fn render(
-    assets: Assets<impl ReadAt>,
-    path: &Path,
-    episode: u8,
-    ticks: u32,
-    coop: bool,
-) -> Result<()> {
-    let save = Save::default();
-    let request = tenchu_kurenai::menu::Request::quick(episode, 0, None)?;
-    let loadout = save.loadout(request.hero);
-    let mut mission = Mission::new(episode.into(), request.difficulty);
-    mission.mode = request.mode;
-    let mut world = loadout.load_world(&assets, 0, mission, &save)?;
-    if coop {
-        loadout.enable_partner(&assets, &mut world, &save)?;
-    }
-    if let Some(tutorial) = &mut world.tutorial {
-        tutorial.configure(&save.game);
-    }
-    let mut audio = tenchu_kurenai::audio::Audio::load(&assets)?;
-    audio.begin_world(&assets, &world)?;
-    for _ in 0..ticks {
-        let control = Control {
-            pad: save.settings.controls(),
-            ..Default::default()
-        };
-        let mut timer = || 7;
-        let pause = audio.tick_world(
-            &assets,
-            &mut world,
-            [&Default::default(), &Default::default()],
-            [control; 2],
-            &mut timer,
-        )?;
-        audio.tick_after_tasks(&assets, pause, world.mission.game.paused)?;
-    }
-    let mut graphics = pollster::block_on(async {
-        let adapter = wgpu::Instance::default()
-            .request_adapter(&Default::default())
-            .await
-            .ok_or("No graphics adapter")?;
-        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
-    })?;
-    graphics.artwork = super::artwork::Library::configured(&crate::settings::Settings::default());
-    let image = graphics
-        .gpu
-        .capture_target(if graphics.options.split(&world) {
-            [2048, 768]
-        } else {
-            [1024, 768]
-        });
-    graphics.draw(&assets, &world, &image)?;
-    crate::capture::read_image(&graphics.gpu.device, &graphics.gpu.queue, &image, path)
 }
 
 #[cfg(test)]

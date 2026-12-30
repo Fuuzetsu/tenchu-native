@@ -620,6 +620,17 @@ impl Campaign {
         }
     }
 
+    /// Benchmarks and offscreen captures share a fixed timer sample. Mix all
+    /// voices without sending the samples to a host audio device.
+    pub(super) fn idle_tick(&mut self, pads: &mut Pads) -> Result<()> {
+        self.read(
+            pads,
+            [Some(Default::default()), self.coop.then(Default::default)],
+        );
+        std::hint::black_box(self.tick(&mut pads.ports, &mut || 7)?);
+        Ok(())
+    }
+
     pub fn read(&mut self, pads: &mut Pads, samples: [Option<tenchu_kurenai::input::Pad>; 2]) {
         if let Some(sequence) = &mut self.movie
             && sequence.read_controller(samples[0].map_or(0, |sample| sample.buttons))

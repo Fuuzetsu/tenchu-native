@@ -46,6 +46,23 @@ The extra modes start with Rin unless you choose Ayame in F6.
 
 The menus, voices and subtitles come from the Japanese disc.
 
+To capture a PNG without starting the window, use `render-kurenai`.
+It starts a temporary session with neutral controls, waits 120 game
+ticks by default and saves one frame. For example, this captures
+episode 3 with two players on the second layout.
+
+```sh
+tenchu-native render-kurenai "Tenchu Kurenai.iso" frame.png --episode 3 --layout 2 --coop --ticks 180
+```
+
+By default the image is 1024×768 for a shared view or 2048×768 for
+two views. Set `TENCHU_SETTINGS` to the path of your F1 settings file
+to include visual preferences such as widescreen, split arrangement,
+player models and weather. Add `--size 1920x1080` to frame the shot
+as it would appear on a particular display. Automatic split uses that
+display size, or side by side if you omit it. Captures use no saved
+campaign progress, practice changes or guard replacements.
+
 In F6, **Play as** defaults to the Story hero. Choose Rin or Ayame
 to keep that hero selected while changing episodes. Choosing the
 other hero for a mission uses the scene skips from All Missions.

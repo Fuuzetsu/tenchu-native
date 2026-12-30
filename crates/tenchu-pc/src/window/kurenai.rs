@@ -47,7 +47,7 @@ use tenchu_kurenai::Assets;
 pub(crate) fn command(args: &[OsString]) -> Result<()> {
     let render = args[0] == "render-kurenai";
     let usage = if render {
-        "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--ticks N] [--coop]"
+        "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--layout 1..3] [--ticks N] [--coop] [--size WIDTHxHEIGHT]"
     } else {
         "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17|21..39] [--layout 1..3] [--coop | --two-pads]"
     };
@@ -55,6 +55,7 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     let mut episode = None;
     let mut layout = 0;
     let mut ticks = 120;
+    let mut size = None;
     let mut players = Players::Solo;
     let mut options = options.iter();
     while let Some(key) = options.next() {
@@ -72,7 +73,7 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
         let value = options.next().and_then(|n| n.to_str()).ok_or(usage)?;
         match key.to_str() {
             Some("--episode") => episode = Some(value.parse::<u8>().map_err(|_| usage)?),
-            Some("--layout") if !render => {
+            Some("--layout") => {
                 episode.get_or_insert(0);
                 layout = value
                     .parse::<u8>()
@@ -81,6 +82,7 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
                     .ok_or(usage)?
                     - 1
             }
+            Some("--size") if render => size = Some(crate::cli::dimensions(value)?),
             Some("--ticks") if render => ticks = value.parse::<u32>().map_err(|_| usage)?,
             _ => return Err(usage.into()),
         }
@@ -90,12 +92,13 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     }
     let assets = Assets::open(crate::source::open_disc(Path::new(&args[1]))?)?;
     if render {
-        graphics::render(
+        live::render(
             assets,
             args[2].as_ref(),
-            episode.unwrap_or(0),
+            (episode.unwrap_or(0), layout),
             ticks,
             players != Players::Solo,
+            size,
         )
     } else {
         run_with_loop(

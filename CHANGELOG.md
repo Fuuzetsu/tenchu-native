@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- `render-kurenai` now accepts `--layout` and `--size`. Point
+  `TENCHU_SETTINGS` at your F1 settings to capture widescreen, split
+  layouts, model choices and other visual preferences.
+
 - Kurenai startup, overwrite and retry prompts now wait for the original
   card checks. Changing profiles during a pending transfer cancels it
   before it can affect the newly selected slot.

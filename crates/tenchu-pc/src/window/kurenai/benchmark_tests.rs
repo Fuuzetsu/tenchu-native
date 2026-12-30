@@ -25,7 +25,7 @@ fn kurenai_disc_benchmark_scenes_remain_in_play_at_max_duration() -> Result<()> 
     for (episode, layout) in CLIPS {
         let mut scene = Scene::load(&campaign, episode, layout)?;
         for frame in 0..120 * 60 {
-            tick(&mut scene.game, &mut scene.pads)?;
+            scene.game.idle_tick(&mut scene.pads)?;
             let w = scene.game.world().unwrap();
             assert!(
                 w.gameplay() && !w.mission.game.hidden,
@@ -53,7 +53,7 @@ fn kurenai_disc_benchmark_isolates_campaign_and_seeded_cancellation() -> Result<
         Manager::new(root.join("presets.json")),
     );
     for _ in 0..120 {
-        tick(&mut s.campaign, &mut s.pads)?;
+        s.campaign.idle_tick(&mut s.pads)?;
     }
     let adapter =
         pollster::block_on(wgpu::Instance::default().request_adapter(&Default::default())).unwrap();

@@ -5,6 +5,9 @@ mod benchmark;
 pub(crate) use benchmark::command as benchmark_command;
 #[path = "camera_input.rs"]
 mod camera_input;
+#[path = "capture.rs"]
+mod capture;
+pub(super) use capture::render;
 #[path = "cinematic.rs"]
 mod cinematic;
 #[cfg(test)]

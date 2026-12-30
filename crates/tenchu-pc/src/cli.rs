@@ -1,6 +1,17 @@
 use crate::{capture, demo, session, source, visuals, window};
 use tenchu_assets::{Result, executable::Executable, game::GameAssets, stage::MissionAssets};
 
+pub(crate) fn dimensions(value: &str) -> Result<[u32; 2]> {
+    let (w, h) = value.split_once('x').ok_or("--size needs WIDTHxHEIGHT")?;
+    let dimension = |s: &str| {
+        s.parse::<u32>()
+            .ok()
+            .filter(|n| (320..=7680).contains(n))
+            .ok_or("Dimensions must be 320–7680 pixels")
+    };
+    Ok([dimension(w)?, dimension(h)?])
+}
+
 fn run() -> Result<()> {
     let mut args: Vec<_> = std::env::args_os().skip(1).collect();
     let dropped = args.first().is_some_and(|arg| disc_argument(arg));
@@ -103,7 +114,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "--help" {
         println!(
-            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native play-kurenai GAME.iso [--episode 0..17|21..39] [--layout 1..3] [--coop | --two-pads]\ntenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--ticks N] [--coop]\ntenchu-native export-rfd-artwork GAME.iso DIRECTORY\ntenchu-native export-kurenai-artwork GAME.iso DIRECTORY\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json[.gz]\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen or Japanese Tenchu 2 CUE, a Return from Darkness Xbox ISO or XISO, or a Japanese Kurenai PS2 ISO onto the executable.\nDISC for play or verify: Shinobi Gaisen SLPS-019.01, Tenchu 2 SLPS-030.40, Return from Darkness Xbox 41560026 or Tenchu Kurenai PS2 SLPS-25384. Each game needs only its own disc. Keep PlayStation .cue files with their referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation for Gaisen or stage tables and ground data for Japanese Tenchu Kurenai (SLPS-25384); render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
+            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native play-kurenai GAME.iso [--episode 0..17|21..39] [--layout 1..3] [--coop | --two-pads]\ntenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--layout 1..3] [--ticks N] [--coop] [--size WIDTHxHEIGHT]\ntenchu-native export-rfd-artwork GAME.iso DIRECTORY\ntenchu-native export-kurenai-artwork GAME.iso DIRECTORY\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json[.gz]\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen or Japanese Tenchu 2 CUE, a Return from Darkness Xbox ISO or XISO, or a Japanese Kurenai PS2 ISO onto the executable.\nDISC for play or verify: Shinobi Gaisen SLPS-019.01, Tenchu 2 SLPS-030.40, Return from Darkness Xbox 41560026 or Tenchu Kurenai PS2 SLPS-25384. Each game needs only its own disc. Keep PlayStation .cue files with their referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation for Gaisen or stage tables and ground data for Japanese Tenchu Kurenai (SLPS-25384); render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
         );
         return Ok(());
     }
@@ -189,16 +200,7 @@ fn run() -> Result<()> {
                             .ok_or("--auto needs a target of 30, 60 or 120 FPS")?,
                     )
                 }
-                "--size" => {
-                    let (w, h) = value.split_once('x').ok_or("--size needs WIDTHxHEIGHT")?;
-                    let dimension = |s: &str| {
-                        s.parse::<u32>()
-                            .ok()
-                            .filter(|n| (320..=7680).contains(n))
-                            .ok_or("Benchmark dimensions must be 320–7680 pixels")
-                    };
-                    benchmark.size = Some([dimension(w)?, dimension(h)?]);
-                }
+                "--size" => benchmark.size = Some(dimensions(value)?),
                 "--output" => benchmark.output = Some(value.into()),
                 other => return Err(format!("Unknown benchmark option {other}")),
             }

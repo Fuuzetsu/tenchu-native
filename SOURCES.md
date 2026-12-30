@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai camera registration on ledge and item transitions (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{player_camera,player_camera_requests,player_hanging,
+player_ceiling_action,player_attachment,item_use_dispatch,item_use_claws,
+item_use_grappling_hook}.c` and the JP item flags at `0x3506b0`.
+Hanging and ceiling actions register the camera height on their first
+callback, one field after contact. Wall and ceiling throws re-register
+their overrides. A hook used in deep water retains the previous item side
+without requesting either override. Claws register only the heading.
+
 ## Kurenai F1 spawn timing (2026-12-30)
 
 Checked the exact enemy count in 8ba3a030 `src/game/episode_events.c`

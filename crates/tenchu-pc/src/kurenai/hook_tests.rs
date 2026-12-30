@@ -73,6 +73,39 @@ fn kurenai_disc_hook_pause() {
     );
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_hook_catch_camera() {
+    use tenchu_kurenai::camera::Camera;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    let mut w = grappling_world(&assets, 169);
+    assert_eq!((w.player.actor.action, w.player.actor.step), (0x1a, 0));
+    let player = &mut w.player;
+    assert_eq!(player.camera_dummy_height, Some(COURTYARD.position[1]));
+    assert!(player.actor.stage_position.y < -1770.);
+    let mut sample = |player: &Player| {
+        let mut camera = Camera::new(player, &w.data.camera);
+        camera
+            .tick(
+                (player, &w.roster),
+                &w.data.camera,
+                &w.stage,
+                &Port::default(),
+                &mut w.mission,
+                &mut || 0,
+            )
+            .unwrap();
+        let v = camera.view();
+        (v.eye, v.target)
+    };
+    // At contact the camera follows stage position, even with the launch
+    // height still present. Hanging registers its override a tick later.
+    let actual = sample(player);
+    player.camera_dummy_height = None;
+    assert_eq!(actual, sample(player));
+}
+
 const COURTYARD: Start = Start {
     position: [3487.5, -1300., -1487.5],
     yaw: -FRAC_PI_2,
@@ -143,8 +176,14 @@ fn kurenai_disc_hook_to_roof() {
                         assert_eq!((c.action, c.motion), (0x17, 74));
                         assert!(actor_sounds(&m, c.id).contains(&0x55));
                     }
-                    t if t == catch => assert_eq!((c.action, c.step), (0x1a, 0)),
-                    t if t == catch + 1 => assert_eq!(c.motion, 99),
+                    t if t == catch => {
+                        assert_eq!((c.action, c.step), (0x1a, 0));
+                        assert_eq!(player.attachment_camera_height(), None);
+                    }
+                    t if t == catch + 1 => {
+                        assert_eq!(c.motion, 99);
+                        assert!(player.attachment_camera_height().is_some());
+                    }
                     200 => assert_eq!((c.action, c.step, c.position.y), (0x1a, 4, -1907.)),
                     261 => {
                         assert_eq!((c.action, c.position.y), (1, -1907.));

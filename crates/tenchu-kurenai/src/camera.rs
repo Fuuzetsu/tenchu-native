@@ -230,9 +230,7 @@ impl Camera {
         }
         let c = &player.actor;
         let mut position = c.stage_position;
-        if (matches!(c.action, 0x1a | 0x66) || c.action == 0x61 && player.item.side == 8)
-            && let Some(height) = player.camera_dummy_height
-        {
+        if let Some(height) = player.attachment_camera_height() {
             position.y = height;
         }
         let ctx = Frame {

@@ -17,6 +17,7 @@ fn kurenai_disc_ceiling_throw_warning() {
             mission.register_player(&mut player.actor);
             player.actor.inventory.add(code, 1);
             player.actor.abilities = unlocked_abilities(data.definition.hero, 4);
+            player.camera_dummy_height = Some(start.position[1]);
             let mut port = Port::default();
             let mut warnings = Vec::new();
             for tick in 0..=1346 {
@@ -35,6 +36,10 @@ fn kurenai_disc_ceiling_throw_warning() {
                 mission.tick_items(stage, data, &mut player, &mut || 0);
                 let c = &player.actor;
                 match tick {
+                    21 => {
+                        assert_eq!((c.action, c.step), (0x66, 0));
+                        assert_eq!(player.attachment_camera_height(), None);
+                    }
                     875 => assert_eq!((c.action, c.motion), (0x61, 0xde)),
                     942 => assert_eq!((c.action, c.step, c.motion), (0x66, 2, 0xdd)),
                     1289 => assert_eq!((c.step, player.climb_stamina), (20, -5)),
@@ -43,6 +48,7 @@ fn kurenai_disc_ceiling_throw_warning() {
                 }
                 if (875..=942).contains(&tick) {
                     assert_eq!(player.climb_stamina, 1730);
+                    assert_eq!(player.attachment_camera_height(), Some(c.ledge.anchor.y));
                 }
                 if (943..960).contains(&tick) {
                     assert_eq!(player.quake_requests, 0);

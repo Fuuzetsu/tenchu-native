@@ -34,6 +34,9 @@ fn kurenai_disc_claw_attachment() {
         w.mission.game.flags = 0;
         let p = &mut w.player;
         p.actor.inventory.add(0x274e, 1);
+        // The claw request only replaces the camera heading after a ceiling throw.
+        p.item.side = 8;
+        p.camera_dummy_height = Some(-1500.);
         // Fall beside an episode-zero wall. The collision pass finds the
         // wall and its normal, then the following update tests eye height.
         let pos = Vec3::new(4955., -2025., -1450.);
@@ -64,6 +67,7 @@ fn kurenai_disc_claw_attachment() {
                 1 => {
                     assert_eq!(state, (0x61, 1, 0xe6));
                     assert_eq!(p.wall_camera_yaw(), Some(0.));
+                    assert_eq!(p.attachment_camera_height(), None);
                     assert!(w.mission.score.no_items);
                 }
                 3 => {

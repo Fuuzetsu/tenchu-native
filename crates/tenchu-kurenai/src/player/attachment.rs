@@ -64,10 +64,23 @@ impl Player {
         }
     }
 
+    /// Player_CtrlCamDummyPositionSet runs on the first hanging or ceiling
+    /// callback. The contact tick may still carry the hook launch height.
+    pub fn attachment_camera_height(&self) -> Option<f32> {
+        let c = &self.actor;
+        match c.action {
+            0x1a | 0x66 if c.step != 0 => self.camera_dummy_height,
+            0x61 if c.action_flags & 0x80000000 != 0 => self.camera_dummy_height,
+            _ => None,
+        }
+    }
+
     pub fn wall_camera_yaw(&self) -> Option<f32> {
         let attached = match self.actor.action {
             0x1c => true,
-            0x61 => self.item.code == 0x274e || matches!(self.item.side, 1 | 2),
+            // Water hooks retain attachItemSide from the last throw. Only
+            // wall throws and claws request the heading for action 0x61.
+            0x61 => self.item.code == 0x274e || self.actor.action_flags & 8 != 0,
             _ => false,
         };
         (self.actor.step != 0 && attached).then_some(self.wall.camera)

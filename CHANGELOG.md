@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s camera now follows ledge contact immediately after a grapple.
+  A previous ceiling or corner throw no longer pulls the camera off target
+  when aiming the hook from deep water.
+
 - Kurenai’s actor editor keeps mission and practice targets available
   while the game needs them. **Kill selected actor** can still trigger
   their normal defeat sequence. Spawning guards now waits for elimination

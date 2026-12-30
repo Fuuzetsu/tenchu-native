@@ -50,6 +50,52 @@ fn kurenai_disc_swim_onto_bank() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_swim_hook_camera() {
+    use tenchu_kurenai::input::TRIANGLE;
+    fixture(|stage, data, _, mut control| {
+        control.view.yaw = 0.;
+        control.view.target = Vec3::from(WATER.position);
+        control.view.eye = control.view.target + Vec3::new(0., -40., 140.);
+        for side in [1, 2, 8] {
+            let mut player = Player::new(data, WATER).unwrap();
+            let mut port = Port::default();
+            let mut m = Mission::new(0, 1);
+            m.register_player(&mut player.actor);
+            // Leave the attachment registers from a previous corner or ceiling throw.
+            player.item.side = side;
+            player.camera_dummy_height = Some(-1500.);
+            player.actor.inventory.add(0x2710, 1);
+            for tick in 0..=162 {
+                port.update(Pad {
+                    buttons: match tick {
+                        120..160 => TRIANGLE,
+                        160 => TRIANGLE | SQUARE,
+                        _ => 0,
+                    },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &port, control, &mut m, &mut || 0)
+                    .unwrap();
+                m.tick_items(stage, data, &mut player, &mut || 0);
+                let c = &player.actor;
+                if (120..=160).contains(&tick) {
+                    assert_eq!((c.action, c.motion, player.item.side), (0x61, 0xd1, side));
+                    assert_eq!(player.camera_action, 0x24);
+                    assert_eq!(player.wall_camera_yaw(), None);
+                    assert_eq!(player.attachment_camera_height(), None);
+                }
+                if tick == 162 {
+                    assert_eq!((c.action, c.motion, player.camera_action), (0x5b, 0xc5, 0));
+                    assert_eq!(c.position.y, -919.);
+                }
+            }
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_swim_jumps() {
     fixture(|stage, data, _, mut control| {
         control.view.yaw = 0.;

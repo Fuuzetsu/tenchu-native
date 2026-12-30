@@ -71,12 +71,14 @@ impl Manager {
         let attack = parent.blade.shared_id;
         let children = std::mem::take(&mut self.items[index].children);
         for (i, id) in children.into_iter().enumerate() {
-            let Some(child) = self.item_mut(id) else {
+            // HappouManagerRun draws once per original entry, even when
+            // cleanup has freed it and the other hero now owns the slot.
+            let jitter = random.fraction(timer()) * PI / 90.;
+            let Ok(Some(child)) = self.action_item(player.actor.id, Some(id)) else {
                 continue;
             };
             child.release(&player.model);
             child.angles = player.model.rotation;
-            let jitter = random.fraction(timer()) * PI / 90.;
             let count = limit as f32;
             let base = spread - (i as f32 * (spread / (count * 0.5)) + spread / count);
             let angle = if i >= 4 { base - jitter } else { base + jitter };

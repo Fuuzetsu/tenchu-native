@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai co-op spread projectiles and slot reuse (2026-12-30)
+
+Compared `HappouManagerRun` in 8ba3a03 `src/item/spread_manager.c`
+with the spread shuriken, loader cleanup and ChangeNinguAction.
+The manager adds one child per field and keeps its original count even
+when a child is retired. Keep the angle index and one jitter draw per
+listed slot. When the other hero has since claimed a slot, leave the new
+item alone. Verified at episode 0 under the six remaining cleanup ticks
+from a repeated lesson. The other hero starts aiming the hook on field 5.
+On field 26 the three live projectiles launch but the hook stays held.
+
 ## Kurenai heat shimmer at visible flames (2026-12-30)
 
 Use the SLPS-25384 stage effect flags decoded for Kurenai lighting.

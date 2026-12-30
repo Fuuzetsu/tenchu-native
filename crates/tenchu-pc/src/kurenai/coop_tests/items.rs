@@ -109,3 +109,45 @@ fn kurenai_disc_coop_item_pressure() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_spread_slot_reuse() -> Result<()> {
+    for owner in 0..2 {
+        let mut codes = [0x2710; 2];
+        codes[owner] = 0x2742;
+        let mut w = item_pair(Hero::Rin, codes);
+        // Repeating a lesson can leave six ticks of item cleanup.
+        // The third projectile's slot is then reused for a grapple.
+        w.mission.items.delete_timer = 6;
+        let mut ports = Default::default();
+        let mut reused = None;
+        for t in 0..=70 {
+            let mut held = [t >= 5; 2];
+            held[owner] = t == 0;
+            use_items(&mut w, &mut ports, held)?;
+            let items = &w.mission.items;
+            if t == 2 {
+                let shot = items.items.iter().rev().find(|i| i.code == 0x2742).unwrap();
+                assert_eq!(shot.owner, Some(owner));
+                reused = Some(shot.id);
+            }
+            if t >= 6 {
+                let hook = items.item(reused.unwrap()).unwrap();
+                assert_eq!((hook.code, hook.owner), (0x2710, Some(1 - owner)));
+                assert_eq!(hook.body.flags & 0x1008, 0x1000, "owner {owner}, field {t}");
+            }
+            if t == 26 {
+                let fired = items
+                    .items
+                    .iter()
+                    .filter(|i| {
+                        i.code == 0x2742 && i.owner == Some(owner) && i.body.flags & 0x1000 == 0
+                    })
+                    .count();
+                assert_eq!(fired, 3);
+            }
+        }
+    }
+    Ok(())
+}

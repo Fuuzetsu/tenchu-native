@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A Kurenai spread throw can no longer fire the other player’s grapple
+  when both use items during Training cleanup.
+
 - **Flame heat shimmer** now works above visible Kurenai torches, candles
   and lanterns. Both split-screen cameras use their own depth buffers.
 

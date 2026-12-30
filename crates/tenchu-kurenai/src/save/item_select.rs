@@ -211,16 +211,32 @@ impl ItemSelect {
         Ok(())
     }
 
-    fn select(&mut self, menu: &ItemMenu, port: &Port) {
+    fn select(&mut self, menu: &ItemMenu, port: &Port, partner: Option<&Port>) {
+        // iselMain tests fresh presses. Only tnItemCsrMove consults the
+        // six-field rings. On the shared bag, resolve each independently
+        // so an old press on one pad cannot swallow a new one on the other.
+        const DIRECTIONS: u16 = UP | DOWN | LEFT | RIGHT;
         if self.repeat > 0 {
             self.repeat += 1;
         }
         if self.repeat >= 5 {
             self.repeat = 0;
-            self.move_cursor(menu, port.digital.buffered | port.analog.buffered);
+            let directions = |p: &Port| (p.digital.buffered | p.analog.buffered) & DIRECTIONS;
+            let buttons = partner
+                .map(directions)
+                .filter(|&mask| mask != 0)
+                .unwrap_or_else(|| directions(port));
+            self.move_cursor(menu, buttons);
         }
-        let pressed = port.digital.pressed;
-        if (pressed | port.analog.pressed) & 0xf000 != 0 {
+        let command = |p: &Port| {
+            (p.digital.pressed & (CIRCLE | CROSS | TRIANGLE | START | DIRECTIONS))
+                | (p.analog.pressed & DIRECTIONS)
+        };
+        let pressed = partner
+            .map(command)
+            .filter(|&mask| mask != 0)
+            .unwrap_or_else(|| command(port));
+        if pressed & DIRECTIONS != 0 {
             self.repeat = self.repeat.max(1);
             self.sounds.push(21);
             self.error_ticks = 0;
@@ -270,7 +286,7 @@ impl ItemSelect {
         random: &mut Random,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<ItemChoice>> {
-        let (choice, draw) = self.advance(menu, port, flags, random, timer)?;
+        let (choice, draw) = self.advance(menu, port, None, flags, random, timer)?;
         if draw {
             self.animate(menu, random, timer);
         }
@@ -281,6 +297,7 @@ impl ItemSelect {
         &mut self,
         menu: &ItemMenu,
         port: &Port,
+        partner: Option<&Port>,
         flags: &mut u32,
         random: &mut Random,
         timer: &mut impl FnMut() -> u16,
@@ -317,7 +334,7 @@ impl ItemSelect {
             13 => self.step = 100,
             100 => {
                 draw = true;
-                self.select(menu, port);
+                self.select(menu, port, partner);
             }
             200 | 201 => {
                 if self.step == 200 {

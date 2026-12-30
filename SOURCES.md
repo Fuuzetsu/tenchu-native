@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai inventory input across local controllers (2026-12-30)
+
+Checked SLPS-25384 and `tenchu-kurenai-decomp` 8ba3a030
+`src/pad/update.c`, `src/menu/item_select_main.c` and
+`src/menu/item_select_cursor.c`. The menu responds to the current
+press on each field. Only the four-field cursor delay reads the six
+recent presses. The native partner page accepts either controller,
+giving the partner precedence for concurrent commands. The JP tables
+move Rin's initial cursor left to item 8 with the starting rack.
+Story decisions and the lead's item page stay with the first player.
+
 ## Kurenai optional weapon controls (2026-12-30)
 
 Use the local RFD control and damage rules in

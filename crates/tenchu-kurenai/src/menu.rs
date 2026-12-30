@@ -534,20 +534,10 @@ impl Menu {
                     202 => tick.events.push(Event::StopMusic),
                     _ => (),
                 }
-                // Buffered direction changes resolve four ticks after the press.
-                let input = second
-                    .filter(|p| {
-                        lead.is_some()
-                            && (p.digital.pressed
-                                | p.analog.pressed
-                                | p.digital.buffered
-                                | p.analog.buffered)
-                                != 0
-                    })
-                    .unwrap_or(tick.port);
                 let (choice, draw) = page.advance(
                     &tick.tables.item_menu,
-                    input,
+                    tick.port,
+                    second.filter(|_| lead.is_some()),
                     tick.flags,
                     tick.random,
                     &mut tick.timer,

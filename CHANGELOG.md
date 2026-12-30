@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, pressing Start or a direction on the second
+  player’s item screen now takes effect even if the first player
+  has an older button press buffered.
+
 - **F1 → Movement → Draw / sheathe weapons** lets each Kurenai
   player use H or R3 to draw or stow weapons. You can adjust speed,
   visibility to guards, blocking and incoming damage while stowed.

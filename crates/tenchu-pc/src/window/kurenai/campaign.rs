@@ -685,12 +685,8 @@ impl Campaign {
                     Some(Context::Gameplay)
                 }
             }
-            _ => Some(match self.process.page() {
-                Some(Page::Title) => Context::Title,
-                Some(Page::Items) => Context::ItemSelect,
-                Some(Page::Missions) => Context::MissionSelect,
-                _ => Context::Other,
-            }),
+            Process::Menu(menu) => Some(menu.input_context()),
+            Process::Loading(_) | Process::Results(..) => Some(Context::Other),
         };
         self.disconnected = samples[0].is_none();
         pads.read(samples, context, &self.inputs);

@@ -19,7 +19,7 @@ pub use round::SURVIVAL_STAGES;
 mod title;
 use crate::{
     game::Fade,
-    input::Port,
+    input::{Context, Port},
     mission::GameMode,
     motion::Model,
     projection::Projection,
@@ -197,13 +197,23 @@ pub enum Action {
     Save,
 }
 
+enum Destination {
+    Title,
+    Options(Choice),
+    Players,
+    Missions,
+    Items,
+    Tutorial { story: bool },
+    Play(Box<Loadout>),
+}
+
 enum State {
     Card(card::Card, Fade, Option<Box<State>>),
     Title(Box<Title>),
     Options(Options, Choice),
-    Tutorial {
+    Transition {
         from: Screen,
-        story: bool,
+        next: Option<Destination>,
         remaining: u8,
         fade: Fade,
     },
@@ -215,11 +225,15 @@ enum State {
 }
 
 impl State {
-    fn tutorial(from: Screen, story: bool) -> Self {
-        Self::Tutorial {
+    fn transition(from: Screen, next: Destination) -> Self {
+        // Process* polls the result next field and runs setup on the
+        // following field. A menu can change its art at setup, before
+        // its first task runs. directgame_init itself runs a field later.
+        let game = matches!(next, Destination::Tutorial { .. } | Destination::Play(_));
+        Self::Transition {
             from,
-            story,
-            remaining: 3,
+            next: Some(next),
+            remaining: 1 + u8::from(game),
             fade: Fade::default(),
         }
     }
@@ -333,7 +347,7 @@ impl Menu {
             State::Title(_) => Screen::Title,
             State::Players(_) => Screen::Players,
             State::Options(..) => Screen::Options,
-            State::Tutorial { from, .. } => from,
+            State::Transition { from, .. } => from,
             State::Missions(_) => Screen::Missions,
             State::Items(..) => Screen::Items,
             State::Round(_) if self.request.mode == GameMode::BossPractice => Screen::Practice,
@@ -342,9 +356,31 @@ impl Menu {
         }
     }
 
+    /// PadRead runs before Process* changes the application state.
+    /// The two game launches enter APP_GAME_SETUP one field before
+    /// handing control to the host.
+    pub fn input_context(&self) -> Context {
+        if matches!(
+            self.state,
+            State::Transition {
+                remaining: 0,
+                next: Some(Destination::Play(_) | Destination::Tutorial { .. }),
+                ..
+            }
+        ) {
+            return Context::Other;
+        }
+        match self.screen() {
+            Screen::Title => Context::Title,
+            Screen::Items => Context::ItemSelect,
+            Screen::Missions => Context::MissionSelect,
+            _ => Context::Other,
+        }
+    }
+
     pub fn fade(&self) -> &Fade {
         match &self.state {
-            State::Card(_, fade, _) | State::Tutorial { fade, .. } => fade,
+            State::Card(_, fade, _) | State::Transition { fade, .. } => fade,
             State::Title(page) => &page.fade,
             State::Players(page) => &page.fade,
             State::Options(page, _) => &page.fade,
@@ -367,7 +403,7 @@ impl Menu {
         if art.screen == self.screen() {
             match &self.state {
                 State::Card(card, ..) => card.draw(&mut out, art),
-                State::Tutorial { .. } => {}
+                State::Transition { .. } => {}
                 State::Title(page) => page.draw(&mut out, save, art),
                 State::Players(page) => page.draw(&mut out, art),
                 State::Options(page, _) => page.draw(&mut out, save, art),
@@ -460,22 +496,19 @@ impl Menu {
             }
             State::Title(page) => {
                 if let Some(choice) = page.tick(tick) {
-                    match choice {
+                    let next = match choice {
                         Choice::Story | Choice::Tutorial
                             if tick.save.settings.show_initial_options =>
                         {
-                            self.state =
-                                State::Options(Options::new(choice == Choice::Story), choice);
+                            Destination::Options(choice)
                         }
-                        Choice::Options => self.state = State::Options(Options::new(true), choice),
-                        Choice::Story => *self = Self::missions(Request::default()),
+                        Choice::Options => Destination::Options(choice),
+                        Choice::Story => Destination::Missions,
                         Choice::AllMissions => {
-                            *self = Self::players(Request {
-                                mode: GameMode::AllMissions,
-                                ..Default::default()
-                            })
+                            self.request.mode = GameMode::AllMissions;
+                            Destination::Players
                         }
-                        Choice::Tutorial => self.state = State::tutorial(Screen::Title, false),
+                        Choice::Tutorial => Destination::Tutorial { story: false },
                         other => {
                             *self = Self::title(other != Choice::Movie);
                             return Ok(Some(match other {
@@ -485,7 +518,8 @@ impl Menu {
                                 _ => unreachable!(),
                             }));
                         }
-                    }
+                    };
+                    self.state = State::transition(Screen::Title, next);
                 }
             }
             State::Options(page, choice) => {
@@ -498,40 +532,57 @@ impl Menu {
                                 card::Operation::Load
                             }));
                         }
-                        _ if outcome == Outcome::Tutorial || *choice == Choice::Tutorial => {
-                            self.state = State::tutorial(Screen::Options, *choice == Choice::Story);
+                        _ => {
+                            let story = *choice == Choice::Story;
+                            let next =
+                                if outcome == Outcome::Tutorial || *choice == Choice::Tutorial {
+                                    Destination::Tutorial { story }
+                                } else if story {
+                                    Destination::Missions
+                                } else {
+                                    Destination::Title
+                                };
+                            self.state = State::transition(Screen::Options, next);
                         }
-                        _ if *choice == Choice::Story => *self = Self::missions(Request::default()),
-                        _ => *self = Self::title(true),
                     }
                 }
             }
-            State::Tutorial {
-                story, remaining, ..
+            State::Transition {
+                next, remaining, ..
             } => {
-                // ProcessTitle / ProcessOption polls the result next field.
-                // ProcessTutorial runs setup, then creates gameDirectGame
-                // before its priority on the third field. Only then read L1.
-                *remaining -= 1;
-                if *remaining == 0 {
-                    *self = if *story {
-                        Self::missions(Request::default())
-                    } else {
-                        Self::title(true)
-                    };
-                    return Ok(Some(Action::Tutorial));
+                if *remaining != 0 {
+                    *remaining -= 1;
+                } else if let Some(next) = next.take() {
+                    match next {
+                        Destination::Title => *self = Self::title(true),
+                        Destination::Options(choice) => {
+                            self.state =
+                                State::Options(Options::new(choice != Choice::Tutorial), choice);
+                        }
+                        Destination::Players => *self = Self::players(self.request),
+                        Destination::Missions => *self = Self::missions(self.request),
+                        Destination::Items => *self = Self::items(self.request, tick.save),
+                        Destination::Tutorial { story } => {
+                            *self = if story {
+                                Self::missions(Request::default())
+                            } else {
+                                Self::title(true)
+                            };
+                            return Ok(Some(Action::Tutorial));
+                        }
+                        Destination::Play(bag) => return Ok(Some(Action::Play(self.request, bag))),
+                    }
                 }
             }
             State::Players(page) => {
                 if let Some(confirmed) = page.tick(tick) {
-                    *self = if let Some(hero) = confirmed {
-                        Self::missions(Request {
-                            hero,
-                            ..self.request
-                        })
+                    let next = if let Some(hero) = confirmed {
+                        self.request.hero = hero;
+                        Destination::Missions
                     } else {
-                        Self::title(true)
+                        Destination::Title
                     };
+                    self.state = State::transition(Screen::Players, next);
                 }
             }
             State::Missions(page) => {
@@ -542,18 +593,18 @@ impl Menu {
                     return Err("Invalid Kurenai mission selector request".into());
                 }
                 if let Some(confirmed) = page.tick(&mut self.request, tick) {
-                    if !confirmed {
-                        *self = if self.request.mode == GameMode::Story {
-                            Self::title(true)
-                        } else {
-                            Self::players(self.request)
-                        };
-                    } else {
-                        *self = Self::items(self.request, tick.save);
-                        if self.request.mode == GameMode::Story {
+                    let story = self.request.mode == GameMode::Story;
+                    let next = match (confirmed, story) {
+                        (false, true) => Destination::Title,
+                        (false, false) => Destination::Players,
+                        (true, false) => Destination::Items,
+                        (true, true) => {
+                            // The narration sequence already polls this result.
+                            *self = Self::items(self.request, tick.save);
                             return Ok(Some(Action::Narration(self.request.episode)));
                         }
-                    }
+                    };
+                    self.state = State::transition(Screen::Missions, next);
                 }
             }
             State::Gallery(page) => match page.tick(tick) {
@@ -583,7 +634,7 @@ impl Menu {
                         id: 4,
                         repeat: true,
                     }),
-                    202 => tick.events.push(Event::StopMusic),
+                    203 => tick.events.push(Event::StopMusic),
                     _ => (),
                 }
                 let (choice, draw) = page.advance(
@@ -602,24 +653,21 @@ impl Menu {
                         if let Some(bag) = lead.take() {
                             **page = ItemSelect::resident(*bag);
                         } else {
-                            *self = Self::missions(self.request);
+                            self.state = State::transition(Screen::Items, Destination::Missions);
                         }
                     }
+                    Some(ItemChoice::Play) if second.is_some() && lead.is_none() => {
+                        *lead = Some(Box::new(page.loadout.clone()));
+                        **page = ItemSelect::resident(tick.save.loadout(self.request.hero.other()));
+                    }
                     Some(ItemChoice::Play) => {
-                        if let Some(mut bag) = lead.take() {
+                        let bag = if let Some(mut bag) = lead.take() {
                             bag.add_partner(&page.loadout);
-                            return Ok(Some(Action::Play(self.request, bag)));
-                        }
-                        if second.is_some() {
-                            *lead = Some(Box::new(page.loadout.clone()));
-                            **page =
-                                ItemSelect::resident(tick.save.loadout(self.request.hero.other()));
+                            bag
                         } else {
-                            return Ok(Some(Action::Play(
-                                self.request,
-                                Box::new(page.loadout.clone()),
-                            )));
-                        }
+                            Box::new(page.loadout.clone())
+                        };
+                        self.state = State::transition(Screen::Items, Destination::Play(bag));
                     }
                     None => (),
                 }

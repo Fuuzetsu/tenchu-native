@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Match Kurenai’s original timing between the title, Options, Mission
+  Select and Item Select. When leaving the supply screen, stop its music
+  at the end of the transition and ignore late item commands.
+
 - Kurenai’s follow camera now uses the configured lock button, R2 by
   default. Cycling items with L2 no longer changes the direction of
   the next run.

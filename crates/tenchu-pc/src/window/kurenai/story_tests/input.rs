@@ -181,7 +181,7 @@ fn kurenai_disc_options_recover_card_mapping_and_relaunch_both_players() -> Resu
     };
     press(&mut c, 0, 35)?;
     press(&mut c, UP, 2)?;
-    press(&mut c, CIRCLE, 120)?;
+    press(&mut c, CIRCLE, 122)?;
     assert_eq!(c.process.page(), Some(Page::Options));
     for _ in 0..3 {
         press(&mut c, DOWN, 2)?;

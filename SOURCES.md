@@ -1,5 +1,33 @@
 # Source provenance
 
+## Kurenai Story selector process order (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/process/{initialize,title,option,selection,transition,game}.c`,
+`src/title/control.c`, `src/menu/{option_state,player_select,mission_select_main,item_select_main,item_select_pause}.c`,
+`src/game/create.c`, `src/task/{dispatch,lifecycle}.c` and
+`src/system/frame.c` with `src/pad/{read,cheats,cheat_data}.c`.
+After the selector writes its return value and
+exits, the earlier process task polls it on the next field. The new
+process configures the application on the second field. Its first
+menu or game callback runs on the third. Keep issuing audio commands
+and running the model list in between. The existing title, narration
+and Training launches already account for their own process polls.
+
+In Item Select the first tnTaskItemReset shuts down the scene.
+Its second callback stops BGM and writes the result together. In
+the JP setup fixture that falls 64 fields after Start, with Play on
+field 67. A local partner bag exchange keeps using the same selector
+and skips the process change. Only iselMain handles rack flags.
+PadRead still sees APP_ITEM_SELECT just before ProcessGame step 0,
+then sees APP_GAME_SETUP on the following field. Check that boundary
+using CHEAT_CMD07. The released PadRead tests bit 0x10 of the result
+and does not apply the rack command flags itself.
+
+Checked `src/save/{state,defaults}.c` against the SLPS-25384
+glbSaveDataDef image at 0x2c0180, including both first-visit flags.
+No change to the fresh profile, card or pause controls.
+
 ## Kurenai lock, item cycling and camera-relative movement (2026-12-30)
 
 Compared the SLPS-25384 executable with read-only `tenchu-kurenai-decomp`

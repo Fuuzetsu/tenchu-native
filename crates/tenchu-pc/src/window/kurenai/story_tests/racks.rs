@@ -487,16 +487,23 @@ fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
         advance(&mut c, START, 2)?;
         advance(&mut c, CIRCLE, 1)?;
         for _ in 0..60 {
-            if !c.at_title() {
+            if c.events.contains(&menu::Event::StopMusic) {
                 break;
             }
             advance(&mut c, 0, 1)?;
         }
+        assert!(c.events.contains(&menu::Event::StopMusic));
+        advance(&mut c, START, 1)?;
+        assert!(c.at_title() && c.events.is_empty());
+        advance(&mut c, R1, 1)?;
+        assert!(!c.at_title() && c.events.is_empty());
         Ok(c)
     };
     let mut c = start_story(209)?;
     assert_eq!(c.process.page(), Some(Page::Options));
-    advance(&mut c, START, 17)?;
+    advance(&mut c, START, 1)?;
+    assert_eq!(c.events, [menu::Event::SetSoundOption]);
+    advance(&mut c, 0, 16)?;
     assert!(c.save.settings.show_initial_options);
     advance(&mut c, 0, 1)?;
     assert!(!c.save.settings.show_initial_options);
@@ -522,7 +529,9 @@ fn kurenai_disc_story_initial_options_and_manual_resume() -> Result<()> {
     let setup = c.storage.load()?.unwrap();
     assert!(!setup.settings.auto_save && !setup.settings.show_initial_options);
     assert!(setup.settings.show_initial_mission_select);
-    advance(&mut c, CROSS, 2)?;
+    advance(&mut c, CROSS, 3)?;
+    assert_eq!(c.process.page(), Some(Page::Options));
+    advance(&mut c, R1, 1)?;
     assert_eq!(c.process.page(), Some(Page::Missions));
     // Quit before the scene read consumes the difficulty prompt.
     drop(c);

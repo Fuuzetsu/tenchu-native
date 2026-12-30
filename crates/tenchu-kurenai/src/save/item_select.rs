@@ -316,7 +316,10 @@ impl ItemSelect {
     ) -> Result<(Option<ItemChoice>, bool)> {
         self.sounds.clear();
         self.ticks = self.ticks.wrapping_add(1);
-        self.commands(menu, flags)?;
+        // At fade completion iselMain hands its task to tnTaskItemReset.
+        if self.step < 202 {
+            self.commands(menu, flags)?;
+        }
         let mut draw = false;
         match self.step {
             0 => self.step = 1,

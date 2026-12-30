@@ -145,7 +145,7 @@ impl Menu {
             State::Card(card, ..) => card.guide(),
             State::Title(title) => title.guide(save),
             State::Options(options, _) => options.guide(save),
-            State::Tutorial { .. } => None,
+            State::Transition { .. } => None,
             State::Players(players) => players.guide(),
             State::Missions(missions) => missions.guide(&self.request),
             State::Items(items, lead) => items.guide(coop && lead.is_none()),

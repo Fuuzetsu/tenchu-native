@@ -242,10 +242,14 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
     assert_eq!(screen.loadout.rack.get(10009), Some(10));
     assert_eq!(save.game.characters[0].stock[9], -1);
     tick(&mut screen, START, &mut flags);
-    for _ in 0..63 {
+    for _ in 0..62 {
         assert_eq!(tick(&mut screen, 0, &mut flags), None);
     }
+    flags |= 0x40;
+    assert_eq!(tick(&mut screen, 0, &mut flags), None);
     assert_eq!(tick(&mut screen, 0, &mut flags), Some(ItemChoice::Play));
+    assert_eq!(flags, 0xc0);
+    assert_eq!(screen.loadout.rack.get(10001), Some(11));
     assert!(calls >= 48 + 2 * 76);
 }
 
@@ -821,13 +825,44 @@ fn kurenai_disc_frontend_textures_and_title() {
     );
 }
 
+fn check_item_command(
+    tables: &tenchu_assets::kurenai::input::InputTables,
+    contexts: &[tenchu_kurenai::input::Context],
+) {
+    use tenchu_kurenai::input::{Pad, Pads};
+    let sequence = &tables.cheats[6];
+    let finish_on = |field: usize| {
+        let mut pads = Pads::default();
+        let press = |buttons| {
+            [
+                Some(Pad {
+                    buttons,
+                    ..Pad::default()
+                }),
+                None,
+            ]
+        };
+        let start = field - sequence.len();
+        pads.read(press(sequence[0].held), Some(contexts[start - 1]), tables);
+        let mut matched = 0;
+        for (s, &context) in sequence.iter().zip(&contexts[start..field]) {
+            matched |= pads.read(press(s.held | s.pressed), Some(context), tables);
+        }
+        matched
+    };
+    // PadRead precedes ProcessGame step 0, but by the first game
+    // task the application has already left Item Select.
+    assert_eq!(finish_on(132), 0x40);
+    assert_eq!(finish_on(133), 0);
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_first_options_to_story_loadout() {
     use tenchu_assets::kurenai::{menu::Screen, player::Hero, ui::SOLID};
     use tenchu_kurenai::{
         input::{CIRCLE, CROSS, Port, R1, START},
-        menu::{Action, Menu, Request, Tick},
+        menu::{Action, Event, Menu, Request, Tick},
         random::Random,
     };
     let assets = disc();
@@ -838,6 +873,8 @@ fn kurenai_disc_first_options_to_story_loadout() {
     let mut flags = 0;
     let mut events = Vec::new();
     let mut maxima = [0; 4];
+    let mut item_contexts = Vec::new();
+    let mut item_cues = Vec::new();
     let mut selections = Vec::new();
     let mut petals = 0;
     let mut resident = None;
@@ -849,6 +886,9 @@ fn kurenai_disc_first_options_to_story_loadout() {
             resident = Some(assets.menu_art(menu.screen()).unwrap());
         }
         let art = resident.as_ref().unwrap();
+        if art.screen == Screen::Items {
+            item_contexts.push(menu.input_context());
+        }
         let mut port = Port::default();
         port.digital.pressed = buttons;
         port.menu_repeat = buttons;
@@ -893,7 +933,14 @@ fn kurenai_disc_first_options_to_story_loadout() {
             Screen::Title => 0,
             Screen::Options => 1,
             Screen::Missions => 2,
-            Screen::Items => 3,
+            Screen::Items => {
+                for &event in &events {
+                    if matches!(event, Event::Music { .. } | Event::StopMusic) {
+                        item_cues.push((item_contexts.len(), event));
+                    }
+                }
+                3
+            }
             _ => unreachable!(),
         };
         maxima[idx] = maxima[idx].max(quads.len());
@@ -919,6 +966,9 @@ fn kurenai_disc_first_options_to_story_loadout() {
     tick(&mut menu, 0);
     tick(&mut menu, CROSS);
     tick(&mut menu, 0);
+    tick(&mut menu, 0);
+    assert_eq!(menu.screen(), Screen::Options);
+    tick(&mut menu, 0);
     assert_eq!(menu.screen(), Screen::Missions);
     for _ in 0..58 {
         tick(&mut menu, 0);
@@ -940,6 +990,23 @@ fn kurenai_disc_first_options_to_story_loadout() {
     let Some(Action::Play(request, loadout)) = (0..68).find_map(|_| tick(&mut menu, 0)) else {
         panic!()
     };
+    // Start on field 66. The second tnTaskItemReset callback stops
+    // the track and posts the result, three fields before directgame_init.
+    assert_eq!(
+        item_cues,
+        [
+            (
+                42,
+                Event::Music {
+                    id: 4,
+                    repeat: true
+                }
+            ),
+            (130, Event::StopMusic),
+        ]
+    );
+    assert_eq!(item_contexts.len(), 133);
+    check_item_command(&assets.input_tables().unwrap(), &item_contexts);
     assert_eq!(
         request,
         Request {

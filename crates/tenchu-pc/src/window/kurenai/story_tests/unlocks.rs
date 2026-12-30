@@ -290,8 +290,8 @@ pub(super) fn replay_after_credits(mut c: Campaign) -> Result<()> {
             layout: 1,
         }
     );
-    advance(&mut c, 36, 0)?;
-    advance(&mut c, 65, START)?;
+    advance(&mut c, 38, 0)?;
+    advance(&mut c, 68, START)?;
     wait_for_world(&mut c)?;
     result_preview(&mut c, 500, 4, 0)?;
     select_result(&mut c, CROSS)?;

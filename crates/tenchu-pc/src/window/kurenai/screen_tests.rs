@@ -545,8 +545,23 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
+    let toggle = Item::KurenaiPlayerPools;
+    assert!(
+        rows.iter()
+            .any(|row| row.item == toggle && row.value == "On")
+    );
+    assert!(!rows.iter().any(|row| row.item == Item::BloodPlayerDeath));
+    let old = settings.graphics.blood.player_death;
+    assert!(toggle.change_setting(&mut settings, 1));
+    assert!(!settings.graphics.blood.kurenai_player_pools);
+    assert_eq!(settings.graphics.blood.player_death, old);
+    settings.retro = true;
+    assert!(settings.rendering().graphics.blood.kurenai_player_pools);
+    settings.retro = false;
+    assert!(toggle.reset_setting(&mut settings));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
+        assert!(settings.rendering().graphics.blood.kurenai_player_pools);
         assert!(settings.rendering().graphics.models.heroes);
         assert_eq!(
             settings.rendering().graphics.models.characters,
@@ -638,6 +653,9 @@ fn kurenai_disc_blood_layers() -> Result<()> {
     g.options.blood.death = BloodStyle::Off;
     let off = draw(&mut g, &assets, &w, &target, "blood-off")?;
     different(&original, &off);
+    g.options.blood = Default::default();
+    g.options.blood.kurenai_player_pools = false;
+    assert!(off == draw(&mut g, &assets, &w, &target, "blood-no-hero-pool")?);
     // Kill spray is still running on the same field as the pool.
     g.options.blood.hit = BloodStyle::Off;
     g.options.blood.ground = BloodStyle::Off;
@@ -692,6 +710,11 @@ fn kurenai_disc_blood_layers() -> Result<()> {
     )?;
     different(&retained, &off);
     assert!(retained == draw_tracks(&mut g, &assets, &w, &target, "", Some(&legacy))?);
+    g.options.blood.kurenai_player_pools = false;
+    assert!(!tracks.stains.visible(&g.options.blood).any(|(p, _)| p.pool));
+    let no_pool = draw_tracks(&mut g, &assets, &w, &target, "", Some(&tracks))?;
+    different(&retained, &no_pool);
+    g.options.blood.kurenai_player_pools = true;
     g.options.blood.conform_retained = false;
     let flat = draw_tracks(&mut g, &assets, &w, &target, "blood-flat", Some(&tracks))?;
     different(&retained, &flat);
@@ -706,6 +729,8 @@ fn kurenai_disc_blood_layers() -> Result<()> {
         .retain(|t| !matches!(t,Task::Animation(a) if a.kind == 281));
     let retired = draw_tracks(&mut g, &assets, &w, &target, "blood-retired", Some(&tracks))?;
     assert!(retired == retained);
+    g.options.blood.kurenai_player_pools = false;
+    assert!(no_pool == draw_tracks(&mut g, &assets, &w, &target, "", Some(&tracks))?);
     tracks.stains.clear();
     let cleared = draw_tracks(&mut g, &assets, &w, &target, "blood-cleared", Some(&tracks))?;
     g.options.blood.ground = BloodStyle::Off;
@@ -1459,6 +1484,7 @@ fn kurenai_disc_bloody_footprints() -> Result<()> {
     g.options.hud = false;
     let target = g.gpu.capture_target([1024, 384]);
     let (mut w, slot) = fallen_guard(false);
+    g.options.blood.kurenai_player_pools = false;
     let mut tracks = super::super::tracks::Tracks::default();
     let update = |w: &mut World, port: &Port| {
         w.tick_coop([&Port::default(), port], [Control::default(); 2], &mut || 7)
@@ -1467,6 +1493,13 @@ fn kurenai_disc_bloody_footprints() -> Result<()> {
     for _ in 0..100 {
         update(&mut w, &port)?;
     }
+    tracks.stains.advance(&w, &g.options.blood);
+    assert!(
+        tracks
+            .stains
+            .visible(&g.options.blood)
+            .any(|(p, _)| p.pool && !p.player_pool)
+    );
     position_for_carry(&mut w, slot, 1);
     for tick in 0..170 {
         port.update(Pad {

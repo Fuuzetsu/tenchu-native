@@ -90,12 +90,12 @@ impl Effects {
         }
     }
 
-    pub(super) fn blood_pool(&mut self, position: Vec3) {
+    pub(super) fn blood_pool(&mut self, actor: Option<usize>, position: Vec3) {
         if !self.no_blood {
             self.blood.practice_reset = false;
             let index = self.blood.pool;
             self.blood.pool = (index + 1) & 3;
-            self.create(281, None, position, Vec3::ZERO).argument = index;
+            self.create(281, actor, position, Vec3::ZERO).argument = index;
         }
     }
 

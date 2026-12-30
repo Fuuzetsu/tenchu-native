@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Persistent effects → Death pools beneath heroes** in Kurenai
+  hides player pools on land and in water while keeping guard pools.
+  Both players’ pools remain visible by default.
+
 - **F1 → Graphics → Local split screen** in Kurenai can stack the two
   co-op views or automatically choose the larger fit. Side by side remains
   the default. Mouse picking and actor labels follow each camera.

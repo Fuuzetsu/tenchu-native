@@ -82,12 +82,9 @@ fn kurenai_disc_death_ticks() {
             assert_eq!(player.actor.inventory.count(10036), 0);
             assert_eq!(player.actor.action, if revive { 0x65 } else { 0x20 });
             assert!(mission.combat.players[0].is_none());
-            assert!(
-                mission
-                    .hit_events
-                    .iter()
-                    .any(|e| matches!(e, HitEvent::GroundEffect { kind: 55, .. }))
-            );
+            assert!(mission.hit_events.iter().any(
+                |e| matches!(e, HitEvent::DeathPool { actor, .. } if *actor == player.actor.id)
+            ));
             if revive {
                 mission.combat.targets[0].strike = Strike::default();
                 for _ in 0..370 {

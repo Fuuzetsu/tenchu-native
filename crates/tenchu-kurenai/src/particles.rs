@@ -373,7 +373,9 @@ impl Animation {
             }
         }
         let recipe = &ctx.recipes[usize::from(self.kind)];
-        let (flags, action) = ctx.lifetime(self.owner);
+        // A pool identifies the fallen actor for presentation. It stays
+        // on the ground until slot reuse even if the actor goes away.
+        let (flags, action) = ctx.lifetime(self.owner.filter(|_| self.kind != 281));
         if matches!(self.phase, Phase::Set | Phase::Play) && self.status_ended(ctx, flags) {
             self.phase = Phase::Reset;
             return None;

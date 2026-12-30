@@ -49,8 +49,11 @@ impl Mission {
                         }
                     }
                 }
+                HitEvent::DeathPool { actor, position } => {
+                    self.particles.blood_pool(Some(actor), position)
+                }
                 HitEvent::GroundEffect { kind: 55, position } => {
-                    self.particles.blood_pool(position)
+                    self.particles.blood_pool(None, position)
                 }
                 HitEvent::GroundEffect { kind, position } => {
                     self.particles.simple(kind, position);

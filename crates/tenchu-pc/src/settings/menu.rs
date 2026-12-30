@@ -381,6 +381,7 @@ pub enum Item {
     FogTint,
     Haze,
     KurenaiCharacterShadows,
+    KurenaiPlayerPools,
     KurenaiWidescreen,
     KurenaiSplit,
     KurenaiAllAreas,
@@ -1886,12 +1887,21 @@ pub fn rows_for(
                 s.graphics.blood.death.label().into(),
                 "Off, Original, Original HD with smoother retail patterns, or a Modern pool. Appears after death and landing. Changing style clears existing death pools only.",
             ),
-            (
-                Item::BloodPlayerDeath,
-                "Death pool beneath player",
-                on(s.graphics.blood.player_death),
-                "Apply the selected death pool style to the player too. Retail only has enemy pools.",
-            ),
+            if runtime == super::runtime::Runtime::Kurenai {
+                (
+                    Item::KurenaiPlayerPools,
+                    "Death pools beneath heroes",
+                    on(s.graphics.blood.kurenai_player_pools),
+                    "Show the original four-part pools beneath either fallen hero using the selected style. Turn off to hide them. Enemy pools and hit spray are independent.",
+                )
+            } else {
+                (
+                    Item::BloodPlayerDeath,
+                    "Death pool beneath player",
+                    on(s.graphics.blood.player_death),
+                    "Apply the selected death pool style to the player too. Retail only has enemy pools.",
+                )
+            },
             (
                 Item::BloodDeathSize,
                 "Death pool size",

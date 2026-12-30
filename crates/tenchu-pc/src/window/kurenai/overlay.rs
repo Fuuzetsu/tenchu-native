@@ -180,6 +180,7 @@ impl Overlay {
             render::LayerOptions {
                 precipitation,
                 pool_scale,
+                player_pools: blood.kurenai_player_pools,
                 replaced_ropes,
             },
             |layer, texture, blend, primitive| {

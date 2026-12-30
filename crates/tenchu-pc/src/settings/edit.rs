@@ -416,6 +416,7 @@ impl Item {
             Self::CorpseSmears => &mut settings.graphics.blood.smears,
             Self::BloodRunoff => &mut settings.graphics.blood.runoff,
             Self::BloodPlayerDeath => &mut settings.graphics.blood.player_death,
+            Self::KurenaiPlayerPools => &mut settings.graphics.blood.kurenai_player_pools,
             Self::Interpolation => &mut settings.graphics.interpolation,
             Self::StealthCamera => &mut settings.graphics.stealth_camera,
             Self::WallOverlap => &mut settings.graphics.wall_overlap,

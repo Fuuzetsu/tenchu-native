@@ -153,6 +153,7 @@ pub fn draw_with_precipitation(
         LayerOptions {
             precipitation,
             pool_scale: 1.,
+            player_pools: true,
             replaced_ropes: &[],
         },
         |_, texture, blend, primitive| emit(texture, blend, primitive),
@@ -160,6 +161,17 @@ pub fn draw_with_precipitation(
 }
 
 impl super::Animation {
+    fn player_pool(&self, world: &World) -> bool {
+        self.kind == 281
+            && self.owner.is_some_and(|id| {
+                id == world.player.actor.id
+                    || world
+                        .partner
+                        .as_ref()
+                        .is_some_and(|p| id == p.player.actor.id)
+            })
+    }
+
     fn draw_age(&self, world: &World) -> Option<(Vec3, u32)> {
         if self.frame.samples.is_empty() {
             return None;
@@ -282,6 +294,7 @@ fn in_layer(
 pub struct LayerOptions<'a> {
     pub precipitation: bool,
     pub pool_scale: f32,
+    pub player_pools: bool,
     /// Item IDs for which the renderer has already built a 3D rope.
     pub replaced_ropes: &'a [usize],
 }
@@ -296,6 +309,7 @@ pub fn draw_layers(
     LayerOptions {
         precipitation,
         pool_scale,
+        player_pools,
         replaced_ropes,
     }: LayerOptions<'_>,
     mut emit: impl FnMut(Layer, Texture, Blend, Primitive),
@@ -327,7 +341,11 @@ pub fn draw_layers(
             .filter(|t| t.priority() == priority)
         {
             in_layer(view, Layer::of(task), &mut emit, |draw| match task {
-                super::Task::Animation(a) => draw.animation(world, a, pool_scale),
+                super::Task::Animation(a) => {
+                    if player_pools || !a.player_pool(world) {
+                        draw.animation(world, a, pool_scale);
+                    }
+                }
                 super::Task::Arrow(a) => draw.arrow(a),
                 super::Task::Explosion(a) => draw.explosion(a),
                 super::Task::Burning(b) => draw.burning(world, b),

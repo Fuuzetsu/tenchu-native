@@ -368,6 +368,11 @@ amount** for opacity and **Death pool size** for spread. **F8** shows
 the originals. These options respect the game's content setting and
 leave damage, enemy detection and the **Bleeding** rules unchanged.
 
+**Death pools beneath heroes** is on by default. Turn it off to hide
+both heroes’ pools, including retained pools and their spread in water.
+Guards still leave pools. Spray and death gushes have their own controls.
+Pools saved in older states stay visible because they lack an actor ID.
+
 **Wound drips** adds droplets at the site of a hit. Choose square
 Original, rounded Original HD or stretched Modern droplets. Set
 **Wound bleeding** for duration and **Wound spurt strength** for

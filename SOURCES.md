@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai hero death pools (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_death_loop,
+pl00_offset_victim,enemy_item_check}.c and src/particle/{ground_effect,
+task_update,create_hit_task}.c. Both hero reactions and the enemy death
+loop can request ground effect 55. The Japanese enemyBloodCheck at
+0x1aa320 accepts every model. The four ground slots contain effect 281.
+The port carries the caller through to the display settings and retained
+marks, keeping the original ground lifetime independent of the actor.
+The per-hero category switch is a host addition. Verified against the
+user's Japanese disc with a dying second hero and a fallen guard.
+
 ## Kurenai Story equipment through Continue and Game Over (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

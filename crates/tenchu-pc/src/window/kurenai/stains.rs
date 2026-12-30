@@ -27,7 +27,12 @@ enum Mark {
     Particle(Stain),
     Print(Print),
     Smear(Print, f32),
-    Water { position: Vec3, pool: bool },
+    Water {
+        position: Vec3,
+        pool: bool,
+        #[serde(default)]
+        player_pool: bool,
+    },
     Runoff(Trail),
 }
 
@@ -61,6 +66,8 @@ impl Mark {
 struct Live {
     id: u64,
     pool: bool,
+    #[serde(default)]
+    player_pool: bool,
     position: Vec3,
     angle: f32,
 }
@@ -158,7 +165,10 @@ impl Stains {
                 continue;
             }
             if let Some(index) = old.iter().position(|a| {
-                a.pool == stamp.pool && a.position == stamp.position && a.angle == stamp.angle
+                a.pool == stamp.pool
+                    && a.player_pool == stamp.player_pool
+                    && a.position == stamp.position
+                    && a.angle == stamp.angle
             }) {
                 let live = old.swap_remove(index);
                 if let Ok(i) = self.marks.binary_search_by_key(&live.id, |m| m.id)
@@ -173,9 +183,12 @@ impl Stains {
                     Mark::Water {
                         position: stamp.position,
                         pool: stamp.pool,
+                        player_pool: stamp.player_pool,
                     }
                 } else if retain {
-                    self.start_stream(world, &stamp, blood);
+                    if !stamp.player_pool || blood.kurenai_player_pools {
+                        self.start_stream(world, &stamp, blood);
+                    }
                     Mark::Particle(stamp)
                 } else {
                     continue;
@@ -183,6 +196,7 @@ impl Stains {
                 self.live.push(Live {
                     id: self.next,
                     pool: stamp.pool,
+                    player_pool: stamp.player_pool,
                     position: stamp.position,
                     angle: stamp.angle,
                 });
@@ -211,18 +225,29 @@ impl Stains {
     pub fn water(&self, blood: &Blood) -> impl Iterator<Item = (Vec3, bool, u32, u32)> + '_ {
         let duration = u32::from(blood.water_seconds) * 60;
         let pools = blood.death != BloodStyle::Off;
+        let heroes = blood.kurenai_player_pools;
         self.marks.iter().filter_map(move |m| {
-            let Mark::Water { position, pool } = m.stamp else {
+            let Mark::Water {
+                position,
+                pool,
+                player_pool,
+            } = m.stamp
+            else {
                 return None;
             };
             let age = self.field.wrapping_sub(m.born);
-            (age < duration && (!pool || pools)).then_some((position, pool, age, m.id as u32))
+            (age < duration && (!pool || pools) && (!player_pool || heroes)).then_some((
+                position,
+                pool,
+                age,
+                m.id as u32,
+            ))
         })
     }
 
     pub fn visible<'a>(&'a self, blood: &'a Blood) -> impl Iterator<Item = (&'a Stain, f32)> {
-        self.marks(blood).filter_map(|(m, alpha)| match m {
-            Mark::Particle(p) => Some((p, alpha)),
+        self.marks(blood).filter_map(move |(m, alpha)| match m {
+            Mark::Particle(p) if !p.player_pool || blood.kurenai_player_pools => Some((p, alpha)),
             _ => None,
         })
     }

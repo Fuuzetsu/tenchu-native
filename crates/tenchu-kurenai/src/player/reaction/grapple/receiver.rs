@@ -102,8 +102,8 @@ impl Player {
                         direction: Some(self.model.rotation),
                     });
                     m.hit_events.push(self.actor.sound_event(45));
-                    m.hit_events.push(HitEvent::GroundEffect {
-                        kind: 55,
+                    m.hit_events.push(HitEvent::DeathPool {
+                        actor: self.actor.id,
                         position: position.with_y(self.actor.stage_position.y - 1.),
                     });
                     m.hit_events.push(self.actor.sound_event(46));

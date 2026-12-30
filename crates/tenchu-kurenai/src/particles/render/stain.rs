@@ -7,6 +7,8 @@ use glam::Vec3;
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Stain {
     pub pool: bool,
+    #[serde(default)]
+    pub player_pool: bool,
     pub position: Vec3,
     pub angle: f32,
     normal: Vec3,
@@ -58,6 +60,7 @@ pub fn stains(world: &World) -> impl Iterator<Item = Stain> + '_ {
                 .filter(|p| p.delay == 0 && p.life > 0)
                 .map(|p| Stain {
                     pool: a.kind == 281,
+                    player_pool: a.player_pool(world),
                     position: p.position,
                     normal: p.axis,
                     size: [p.size.x, p.size.y],

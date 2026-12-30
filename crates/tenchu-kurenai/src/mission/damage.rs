@@ -226,6 +226,10 @@ pub enum HitEvent {
         player: usize,
         alpha: u8,
     },
+    DeathPool {
+        actor: usize,
+        position: Vec3,
+    },
 }
 
 impl HitEvent {

@@ -501,6 +501,14 @@ fn kurenai_disc_water_diffusion() -> Result<()> {
             .water(&g.options.blood)
             .any(|(_, pool, age, _)| pool && age >= 50)
     );
+    g.options.blood.kurenai_player_pools = false;
+    assert!(
+        !tracks
+            .stains
+            .water(&g.options.blood)
+            .any(|(_, pool, _, _)| pool)
+    );
+    g.options.blood.kurenai_player_pools = true;
     // Inspect the surface before the defeat fade obscures both cameras.
     world.mission.game.fade.alpha = 0.;
     let saved = postcard::to_allocvec(&tracks).unwrap();

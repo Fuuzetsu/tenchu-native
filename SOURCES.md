@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai damage ownership after death (2026-12-30)
+
+Checked 8ba3a030 `src/character/{life,damage_modifiers,poison,
+enemy_damage_poison,enemy_death,player_lifecycle}.c`. The poison callback
+supplies the stored owner to LifeSet, which compares it with glbPlayer.
+That pointer survives hit-list removal during death and substitution.
+The special Semimaru branch also sets the owner to glbPlayer. The
+SLPS-25384 stage 00 checks compare a blowgun kill with and without
+substitution, for solo and both co-op owners. Substitution's zero-damage
+flash counts as one more hit. A companion kill during the same interval
+awards the stealth points and runs the kaiden roll.
+
 ## Kurenai selector and result costumes (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03, src/scene/{character_list,

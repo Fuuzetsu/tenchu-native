@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A Kurenai guard defeated by poison or Semimaru while the attacker is
+  using substitution now earns the right kill credit in solo and co-op.
+
 - Kurenai’s character selector and results screens now show the active
   outfit for Rin and Ayame, including after you load a campaign.
 

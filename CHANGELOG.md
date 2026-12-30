@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, throwing many items no longer removes the other
+  player’s held weapon, aimed grappling hook or active rope.
+
 - Kurenai’s **F1 → Persistent effects** adds optional wound drips,
   spurts and death bursts. These effects follow the character in
   both views and through rewind.

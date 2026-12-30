@@ -6,6 +6,8 @@ pub(crate) mod cameras;
 mod events;
 #[path = "coop_tests/flashes.rs"]
 pub(crate) mod flashes;
+#[path = "coop_tests/items.rs"]
+mod items;
 #[path = "coop_tests/objects.rs"]
 mod objects;
 #[path = "coop_tests/rounds.rs"]

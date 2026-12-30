@@ -1,42 +1,9 @@
-use super::{Control, Hero, Pad, Port, Vec3, World, layout_hero, place_hero, step};
+use super::{
+    Hero, Port, World,
+    items::{item_pair, use_items},
+    step,
+};
 use tenchu_assets::Result;
-use tenchu_kurenai::{camera::Camera, input::TRIANGLE};
-
-fn item_pair(hero: Hero, codes: [i16; 2]) -> World {
-    let mut w = layout_hero(0, false, 0, hero);
-    for _ in 0..12 {
-        step(&mut w, &Port::default());
-    }
-    w.mission.game.flags = 0;
-    w.mission.enemy_control = 1;
-    for (i, code) in codes.into_iter().enumerate() {
-        let position = Vec3::new(3487.5, -1300., -1487.5 + 200. * i as f32);
-        place_hero(&mut w, i, position, -std::f32::consts::FRAC_PI_2);
-        let (p, camera, data) = if i == 0 {
-            (&mut w.player, &mut w.camera, &w.data)
-        } else {
-            let p = w.partner.as_mut().unwrap();
-            (&mut p.player, &mut p.camera, &p.data)
-        };
-        *camera = Camera::new(p, &data.camera);
-        let bag = &mut p.actor.inventory;
-        if bag.count(code) == 0 {
-            assert!(bag.add(code, 1));
-        }
-        bag.selected = bag.active().iter().position(|s| s.item == code).unwrap() as i8;
-    }
-    w
-}
-
-fn use_items(w: &mut World, ports: &mut [Port; 2], held: [bool; 2]) -> Result<()> {
-    for (p, press) in ports.iter_mut().zip(held) {
-        p.update(Pad {
-            buttons: if press { TRIANGLE } else { 0 },
-            ..Default::default()
-        });
-    }
-    w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
-}
 
 // Rin's plate appears while Ayame is still aiming at the roof.
 pub(crate) fn disguise_and_hook(owner: usize) -> Result<World> {

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai shared item slots during aiming (2026-12-30)
+
+Checked 8ba3a030 `src/item/{task_pool,initialize,caltrop_manager,
+grappling_hook,rope_projectile}.c` and the `src/character/item_use_*`
+callbacks for grappling hook, rope snare, aimed throw, arrow, bamboo
+gun, cannon and blowgun. GetItemTask marks the oldest eligible item
+at count 124. The actor keeps a pointer to the item while aiming and
+through a hook pull. In co-op one participant allocating new items
+skips the other's held items and live ropes, including when an item
+spawns a child. The original flag mask, threshold, size limit and
+solo order are unchanged. The SLPS-25384 episode 0 test fills the
+pool with 25 caltrop uses during hook aim and flight, a cord cast,
+a shuriken throw and a sticky bomb with its attached fan.
+
 ## Kurenai optional wound and death bursts (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 character damage and death effects

@@ -288,11 +288,34 @@ impl Manager {
         Ok(id)
     }
 
+    fn retire_oldest(&mut self, owner: Option<usize>) {
+        use crate::coop::PARTNER;
+
+        // A child task (e.g. 0x272e) may be owned by another item.
+        let actor = |owner| match owner {
+            Some(id) if id >= FIRST_ITEM => self.item(id).and_then(|parent| parent.owner),
+            _ => owner,
+        };
+        let issuer = actor(owner);
+        if let Some(old) = self.items.iter().position(|i| {
+            // The other player's action still reads this slot until launch
+            // or cancellation, and throughout a hook or tether pull.
+            let other = matches!(
+                (issuer, actor(i.owner)),
+                (Some(0), Some(PARTNER)) | (Some(PARTNER), Some(0))
+            );
+            let attached = i.state == State::Held
+                || i.rope.is_some()
+                || i.state == State::Release && matches!(i.code, 0x273a | 0x2748);
+            i.body.flags & 0x29 == 0 && !(other && attached)
+        }) {
+            self.items[old].body.flags |= 8;
+        }
+    }
+
     fn allocate(&mut self, owner: Option<usize>, code: i16) -> Result<usize> {
-        if self.free.len() <= 4
-            && let Some(old) = self.items.iter_mut().find(|i| i.body.flags & 0x29 == 0)
-        {
-            old.body.flags |= 8;
+        if self.free.len() <= 4 {
+            self.retire_oldest(owner);
         }
         let FreeSlot { id, work, .. } = self.free.pop().ok_or("Kurenai item pool full")?;
         self.items.push(Item {
@@ -1024,5 +1047,45 @@ impl Mission {
             self.finish_stow(&p.player);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CAPACITY, Manager, State};
+    use crate::coop::PARTNER;
+
+    #[test]
+    fn eviction_order_at_124_tasks() {
+        for (owner, incoming, nested, state, first) in [
+            (0, 0, false, State::Held, 0),
+            (0, 0x100, false, State::Held, 0),
+            (0, PARTNER, true, State::Held, 2),
+            (PARTNER, 0, false, State::Held, 2),
+            (PARTNER, 0, false, State::Falling, 0),
+        ] {
+            let mut tasks = Manager::default();
+            let aim = tasks.allocate(Some(owner), 0x2713).unwrap();
+            tasks.item_mut(aim).unwrap().state = state;
+            let master = tasks.allocate(Some(incoming), 0x2714).unwrap();
+            tasks.item_mut(master).unwrap().body.flags = 3;
+            for _ in 2..CAPACITY - 5 {
+                tasks.allocate(Some(incoming), 0x2714).unwrap();
+            }
+            let parent = tasks.allocate(Some(incoming), 0x272f).unwrap();
+            assert!(tasks.items.iter().all(|i| i.body.flags & 8 == 0));
+            if nested {
+                tasks.allocate(Some(parent), 0x272e).unwrap();
+            } else {
+                tasks.allocate(Some(incoming), 0x2714).unwrap();
+            }
+            let mut marked = tasks
+                .items
+                .iter()
+                .enumerate()
+                .filter_map(|(n, i)| (i.body.flags & 8 != 0).then_some(n));
+            assert_eq!(marked.next(), Some(first));
+            assert_eq!(marked.next(), None);
+        }
     }
 }

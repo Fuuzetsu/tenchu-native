@@ -229,19 +229,27 @@ fn record(c: &mut Campaign, next: u8) -> Result<()> {
     choose_destination(c, if next == 100 { CROSS } else { CIRCLE })
 }
 
-fn choose_destination(c: &mut Campaign, button: u16) -> Result<()> {
+fn select_result(c: &mut Campaign, button: u16) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
     for _ in 0..1500 {
         let Process::Results(result, _) = &c.process else {
             break;
         };
-        ports[0].digital.pressed = if result.phase() == Phase::Destination {
-            button
-        } else {
-            CIRCLE
+        // Step 702 can accept the destination immediately after ability credit.
+        let a = &result.abilities;
+        ports[0].digital.pressed = match result.phase() {
+            Phase::Destination => button,
+            Phase::Abilities if !a.awaiting_input() && !a.counting() => 0,
+            _ => CIRCLE,
         };
         c.tick(&mut ports, &mut || 7)?;
     }
+    assert!(!matches!(c.process, Process::Results(..)));
+    Ok(())
+}
+
+fn choose_destination(c: &mut Campaign, button: u16) -> Result<()> {
+    select_result(c, button)?;
     commit_save(c)
 }
 
@@ -354,6 +362,9 @@ fn route(path: [u8; 12], difficulty: i16, coop: bool) -> Result<()> {
             .iter()
             .all(|s| s.status == if difficulty > 0 { 0 } else { -1 })
     );
+    if difficulty == 1 {
+        unlocks::replay_after_credits(open()?)?;
+    }
     if difficulty > 0 {
         gallery_movie(&mut c, 30)?;
     }

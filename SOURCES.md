@@ -900,6 +900,23 @@ host uses the default assignment until explicitly remapped. The file
 and the card bytes in memory stay intact on inspection. OptionSound
 updates and displays its volume with signed-byte arithmetic.
 
+In `src/save/menu_requests.c` and `src/save/load_menu.c` at 8ba3a03,
+MemCardGameSave snapshots `glbSaveDataGame` in `glbSaveData.game` when
+the dialog opens. On cancel or failure, MemCardGameLoad1000 restores
+that earlier snapshot from its backup at CARD_MENU_DONE. A cancelled
+load on PS2 can therefore discard progress made with auto-save off.
+The PC host keeps the live profile until a load succeeds. The Normal
+ending fixture returns to All Missions on the same slot, rejects a
+locked alternate ending and layout, and compares the new rank after
+cancelling and confirming a manual load. The destination buttons and
+layout limits follow `src/menu/{result_main,mission_select_main}.c`.
+
+`src/menu/mission_select_{init,main,data}.c` uses six rank sprites per
+hero, with the first reserved for rank −1. On imported profiles with a
+valid checksum but a rank outside −1 through 4, use that empty sprite
+as the PC gallery does. The original trusts this index. Inspecting the
+record leaves the rank and card bytes unchanged.
+
 ## Kurenai co-op technique cameras (2026-12-30)
 
 Checked 8ba3a030 `src/character/player_camera.c`,

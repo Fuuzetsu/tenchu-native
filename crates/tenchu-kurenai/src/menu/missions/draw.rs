@@ -205,8 +205,12 @@ impl Missions {
             if i as i16 > self.max_layout {
                 break;
             }
-            let rank = save.game.missions[ep].rank[hero][i][r.difficulty as usize];
-            let s = g.rank[hero * 6 + (rank + 1) as usize];
+            // Keep invalid ranks on imported cards within this hero's sprite row.
+            let medal = match save.game.missions[ep].rank[hero][i][r.difficulty as usize] {
+                rank @ 0..=4 => rank as usize + 1,
+                _ => 0,
+            };
+            let s = g.rank[hero * 6 + medal];
             out.push(alpha(s.at(art, g.layout[i + 1].x - 8, s.y), 128 - a));
         }
     }

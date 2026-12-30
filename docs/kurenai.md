@@ -755,6 +755,9 @@ fails, retry after checking storage or continue without loading. Skipping
 a damaged file leaves it protected from automatic writes. With auto-save
 enabled, confirm the new file or overwrite prompt to keep your progress.
 Quick launches, randomizer runs and network rooms skip these writes.
+If you cancel a manual load or it fails, Tenchu Native keeps your
+unsaved progress. On the Japanese PS2 release, cancelling a load with
+auto-save off can revert your progress to the earlier save.
 
 Each campaign has its own Kurenai save file and five mid-mission state
 slots. Select a slot under **F1 → Simulation**. Loading pauses the game.

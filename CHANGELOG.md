@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Mission Select shows a blank medal for invalid ranks on
+  imported cards. The saved rank stays intact.
+
 - Moving a Kurenai hero with F1 while the game is paused now clears
   the interrupted hook, rope or return tether from both views.
 

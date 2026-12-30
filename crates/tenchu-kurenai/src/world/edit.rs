@@ -278,6 +278,10 @@ fn move_player(
     display: &super::display::Display,
 ) -> Result<()> {
     player.warp(data, m, point, Warp::Neutral)?;
+    player.check_bow(data)?;
+    player.item.held = None;
+    player.reticle = None;
+    m.items.interrupt_use(player.actor.id);
     moved_pose(player, data, m, display);
     *camera = Camera::new(player, &data.camera);
     Ok(())

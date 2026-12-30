@@ -232,6 +232,12 @@ pub struct Item {
 }
 
 impl Item {
+    fn attached(&self) -> bool {
+        self.state == State::Held
+            || self.rope.is_some()
+            || self.state == State::Release && matches!(self.code, 0x273a | 0x2748)
+    }
+
     fn sound_event(&self, id: u16) -> HitEvent {
         HitEvent::Sound(self.id, id, self.body.position)
     }
@@ -329,15 +335,29 @@ impl Manager {
         )
     }
 
+    pub(crate) fn interrupt_use(&mut self, actor: usize) {
+        // F1 can return to aim before the next item tick. Make the hand
+        // callbacks observe the interruption, including every spread child.
+        for item in &mut self.items {
+            if item.owner == Some(actor)
+                && matches!(item.user_action, 0x61 | 0x64)
+                && (item.attached()
+                    || matches!(
+                        item.state,
+                        State::Initialize | State::Spread | State::Caltrops
+                    ))
+            {
+                item.user_action = -1;
+            }
+        }
+    }
+
     fn retire_oldest(&mut self, owner: Option<usize>) {
         let issuer = self.issuing_actor(owner);
         if let Some(old) = self.items.iter().position(|i| {
             // The other player's action still reads this slot until launch
             // or cancellation, and throughout a hook or tether pull.
-            let attached = i.state == State::Held
-                || i.rope.is_some()
-                || i.state == State::Release && matches!(i.code, 0x273a | 0x2748);
-            i.body.flags & 0x29 == 0 && !(attached && self.other_hero(issuer, i))
+            i.body.flags & 0x29 == 0 && !(i.attached() && self.other_hero(issuer, i))
         }) {
             self.items[old].body.flags |= 8;
         }

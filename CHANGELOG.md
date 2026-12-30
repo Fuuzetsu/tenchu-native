@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, moving a hero with F1 and immediately aiming again no longer
+  leaves a second grapple or a set of throwing blades in their hand.
+
 - Kurenai’s **Blood on weapons** now coats 19 blade models after direct
   strikes. F1 controls coverage, flow and whether to stain only the metal.
   Stowing keeps the mark. Changing weapons clears it.

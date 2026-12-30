@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai practice warps during item use (2026-12-30)
+
+F1-only behavior. Move uses Warp::Neutral, then invalidates the current
+hero’s item action tag so that even an immediate second aim runs the JP
+interruption callbacks for old held items, ropes and spread children.
+Compare SLPS-25384 and tenchu-kurenai-decomp 8ba3a03 KaginawaHitCheck,
+HappouManagerRun, MakibisiMasterRun and NinguModelDispRequest. Items
+use their regular drop, refund or removal paths. Other heroes and
+launched ammunition keep their tasks. No changes to story warps.
+
 ## Kurenai optional blade coatings (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

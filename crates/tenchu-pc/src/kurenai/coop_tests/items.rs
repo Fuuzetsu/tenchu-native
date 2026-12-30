@@ -154,6 +154,54 @@ fn kurenai_disc_coop_spread_slot_reuse() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_item_after_teleport() -> Result<()> {
+    use tenchu_kurenai::world::ActorEdit;
+
+    for owner in 0..2 {
+        for code in [0x2710, 0x2742] {
+            let mut codes = [0x2710; 2];
+            codes[owner] = code;
+            let mut w = item_pair(Hero::Rin, codes);
+            let mut ports = Default::default();
+            for _ in 0..5 {
+                use_items(&mut w, &mut ports, [true; 2])?;
+            }
+            let mut held = [true; 2];
+            held[owner] = false;
+            use_items(&mut w, &mut ports, held)?;
+            let players = [&mut w.player, &mut w.partner.as_mut().unwrap().player];
+            let other = players[1 - owner].item.held.unwrap();
+            let bag = &mut players[owner].actor.inventory;
+            if bag.count(0x2710) == 0 {
+                assert!(bag.add(0x2710, 1));
+            }
+            bag.selected = bag.active().iter().position(|s| s.item == 0x2710).unwrap() as i8;
+            w.edit_actor(owner, ActorEdit::Move(Vec3::new(2730., -1508., -7698.)))?;
+            for _ in 0..36 {
+                use_items(&mut w, &mut ports, [true; 2])?;
+            }
+
+            let players = [&w.player, &w.partner.as_ref().unwrap().player];
+            assert_eq!(players[1 - owner].item.held, Some(other));
+            for (i, p) in players.into_iter().enumerate() {
+                let mut tasks = w
+                    .mission
+                    .items
+                    .items
+                    .iter()
+                    .filter(|item| item.owner == Some(i));
+                let hook = tasks.next().unwrap();
+                assert_eq!(hook.code, 0x2710);
+                assert_eq!(p.item.held, Some(hook.id));
+                assert!(tasks.next().is_none());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_projectile_hit_stop() -> Result<()> {
     use crate::kurenai::checkpoint_tests::world_state;
     use tenchu_kurenai::{checkpoint::WorldSnapshot, input::CIRCLE};

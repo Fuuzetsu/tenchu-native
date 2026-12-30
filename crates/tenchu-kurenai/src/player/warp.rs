@@ -203,7 +203,7 @@ impl Player {
         self.clear_state();
         self.actor
             .update_contact(&mut m.combat, self.actor.control_type == 0);
-        m.hit_events.push(HitEvent::RenewCamera(1));
+        m.renew_camera(&self.actor, 1);
         Ok(())
     }
 }

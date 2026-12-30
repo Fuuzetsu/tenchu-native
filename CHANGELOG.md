@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Using a substitution doll or warping in Kurenai co-op no longer
+  resets the other player’s camera while they’re looking around.
+
 - Fixed missing Kurenai scenery after using F1 to teleport past room
   loading triggers. The fix covers solo play and both co-op cameras.
 

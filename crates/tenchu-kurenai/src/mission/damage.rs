@@ -217,6 +217,10 @@ pub enum HitEvent {
         player: usize,
         mode: u32,
     },
+    RenewPlayerCamera {
+        player: usize,
+        mode: u8,
+    },
 }
 
 impl HitEvent {

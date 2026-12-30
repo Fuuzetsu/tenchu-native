@@ -182,8 +182,68 @@ fn kurenai_disc_unlinked_drowning_cameras() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_substitution_camera() -> Result<()> {
+    for lead in [Hero::Rin, Hero::Ayame] {
+        for (owner, revival) in [(0, 419), (1, 420)] {
+            let mut baseline = super::layout_hero(0, false, 0, lead);
+            let mut w = super::layout_hero(0, false, 0, lead);
+            let mut ports = [Port::default(), Port::default()];
+            for t in 0..=revival + 1 {
+                if t == 12 {
+                    let hero = if owner == 0 {
+                        &mut w.player
+                    } else {
+                        &mut w.partner.as_mut().unwrap().player
+                    };
+                    assert!(hero.actor.inventory.add(10036, 1));
+                    hero.actor.life = 0.;
+                    hero.actor.change_action(0x20);
+                }
+                // The surviving hero pans throughout the revival. Snapping the
+                // damped camera to the new target changes this trajectory.
+                ports[1 - owner].update(Pad {
+                    right: [222, 127],
+                    ..Default::default()
+                });
+                for world in [&mut baseline, &mut w] {
+                    world.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+                }
+                let view = |world: &World| {
+                    if owner == 1 {
+                        world.camera.view()
+                    } else {
+                        world.partner.as_ref().unwrap().camera.view()
+                    }
+                };
+                assert_eq!(view(&w).eye, view(&baseline).eye, "owner {owner} tick {t}");
+                if t == revival {
+                    assert!(w.mission.hit_events.contains(&HitEvent::RenewPlayerCamera {
+                        player: owner,
+                        mode: 0
+                    }));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_legacy_tech_camera_command() -> Result<()> {
     let mut w = simultaneous_throws(Hero::Rin);
+    let reset = postcard::from_bytes(&[12, 1]).unwrap();
+    assert_eq!(reset, HitEvent::RenewCamera(1));
+    w.mission.hit_events = vec![reset];
+    w.camera.tick(
+        (&w.player, &w.roster),
+        &w.data.camera,
+        &w.stage,
+        &Port::default(),
+        &mut w.mission,
+        &mut || 7,
+    )?;
+    assert_eq!(w.camera.reset & 3, 3);
     // Older checkpoints stored the direct KillTechCamera(0) as variant nine.
     let legacy = postcard::from_bytes(&[9, 0]).unwrap();
     assert_eq!(legacy, HitEvent::KillTechCamera(0));

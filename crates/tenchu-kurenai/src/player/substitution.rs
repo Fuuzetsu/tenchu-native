@@ -2,7 +2,7 @@ use super::{Effect, Player, Resources};
 use crate::{
     Stage,
     math::{between, wrap},
-    mission::{HitEvent, Mission},
+    mission::Mission,
 };
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_8, PI};
@@ -160,7 +160,7 @@ impl Player {
                     .body
                     .flags |= 0x4000;
                 self.camera_action = 0;
-                m.hit_events.push(HitEvent::RenewCamera(0));
+                m.renew_camera(&self.actor, 0);
                 self.actor.step = 7;
             }
             7 if self.motion_end() => self.neutral_motion(data, 4, 4)?,

@@ -1065,7 +1065,7 @@ fn kurenai_disc_coop_shared_route_item() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_pitfall_continue() {
-    use tenchu_kurenai::{game::Screen, input::CIRCLE, world::ActorEdit};
+    use tenchu_kurenai::{game::Screen, input::CIRCLE, mission::HitEvent, world::ActorEdit};
     let mut w = load(5, false);
     w.mission.difficulty = 0;
     let idle = Port::default();
@@ -1074,6 +1074,11 @@ fn kurenai_disc_coop_pitfall_continue() {
     }
     w.edit_actor(1, ActorEdit::Move(Vec3::new(6750., -1599., -4650.)))
         .unwrap();
+    assert!(
+        w.mission
+            .hit_events
+            .contains(&HitEvent::RenewPlayerCamera { player: 1, mode: 1 })
+    );
     let p = w.partner.as_mut().unwrap();
     assert!(p.player.actor.inventory.add(10036, 1));
     for _ in 0..210 {
@@ -1099,12 +1104,19 @@ fn kurenai_disc_coop_pitfall_continue() {
     w.tick_coop([&confirm, &idle], [Control::default(); 2], &mut || 7)
         .unwrap();
     assert_eq!(w.mission.game.step, 50);
+    let mut reset = [false; 2];
     for _ in 0..120 {
         step(&mut w, &idle);
+        for event in &w.mission.hit_events {
+            if let HitEvent::RenewPlayerCamera { player, mode: 1 } = *event {
+                reset[player] = true;
+            }
+        }
         if !w.mission.game.timer_stopped {
             break;
         }
     }
+    assert_eq!(reset, [true; 2]);
     assert_eq!(w.mission.game.screen, Screen::Playing);
     assert!(!w.mission.game.timer_stopped);
     assert_eq!(w.mission.score.continues, 1);

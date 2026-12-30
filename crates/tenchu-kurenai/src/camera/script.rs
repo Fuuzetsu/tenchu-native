@@ -39,6 +39,18 @@ impl Mission {
             .map(|other| other.id)
     }
 
+    pub(crate) fn renew_camera(&mut self, actor: &crate::character::Character, mode: u8) {
+        let event = if actor.control_type == 0 && self.other_camera_owner(actor.id).is_some() {
+            HitEvent::RenewPlayerCamera {
+                player: actor.id,
+                mode,
+            }
+        } else {
+            HitEvent::RenewCamera(mode)
+        };
+        self.hit_events.push(event);
+    }
+
     pub(crate) fn stop_tech_script(&mut self, player: usize, mode: u32) {
         let event = if self.other_camera_owner(player).is_some() {
             HitEvent::KillPlayerTechCamera { player, mode }
@@ -94,7 +106,10 @@ impl Camera {
         let mut stop = false;
         for event in &m.hit_events {
             match *event {
-                HitEvent::RenewCamera(mode) => self.reset |= if mode == 0 { 1 } else { 3 },
+                HitEvent::RenewPlayerCamera { player: id, .. } if id != player.actor.id => (),
+                HitEvent::RenewCamera(mode) | HitEvent::RenewPlayerCamera { mode, .. } => {
+                    self.reset |= if mode == 0 { 1 } else { 3 };
+                }
                 HitEvent::TechCamera {
                     actor,
                     target,

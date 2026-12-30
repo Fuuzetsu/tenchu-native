@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai substitution and warp camera resets (2026-12-30)
+
+Checked 8ba3a030 `src/character/{item_use_substitution,warp}.c`.
+The substitution doll resets the recovering hero's camera interpolation
+with RenewCamPos(0). A warp uses RenewCamPos(1), which also resets
+direction. In co-op each hero issues their own request. Preserve shared
+requests for enemy warps and earlier checkpoint events. The SLPS-25384
+tests compare the other hero's pan to a simultaneous control run
+in episode 0 and verify both resets on a joint episode 5 continue.
+
 ## Kurenai F1 destinations between loading triggers (2026-12-30)
 
 Checked SLPS-25384 area and background masks and the model directory

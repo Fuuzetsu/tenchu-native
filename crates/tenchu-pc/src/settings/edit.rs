@@ -138,12 +138,14 @@ impl Item {
         use Item::*;
         let item = self;
         match item {
-            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed => {
+            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed
+            | StayUnarmed => {
                 let enabled = match item {
                     Sheathing => &mut s.enabled,
                     DoubleGuard => &mut s.double_guard,
                     UnarmedAttacks => &mut s.unarmed,
                     SheathedOneHit => &mut s.one_hit,
+                    StayUnarmed => &mut s.stay_unarmed,
                     _ => &mut s.stay_sheathed,
                 };
                 *enabled = !reset && !*enabled;

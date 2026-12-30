@@ -2938,6 +2938,74 @@ fn kurenai_disc_coop_stealth_pairs() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stow_unarmed_stealth() {
+    use tenchu_kurenai::{
+        input::{R3, SQUARE},
+        practice::StealthStyle::*,
+    };
+
+    for (hero, owner, style, enabled, action, kept) in [
+        (Hero::Rin, 0, Front, true, 0x4b, true),
+        (Hero::Rin, 1, FromAbove, true, 0x53, true),
+        (Hero::Rin, 0, Uneven, true, 0x55, true),
+        (Hero::Rin, 1, Front, false, 0x4b, false),
+        (Hero::Rin, 0, Back, true, 0x4d, false),
+        (Hero::Rin, 1, Left, true, 0x4f, false),
+        (Hero::Ayame, 0, Front, true, 0x4b, false),
+    ] {
+        let mut w = layout_hero(0, false, 0, if owner == 0 { hero } else { hero.other() });
+        w.mission.practice.actions.stealth_style = style;
+        let controls = &mut w.mission.practice.actions.sheathing.controls;
+        controls.enabled = true;
+        controls.stay_unarmed = enabled;
+        let mut ports = [Port::default(), Port::default()];
+        let mut tick = |w: &mut World, buttons| {
+            ports[owner].update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+                .unwrap();
+        };
+        for _ in 0..12 {
+            tick(&mut w, 0);
+        }
+        // Rin starts with her weapon put away. Draw and stow to make
+        // this a manual stance, with the configured movement rules.
+        tick(&mut w, R3);
+        if hero == Hero::Rin {
+            tick(&mut w, 0);
+            tick(&mut w, R3);
+        }
+        tick(&mut w, 0);
+        assert!(w.mission.weapon_stowed(owner));
+        let (place, _, _) = active_guard(&w);
+        let pos = w.player.actor.position + Vec3::new(200., 0., -60.);
+        let id = w
+            .spawn_actor(place, pos - Vec3::Z * 60., 0, &mut || 7)
+            .unwrap();
+        w.mission.master.precaution = 1;
+        place_hero(&mut w, owner, pos, 0.);
+        tick(&mut w, SQUARE);
+        let p = [&w.player, &w.partner.as_ref().unwrap().player][owner];
+        assert_eq!(p.actor.action, action, "{hero:?} {style:?}");
+        assert_eq!(w.roster.get(id - 0x100).unwrap().unit.actor.life, 0.);
+        assert_eq!(w.mission.weapon_stowed(owner), kept);
+        for _ in 0..600 {
+            tick(&mut w, 0);
+            if w.mission.game.shift_locks == 0 {
+                break;
+            }
+        }
+        assert_eq!(w.mission.game.shift_locks, 0);
+        assert_eq!(w.mission.weapon_stowed(owner), kept);
+        assert_eq!(w.mission.weapon_display(1 - owner), None);
+        assert_eq!(w.mission.score.stealth_kills, 1);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_change_patrol_roles() {
     use tenchu_core::ai::profiles::{Idle, Overrides};
 

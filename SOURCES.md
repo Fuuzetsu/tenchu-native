@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai stowed unarmed single kills (2026-12-30)
+
+Optional F1 rule, disabled by default. Checked 8ba3a03
+src/character/{player_stealth_select_data,pl00_stealth,pl01_stealth}.c
+and the JP KSTv single-kill pairs. Rin motions 156, 162 and 164
+(actions 0x4b, 0x53 and 0x55) have no weapon draw and their paired
+victims have no blade hit event. The other three request a weapon at
+frames 3, 129 and 13 respectively. Ayame begins armed. Use the action
+after pair selection, including the actual result of aerial obstruction
+tests. Retain only a manual stow with the normal weapon and leave the
+original attacks, equipment, score and selection logic intact.
+
 ## Kurenai result clocks and equal records (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/score/{timing,result}.c`,

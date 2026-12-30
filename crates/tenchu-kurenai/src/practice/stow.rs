@@ -64,24 +64,30 @@ impl Mission {
         }
     }
 
+    fn keep_rin_stowed(&self, c: &Character) -> bool {
+        self.practice.actions.sheathing.controls.stay_unarmed
+            && c.definition == 0
+            && c.status & 0x80 == 0
+            && self.weapon_stowed(c.id)
+    }
+
     pub(crate) fn stow_input(&mut self, player: &Player) {
         let c = &player.actor;
         let buttons = player.input.buttons;
         let options = self.practice.actions.sheathing;
-        let fists = self.unarmed_attack(c.id);
+        // The actual stealth pair, including an F1 style override, is
+        // selected later in the player task. Defer the draw until then.
+        let attack = buttons.pressed & SQUARE != 0 && !self.unarmed_attack(c.id);
+        let defer = attack && self.keep_rin_stowed(c);
         let Some(stance) = self.stances.get_mut(c.id) else {
             return;
         };
-        if !options.controls.enabled
-            || c.life < 1.
-            || self.in_cutscene
-            || buttons.pressed & SQUARE != 0 && !fists
-        {
+        if !options.controls.enabled || c.life < 1. || self.in_cutscene || attack && !defer {
             *stance = Stance::default();
             return;
         }
         stance.pending = false;
-        if !matches!(c.action, 0..=3 | 8 | 9) {
+        if defer || !matches!(c.action, 0..=3 | 8 | 9) {
             stance.guard_window = 0;
             return;
         }
@@ -107,18 +113,24 @@ impl Mission {
 
     pub(crate) fn finish_stow(&mut self, player: &Player) {
         let c = &player.actor;
-        let fists = c.action == 0x33 && self.unarmed_attack(c.id);
+        let unarmed = self.unarmed_attack(c.id);
+        let deferred = self.keep_rin_stowed(c);
+        // Pl00 single-target motions 156, 162 and 164 never draw a blade.
+        let keep =
+            c.action == 0x33 && unarmed || deferred && matches!(c.action, 0x4b | 0x53 | 0x55);
+        let draw = deferred && !unarmed && player.input.buttons.pressed & SQUARE != 0;
         let Some(stance) = self.stances.get_mut(c.id) else {
             return;
         };
         // A buffered attack can start without a new press on this field.
         if c.life < 1.
             || self.in_cutscene
-            || !fists
-                && matches!(
-                    c.action,
-                    0x32..=0x37 | 0x3d | 0x42 | 0x44 | 0x46 | 0x4a..=0x5a | 0x61 | 0x68
-                )
+            || !keep
+                && (draw
+                    || matches!(
+                        c.action,
+                        0x32..=0x37 | 0x3d | 0x42 | 0x44 | 0x46 | 0x4a..=0x5a | 0x61 | 0x68
+                    ))
         {
             *stance = Stance::default();
         } else if std::mem::take(&mut stance.pending) && player.input.buttons.pressed & R3 != 0 {

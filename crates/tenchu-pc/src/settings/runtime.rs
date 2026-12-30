@@ -336,7 +336,7 @@ impl Runtime {
                     "With Circle set to Crouch, move block and grab to R1. This matters when you changed the PS2 layout in Options. The other button takes over R1’s old action."
                 }
                 Item::Sheathing => {
-                    "Click the right stick or press H while standing, moving, guarding or crouched. Each hero can draw or stow their own weapon. A remote detonation takes priority. Attacks restore normal weapon use unless you enable Unarmed attacks."
+                    "Click the right stick or press H while standing, moving, guarding or crouched. Each hero can draw or stow their own weapon. A remote detonation takes priority. Attacks restore normal weapon use unless an unarmed option applies."
                 }
                 Item::UnarmedAttacks => {
                     "Use Rin’s three grounded strikes with either hero while weapons are stowed. Press Square to chain the attacks. Drawing restores the equipped moves. Stealth kills, jump attacks and special moves keep their own weapons."
@@ -361,6 +361,9 @@ impl Runtime {
                 }
                 Item::SheathedOneHit => {
                     "A damaging hit while weapons are stowed costs all remaining health. God mode still protects the hero."
+                }
+                Item::StayUnarmed => {
+                    "With Draw / sheathe enabled, Rin can keep a stowed weapon through front, overhead and uneven-ground single kills. This follows the chosen animation. Armed kills, double kills and Ayame keep normal weapon handling."
                 }
                 Item::StaySheathed => {
                     "Keep weapons stowed after a hit. With this off, the hero returns to normal weapon use after taking damage."
@@ -1393,7 +1396,7 @@ impl Runtime {
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
                 Sheathing | DoubleGuard | UnarmedAttacks | GuardDraw | UnarmedGuard
                 | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
-                | StaySheathed => None,
+                | StaySheathed | StayUnarmed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
                 | StealthChoice | MusicWhilePaused => None,
                 ReinforcementsPerCall

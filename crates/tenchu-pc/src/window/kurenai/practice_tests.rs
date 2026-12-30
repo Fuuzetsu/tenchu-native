@@ -109,6 +109,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         GuardDraw,
         UnarmedGuard,
         StaySheathed,
+        StayUnarmed,
         SheathedOneHit,
     ] {
         change(&mut s, item, 1)?;
@@ -121,7 +122,13 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert!(stance.guard_draw && !stance.unarmed_guard);
     let stow = stance.controls;
     assert!(stow.unarmed);
-    assert!(stow.enabled && stow.double_guard && stow.stay_sheathed && stow.one_hit);
+    assert!(
+        stow.enabled
+            && stow.double_guard
+            && stow.stay_unarmed
+            && stow.stay_sheathed
+            && stow.one_hit
+    );
     assert!(stow.speed > 100 && stow.visibility < 100 && stow.damage > 100);
     assert_eq!(saved.kurenai_walking.threshold, 55);
     assert_eq!(

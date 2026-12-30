@@ -348,6 +348,7 @@ impl Session {
                 | SheathedDamage
                 | SheathedOneHit
                 | StaySheathed
+                | StayUnarmed
                 | BehaviorProfiles
                 | BehaviorCombat
                 | BehaviorIdle
@@ -463,7 +464,7 @@ impl Session {
             }
             CircleAction | GuardControls | BackSpecial | AlignAim | StealthChoice | Sheathing
             | UnarmedAttacks | DoubleGuard | GuardDraw | UnarmedGuard | SheathedSpeed
-            | SheathedVisibility | SheathedDamage | SheathedOneHit | StaySheathed => {
+            | SheathedVisibility | SheathedDamage | SheathedOneHit | StaySheathed | StayUnarmed => {
                 let actions = if seeded {
                     &mut self.debug.kurenai.actions
                 } else {
@@ -689,6 +690,7 @@ impl Session {
                         | SheathedDamage
                         | SheathedOneHit
                         | StaySheathed
+                        | StayUnarmed
                         | BehaviorProfiles
                         | BehaviorCombat
                         | BehaviorShuriken

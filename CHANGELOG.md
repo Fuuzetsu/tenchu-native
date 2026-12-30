@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Movement → Stay sheathed for unarmed kills** lets Rin keep
+  her weapon stowed through front, overhead and uneven-ground single
+  stealth kills in local play.
+
 - Moving a player with F1 during a Kurenai boss scene now keeps
   the scripted camera running and releases it when the scene ends.
 

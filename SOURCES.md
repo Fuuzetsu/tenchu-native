@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai Story equipment through Continue and Game Over (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/game/{direct,continue}.c`, `src/process/{game,selection,result}.c`,
+`src/items/{rack,rack_return}.c` and `src/menu/ability_results_control.c`.
+Continue warps the player with the current inventory. Game Over can
+restart Item Select from the saved rack or return to Title after a
+card prompt. Only Results returns the active bag and awards points.
+
+Campaign fixtures select medicine, collect the EP10 sword and EP11
+knuckledusters at their disc placements and compare the post-death
+inventory with the reloaded card. They isolate the scenes, place
+the player at the pickups and set the lethal and scroll conditions
+directly.
+
 ## Kurenai local split-screen arrangement (2026-12-30)
 
 This is a native presentation option. It reuses the two co-op camera

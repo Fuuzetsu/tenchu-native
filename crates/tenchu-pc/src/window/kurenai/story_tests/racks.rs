@@ -5,27 +5,40 @@ use tenchu_kurenai::{
     world::ActorEdit,
 };
 
-fn draw_sword(c: &mut Campaign, owner: usize) -> Result<()> {
+fn owner_actor(w: &World, owner: usize) -> &tenchu_kurenai::character::Character {
+    if owner == 0 {
+        &w.player.actor
+    } else {
+        &w.partner.as_ref().unwrap().player.actor
+    }
+}
+
+fn use_supply(c: &mut Campaign, owner: usize, code: i16) -> Result<()> {
     let w = c.world_mut().unwrap();
     let bag = if owner == 0 {
         &mut w.player.actor.inventory
     } else {
         &mut w.partner.as_mut().unwrap().player.actor.inventory
     };
-    bag.selected = bag.active().iter().position(|s| s.item == 10081).unwrap() as i8;
+    bag.selected = bag.active().iter().position(|s| s.item == code).unwrap() as i8;
     bag.cursor = bag.selected;
     let mut ports = [Port::default(), Port::default()];
-    for tick in 0..90 {
+    for tick in 0..180 {
         ports[owner].update(Pad {
             buttons: if tick == 0 { TRIANGLE } else { 0 },
             ..Default::default()
         });
         c.tick(&mut ports, &mut || 7)?;
+        if tick > 0 && owner_actor(c.world().unwrap(), owner).action == 1 {
+            return Ok(());
+        }
     }
-    let w = c.world().unwrap();
-    let other = &w.partner.as_ref().unwrap().player.actor;
-    let actor = [&w.player.actor, other][owner];
-    let inventory = &actor.inventory;
+    panic!("Item {code} never returned to neutral");
+}
+
+fn draw_sword(c: &mut Campaign, owner: usize) -> Result<()> {
+    use_supply(c, owner, 10081)?;
+    let inventory = &owner_actor(c.world().unwrap(), owner).inventory;
     assert_eq!(inventory.equipped, 10081);
     assert_eq!(inventory.count(10083), 1);
     Ok(())
@@ -46,9 +59,7 @@ fn take_pickup(c: &mut Campaign, owner: usize, item: i16) -> Result<()> {
     // A nearby guard can interrupt the first attempt at the wrapped item.
     for _ in 0..180 {
         c.tick(&mut ports, &mut || 7)?;
-        let w = c.world().unwrap();
-        let other = &w.partner.as_ref().unwrap().player.actor;
-        let actor = [&w.player.actor, other][owner];
+        let actor = owner_actor(c.world().unwrap(), owner);
         if actor.action == 1 && actor.inventory.count(item) != 0 {
             break;
         }
@@ -207,6 +218,151 @@ fn kurenai_disc_story_coop_unique_weapon_stock() -> Result<()> {
             load(&mut reload, false)?;
             let w = reload.world().unwrap();
             assert!(w.mission.items.items.iter().all(|i| i.stored_code != item));
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}
+
+fn take_starting_supplies(c: &mut Campaign) -> Result<()> {
+    assert_eq!(c.process.page(), Some(Page::Items));
+    advance(c, 0, 15)?;
+    advance(c, CIRCLE, 2)?;
+    advance(c, CIRCLE, 2)?;
+    advance(c, START, 80)?;
+    wait_for_world(c)?;
+    inventory::ready(c)?;
+    let w = c.world_mut().unwrap();
+    w.mission.game.flags = 0;
+    w.mission.enemy_control = 1;
+    assert_eq!(w.player.actor.inventory.count(10001), 2);
+    w.player.actor.life = 30.;
+    w.mission.player_life.current = 30.;
+    use_supply(c, 0, 10001)?;
+    let player = &c.world().unwrap().player.actor;
+    assert_eq!(player.inventory.count(10001), 1);
+    assert_eq!(player.life, player.maximum_life);
+    Ok(())
+}
+
+fn defeat(c: &mut Campaign, decision: u16) -> Result<()> {
+    let lead = &mut c.world_mut().unwrap().player.actor;
+    lead.life = 0.;
+    lead.change_action(0x20);
+    for _ in 0..800 {
+        let Some(w) = c.world() else {
+            return Ok(());
+        };
+        let game = &w.mission.game;
+        if w.player.actor.life > 0. && w.gameplay() {
+            return Ok(());
+        }
+        let press = match game.step {
+            2 if game.prompt_alpha == 128. => decision,
+            106 => decision,
+            _ => 0,
+        };
+        advance(c, press, 1)?;
+    }
+    panic!("No Story exit or revival");
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_death_then_inventory_or_award() -> Result<()> {
+    let assets = assets()?;
+    let tables = assets.save_tables()?.results;
+    let root = std::env::temp_dir().join(format!("tenchu-krn-loss-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    for (episode, item, difficulty) in [(10, 10081, 0), (11, 10080, 2)] {
+        let hero = hero(episode)?;
+        let id = hero as usize;
+        let ix = (item - 10000) as usize;
+        let path = root.join(episode.to_string()).join(CARD_FILE);
+        let open =
+            || Campaign::with_disc(Arc::clone(&assets), Storage::at(path.clone()), None, false);
+        let mut save = Save::default();
+        save.settings.show_initial_options = false;
+        save.settings.show_initial_mission_select = false;
+        for m in &mut save.game.missions[..episode as usize] {
+            m.available = 1;
+        }
+        save.game.missions[episode as usize].available = 0;
+        let data = &tables.heroes[id];
+        let profile = &mut save.game.characters[id];
+        // One regular scroll crosses the first threshold.
+        profile.points = i32::from(data.thresholds[0]) - 1;
+        assert!(tables.scroll_points[0] > 0 && profile.points >= 0);
+        Storage::at(path.clone()).write(&mut save)?;
+        let mut c = open()?;
+        open_story(&mut c, episode, difficulty)?;
+        take_starting_supplies(&mut c)?;
+        take_pickup(&mut c, 0, item)?;
+        assert_eq!(c.world().unwrap().player.actor.inventory.count(item), 1);
+        if hero == Hero::Ayame {
+            draw_sword(&mut c, 0)?;
+        }
+        c.world_mut().unwrap().mission.score.scroll(0);
+        if difficulty == 0 {
+            // A loose medicine pickup is 39.9 units from the EP10 sword.
+            let bag = c.world().unwrap().player.actor.inventory.active().to_vec();
+            defeat(&mut c, CIRCLE)?;
+            let w = c.world_mut().unwrap();
+            assert_eq!(w.mission.score.continues, 1);
+            assert_eq!(w.player.actor.inventory.active(), bag);
+            assert_eq!(w.player.actor.inventory.equipped, item);
+            assert_eq!(w.mission.score.scrolls[0], 1);
+            assert_eq!(w.player.actor.abilities, 0);
+            w.mission.game.end = Some(Exit::Results);
+            for _ in 0..100 {
+                if c.world().is_none() {
+                    break;
+                }
+                advance(&mut c, 0, 1)?;
+            }
+            select_result(&mut c, START)?;
+            commit_save(&mut c)?;
+            let saved = open()?;
+            let earned = &saved.save.game.characters[id];
+            assert_eq!(earned.stock[ix], 1);
+            assert_eq!(earned.stock[83], 1);
+            assert_eq!(
+                earned.points,
+                save.game.characters[id].points + i32::from(tables.scroll_points[0])
+            );
+            assert_eq!(earned.unlocks, 1 << data.ability[0]);
+            advance(&mut c, 0, 15)?;
+            advance(&mut c, START, 80)?;
+            wait_for_world(&mut c)?;
+            inventory::ready(&mut c)?;
+            let w = c.world().unwrap();
+            assert_eq!(
+                w.player.actor.abilities,
+                tenchu_kurenai::player::unlocked_abilities(hero, earned.unlocks)
+            );
+            assert!(w.mission.items.items.iter().all(|i| i.stored_code != item));
+        } else {
+            defeat(&mut c, START)?;
+            assert_eq!(c.storage.load()?.unwrap(), save);
+            take_starting_supplies(&mut c)?;
+            let w = c.world_mut().unwrap();
+            assert_eq!(w.player.actor.inventory.count(item), 0);
+            assert_eq!(w.mission.score.scrolls, [0; 5]);
+            assert_eq!(w.player.actor.abilities, 0);
+            take_pickup(&mut c, 0, item)?;
+            let w = c.world_mut().unwrap();
+            assert_eq!(w.player.actor.inventory.count(item), 1);
+            w.mission.score.scroll(0);
+            defeat(&mut c, CROSS)?;
+            commit_save(&mut c)?;
+            let reloaded = open()?;
+            assert_eq!(reloaded.save.game.characters[id], save.game.characters[id]);
+            assert_eq!(
+                reloaded.save.game.movies[usize::from(mission_number(episode))],
+                0
+            );
+            skip_movie(&mut c, Part::Title)?;
+            assert!(c.at_title());
         }
     }
     fs::remove_dir_all(root).unwrap();

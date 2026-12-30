@@ -100,6 +100,12 @@ operation and **Cross** tries again. The guide starts off and stays
 local to your device. Artwork, movies, voices and subtitles remain
 in Japanese.
 
+On the supply screen, the first line gives the total packed. The next
+line shows how many of the highlighted item you have packed, how many
+remain in stock and how much room is left in this bag. The hook uses
+its own slot. With unlimited carry enabled, the individual item limits
+and five-type limit still apply.
+
 Highlight an unlocked mission to read its objective. During play, press
 Start to check the objective again. The pause guide counts the attackers
 left in the village and the signs left to turn in the mountain pass. Both

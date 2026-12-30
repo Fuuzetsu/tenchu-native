@@ -248,6 +248,54 @@ fn kurenai_disc_item_choice_uses_buffered_diagonals_and_a_copy_of_stock() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_supply_guide_on_unlimited_carry() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, CROSS, Port},
+        menu::{Menu, Tick},
+    };
+    let assets = disc();
+    let tables = assets.save_tables().unwrap();
+    let mut save = Save::default();
+    let mut menu = Menu::items(Default::default(), &save);
+    let art = assets.menu_art(menu.screen()).unwrap();
+    let mut random = Default::default();
+    let mut flags = 0x80;
+    let mut update = |buttons| {
+        let mut port = Port::default();
+        port.digital.pressed = buttons;
+        menu.tick(&mut Tick {
+            music: tenchu_kurenai::audio::Status::Playing,
+            save: &mut save,
+            tables: &tables,
+            art: &art,
+            port: &port,
+            flags: &mut flags,
+            random: &mut random,
+            timer: &mut || 7,
+            events: &mut Vec::new(),
+        })
+        .unwrap();
+        menu.guide(&save, false).and_then(|guide| guide.objective)
+    };
+    for _ in 0..64 {
+        update(0);
+    }
+    let initial = update(0);
+    assert_eq!(
+        initial.as_deref(),
+        Some("0 in bag   /   2 in stock   /   No total limit")
+    );
+    update(CIRCLE);
+    assert_eq!(
+        update(CIRCLE).as_deref(),
+        Some("2 in bag   /   0 in stock   /   No total limit")
+    );
+    update(CROSS);
+    assert_eq!(update(CROSS), initial);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_route_item_survives_results_in_all_six_layouts() {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{

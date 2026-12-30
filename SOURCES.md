@@ -1,5 +1,12 @@
 # Source provenance
 
+## Kurenai bag guide counters (2026-12-30)
+
+Compared the working stock, chosen counts, five slots and remaining
+capacity with `tenchu-kurenai-decomp` 8ba3a03
+`src/menu/item_select_{main,carry}.c`. Read the active hero's working
+copy and omit the internal 0x7ff8 count with unlimited carry enabled.
+
 ## Kurenai co-op Continue above collapsing floors (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/{control,checkpoints,continue}.c`,

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s English guide shows the current bag and stock counts for
+  the selected supply, along with remaining capacity.
+
 - Changing an F1 preference during a Kurenai recording keeps the
   viewer’s graphics on disk. Resuming play returns to that view.
   Joining a network room keeps the offline rewind timeline separate.

@@ -300,9 +300,25 @@ impl ItemSelect {
                 "Start  Begin",
             ]
         };
-        Some(super::Guide::new(
+        let mut guide = super::Guide::new(
             format!("{:?}   /   {item}   /   {packed} packed", bag.hero),
             controls,
-        ))
+        );
+        let stock = self.stock[self.cursor];
+        if self.item != 0 && stock >= 0 && self.error.is_none() {
+            let count = bag.chosen[1..]
+                .iter()
+                .find(|slot| slot.item == BASE + i16::from(self.item))
+                .map_or(0, |slot| slot.count);
+            let space = if bag.unlimited {
+                "No total limit".into()
+            } else {
+                format!("Room for {}", bag.remaining)
+            };
+            guide.objective = Some(format!(
+                "{count} in bag   /   {stock} in stock   /   {space}"
+            ));
+        }
+        Some(guide)
     }
 }

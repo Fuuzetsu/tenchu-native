@@ -24,6 +24,10 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     let lead = c.menu_guide(false).unwrap();
     assert!(lead.selection.contains("Ayame"));
     assert!(lead.controls.contains(&"Start  Next bag"));
+    assert_eq!(
+        lead.objective.as_deref(),
+        Some("0 in bag   /   2 in stock   /   Room for 7")
+    );
     // Story and the lead's bag remain on port zero.
     c.read(&mut pads, [blank[0], start]);
     c.tick(&mut pads.ports, &mut || 7)?;
@@ -45,6 +49,10 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     c.read(&mut pads, [blank[0], take]);
     c.tick(&mut pads.ports, &mut || 7)?;
     assert_eq!(c.events, [menu::Event::AutoSound(30)]);
+    assert_eq!(
+        c.menu_guide(false).unwrap().objective.as_deref(),
+        Some("1 in bag   /   1 in stock   /   Room for 6")
+    );
     let left = Some(Pad {
         left: [0, 127],
         ..Default::default()
@@ -61,8 +69,13 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     c.tick(&mut pads.ports, &mut || 7)?;
     assert_eq!(c.events, [menu::Event::AutoSound(30)]);
     c.read(&mut pads, [start, blank[1]]);
-    let packed = c.menu_guide(false).unwrap().selection;
-    assert!(packed.contains("Colored rice") && packed.contains("2 packed"));
+    let packed = c.menu_guide(false).unwrap();
+    assert!(packed.selection.contains("Colored rice") && packed.selection.contains("2 packed"));
+    let rice = packed.objective.unwrap();
+    assert!(
+        rice.starts_with("1 in bag") && rice.ends_with("Room for 5"),
+        "{rice}"
+    );
     assert_ne!(pads.ports[1].digital.buffered & CIRCLE, 0);
     c.tick(&mut pads.ports, &mut || 7)?;
     assert_eq!(c.events, [menu::Event::AutoSound(22)]);

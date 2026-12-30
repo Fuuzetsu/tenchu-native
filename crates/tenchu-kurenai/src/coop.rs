@@ -44,7 +44,7 @@ pub struct Partner {
     pub visible: bool,
     pub(crate) eye: Vec3,
     pub(crate) camera_target: Vec3,
-    camera_flags: u32,
+    pub(crate) camera_flags: u32,
     primary_pressed: u16,
     stealth_effects: u32,
     shuriken_facing_y: f32,
@@ -449,6 +449,9 @@ impl Partner {
             p.player.actor.enter_hit_list(&mut m.combat, true);
             p.player.actor.update_contact(&mut m.combat, true);
             p.player.store_pose(&p.data, m);
+            // Rejoining discards the previous camera's technique driver.
+            // It can no longer release its flags on the next action.
+            m.camera_flags &= !0x14;
             p.camera = Camera::new(&p.player, &p.data.camera);
             p.visible = true;
             Ok(())

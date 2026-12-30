@@ -132,7 +132,7 @@ impl Roster {
         let Some(mut e) = self.semimaru.take() else {
             return Ok(());
         };
-        let result = e.tick(self, data, stage, player, m, timer);
+        let result = e.tick(self, data, stage, (player, None), m, timer);
         self.semimaru = Some(e);
         result
     }

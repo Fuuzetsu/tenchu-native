@@ -22,6 +22,7 @@ impl Actor {
         &mut self,
         data: &Resources,
         player: &mut Actor,
+        mut other: Option<super::OtherHero<'_>>,
         m: &mut Mission,
     ) -> Result<()> {
         let step = self.actor.step;
@@ -33,6 +34,11 @@ impl Actor {
                 self.actor.action_flags2 |= 0x800000;
                 self.tech_camera(m, 0x35);
                 m.camera_flags |= 0x10;
+                if let Some(hero) = &mut other {
+                    // Reserve both views. Only the requester initiates
+                    // the shared fade when the motion ends.
+                    *hero.camera_flags |= 0x10;
+                }
                 let c = &mut self.actor;
                 m.master.play_stop = Some((c.id, c.action));
                 m.enemy_control |= 0x20;
@@ -51,7 +57,12 @@ impl Actor {
             1 if self.motion_end() => return self.neutral_motion(data, 8, 8),
             _ => (),
         }
-        player.actor.action_flags2 |= 0x100000000000;
+        for hero in [Some(player), other.map(|hero| hero.player)]
+            .into_iter()
+            .flatten()
+        {
+            hero.actor.action_flags2 |= 0x100000000000;
+        }
         Ok(())
     }
 }

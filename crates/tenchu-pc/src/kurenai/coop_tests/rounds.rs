@@ -616,6 +616,15 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
             step(&mut w, &port);
             let m = &w.mission;
             let remaining = &w.roster.get(0).unwrap().unit.actor;
+            // Both player tasks consume the hide request on the next field.
+            let p = w.partner.as_ref().unwrap();
+            assert_eq!(
+                [
+                    w.player.model.skipped_request,
+                    p.player.model.skipped_request
+                ],
+                [(18..=488).contains(&t); 2]
+            );
             match t {
                 16 => {
                     assert_eq!(w.roster.get(1).unwrap().unit.actor.life, 0.);

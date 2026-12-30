@@ -11,7 +11,7 @@ mod strikes;
 use super::{Actor, Control, Resources};
 use crate::{
     Stage,
-    enemy::{Enemy, Roster},
+    enemy::{Enemy, OtherHero, Roster},
     mission::{ActorResponse, HitEvent, Mission},
 };
 use tenchu_assets::Result;
@@ -138,7 +138,7 @@ impl Enemy {
         roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
-        player: &mut Actor,
+        (player, other): (&mut Actor, Option<OtherHero<'_>>),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -198,7 +198,11 @@ impl Enemy {
             profile.request = None;
         }
         if (m.practice.keep_active || self.can_move(true, 3500.)) && m.enemy_control & 1 == 0 {
-            self.think(roster, data, stage, player, m, timer)?;
+            let technique = m.camera_flags & 4 != 0
+                || other
+                    .as_ref()
+                    .is_some_and(|hero| *hero.camera_flags & 4 != 0);
+            self.think(roster, data, stage, (player, technique), m, timer)?;
         }
         let a = &mut self.unit;
         if !companion && m.game.flags & 4 != 0 {
@@ -270,7 +274,7 @@ impl Enemy {
             0x41 if a.actor.life < 1. && matches!(a.actor.damage.target_motions, Some(0 | 1)) => {
                 a.carried(data, m, player, timer)?
             }
-            0x41 if a.actor.definition == 6 => a.bs04_event(data, player, m)?,
+            0x41 if a.actor.definition == 6 => a.bs04_event(data, player, other, m)?,
             0x41 if matches!(a.actor.definition, 25 | 26) => {
                 self.special_throw(roster, data, player, m)?
             }

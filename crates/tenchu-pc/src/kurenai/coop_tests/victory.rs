@@ -30,6 +30,98 @@ fn victory(w: &World, slot: usize) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bowgun_bolt_during_boss_camera() -> Result<()> {
+    for victim in 0..2 {
+        for loss in [49, 136] {
+            let mut w = arena(28);
+            let pos = w.roster.get(1).unwrap().unit.actor.stage_position;
+            let floor = w.floor_below(pos + Vec3::new(150., -180., -160.)).unwrap();
+            w.edit_actor(victim, ActorEdit::Move(floor))?;
+            face_opponent(&mut w, 1 - victim, 0, 110.);
+            [&mut w.player, &mut w.partner.as_mut().unwrap().player][victim]
+                .actor
+                .life = 1.;
+
+            // BS05 fires overhead. BS04 tracks the other hero as the bolt falls.
+            let gunner = &mut w.roster.get_mut(1).unwrap().unit.actor;
+            gunner.flags |= 0x80008000;
+            gunner.target = Some(victim);
+            gunner.behavior_state = 17;
+            gunner.change_action(0x38);
+            w.mission.enemy_control |= 1;
+            let mut cameras = Vec::new();
+            let early = loss == 49;
+            for t in 0..=if early { 499 } else { 139 } {
+                if t == loss {
+                    w.edit_actor(0x101, ActorEdit::Defeat)?;
+                    w.mission.enemy_control &= !1;
+                }
+                w.tick(&Port::default(), Control::default(), &mut || 7)?;
+                for event in &w.mission.hit_events {
+                    if let HitEvent::TechCamera { actor, mode, .. } = *event {
+                        cameras.push((t, actor, mode));
+                    }
+                }
+                let p = w.partner.as_ref().unwrap();
+                let heroes = [&w.player, &p.player];
+                let hidden = early && (59..=325).contains(&t);
+                assert_eq!(heroes.map(|hero| hero.model.skipped_request), [hidden; 2]);
+                if t == 128 {
+                    assert_eq!(heroes[victim].actor.life, 0.);
+                    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Defeated);
+                    let snap = world_state(&w)?;
+                    w.restore(snap.decode::<WorldSnapshot>()?)?;
+                } else if early && t == 326 {
+                    // Victory interrupts the reserved shot before its last cut.
+                    assert_eq!(w.mission.enemies.win_pose, Some(0x100));
+                    assert_eq!(w.mission.game.flags & 1, 0);
+                    assert!(!w.camera.scripted() && !p.camera.scripted());
+                }
+            }
+            if early {
+                assert_eq!(cameras, [(58, 0x100, 53), (499, victim, 41)]);
+                bowgun_rematch(&mut w, victim)?;
+            } else {
+                // The actor has already died. BS04 must wait for that camera.
+                assert_eq!(cameras, [(128, victim, 36)]);
+                assert_eq!(w.mission.enemy_control & 0x30, 0x10);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn bowgun_rematch(w: &mut World, victim: usize) -> Result<()> {
+    let mut port = Port::default();
+    for _ in 0..640 {
+        if w.mission.game.episode_step == 700 {
+            port.digital.pressed = tenchu_kurenai::input::START;
+        }
+        w.tick(&port, Control::default(), &mut || 7)?;
+        let round = w.round.as_ref().unwrap();
+        if round.loss_choice(&w.mission).is_some() {
+            w.restart_round(false)?;
+            port = Port::default();
+        } else if round.status == RoundStatus::Fighting {
+            break;
+        }
+    }
+    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    face_opponent(w, victim, 1, 64.);
+    for t in 0..=17 {
+        if t == 16 {
+            w.edit_actor(0x101, ActorEdit::Defeat)?;
+        }
+        w.tick(&port, Control::default(), &mut || 7)?;
+    }
+    // A discarded second-player death camera cannot block this match.
+    assert_eq!(shots(w, 53), [0x100]);
+    assert!(w.camera.scripted() && w.partner.as_ref().unwrap().camera.scripted());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_boss_victory_camera() -> Result<()> {
     for (episode, victim, pose, end) in [(16, 0, 283, 438), (16, 1, 464, 619), (28, 1, 353, 532)] {
         let mut w = if episode == 16 {

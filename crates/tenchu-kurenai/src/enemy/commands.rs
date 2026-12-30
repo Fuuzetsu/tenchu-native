@@ -54,7 +54,7 @@ impl Enemy {
         roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
-        player: &Actor,
+        (player, technique): (&Actor, bool),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -128,13 +128,13 @@ impl Enemy {
                         self.sighting(roster, data, stage, player, m, timer)?
                     }
                     8..=13 if matches!(c.guard.mode, 1..=43 | 46..=53) => {
-                        self.precaution(roster, data, stage, player, m, timer)?
+                        self.precaution(roster, data, stage, (player, technique), m, timer)?
                     }
                     14 | 17 if matches!(c.guard.mode, 40..=43) => {
                         self.civilian_alarm(roster, data, stage, player, m, timer)?
                     }
                     14 | 17 if matches!(c.guard.mode,1..=39|44|46..=53) => {
-                        self.engage(roster, data, stage, player, m, timer)?
+                        self.engage(roster, data, stage, (player, technique), m, timer)?
                     }
                     _ => (),
                 }

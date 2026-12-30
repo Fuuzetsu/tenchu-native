@@ -12,6 +12,12 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 pub const REINFORCEMENT_LIMIT: u16 = 127;
 type Players<'a> = [Option<&'a Actor>; 2];
 
+/// The selected player's camera is in Mission. BS04's play stop binds both.
+pub(crate) struct OtherHero<'a> {
+    pub player: &'a mut Actor,
+    pub camera_flags: &'a mut u32,
+}
+
 mod activity;
 mod alert;
 mod chase;
@@ -361,7 +367,7 @@ impl Roster {
         slot: usize,
         data: &Resources,
         stage: &Stage,
-        (player, other): (&mut Actor, Option<&mut Actor>),
+        (player, other): (&mut Actor, Option<OtherHero<'_>>),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -379,7 +385,10 @@ impl Roster {
                         *target = None;
                     }
                 }
-                for hero in [Some(player), other].into_iter().flatten() {
+                for hero in [Some(player), other.map(|hero| hero.player)]
+                    .into_iter()
+                    .flatten()
+                {
                     if hero.lock_target.is_some_and(|target| target.id == c.id) {
                         hero.lock_target = None;
                     }
@@ -416,7 +425,7 @@ impl Roster {
             self.slots[slot] = Some(Task::Running(enemy));
             return Ok(());
         }
-        let result = enemy.tick(self, data, stage, player, m, timer);
+        let result = enemy.tick(self, data, stage, (player, other), m, timer);
         self.slots[slot] = Some(Task::Running(enemy));
         result
     }
@@ -447,18 +456,18 @@ impl Roster {
                     && enemy.follows_partner(stage, player, p, m)
                 {
                     p.selected(m, |p, m| {
-                        self.run_enemy(
-                            slot,
-                            &p.data,
-                            stage,
-                            (&mut p.player, Some(player)),
-                            m,
-                            timer,
-                        )
+                        let other = Some(OtherHero {
+                            player,
+                            camera_flags: &mut p.camera_flags,
+                        });
+                        self.run_enemy(slot, &p.data, stage, (&mut p.player, other), m, timer)
                     })?;
                     m.respond_to(player, first);
                 } else {
-                    let other = partner.as_deref_mut().map(|p| &mut p.player);
+                    let other = partner.as_deref_mut().map(|p| OtherHero {
+                        player: &mut p.player,
+                        camera_flags: &mut p.camera_flags,
+                    });
                     self.run_enemy(slot, data, stage, (player, other), m, timer)?;
                     if let Some(p) = partner.as_deref_mut() {
                         p.respond_to_hits(m, first);

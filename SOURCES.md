@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai shared BS04 camera after BS05 falls (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a030
+`src/character/{bs04_event,player_camera_requests,player_main}.c`.
+Bs04_StartDoramaCheck waits for an idle technique camera. Bs04_Dorama
+reserves shot 53, pauses combat and hides the player on the following
+player callback. Extend the gate, reservation and model suppression to
+both co-op views, leaving the one shared fade with the controller that
+called the camera. The SLPS-25384 episode 28 fixtures cover ordinary
+completion and a late overhead bolt killing either hero before or after
+the play stop begins. They restore the impact field and follow the
+interruption through the victory pose and the victim's camera 41.
+When the partner rejoins, discard the expired controller's flags
+alongside the camera. Both rematches exercise the response again.
+
 ## Kurenai local guard replacements (2026-12-30)
 
 Optional F1 edits reuse the Kurenai randomizer's ordinary patrol rules.

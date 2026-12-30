@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now keeps both views together during the episode 28
+  boss scene when a bolt lands after the gunner falls. Retry releases
+  the earlier camera lock for both players.
+
 - Kurenai’s **F1 → Teleport / actor** page lets you change individual
   patrols in solo and local co-op. Save a lineup for each episode,
   layout and difficulty. States and recordings keep their own lineup.

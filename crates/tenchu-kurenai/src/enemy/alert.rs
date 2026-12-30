@@ -9,10 +9,10 @@ use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::Result;
 
 impl Enemy {
-    pub(super) fn boss_event(&mut self, roster: &Roster, m: &Mission) -> bool {
+    pub(super) fn boss_event(&mut self, roster: &Roster, m: &Mission, technique: bool) -> bool {
         if self.unit.actor.guard.mode == 5
             && m.enemy_control & 0x10 != 0
-            && m.camera_flags & 4 == 0
+            && !technique
             && !roster
                 .running()
                 .any(|e| e.unit.actor.definition == 7 && e.unit.actor.life > 1.)
@@ -258,7 +258,7 @@ impl Enemy {
         roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
-        player: &Actor,
+        (player, technique): (&Actor, bool),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -274,7 +274,7 @@ impl Enemy {
         {
             return Ok(());
         }
-        if boss && self.boss_event(roster, m) {
+        if boss && self.boss_event(roster, m, technique) {
             return Ok(());
         }
         let ready = match state {

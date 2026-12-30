@@ -97,7 +97,7 @@ impl Enemy {
         &mut self,
         roster: &mut Roster,
         data: &Resources,
-        player: &Actor,
+        (player, technique): (&Actor, bool),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<bool> {
@@ -110,7 +110,7 @@ impl Enemy {
                 return Ok(false);
             }
         }
-        if self.boss_event(roster, m) {
+        if self.boss_event(roster, m, technique) {
             return Ok(false);
         }
         let c = &mut self.unit.actor;
@@ -178,11 +178,11 @@ impl Enemy {
         roster: &mut Roster,
         data: &Resources,
         stage: &crate::Stage,
-        player: &Actor,
+        (player, technique): (&Actor, bool),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        if !self.battle_target(roster, data, player, m, timer)? {
+        if !self.battle_target(roster, data, (player, technique), m, timer)? {
             return Ok(());
         }
         if self.unit.actor.behavior_step == 10

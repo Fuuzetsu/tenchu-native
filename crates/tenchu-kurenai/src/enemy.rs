@@ -442,17 +442,26 @@ impl Roster {
         &mut self,
         data: &Resources,
         stage: &Stage,
-        player: &mut Actor,
-        mut partner: Option<&mut crate::coop::Partner>,
+        (player, mut partner): (&mut Actor, Option<&mut crate::coop::Partner>),
         m: &mut Mission,
+        paused: bool,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         for i in (0..self.order.len()).rev() {
             let slot = self.order[i];
-            if m.game.player_pauses != 0 {
-                break;
-            }
             if m.game.event_active != (m.game.event_slot == Some(slot)) {
+                continue;
+            }
+            // System pause is sampled at field entry. A hit can start a
+            // character pause between two priority 9100 tasks.
+            if paused || m.game.player_pauses != 0 {
+                if let Some(enemy) = self.get_mut(slot) {
+                    let other = partner
+                        .as_deref()
+                        .filter(|p| p.separate_view(m) && !m.game.event_active)
+                        .map(|p| &p.player.actor);
+                    enemy.pause(data, stage, m, &player.actor, other);
+                }
                 continue;
             }
             if let Some(enemy) = self.get_mut(slot) {
@@ -488,6 +497,9 @@ impl Roster {
             } else {
                 self.init_slot(slot, data, stage, m, &mut |_| true, timer)?;
             }
+        }
+        if paused {
+            return Ok(());
         }
         self.order.retain(|&slot| !Task::vacant(&self.slots[slot]));
         let first = self.order.len();

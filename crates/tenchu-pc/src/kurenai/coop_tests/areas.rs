@@ -395,15 +395,19 @@ fn kurenai_disc_guard_room_independent_holds() -> Result<()> {
             tick(&mut w, &pads, 7)?;
             assert!(visible(&w, moved) && visible(&w, stay));
         }
-        w.mission.game.paused = true;
-        for _ in 0..12 {
+        // Two character-pause fields count toward the same hold as the
+        // first six active fields, without advancing the guard's action.
+        let time = w.roster.get(18).unwrap().unit.actor.time;
+        w.mission.game.player_pauses = 1;
+        for _ in 7..=8 {
             tick(&mut w, &pads, 7)?;
             assert!(visible(&w, moved) && visible(&w, stay));
+            assert_eq!(w.roster.get(18).unwrap().unit.actor.time, time);
         }
         let mid = world_state(&w)?;
         let resume = |w: &mut World| -> Result<()> {
-            w.mission.game.paused = false;
-            for field in 7..=11 {
+            w.mission.game.player_pauses = 0;
+            for field in 9..=11 {
                 tick(w, &pads, 7)?;
                 assert_eq!(visible(w, moved), field <= 10);
                 assert!(visible(w, stay));
@@ -1009,6 +1013,135 @@ fn kurenai_disc_guard_room_carry() -> Result<()> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_paused_guard_room_stealth() -> Result<()> {
+    use super::traps::{actor, advance, face};
+    use tenchu_kurenai::{
+        input::{SQUARE, START},
+        pause::Pause,
+        world::{ActorEdit, SkinActor},
+    };
+
+    for (ep, slot, outside) in [
+        (9, 13, Vec3::new(5040., -1999., -1790.)),
+        (17, 12, Vec3::new(2580., -1100., -4800.)),
+    ] {
+        for (seat, coop) in [(0, false), (0, true), (1, true)] {
+            let mut w = boundary_party(ep, seat, coop)?;
+            let guard = w.roster.get(slot).unwrap().unit.actor.stage_position;
+            let delta = outside - guard;
+            let inside = guard - delta.normalize() * 185.;
+            w.edit_actor(seat, ActorEdit::Move(inside))?;
+            if coop {
+                w.edit_actor(1 - seat, ActorEdit::Move(inside + Vec3::Z * 120.))?;
+            }
+            let mut pad = Port::default();
+            for _ in 0..18 {
+                advance(&mut w, seat, &pad)?;
+            }
+            w.edit_actor(seat, ActorEdit::Move(outside))?;
+            advance(&mut w, seat, &pad)?;
+            let frozen = |w: &World| {
+                let c = &w.roster.get(slot).unwrap().unit.actor;
+                (c.position, c.action, c.time)
+            };
+            let before = frozen(&w);
+            let target = |w: &World| w.mission.combat.target(Some(0x100 + slot)).is_some();
+            let mut ui = Pause::default();
+            for field in 1..=11 {
+                pad.update(Pad {
+                    buttons: if field == 1 { START } else { 0 },
+                    ..Pad::default()
+                });
+                assert_eq!(ui.tick(&mut w, &pad, true), None);
+                advance(&mut w, seat, &pad)?;
+                assert!(w.mission.game.paused);
+                assert_eq!(frozen(&w), before);
+                // The first field outside was the step before Start.
+                assert_eq!(target(&w), coop || field < 10);
+                if coop {
+                    let skin = SkinActor::Enemy(slot);
+                    assert_eq!(w.skin_in_room(skin, seat), field < 10);
+                    assert!(w.skin_in_room(skin, 1 - seat));
+                }
+                if field == 9 {
+                    w.restore(world_state(&w)?.decode()?)?;
+                }
+            }
+            pad.update(Pad {
+                buttons: START,
+                ..Pad::default()
+            });
+            assert_eq!(ui.tick(&mut w, &pad, true), None);
+            advance(&mut w, seat, &pad)?;
+            assert!(!w.mission.game.paused);
+            face(&mut w, seat, delta.x.atan2(delta.z) + 0.6);
+            pad.update(Pad {
+                buttons: SQUARE,
+                ..Pad::default()
+            });
+            advance(&mut w, seat, &pad)?;
+            // A stale contact starts 0x4d or 0x4f through the wall.
+            assert_eq!(actor(&w, seat).0.actor.action, 0x33);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_semimaru_paused_room() -> Result<()> {
+    use super::traps::{actor, advance};
+    use tenchu_kurenai::{input::TRIANGLE, world::ActorEdit};
+
+    for owner in 0..2 {
+        let lead = if owner == 0 { Hero::Ayame } else { Hero::Rin };
+        let mut w = party(0, false, 0, lead, true);
+        let mut pad = Port::default();
+        for _ in 0..60 {
+            advance(&mut w, owner, &pad)?;
+        }
+        w.mission.game.flags = 0;
+        let inventory = if owner == 0 {
+            &mut w.player.actor.inventory
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor.inventory
+        };
+        *inventory = Default::default();
+        assert!(inventory.add(0x274b, 1));
+        for t in 0..110 {
+            pad.update(Pad {
+                buttons: if t == 0 { TRIANGLE } else { 0 },
+                ..Pad::default()
+            });
+            advance(&mut w, owner, &pad)?;
+        }
+        let id = w.mission.enemies.semimaru.unwrap();
+        let inside = actor(&w, owner).0.actor.position;
+        let outside = Vec3::new(5900., -1802., -11370.);
+        let dog = w.roster.semimaru.as_deref().unwrap();
+        assert_eq!(dog.state.active_hold, 10);
+        assert!(
+            !w.stage
+                .object_visible(outside.into(), dog.unit.actor.stage_position.into())
+        );
+        let remaining = w.mission.semimaru_frames;
+        // Rin stays in the original room. Only Ayame owns this task.
+        w.edit_actor(owner, ActorEdit::Move(outside))?;
+        w.mission.game.paused = true;
+        for t in 1..=11 {
+            advance(&mut w, owner, &pad)?;
+            assert_eq!(w.mission.semimaru_frames, remaining);
+            assert_eq!(w.mission.combat.target(Some(id)).is_some(), t <= 10);
+        }
+        w.edit_actor(owner, ActorEdit::Move(inside))?;
+        advance(&mut w, owner, &pad)?;
+        assert!(w.mission.combat.target(Some(id)).is_some());
     }
     Ok(())
 }

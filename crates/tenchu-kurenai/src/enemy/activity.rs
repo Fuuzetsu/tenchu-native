@@ -64,6 +64,28 @@ impl Enemy {
         visible
     }
 
+    // enemy_pause checks room membership without running enemy_main's
+    // distance, perception, contact-read or motion updates.
+    pub(crate) fn pause(
+        &mut self,
+        data: &Resources,
+        stage: &Stage,
+        m: &mut Mission,
+        player: &Character,
+        other: Option<&Character>,
+    ) {
+        if self.state.retire_step.is_some() {
+            return;
+        }
+        let c = &self.unit.actor;
+        let position = c.stage_position.into();
+        let visible = m.practice.keep_active
+            || stage.object_visible(player.position.into(), position)
+            || other.is_some_and(|p| stage.object_visible(p.position.into(), position));
+        let paired = c.paired_with(player) || other.is_some_and(|p| c.paired_with(p));
+        self.active(data, m, visible, paired);
+    }
+
     pub(crate) fn sense_distance(&self, distance: f32, nearest: &mut f32) {
         let c = &self.unit.actor;
         if !c.companion() && c.life >= 1. && !self.state.sleep && *nearest > distance {

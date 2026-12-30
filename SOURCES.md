@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai paused guard contacts (2026-12-30)
+
+Checked the supplied tenchu-kurenai-decomp 8ba3a03, `src/task/{dispatch,
+lifecycle}.c`, `src/character/{enemy_creation,enemy_initialize,enemy_pause,
+enemy_activity,enemy_semimaru_call,semimaru_main,semimaru_task}.c`
+and the episode 3 event switch in `src/game/episode_events.c`. Each
+initialized guard and the called dog run enemyIsActive during pause.
+It advances the ten-field room hold and can unlink or re-enter a live
+body or corpse. The callback skips distance, contact reads, AI and
+motion. A player pause can begin between two priority 9100 tasks.
+The system pause argument is fixed for this dispatch even when the map
+loader changes the flag. Only the selected 0x80 task runs in pursuit.
+
+In co-op, keep independent holds for both cameras at that boundary.
+A visible partner can keep the shared body active without granting
+an out-of-room stealth kill. Episodes 9 and 17, second layout, put
+the hero 120 units from slots 13 and 12 across the room edge.
+After ten misses the last held field is still eligible. Resuming
+after the next check now starts a swing instead of actions 0x4d or 0x4f.
+
 ## Kurenai item tasks during pause (2026-12-30)
 
 Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,

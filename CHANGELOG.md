@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now keeps counting the time a guard stays in reach across a room boundary while paused. This prevents stealth kills through a wall after resuming in solo or co-op.
+
 - During a Kurenai pause, dropped weapons can finish settling and spread shuriken and caltrops finish spawning. Flight and active timers stay frozen.
 
 - Prevent a Kurenai co-op player from picking up a body visible only

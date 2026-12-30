@@ -388,6 +388,18 @@ impl World {
                 p.tick_hud(m, roster, *show_hud, second_port, timer)?;
             }
         }
+        if (paused || m.game.player_pauses != 0)
+            && !m.game.event_active
+            && m.enemy_control & 4 != 0
+            && let Some(dog) = roster.semimaru.as_deref_mut()
+        {
+            // Semimaru's task follows Ayame even when she is player two.
+            let owner = partner
+                .as_deref()
+                .filter(|p| p.data.definition.hero == Hero::Ayame)
+                .map_or(&player.actor, |p| &p.player.actor);
+            dog.pause(data, stage, m, owner, None);
+        }
         if !paused {
             if !m.game.event_active
                 && m.game.player_pauses == 0
@@ -742,30 +754,38 @@ impl World {
             let other = partner.as_deref().and_then(|p| p.projection(m));
             m.particles.pause_sprites(view, other, &mut m.random, timer);
         }
-        if !paused {
-            if m.game.player_pauses == 0
-                && !m.game.event_active
-                && *phase == Phase::Running
-                && let Some(round) = round
-            {
-                round.tick_product(m, port, camera.scripted());
-            }
-            if *phase != Phase::Player && m.game.player_pauses == 0 {
-                if !m.game.event_active {
-                    let other = partner
-                        .as_deref()
-                        .filter(|p| p.separate_view(m))
-                        .map(|p| &p.player.actor);
-                    roster.tick_master(data, m, &player.actor, other)?;
-                    if let Some(p) = partner.as_deref_mut() {
-                        p.enemy_distance = 2000.;
-                    }
-                }
+        if !paused
+            && m.game.player_pauses == 0
+            && !m.game.event_active
+            && *phase == Phase::Running
+            && let Some(round) = round
+        {
+            round.tick_product(m, port, camera.scripted());
+        }
+        if *phase != Phase::Player {
+            if !paused && m.game.player_pauses == 0 && !m.game.event_active {
+                let other = partner
+                    .as_deref()
+                    .filter(|p| p.separate_view(m))
+                    .map(|p| &p.player.actor);
+                roster.tick_master(data, m, &player.actor, other)?;
                 if let Some(p) = partner.as_deref_mut() {
-                    p.guard_rooms(stage, roster, player, m);
+                    p.enemy_distance = 2000.;
                 }
-                roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
+            if let Some(p) = partner.as_deref_mut() {
+                p.guard_rooms(stage, roster, player, m);
+            }
+            roster.tick_all(
+                data,
+                stage,
+                (player, partner.as_deref_mut()),
+                m,
+                paused,
+                timer,
+            )?;
+        }
+        if !paused {
             if matches!(phase, Phase::Objects | Phase::Running) {
                 animals.tick(stage, &player.actor, partner.as_deref(), m, timer);
             }

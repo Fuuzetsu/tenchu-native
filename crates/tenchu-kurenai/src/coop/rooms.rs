@@ -80,7 +80,10 @@ impl Partner {
             .chain((0..roster.slot_count()).map(|slot| roster.get(slot)));
         let rows = &mut m.combat.rooms.0;
         rows.resize(roster.slot_count() + 1, [0; 2]);
-        for (row, slot) in rows.iter_mut().zip(slots) {
+        for (index, (row, slot)) in rows.iter_mut().zip(slots).enumerate() {
+            if m.game.event_active && m.game.event_slot.map(|i| i + 1) != Some(index) {
+                continue;
+            }
             *row = slot.map_or([0; 2], |e| update(e, *row));
         }
         while rows.last() == Some(&[0; 2]) {

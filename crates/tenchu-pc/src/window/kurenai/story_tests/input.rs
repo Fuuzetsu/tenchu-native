@@ -260,3 +260,87 @@ fn kurenai_disc_partner_inventory_disconnect() -> Result<()> {
     assert_eq!(selected(&c), [1, 2]);
     Ok(())
 }
+
+pub(super) fn return_from_gallery_movie(c: &mut Campaign) -> Result<()> {
+    let mut pads = Pads::default();
+    let key = |buttons| {
+        Some(Pad {
+            buttons,
+            ..Default::default()
+        })
+    };
+    let idle = key(0);
+    for _ in 0..65 {
+        c.read(&mut pads, [key(CIRCLE), key(LEFT)]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        if c.playing_movie() {
+            break;
+        }
+    }
+    assert_eq!(c.movie.as_ref().unwrap().part, Part::Gallery(55));
+
+    // Early P1 Start remains held past picture 10. A fresh P2 Start
+    // cannot skip the movie. No ordinary PadRead runs in this interval.
+    for field in 0..25 {
+        let second = if field >= 22 { key(START) } else { idle };
+        c.read(&mut pads, [key(START), second]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        assert!(c.playing_movie());
+    }
+    c.read(&mut pads, [idle, key(START)]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    let [first, second] = &pads.ports;
+    assert_eq!(first.digital.held, CIRCLE);
+    assert_eq!(second.digital.held, LEFT);
+
+    // main2 resumes both ordinary ports in the very field of the skip.
+    c.read(&mut pads, [key(START), key(START)]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(!c.playing_movie());
+    for (p, prior) in pads.ports.iter().zip([CIRCLE, LEFT]) {
+        assert_eq!(p.digital.pressed, START);
+        assert_eq!(p.released, prior);
+        assert_eq!(p.menu_repeat, START);
+    }
+    for _ in 0..15 {
+        c.read(&mut pads, [idle; 2]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        assert!(c.events.is_empty());
+    }
+    c.read(&mut pads, [idle; 2]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(
+        c.events,
+        [
+            menu::Event::MaxMusicVolume,
+            menu::Event::Music {
+                id: 9,
+                repeat: true
+            }
+        ]
+    );
+
+    // Cross during the return fade is ignored. P2 cannot confirm on
+    // P1's behalf once the movie page accepts input again.
+    for field in 0..100 {
+        c.read(
+            &mut pads,
+            [key(CROSS), if field == 95 { key(CROSS) } else { idle }],
+        );
+        c.tick(&mut pads.ports, &mut || 7)?;
+    }
+    assert!(matches!(c.process.page(), Some(Page::Gallery(_))));
+    c.read(&mut pads, [idle; 2]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    c.read(&mut pads, [key(CROSS), idle]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(c.events, [menu::Event::Sound(3, 2)]);
+    for _ in 0..40 {
+        c.read(&mut pads, [idle; 2]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        if c.process.page() == Some(Page::AutoSave) {
+            break;
+        }
+    }
+    Ok(())
+}

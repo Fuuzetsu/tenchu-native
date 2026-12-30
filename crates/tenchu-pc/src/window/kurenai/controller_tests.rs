@@ -57,5 +57,26 @@ fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
     assert_eq!(s.pads.ports[1].menu_repeat, 0);
     s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
     assert!(!s.campaign.world().unwrap().mission.game.paused);
+
+    // readMpeg has a separate Start edge. Hold it through the decoder
+    // lockout, then release and press it again while the host has focus.
+    s.campaign.main_menu()?;
+    s.campaign.intro();
+    for _ in 0..64 {
+        s.read_local([start, second]);
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    }
+    let before = s.campaign.diagnostic();
+    assert_eq!(before["movie"], 3);
+    assert!(before["frame"].as_u64().is_some_and(|n| n >= 10));
+    s.panel.open = true;
+    s.reset_input();
+    s.close();
+    s.read_local([start, second]);
+    s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    assert!(s.campaign.diagnostic()["frame"].is_null());
+    s.read_local([Some(Pad::default()), second]);
+    s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    assert_eq!(s.campaign.diagnostic()["movie"], 1);
     Ok(())
 }

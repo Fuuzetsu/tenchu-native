@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai movies preserve both players’ button history and repeat
+  timing. Releasing and pressing Start again after using F1 skips the
+  movie without leaking the press into gameplay.
+
 - In Kurenai co-op, one player drowning no longer interrupts the
   other player’s camera during a defeat.
 

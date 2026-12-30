@@ -393,35 +393,7 @@ fn gallery_credits(c: &mut Campaign) -> Result<()> {
     }
     assert_eq!(&c.save.game.movies[30..], &[1, -1]);
     assert_eq!(c.storage.load()?.unwrap().game.movies[30], 0);
-    for _ in 0..65 {
-        c.tick(&mut ports, &mut || 7)?;
-        if c.playing_movie() {
-            break;
-        }
-    }
-    skip_movie(c, Part::Gallery(55))?;
-    for _ in 0..15 {
-        c.tick(&mut ports, &mut || 7)?;
-        assert!(c.events.is_empty());
-    }
-    c.tick(&mut ports, &mut || 7)?;
-    assert_eq!(
-        c.events,
-        [
-            menu::Event::MaxMusicVolume,
-            menu::Event::Music {
-                id: 9,
-                repeat: true
-            }
-        ]
-    );
-    ports[0].digital.pressed = CROSS;
-    for _ in 0..160 {
-        c.tick(&mut ports, &mut || 7)?;
-        if c.process.page() == Some(Page::AutoSave) {
-            break;
-        }
-    }
+    input::return_from_gallery_movie(c)?;
     commit_save(c)?;
     assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
     Ok(())

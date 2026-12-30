@@ -157,4 +157,16 @@ fn kurenai_disc_movie_stream_handoff() {
     assert!(gallery.finished());
     audio.tick(&assets, false).unwrap();
     assert!(!audio.voice_in_use(2));
+
+    // Natural EOF hands both ordinary ports back on the last field too.
+    let mut logo = Sequence::new(Part::Gallery(3));
+    for _ in 0..1200 {
+        let direct = logo.read_controller(0);
+        logo.tick(&assets, 0, &mut save, &mut audio).unwrap();
+        assert_eq!(direct, !logo.finished());
+        if logo.finished() {
+            break;
+        }
+    }
+    assert!(logo.finished());
 }

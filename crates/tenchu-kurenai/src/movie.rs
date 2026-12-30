@@ -61,20 +61,28 @@ impl Movie {
         self.skipped
     }
 
+    fn skip_requested(&self, held: u16) -> bool {
+        held & !self.held & START != 0 && self.decoded > 10
+    }
+
+    fn advance_picture(&self) -> bool {
+        self.fields != 0 && self.fields.is_multiple_of(2)
+    }
+
     pub fn tick(&mut self, assets: &Assets<impl ReadAt>, held: u16) -> Result<[[i16; 2]; FRAMES]> {
         let mut pcm = [[0; 2]; FRAMES];
         if self.finished {
             return Ok(pcm);
         }
-        let start = held & !self.held & START != 0;
+        let skip = self.skip_requested(held);
         self.held = held;
-        if start && self.decoded > 10 {
+        if skip {
             self.skipped = true;
             self.finished = true;
             self.image = None;
             return Ok(pcm);
         }
-        if self.fields != 0 && self.fields.is_multiple_of(2) {
+        if self.advance_picture() {
             self.image = self.queued.take();
             if self.image.is_none() {
                 self.finished = true;
@@ -168,6 +176,7 @@ pub struct Sequence {
     delay: u8,
     pub movie: Option<Box<Movie>>,
     handoff: Option<Handoff>,
+    controller: Option<u16>,
     finished: bool,
 }
 
@@ -178,12 +187,33 @@ impl Sequence {
             delay: part.delay(),
             movie: None,
             handoff: None,
+            controller: None,
             finished: false,
         }
     }
 
     pub fn finished(&self) -> bool {
         self.finished
+    }
+
+    /// readMpeg samples the primary controller outside the game task loop.
+    /// Return true while it owns this field. On skip or the last picture
+    /// main2 resumes both ordinary pads before continuing the process.
+    pub fn read_controller(&mut self, held: u16) -> bool {
+        if self.finished || self.delay != 0 || self.handoff.is_some() {
+            return false;
+        }
+        self.controller = Some(held);
+        !self
+            .movie
+            .as_ref()
+            .is_some_and(|m| m.skip_requested(held) || m.advance_picture() && m.queued.is_none())
+    }
+
+    pub fn rearm_after_suppression(&mut self) {
+        if let Some(movie) = &mut self.movie {
+            movie.held = 0;
+        }
     }
 
     fn advance(&mut self, next: Option<Part>) {
@@ -298,7 +328,7 @@ impl Sequence {
             )?));
         }
         let movie = self.movie.as_mut().unwrap();
-        let pcm = movie.tick(assets, held)?;
+        let pcm = movie.tick(assets, self.controller.take().unwrap_or(held))?;
         if !movie.finished() {
             audio.movie_field();
             return Ok(pcm);

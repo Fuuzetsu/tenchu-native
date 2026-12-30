@@ -210,6 +210,7 @@ impl Session {
     fn read_local(&mut self, samples: [Option<Pad>; 2]) {
         if std::mem::take(&mut self.controls_suppressed) {
             self.pads.rearm_after_suppression(samples);
+            self.campaign.rearm_movie_input();
         }
         self.campaign.read(&mut self.pads, samples);
     }

@@ -551,7 +551,18 @@ impl Campaign {
         }
     }
 
+    pub(super) fn rearm_movie_input(&mut self) {
+        if let Some(sequence) = &mut self.movie {
+            sequence.rearm_after_suppression();
+        }
+    }
+
     pub fn read(&mut self, pads: &mut Pads, samples: [Option<tenchu_kurenai::input::Pad>; 2]) {
+        if let Some(sequence) = &mut self.movie
+            && sequence.read_controller(samples[0].map_or(0, |sample| sample.buttons))
+        {
+            return;
+        }
         let context = match &self.process {
             Process::Game(run) => {
                 let m = &run.world.mission;

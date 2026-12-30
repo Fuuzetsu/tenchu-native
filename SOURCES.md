@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai movie controller ownership (2026-12-30)
+
+Compared `tenchu-kurenai-decomp` 8ba3a030 `src/system/frame.c`,
+`src/movie/stream.c`, `src/pad/read.c`, `src/menu/extras_movie.c` and
+`src/process/movie.c`. While readMpeg decodes, its private previous sample
+gates a fresh primary Start after ten decoded pictures. StrMovieClose
+returns to main2 before the next PadRead. Both game ports resume together
+on the returning field, including repeats and releases. The offline host
+also rearms the decoder's Start edge after suppressing held controls.
+
 ## Kurenai co-op cameras after hit-list removal (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_death_drowning,enemy_death_loop,

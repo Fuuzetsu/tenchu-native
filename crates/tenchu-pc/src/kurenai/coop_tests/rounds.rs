@@ -4,10 +4,14 @@ use tenchu_kurenai::{
 };
 
 fn arena(episode: u8) -> World {
+    arena_with_hero(episode, Hero::Ayame)
+}
+
+pub(super) fn arena_with_hero(episode: u8, lead: Hero) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let save = Save::default();
-    let loadout = save.loadout(Hero::Ayame);
+    let loadout = save.loadout(lead);
     let mut m = Mission::new(i16::from(episode), 1);
     m.mode = if episode >= 33 {
         GameMode::Survival

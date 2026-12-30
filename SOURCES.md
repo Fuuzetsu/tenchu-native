@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai co-op technique cameras (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_camera.c`,
+`player_camera_requests.c`, `pl00_offset_attack.c` and
+`pl01_offset_attack.c`. Ayame stops technique 32 when the throwing
+motion ends. Rin's technique 28 can keep running until her action
+changes. Direct script stops and controller stops retain their
+different fade behavior. Give each co-op stop the same player as the
+camera that requested it. Preserve unscoped events for solo play and
+earlier snapshots. The SLPS-25384 episode 34 test restores a checkpoint
+between the two releases, then compares the resulting game state.
+
 ## Kurenai stowed strikes (2026-12-30)
 
 Checked 8ba3a03 `src/character/{pl00_combo,player_combo_branch,

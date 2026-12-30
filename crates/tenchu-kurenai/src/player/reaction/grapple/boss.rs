@@ -84,7 +84,7 @@ impl Player {
             && (self.motion_end() || boss == 6 && action != 0x45)
         {
             if boss == 10 {
-                m.kill_tech_camera(true);
+                m.kill_tech_camera(id, true);
                 self.actor.clash_frames = 20;
                 self.actor.step = 3;
             } else {

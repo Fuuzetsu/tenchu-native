@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, finishing a throw or stealth kill now releases the
+  correct camera while the other hero’s technique continues.
+
 - With **Unarmed attacks while sheathed** enabled in Kurenai’s F1
   Movement settings, both heroes can use Rin’s three standing strikes
   without changing their equipped weapons.

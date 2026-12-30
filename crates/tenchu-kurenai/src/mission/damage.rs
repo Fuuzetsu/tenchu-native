@@ -213,6 +213,10 @@ pub enum HitEvent {
         horizontal_chance: i16,
     },
     BearDamage(usize, usize),
+    KillPlayerTechCamera {
+        player: usize,
+        mode: u32,
+    },
 }
 
 impl HitEvent {

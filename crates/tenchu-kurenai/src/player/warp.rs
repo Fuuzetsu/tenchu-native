@@ -87,7 +87,7 @@ impl Player {
         }
         let primary = c.control_type == 0;
         if primary {
-            m.kill_tech_camera(true);
+            m.kill_tech_camera(c.id, true);
         }
         self.camera_action = 22;
         c.action_flags2 |= 0x10800010;

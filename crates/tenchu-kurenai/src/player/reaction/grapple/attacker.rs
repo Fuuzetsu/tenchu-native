@@ -149,7 +149,13 @@ impl Player {
                 return Ok(());
             }
             self.start_fixed_fall(0.77, 0.2);
-            m.kill_tech_camera(true);
+            // BS09 uses Ayame's attack against the controlled hero.
+            let player = if self.actor.control_type == 0 {
+                self.actor.id
+            } else {
+                id
+            };
+            m.kill_tech_camera(player, true);
             self.actor.step = 5;
         }
         if self.actor.step == 5 {

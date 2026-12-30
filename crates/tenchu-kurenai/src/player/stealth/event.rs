@@ -82,8 +82,8 @@ impl Roster {
         if event.step == 2 {
             m.stealth.presentation.blur = 0;
             m.hit_events.push(HitEvent::StealthBlur(0));
-            m.hit_events.push(HitEvent::KillTechCamera(0));
             event.step = 3;
+            m.stop_tech_script(player.actor.id, 0);
             return Ok(());
         }
         if event.step == 3 {

@@ -397,13 +397,13 @@ fn kurenai_disc_checkpoint_partner_fog() -> Result<()> {
     Ok(())
 }
 
-fn world_state(world: &World) -> Result<Snapshot> {
+pub(super) fn world_state(world: &World) -> Result<Snapshot> {
     let mut capture = Recorder::default();
     world.capture(&mut capture)?;
     capture.finish()
 }
 
-fn compare(world: &World, state: &Snapshot, episode: i16, tick: usize) -> Result<()> {
+pub(super) fn compare(world: &World, state: &Snapshot, episode: i16, tick: usize) -> Result<()> {
     let source = state.bytes()?;
     let restored = world_state(world)?.bytes()?;
     let diff = source.iter().zip(&restored).position(|(a, b)| a != b);

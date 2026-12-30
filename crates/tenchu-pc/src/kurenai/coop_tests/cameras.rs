@@ -1,0 +1,108 @@
+use super::{Control, Hero, Pad, Port, Vec3, World, place_hero, rounds::arena_with_hero, step};
+use crate::kurenai::checkpoint_tests::{compare, world_state};
+use tenchu_assets::Result;
+use tenchu_kurenai::{checkpoint::WorldSnapshot, input::CIRCLE, math::wrap, mission::HitEvent};
+
+fn simultaneous_throws(lead: Hero) -> World {
+    let mut w = arena_with_hero(34, lead);
+    let mut angles = [0.; 2];
+    for (i, yaw) in angles.iter_mut().enumerate() {
+        let guard = &w.roster.get(i).unwrap().unit;
+        *yaw = wrap(guard.model.angles.y + std::f32::consts::PI);
+        let (x, z) = yaw.sin_cos();
+        let pos = guard.actor.position + Vec3::new(x, 0., z) * 60.;
+        place_hero(&mut w, i, pos, *yaw);
+    }
+    for _ in 0..56 {
+        step(&mut w, &Port::default());
+    }
+    let mut ports: [Port; 2] = Default::default();
+    for (i, camera) in [&w.camera, &w.partner.as_ref().unwrap().camera]
+        .into_iter()
+        .enumerate()
+    {
+        let (x, y) = (camera.view().yaw - angles[i]).sin_cos();
+        ports[i].update(Pad {
+            buttons: CIRCLE,
+            left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
+            ..Default::default()
+        });
+    }
+    w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+        .unwrap();
+    for _ in 57..=58 {
+        step(&mut w, &Port::default());
+    }
+    let p = w.partner.as_ref().unwrap();
+    assert_eq!(w.player.actor.offset_partner, Some(0x100));
+    assert_eq!(p.player.actor.offset_partner, Some(0x101));
+    assert!(w.camera.scripted() && p.camera.scripted());
+    w
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_tech_camera_handoff() -> Result<()> {
+    for (lead, ayame) in [(Hero::Ayame, 0), (Hero::Rin, 1)] {
+        let mut w = simultaneous_throws(lead);
+        for _ in 59..=144 {
+            step(&mut w, &Port::default());
+        }
+        // Ayame releases her camera while Rin is still throwing the other guard.
+        let handoff = world_state(&w)?;
+        let finish = |w: &mut World| {
+            assert!(
+                w.mission
+                    .hit_events
+                    .contains(&HitEvent::KillPlayerTechCamera {
+                        player: ayame,
+                        mode: 0x20000000,
+                    })
+            );
+            for _ in 145..=202 {
+                let cameras = [
+                    w.camera.scripted(),
+                    w.partner.as_ref().unwrap().camera.scripted(),
+                ];
+                assert!(!cameras[ayame] && cameras[1 - ayame]);
+                step(w, &Port::default());
+            }
+            assert!(!w.camera.scripted() && !w.partner.as_ref().unwrap().camera.scripted());
+            assert_eq!(w.mission.camera_flags & 0x14, 0);
+            assert!(
+                w.mission
+                    .hit_events
+                    .contains(&HitEvent::KillPlayerTechCamera {
+                        player: 1 - ayame,
+                        mode: 0x20000000,
+                    })
+            );
+        };
+        finish(&mut w);
+        let end = world_state(&w)?;
+        w.restore(handoff.decode::<WorldSnapshot>()?)?;
+        finish(&mut w);
+        compare(&w, &end, 34, 202)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_legacy_tech_camera_command() -> Result<()> {
+    let mut w = simultaneous_throws(Hero::Rin);
+    // Older checkpoints stored the direct KillTechCamera(0) as variant nine.
+    let legacy = postcard::from_bytes(&[9, 0]).unwrap();
+    assert_eq!(legacy, HitEvent::KillTechCamera(0));
+    w.mission.hit_events = vec![legacy];
+    w.camera.tick(
+        (&w.player, &w.roster),
+        &w.data.camera,
+        &w.stage,
+        &Port::default(),
+        &mut w.mission,
+        &mut || 7,
+    )?;
+    assert!(!w.camera.scripted());
+    Ok(())
+}

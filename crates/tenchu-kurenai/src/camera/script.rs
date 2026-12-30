@@ -27,13 +27,26 @@ pub(super) struct Script {
 }
 
 impl Mission {
-    pub(crate) fn kill_tech_camera(&mut self, fade_in: bool) {
+    pub(crate) fn stop_tech_script(&mut self, player: usize, mode: u32) {
+        // A pit fall unlinks the player before stopping their camera.
+        let event = if player == crate::coop::PARTNER
+            || self.combat.players[1].is_some()
+            || self.combat.off_list.contains_key(&crate::coop::PARTNER)
+        {
+            HitEvent::KillPlayerTechCamera { player, mode }
+        } else {
+            HitEvent::KillTechCamera(mode)
+        };
+        self.hit_events.push(event);
+    }
+
+    pub(crate) fn kill_tech_camera(&mut self, player: usize, fade_in: bool) {
         let mode = if fade_in { 0x20000000 } else { 0x20000001 };
         if self.camera_flags & 4 != 0 {
             self.game.fade.start(15, mode, 0);
         }
         self.camera_flags &= !0x14;
-        self.hit_events.push(HitEvent::KillTechCamera(mode));
+        self.stop_tech_script(player, mode);
     }
 }
 
@@ -119,7 +132,9 @@ impl Camera {
                     });
                     stop = false;
                 }
-                HitEvent::KillTechCamera(mode) => {
+                HitEvent::KillPlayerTechCamera { player: owner, .. }
+                    if owner != player.actor.id => {}
+                HitEvent::KillTechCamera(mode) | HitEvent::KillPlayerTechCamera { mode, .. } => {
                     // A direct KillTechCamera only stops the script. The player controller
                     // can still request its fade when the source action changes.
                     if mode != 0 {
@@ -140,7 +155,7 @@ impl Camera {
             && (m.game.cutscene_status & 1 != 0
                 || actor(id).is_none_or(|p| p.actor.action != action))
         {
-            m.kill_tech_camera(true);
+            m.kill_tech_camera(player.actor.id, true);
             self.technique_driver = None;
             stop |= self.script.as_ref().is_some_and(|s| s.actors.is_some());
         }

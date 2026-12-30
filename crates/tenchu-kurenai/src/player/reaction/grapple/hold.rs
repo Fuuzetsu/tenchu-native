@@ -44,7 +44,7 @@ impl Player {
                     self.model.hold(false);
                     self.actor.step = 3;
                     self.camera_action = 0x8000;
-                    m.kill_tech_camera(true);
+                    m.kill_tech_camera(self.actor.id, true);
                 }
             }
             2 | 3 => {

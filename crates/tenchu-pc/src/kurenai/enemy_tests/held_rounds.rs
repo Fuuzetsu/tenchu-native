@@ -15,6 +15,43 @@ fn firing_range(assets: &Assets<impl ReadAt>) -> World {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_secret_item() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap())?;
+    let stage = assets.stage(0)?;
+    let mut data = Resources::load(&assets, Hero::Ayame)?;
+    let (mut p, mut m, mut roster) = attacking_guard(&assets, &stage, &mut data, 15, 1, 535.);
+    let guard = roster.get_mut(1).unwrap();
+    guard.state.behavior_time = 50;
+    guard.state.movement_buttons = 0x10;
+    guard.state.selected_item = 0x276b;
+    let c = &mut guard.unit.actor;
+    c.step = 4;
+    c.think = 0;
+    c.behavior_step = 60;
+    c.flags &= !0x30000;
+    c.target_distance = 535.;
+    assert_eq!(c.inventory.count(0x276b), 1);
+    for field in 0..=34 {
+        roster.tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)?;
+        m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)?;
+        let guard = &roster.get(1).unwrap().unit;
+        assert_eq!(guard.actor.inventory.count(0x276b), 0);
+        assert_eq!(guard.item.held.is_some(), field < 34);
+        if field == 0 {
+            assert_eq!(
+                (guard.actor.action, guard.actor.step, guard.actor.motion),
+                (0x61, 1, 0x78)
+            );
+            let item = m.items.item(guard.item.held.unwrap()).unwrap();
+            assert_eq!((item.owner, item.code), (Some(guard.actor.id), 0x276b));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_held_arrow_while_inactive() -> Result<()> {
     use glam::Vec3;
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();

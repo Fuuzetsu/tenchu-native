@@ -287,7 +287,7 @@ impl Enemy {
             }
             0x38 if a.actor.definition == 27 => self.special_throw(roster, data, player, m)?,
             0x33..=0x41 => self.strike_action(roster, data, stage, player, m, timer)?,
-            0x61 => a.use_item(data, stage, control, m, timer)?,
+            0x61 => (),
             0x4c | 0x4e | 0x50 | 0x52 | 0x54 | 0x56
                 if matches!(a.actor.damage.target_motions, Some(0 | 1)) =>
             {
@@ -303,6 +303,11 @@ impl Enemy {
             _ => a.shared_action(data, stage, control, m, timer)?,
         }
         let a = &mut self.unit;
+        // CmnJob_NinguSelectProcess also runs the selected item on the
+        // field where an enemy changes from patrol, combat or a roll.
+        if a.actor.action == 0x61 {
+            a.use_item(data, stage, control, m, timer)?;
+        }
         a.play_whistle(m, timer);
         a.sequence(data, stage, m, timer)?;
         m.respond_to(player, action_events);

@@ -70,3 +70,80 @@ fn kurenai_disc_coop_boss_super_jump() -> Result<()> {
     // Ayame and misses the quick draw. The miss clears the running start.
     super_jump(arena_players(25, Hero::Rin, true), 0, 53, 0x35, false)
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_rolling_shuriken() -> Result<()> {
+    // Both timers give BS09 a backstep and roll at the authored distance.
+    // Ayame is the target in both runs, playing on different sides.
+    for (hero, coop, timer, impact) in [(Hero::Ayame, false, 16, 201), (Hero::Rin, true, 34, 200)] {
+        let mut w = arena_players(24, hero, coop);
+        let mut shot = None;
+        for field in 0..=impact {
+            w.tick(&Port::default(), Control::default(), &mut || timer)?;
+            let boss = &w.roster.get(0).unwrap().unit;
+            let c = &boss.actor;
+            let state = (c.action, c.step, c.motion);
+            match field {
+                139 => {
+                    assert_eq!(state, (0x41, 1, 0x70));
+                    assert_eq!(c.inventory.count(0x276b), 5);
+                }
+                140 => {
+                    assert_eq!(state, (0x61, 1, 0x78));
+                    assert_eq!(c.target, Some(usize::from(coop)));
+                    assert_eq!(c.inventory.count(0x276b), 4);
+                    shot = boss.item.held;
+                    let item = w.mission.items.item(shot.unwrap()).unwrap();
+                    assert_eq!((item.owner, item.code), (Some(c.id), 0x2713));
+                }
+                141..=176 => assert_eq!(boss.item.held, shot),
+                177 => {
+                    assert_eq!(state, (0x61, 5, 0x79));
+                    assert!(boss.item.held.is_none());
+                    assert!(
+                        w.mission
+                            .items
+                            .item(shot.unwrap())
+                            .unwrap()
+                            .body
+                            .velocity
+                            .length()
+                            > 23.
+                    );
+                }
+                _ => (),
+            }
+            let ayame = if let Some(p) = &w.partner {
+                assert_eq!(w.player.actor.life, 100.);
+                &p.player
+            } else {
+                &w.player
+            };
+            assert_eq!(ayame.actor.life < 100., field == impact);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_spread_shuriken() -> Result<()> {
+    let mut w = arena_players(24, Hero::Ayame, false);
+    for field in 0..=63 {
+        if field == 21 {
+            let a = &mut w.roster.get_mut(0).unwrap().unit.actor;
+            a.change_action(0x35);
+            a.update_contact(&mut w.mission.combat, false);
+        }
+        w.tick(&Port::default(), Control::default(), &mut || 7)?;
+        let boss = &w.roster.get(0).unwrap().unit;
+        if field == 21 {
+            assert_eq!((boss.actor.action, boss.actor.motion), (0x61, 0x78));
+            assert_eq!(boss.item.code, 0x2742);
+        }
+        assert_eq!(boss.item.held.is_some(), (21..47).contains(&field));
+        assert_eq!(w.player.actor.life < 100., field == 63);
+    }
+    Ok(())
+}

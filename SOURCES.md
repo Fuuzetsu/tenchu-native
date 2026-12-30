@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai enemy item follow-ups (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_main.c`,
+`enemy_action_input.c`, `bs09_rolling.c`, `item_use_dispatch.c`,
+`item_use_aimed_throw.c` and `item_use_scatter.c`.
+`CmnJob_NinguSelectProcess` enters the item action immediately and
+executes the selected callback before the enemy sequence and motion.
+The first field holds the new projectile, including direct spread throws
+and rolls which consume the secret item. Episode 24 exercises a roll into
+a shuriken hit on Ayame as the solo hero and as the partner. A separate
+episode 0 guard test follows the secret item from decision to release.
+
 ## Kurenai failed pursuit after camera activation (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

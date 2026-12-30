@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai guards and bosses start a throw on the same tick that
+  they choose the item. This corrects the aim and timing of the
+  shuriken after a roll in Boss Practice 24.
+
 - In Kurenai episode 3 co-op, losing Juzo as the pursuit camera
   starts no longer leaves a black screen after Game Over. In solo,
   **F6 → Retry current session** recovers from this rare wait.

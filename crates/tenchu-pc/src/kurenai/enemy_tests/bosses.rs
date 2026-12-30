@@ -511,7 +511,7 @@ fn kurenai_disc_rival_attacks() {
                 _ => {
                     assert_eq!(after, (before.0, before.1 - 1));
                     assert_eq!((a.item.code, count), (0x2713, 1));
-                    assert_eq!(trace, [(1, 112), (38, 120), (62, 121), (95, 0)]);
+                    assert_eq!(trace, [(1, 112), (37, 120), (61, 121), (94, 0)]);
                 }
             }
         }

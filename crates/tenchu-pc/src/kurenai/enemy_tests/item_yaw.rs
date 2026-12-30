@@ -11,12 +11,12 @@ fn kurenai_disc_rival_shuriken_aim() {
     for side in [-90., 0., 90.] {
         let (mut p, mut m, mut roster) =
             attacking_guard(&assets, &stage, &mut data, 13, 0x40, 350.);
-        // The rival's empty-stock fallback releases a single shuriken on field 75.
-        for tick in 1..=75 {
+        // The rival's empty-stock fallback releases a single shuriken on field 74.
+        for tick in 1..=74 {
             roster
                 .tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)
                 .unwrap();
-            if tick < 75 {
+            if tick < 74 {
                 m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)
                     .unwrap();
             }

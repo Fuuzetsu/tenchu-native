@@ -581,8 +581,11 @@ impl Actors {
             mesh,
             materials,
         };
-        let doors = preview && options.distant_doors && world.mission.game.cutscene_status & 1 == 0;
-        for instance in world.objects.display_models(doors) {
+        let distant = preview && options.distant_doors;
+        for instance in world
+            .objects
+            .display_models(&world.stage, &world.mission, distant)
+        {
             drawing.request(
                 RigidGroup::Stage,
                 Key::Prop(instance.model, true),

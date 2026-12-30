@@ -230,10 +230,11 @@ props, collision and triggers still follow the players. Press **F8** to
 compare the normal scenery or **F2** to return to the player. The
 setting persists independently of visual presets and Return from Darkness.
 
-In episodes 7–10, **F1 → Graphics → Distant sliding doors** shows panels
-outside the players’ current rooms when **Always load all areas** is on.
-The panels stay in their last position until a player returns. Turn
-this off to see only the doors loaded for the players.
+With **Always load all areas** on, **F1 → Graphics → Distant scenery**
+shows doors, revolving walls, lanterns, ships, breakable objects and
+mission markers beyond the players’ current rooms. Moving objects stay
+where they stopped. Broken objects stay broken and fallen floors stay
+open. Turn this off to see only the props loaded for the players.
 
 **F1 → General → Restore defaults** resets shared preferences for all
 games and clears the active debug tools and rewind history. It also

@@ -2669,7 +2669,7 @@ pub fn rows_for(
             (
                 Item::DistantDoors,
                 if runtime == super::runtime::Runtime::Kurenai {
-                    "Distant sliding doors"
+                    "Distant scenery"
                 } else {
                     "Distant scenery without fog"
                 },

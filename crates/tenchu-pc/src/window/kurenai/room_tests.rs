@@ -300,8 +300,11 @@ fn kurenai_disc_distant_doors() -> Result<()> {
         .matrix;
     assert!(panel.w_axis.z < -1050.);
     assert_eq!(
-        w.objects.display_models(true).count(),
-        w.objects.models.len()
+        w.objects
+            .display_models(&w.stage, &w.mission, true)
+            .filter(|p| p.model == 2)
+            .count(),
+        1
     );
     w.edit_actor(1, ActorEdit::Move(home))?;
     tick(&mut w)?;
@@ -309,7 +312,7 @@ fn kurenai_disc_distant_doors() -> Result<()> {
     assert!(!w.objects.models.iter().any(|m| m.model == 2));
     assert_eq!(
         w.objects
-            .display_models(true)
+            .display_models(&w.stage, &w.mission, true)
             .find(|m| m.model == 2)
             .unwrap()
             .matrix,

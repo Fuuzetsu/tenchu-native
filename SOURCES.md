@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai scenery outside the active rooms (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{animated_props,background_props,break_object,break_fragment,
+episode_marker,pitfall,rotating_wall}.c. Reuse the live model selection
+and pose for F2 preview. Retain the wheel's separate block-based draw
+test. Respect the tatami and scripted prop conditions, the last intact
+frame at zero durability, the broken replacement and the missing floor
+at pitfall step 3. Fragment tasks already run beyond the room mask.
+
+Checked the models chosen at judgment -1 through 6 for all 37 playable
+episode selectors against the stage SSPs. Check the stage 0 broken
+model after leaving the room, the episode 9 pit, the two camera masks
+and the episode 7 panel while the partner is in a different room.
+
 ## Kurenai optional runoff on the fixed map (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

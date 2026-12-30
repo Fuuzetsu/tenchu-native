@@ -62,7 +62,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 Item::DistantDoors => {
-                    "Show sliding doors beyond both players’ rooms with Always load all areas and the F2 free camera. Panels keep their last positions. Door locks, sound and collision follow the players."
+                    "Show doors, breakable objects and other scenery beyond both players’ rooms with Always load all areas and the F2 free camera. Moving objects stay where they stopped. Triggers, sound and collision follow the players."
                 }
                 Item::BloodRunoff => {
                     "Let spray striking fixed walls and retained marks on slopes run downhill. Requires retained or timed ground blood. Switching off stops new trails. Clear blood also removes existing trails."

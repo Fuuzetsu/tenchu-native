@@ -1,4 +1,4 @@
-use super::{Frame, Player, Roster, Streaming};
+use super::{Frame, Instance, Player, Roster, Streaming};
 use crate::{
     math::wrap,
     mission::{HitEvent, Mission},
@@ -174,7 +174,11 @@ impl Wall {
             }
             self.advance(f, stream, m);
         }
-        f.draw(self.data.model, self.data.pivot.into(), Vec3::Y * self.yaw);
+        f.models.push(self.instance());
+    }
+
+    pub(super) fn instance(&self) -> Instance {
+        Instance::solid(self.data.model, self.data.pivot.into(), Vec3::Y * self.yaw)
     }
 }
 
@@ -275,8 +279,10 @@ impl Trap {
         if !f.paused {
             self.advance(f, groups, roster, m);
         }
-        if self.step != 3 {
-            f.draw(self.data.model, self.position, self.angles);
-        }
+        f.models.extend(self.instance());
+    }
+
+    pub(super) fn instance(&self) -> Option<Instance> {
+        (self.step != 3).then(|| Instance::solid(self.data.model, self.position, self.angles))
     }
 }

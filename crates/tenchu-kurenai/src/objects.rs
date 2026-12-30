@@ -87,12 +87,6 @@ impl Instance {
     }
 }
 
-impl Frame<'_> {
-    fn draw(&mut self, model: u32, position: Vec3, angles: Vec3) {
-        self.models.push(Instance::solid(model, position, angles));
-    }
-}
-
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Prop {
     #[serde(skip)]
@@ -104,15 +98,32 @@ struct Prop {
 }
 
 impl Prop {
+    fn hidden(&self, episode: u8, step: i16, scene: bool) -> bool {
+        match self.data.kind {
+            Kind::Fixed {
+                hide_in_cutscene,
+                active_step,
+            } => (active_step != -1 && step != active_step) || (hide_in_cutscene && scene),
+            Kind::Hit { active_step, .. } => active_step != step || scene,
+            Kind::Tatami => scene || matches!(episode, 7 | 8) && step == 6,
+            _ => false,
+        }
+    }
+
+    fn instance(&self, p: placements::Placement) -> Instance {
+        let mut position = Vec3::from(p.position);
+        if self.data.kind == Kind::Ship {
+            position.y += self.phase;
+        }
+        Instance::solid(p.model, position, self.angles)
+    }
+
     fn tick(&mut self, f: &mut Frame, stage: &mut Stage, step: i16) {
         let scene = f.status & 1 != 0;
-        if let Kind::Hit { active_step, .. } = self.data.kind {
-            if let Some(group) = self.group {
-                disabled(&mut stage.groups[group], active_step != step);
-            }
-            if active_step != step || scene {
-                return;
-            }
+        if let Kind::Hit { active_step, .. } = self.data.kind
+            && let Some(group) = self.group
+        {
+            disabled(&mut stage.groups[group], active_step != step);
         }
         let Some(p) = self.data.placement else {
             return;
@@ -131,16 +142,17 @@ impl Prop {
         } else if p.visibility & f.mask == 0 {
             return;
         }
-        let mut position: Vec3 = p.position.into();
+        let hidden = self.hidden(stage.episode, step, scene);
+        if self.data.kind == Kind::Tatami
+            && !f.paused
+            && let Some(group) = self.group
+        {
+            disabled(&mut stage.groups[group], hidden);
+        }
+        if hidden {
+            return;
+        }
         match self.data.kind {
-            Kind::Fixed {
-                hide_in_cutscene,
-                active_step,
-            } => {
-                if (active_step != -1 && step != active_step) || (hide_in_cutscene && scene) {
-                    return;
-                }
-            }
             Kind::Lantern if !f.paused => {
                 if scene {
                     return;
@@ -165,23 +177,11 @@ impl Prop {
                         }
                     }
                 }
-                position.y += self.phase;
-            }
-            Kind::Tatami => {
-                let hide = scene || matches!(stage.episode, 7 | 8) && step == 6;
-                if !f.paused
-                    && let Some(group) = self.group
-                {
-                    disabled(&mut stage.groups[group], hide);
-                }
-                if hide {
-                    return;
-                }
             }
             Kind::Wheel if !f.paused => self.angles.x = wrap(self.angles.x - 0.04),
             _ => (),
         }
-        f.draw(p.model, position, self.angles);
+        f.models.push(self.instance(p));
     }
 }
 
@@ -194,16 +194,72 @@ fn disabled(group: &mut Group, disabled: bool) {
 }
 
 impl Objects {
-    /// The full-stage camera can see doors outside both players' rooms.
-    /// Read their last panel positions without running the door callbacks.
-    pub fn display_models(&self, distant_doors: bool) -> impl Iterator<Item = Instance> {
+    /// Only the F2 full-stage preview needs the objects outside both
+    /// players' rooms. Sample their poses without advancing their callbacks.
+    pub fn display_models(
+        &self,
+        stage: &Stage,
+        m: &Mission,
+        preview: bool,
+    ) -> impl Iterator<Item = Instance> {
+        let extra = (preview && self.initialized && m.game.cutscene_status & 1 == 0)
+            .then_some(self)
+            .into_iter()
+            .flat_map(move |objects| objects.distant(stage.episode, m.game.judgment));
+        self.models.iter().copied().chain(extra)
+    }
+
+    fn distant(&self, episode: u8, step: i16) -> impl Iterator<Item = Instance> {
         let active = self.areas[0] | self.areas[1];
-        let extra = self
+        let markers = self
+            .markers
+            .iter()
+            .rev()
+            .filter(move |m| m.row.visibility & active == 0)
+            .map(Marker::instance);
+        let objects = self
+            .breakables
+            .iter()
+            .rev()
+            .filter(move |b| b.visibility & active == 0)
+            .filter_map(Breakable::instance);
+        let props = self.props.iter().rev().filter_map(move |prop| {
+            let p = prop.data.placement?;
+            if prop.hidden(episode, step, false) {
+                return None;
+            }
+            let drawn = if prop.data.kind == Kind::Wheel {
+                // This task uses player blocks during play and the mask when paused.
+                self.models.iter().any(|m| {
+                    m.model == p.model && m.matrix.w_axis.truncate() == Vec3::from(p.position)
+                })
+            } else {
+                p.visibility & active != 0
+            };
+            (!drawn).then(|| prop.instance(p))
+        });
+        let walls = self
+            .walls
+            .iter()
+            .rev()
+            .filter(move |w| w.data.visibility & active == 0)
+            .map(Wall::instance);
+        let traps = self
+            .traps
+            .iter()
+            .filter(move |t| t.data.visibility & active == 0)
+            .filter_map(Trap::instance);
+        let doors = self
             .doors
             .iter()
-            .filter(move |d| distant_doors && self.initialized && d.data.visibility & active == 0)
+            .filter(move |d| d.data.visibility & active == 0)
             .flat_map(Door::panels);
-        self.models.iter().copied().chain(extra)
+        markers
+            .chain(objects)
+            .chain(props)
+            .chain(walls)
+            .chain(traps)
+            .chain(doors)
     }
 
     pub fn new(

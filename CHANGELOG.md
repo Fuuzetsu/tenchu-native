@@ -5,15 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, **Distant scenery** shows sliding doors, revolving
+  walls, ships, lanterns and mission markers with F2 and **Always
+  load all areas**. Broken objects and collapsed floors stay that way.
+
 - Kurenai’s **Blood runs down surfaces** now follows fixed walls and
   slopes. Both cameras and rewind keep the same trails.
 
 - Kurenai now finishes picking up a dropped bow or polearm when its
   owner disappears. Interrupted pickups and guards reaching for rice
   leave another player’s new item alone.
-
-- **Distant sliding doors** in Kurenai keeps the doors visible when
-  exploring a whole stage with F2 and **Always load all areas**.
 
 - In Kurenai, removing a guard in F1 as a grab or clash begins no
   longer interrupts play. Defeated guards finish their death animation.

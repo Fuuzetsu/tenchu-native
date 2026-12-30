@@ -905,6 +905,13 @@ mod objects {
         assert_eq!(t.sounds()[0].0, 3156);
         t.tick(99);
         assert!(t.visible(15).is_none());
+        t.player.actor.position = Vec3::new(4333.5, -1599., -3199.);
+        t.tick(1);
+        assert!(
+            t.objects
+                .display_models(&t.stage, &t.mission, true)
+                .all(|m| m.model != 15)
+        );
     }
 
     #[test]
@@ -967,6 +974,16 @@ mod objects {
         assert_eq!(faded, [28]);
         t.tick(55);
         assert!(t.visible(22).is_none());
+        t.player.actor.position = t.stage.start.position.into();
+        t.tick(1);
+        assert!(t.visible(21).is_none());
+        let preview: Vec<_> = t
+            .objects
+            .display_models(&t.stage, &t.mission, true)
+            .filter(|m| m.matrix.w_axis.truncate() == position)
+            .map(|m| m.model)
+            .collect();
+        assert_eq!(preview, [21]);
     }
 
     #[test]

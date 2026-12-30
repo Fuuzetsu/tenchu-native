@@ -82,8 +82,12 @@ impl Marker {
             self.heading = wrap(PI + self.heading);
         }
         if !scene {
-            f.draw(self.row.model, self.object.position, Vec3::Y * self.heading);
+            f.models.push(self.instance());
         }
+    }
+
+    pub(super) fn instance(&self) -> Instance {
+        Instance::solid(self.row.model, self.object.position, Vec3::Y * self.heading)
     }
 }
 
@@ -133,7 +137,7 @@ pub(super) struct Breakable {
     pub(super) data: placements::Breakable,
     group: usize,
     object: Opponent,
-    visibility: u32,
+    pub(super) visibility: u32,
     event_mask: u32,
     durability: i32,
     cooldown: u8,
@@ -297,16 +301,18 @@ impl Breakable {
             }
         }
         // Keep the intact model for one last frame while pieces are created.
-        let model = if self.durability < 0 {
-            self.data.broken_model
-        } else {
-            Some(self.data.model)
-        };
+        f.models.extend(self.instance());
         if !f.paused && self.durability == 0 {
             self.durability = -1;
         }
-        if let Some(model) = model {
-            f.draw(model, self.object.position, Vec3::ZERO);
-        }
+    }
+
+    pub(super) fn instance(&self) -> Option<Instance> {
+        let model = if self.durability < 0 {
+            self.data.broken_model?
+        } else {
+            self.data.model
+        };
+        Some(Instance::solid(model, self.object.position, Vec3::ZERO))
     }
 }

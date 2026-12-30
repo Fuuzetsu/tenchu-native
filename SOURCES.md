@@ -1,5 +1,34 @@
 # Source provenance
 
+## Kurenai optional sky lighting and time of day (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{sky_parameters,sky_control,sky_landscape,create_callbacks,
+moon,moon_draw}.c. Of the 39 readable stages, 33 use domes and 21
+have landscape layers. The stage callbacks create 30 moon tasks.
+Replace a visible dome only, respecting both ST04Area ranges and
+keeping the landscape. Keep stage fog in sheltered caves and dome-free
+areas (9, 10, 26, 27, 32, 36). Suppress the original moon when the cycle
+supplies one. Keep the disc layers during story cameras and in Original.
+
+All 39 stages supply a key light. Follow src/model/skin_lighting.c
+and src/lighting/vu_model3.c for the two local lights and the final
+unattenuated direction. The cycle overrides the ambient and final
+lane on exposed skins and their weapon mounts. Use the model bounds
+center, stage shade material, fixed BOH cover and additional episode
+13 / 14 rain bank to preserve indoor light. Leave unlit materials,
+the two selected lamp slots and gameplay light searches alone.
+
+Reuse tenchu-pc visuals/sky, renderer/{sky,sun,shadows}, and the
+tenchu-rfd sky pass with the Kurenai depth format and active sample
+count. Both views derive elapsed minutes from the existing priority
+23000 stage counter. Static opaque SMP casters share one directional
+map covering both views. Preserve vertex hue when lifting the baked
+shade. Keep the JP fog rate and depth and apply the shared horizon
+and directional highlight to enhanced water. These changes are
+optional PC presentation. There is no new gameplay clock or save
+field. The existing shared Modern presets select 22:00.
+
 ## Kurenai delayed cord damage in co-op (2026-12-30)
 
 Checked 8ba3a030 `src/character/{damage_work,pl00_cord_victim,life}.c`

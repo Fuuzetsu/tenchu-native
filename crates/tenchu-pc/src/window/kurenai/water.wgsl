@@ -21,7 +21,8 @@ struct WaveSettings {
 
 fn water_view() -> WaterView {
     let eye = vec4f(view.eye.xyz * 10., waves.state.x);
-    return WaterView(eye, waves.controls, view.fog, 0., waves.state.y);
+    let fog = select(view.fog, vec4f(pow(view.fog.rgb, vec3f(2.2)), view.fog.a), waves.key.position.w < 0.);
+    return WaterView(eye, waves.controls, fog, waves.key.color.w, waves.state.y);
 }
 
 fn water_sky(sky: vec3f) -> vec3f { return sky; }
@@ -43,7 +44,7 @@ fn wave_color(input: vec3f, point: vec3f) -> vec3f {
     let normal = water_normal(fragment, surface, dx, dy);
     let water = prepare_water(direction, normal);
     var reflected = water.sky;
-    let key = waves.key.position.xyz - fragment.world;
+    let key = select(waves.key.position.xyz - fragment.world, waves.key.position.xyz, waves.key.position.w < 0.);
     if waves.key.position.w != 0. && dot(normal, key) > 0. {
         let halfway = normalize(direction + normalize(key));
         reflected += waves.key.color.rgb * abs(water.specular)

@@ -398,6 +398,8 @@ fn kurenai_stage_lighting_shadow_cutout() -> Result<()> {
             Some(Points {
                 settings: &settings,
                 lights: &lights,
+                daylight: None,
+                shelter: false,
                 time: 0.,
                 clip: (clip * Mat4::from_scale(Vec3::splat(0.1)), None),
             }),

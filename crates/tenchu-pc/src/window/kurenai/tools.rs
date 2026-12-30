@@ -942,6 +942,7 @@ impl Session {
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
             lighting: g.lighting.clone(),
+            sky: g.sky.clone(),
             motion: g.motion.clone(),
             weather: g.weather.clone(),
             water: g.water.clone(),
@@ -1231,6 +1232,25 @@ mod tests {
         assert!(!s.options().motion.actors());
         s.settings.retro = false;
         assert_eq!(s.options().motion, m);
+        s.panel.select_page(settings::menu::Page::Sky);
+        assert!(
+            s.rows()
+                .iter()
+                .any(|r| r.item == Item::DirectionalRadius && r.value.ends_with(" m"))
+        );
+        s.apply_edit(Edit::Change(Item::DirectionalIntensity, 1))?;
+        assert!(s.options().lighting.directional.intensity > 0);
+        s.apply_edit(Edit::Reset(Item::DirectionalIntensity))?;
+        s.panel.select_page(settings::menu::Page::Time);
+        assert!(s.rows().iter().any(|r| r.item == Item::IndoorLighting));
+        s.apply_edit(Edit::Change(Item::TimeClock, 1))?;
+        s.apply_edit(Edit::Change(Item::TimeSpeed, 1))?;
+        assert!(s.options().sky.enabled && s.options().sky.speed > 0);
+        s.settings.retro = true;
+        assert!(!s.options().sky.enabled);
+        s.settings.retro = false;
+        s.apply_edit(Edit::Reset(Item::TimeClock))?;
+        s.apply_edit(Edit::Reset(Item::TimeSpeed))?;
         s.panel.select_page(settings::menu::Page::Lighting);
         let rows = s.rows();
         assert!(

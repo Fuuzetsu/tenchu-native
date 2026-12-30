@@ -39,6 +39,8 @@ impl Runtime {
                 Page::ModelRefinement,
                 Page::SecondaryMotion,
                 Page::Lighting,
+                Page::Sky,
+                Page::Time,
                 Page::Overlays,
                 Page::Camera,
                 Page::Actor,
@@ -399,7 +401,40 @@ impl Runtime {
                     "Add a gentle breeze to enabled hair, cloth and accessories. Also carries optional autumn leaves when added rain and snow are off. Both cameras use the stage clock."
                 }
                 Item::Lighting => {
-                    "Light opaque scenery with the stage and effect lights in both players’ rooms. Requires shading. Models keep the original two nearest lights. Stealth and character shadows are unchanged."
+                    "Use lamps, flames and the manual sky light on opaque scenery. Time of day can run separately. Both require shading and leave the stealth rules unchanged."
+                }
+                Item::Shadows => {
+                    "Project original character shadows and let opaque scenery block direct sky light. Moving objects and actors do not cast sky shadows. Lamp and flame shadows use their own limit."
+                }
+                Item::DirectionalIntensity => {
+                    "Add a fixed directional light to scenery and water highlights. Requires shading and dynamic lighting. The sun / moon cycle overrides manual sky lighting."
+                }
+                Item::DirectionalRadius => {
+                    "Distance in metres around each camera’s focus. Both players share one shadow map. Distant partners spread its pixels over a larger area."
+                }
+                Item::DirectionalResolution => {
+                    "Pixels per side of the shared sky shadow map. Higher values sharpen the edge of shadows on scenery at a higher GPU cost."
+                }
+                Item::SkyTint => {
+                    "Tint the remaining baked lighting towards blue. Requires shading and dynamic lighting. The cycle chooses its own ambient tint."
+                }
+                Item::TimeClock => {
+                    "Give both views a shared sun and moon. This changes scenery, characters, distance fog and water glints. Outdoor stages with a sky dome also show the moving sky. Requires shading. Story scenes keep their original sky."
+                }
+                Item::TimeOfDay => {
+                    "Set the time at mission start. Sunrise is at 06:00 and sunset at 18:00. Set time lapse to zero to hold this time."
+                }
+                Item::TimeSpeed => {
+                    "Game minutes per second of stage time. Changing this recalculates the sky from mission start. Pause and rewind follow the stage clock."
+                }
+                Item::IndoorLighting => {
+                    "Keep the original room shading under solid roofs, with the selected lamp lighting if enabled. Direct sky light can still enter through openings when shadows are on."
+                }
+                Item::DayRelighting => {
+                    "Lighten the stage’s baked shadows in daylight while retaining the original vertex tints. Textures and gameplay visibility stay unchanged."
+                }
+                Item::FogTint => {
+                    "Choose disc fog or a tint with image effects and fog enabled. The sun / moon cycle selects the fog color when active."
                 }
                 Item::FireLights => {
                     "Light scenery near tagged candles and torches as well as active effect lights, including explosions. Does not hide the flames."
@@ -408,10 +443,10 @@ impl Runtime {
                     "Include lanterns and other stage lamps on opaque scenery. Candles and torches use Fire / explosion lights."
                 }
                 Item::LightCount => {
-                    "Allow up to 16 overlapping lights per region. Zero keeps only ambient light on scenery. Shadowed lights have a separate budget."
+                    "Allow up to 16 overlapping lights per region. Zero disables point lights on scenery. Shadowed lights have a separate budget."
                 }
                 Item::ShadowCount => {
-                    "Up to eight nearby lights can cast shadows from opaque scenery. The movable light has priority, then the cameras take turns. Zero disables scenery shadows. Moving props and actors do not block these lights."
+                    "Up to eight nearby lights can cast shadows from opaque scenery. The movable light has priority, then the cameras take turns. Zero disables point-light shadows. Moving props and actors do not block these lights."
                 }
                 Item::LightResolution => {
                     "Maximum pixels per side of each shadow face. Distant lights use smaller maps. Choosing more than two shadowed lights lowers the maximum to limit memory."
@@ -1234,6 +1269,23 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
+                SkyTint
+                | DirectionalIntensity
+                | DirectionalColor
+                | DirectionalAzimuth
+                | DirectionalElevation
+                | DirectionalResolution
+                | DirectionalRadius
+                | IndoorLighting
+                | TimeClock
+                | TimeOfDay
+                | TimeSpeed
+                | SunStrength
+                | MoonStrength
+                | DayAmbient
+                | NightAmbient
+                | SunPath
+                | DayRelighting => None,
                 FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => None,
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire | ContactSplashes
                 | ContactScatter => None,

@@ -95,13 +95,7 @@ impl Stage {
         let mut frame = crate::renderer::sun::Frame::new(settings, scene.daylight)
             .with_weather(scene.weather, &scene.graphics.weather);
         if shelter {
-            frame.indoor_ambient = Some(if settings.enabled {
-                f32::from(settings.ambient) / 100.
-            } else {
-                1.
-            });
-            // Reuse both precipitation depth maps, even during clear weather.
-            frame.weather_resolution = frame.weather_resolution.max(512);
+            frame.shelter(settings);
         }
         frame.adaptive_shadows = true;
         frame.radius_scaled_shadows = true;

@@ -678,7 +678,14 @@ impl Shadows {
                 });
             }
         }
-        let sun_matrix = super::sun::matrix(&settings.directional, camera, frame.direction);
+        // Kurenai supplies its clip matrices separately and uses one
+        // affine camera per eye. Fit both foci in the shared sky map.
+        let sun_matrix = super::sun::matrix(
+            &settings.directional,
+            camera,
+            frame.direction,
+            other_camera.filter(|_| frame.point_clip.is_some()),
+        );
         let index = FACES - 1;
         data[LIGHT_WORDS + index * 16..LIGHT_WORDS + (index + 1) * 16]
             .copy_from_slice(&sun_matrix.to_cols_array());

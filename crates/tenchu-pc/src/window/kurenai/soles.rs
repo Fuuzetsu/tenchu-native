@@ -1,4 +1,4 @@
-use super::{Mesh, Projection, Settings, Tracks, UNITS};
+use super::{Mesh, Projection, Settings, Tracks, UNITS, exposed};
 use crate::{
     render_mesh::Vertex,
     renderer::Frustum,
@@ -25,16 +25,6 @@ fn contact(floor: &Surfaces, point: Vec3) -> Option<Hit> {
     floor
         .cast(point - Vec3::Y * 80., point + Vec3::Y * 240.)
         .filter(|hit| hit.normal.y <= -0.55)
-}
-
-pub(super) fn exposed(
-    probe: Vec3,
-    direction: Vec3,
-    shelter: &Surfaces,
-    ground: &Ground<'_>,
-) -> bool {
-    shelter.exposed(probe, direction)
-        && super::rain_height(ground, probe).is_none_or(|y| y >= probe.y - 100.)
 }
 
 fn clip(floor: &Surfaces, print: Print) -> Vec<Vertex> {

@@ -236,7 +236,27 @@ fn kurenai_disc_water_split_cameras() -> Result<()> {
     }
     graphics.options.network_view = None;
     graphics.options.debug_light = None;
+    graphics.options.sky.enabled = true;
+    graphics.options.lighting.directional.resolution = 512;
+    // Align the afternoon reflection with the first camera.
+    graphics.options.sky.time = 995;
+    graphics.options.sky.heading = 307;
+    let afternoon = draw(&mut graphics, "afternoon")?;
+    graphics.options.sky.custom_lights = true;
+    graphics.options.sky.sun_rgb = [255, 0, 0];
+    let red = draw(&mut graphics, "")?;
     graphics.options.water.enabled = false;
+    let red_dry = draw(&mut graphics, "")?;
+    graphics.options.sky.custom_lights = false;
+    let dry = draw(&mut graphics, "")?;
+    let glints = afternoon
+        .chunks_exact(4)
+        .zip(red.chunks_exact(4))
+        .zip(dry.chunks_exact(4).zip(red_dry.chunks_exact(4)))
+        .filter(|((a, b), (c, d))| c == d && a != b && *a != *c)
+        .count();
+    assert!(glints > 10, "changed water highlights {glints}");
+    graphics.options.sky.enabled = false;
     assert!(original == draw(&mut graphics, "")?);
     assert!(before == state()?);
     Ok(())

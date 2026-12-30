@@ -23,8 +23,15 @@ pub struct Panorama<'a> {
     pub pixels: &'a [u8],
 }
 
-pub(super) struct Drawing {
-    samples: u32,
+#[derive(Clone, Copy, PartialEq)]
+pub struct SkyTarget {
+    pub color: wgpu::TextureFormat,
+    pub depth: wgpu::TextureFormat,
+    pub samples: u32,
+}
+
+pub struct Drawing {
+    target: SkyTarget,
     pipeline: wgpu::RenderPipeline,
     current: Sky,
     buffer: wgpu::Buffer,
@@ -37,7 +44,7 @@ impl Drawing {
     fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        samples: u32,
+        target: SkyTarget,
         sky: Sky,
         image: Option<Panorama<'_>>,
         atmosphere: &str,
@@ -61,17 +68,17 @@ impl Drawing {
                 module: &module,
                 entry_point: Some("pixel"),
                 compilation_options: Default::default(),
-                targets: &[Some(COLOR.into())],
+                targets: &[Some(target.color.into())],
             }),
             depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH,
+                format: target.depth,
                 depth_write_enabled: false,
                 depth_compare: wgpu::CompareFunction::Always,
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
             multisample: wgpu::MultisampleState {
-                count: samples,
+                count: target.samples,
                 ..Default::default()
             },
             primitive: Default::default(),
@@ -101,7 +108,7 @@ impl Drawing {
         let texture = texture.panorama(device, &pipeline.get_bind_group_layout(1));
         Self {
             pipeline,
-            samples,
+            target,
             buffer,
             uniforms,
             current: sky,
@@ -110,7 +117,32 @@ impl Drawing {
         }
     }
 
-    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    /// Prepare a scene background and report whether its contents changed.
+    pub fn prepare(
+        current: &mut Option<Self>,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: SkyTarget,
+        sky: Sky,
+        image: Option<Panorama<'_>>,
+        atmosphere: &str,
+    ) -> bool {
+        if let Some(drawing) = current
+            && drawing.target == target
+            && drawing.image.as_deref() == image.as_ref().map(|i| i.id)
+        {
+            if drawing.current == sky {
+                return false;
+            }
+            queue.write_buffer(&drawing.buffer, 0, bytes_of(&sky));
+            drawing.current = sky;
+        } else {
+            *current = Some(Self::new(device, queue, target, sky, image, atmosphere));
+        }
+        true
+    }
+
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.uniforms, &[]);
         pass.set_bind_group(1, &self.texture, &[]);
@@ -127,26 +159,14 @@ impl Renderer {
         image: Option<Panorama<'_>>,
         atmosphere: &str,
     ) {
-        if let Some(drawing) = &mut self.sky
-            && drawing.samples == self.options.samples
-            && drawing.image.as_deref() == image.as_ref().map(|i| i.id)
-        {
-            if drawing.current == sky {
-                return;
-            }
-            queue.write_buffer(&drawing.buffer, 0, bytes_of(&sky));
-            drawing.current = sky;
-        } else {
-            self.sky = Some(Drawing::new(
-                device,
-                queue,
-                self.options.samples,
-                sky,
-                image,
-                atmosphere,
-            ));
+        let target = SkyTarget {
+            color: COLOR,
+            depth: DEPTH,
+            samples: self.options.samples,
+        };
+        if Drawing::prepare(&mut self.sky, device, queue, target, sky, image, atmosphere) {
+            self.drawn = None;
         }
-        self.drawn = None;
     }
 
     pub fn clear_sky(&mut self) {

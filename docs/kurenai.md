@@ -616,6 +616,24 @@ deadzone and vertical inversion settings on this page apply to the orbit
 camera and are shared with other games. The PS2 gameplay camera keeps
 its own stick response. Press **F2** to return to it.
 
+In **F1 → Time of day**, enable **Sun / moon cycle** with shading on.
+**Start time** sets the sky at mission start. Set **Time lapse** to zero
+to hold that time, or choose how many minutes pass per second. Changing
+the rate recalculates elapsed time from the start of the mission. Both
+players share the same clock, including during pause and rewind. Modern
+High and Ultra start at 22:00. Story cameras keep the disc sky.
+
+The cycle lights outdoor scenery, characters, fog and water highlights.
+**Keep indoor lighting** preserves room shading beneath fixed roofs.
+Both views share one sky shadow map. Moving props and actors do not
+cast shadows onto the stage from this light. Each model takes one
+lighting sample. Water shows the horizon and highlights without a full
+reflection of the moving sky.
+
+For a fixed light, turn off the cycle, enable shading and dynamic
+lighting and adjust **F1 → Sky lighting**. Both options leave guard
+detection unchanged. **F8** restores the disc sky and lighting.
+
 Under **F1 → Lighting**, turn on **Dynamic lighting** with shading to
 light opaque scenery from nearby lamps, torches and combat effects.
 Choose **Lamp / lantern lights** or **Fire / explosion lights** separately.

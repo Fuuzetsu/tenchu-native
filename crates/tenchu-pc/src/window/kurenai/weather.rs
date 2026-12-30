@@ -131,6 +131,16 @@ fn rain_height(ground: &Ground<'_>, position: Vec3) -> Option<f32> {
     height.attribute.map(|_| height.y * UNITS)
 }
 
+pub(super) fn exposed(
+    probe: Vec3,
+    direction: Vec3,
+    shelter: &Surfaces,
+    ground: &Ground<'_>,
+) -> bool {
+    shelter.exposed(probe, direction)
+        && rain_height(ground, probe).is_none_or(|y| y >= probe.y - 100.)
+}
+
 #[path = "soles.rs"]
 mod soles;
 
@@ -151,7 +161,8 @@ impl Atmosphere {
             .accumulation
             .sample(fields, climate(world), &options.weather);
         self.snow = sample.snow;
-        let lit = options.shading && options.lighting.enabled;
+        let daylight = options.daylight(world);
+        let lit = options.shading && (options.lighting.enabled || daylight.is_some());
         self.active = lit || sample.wet + sample.puddles + sample.snow > 0.;
         self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
         if !self.active && !self.haze {
@@ -178,6 +189,11 @@ impl Atmosphere {
             (first.1, first.2),
             second.map(|v| (v.1, v.2)),
         );
+        let mut lighting = options.lighting.clone();
+        if !options.scene_sky(world) {
+            lighting.directional.intensity = 0;
+            lighting.sky_tint = 0;
+        }
         surface.prepare(
             gpu,
             first.0,
@@ -185,12 +201,27 @@ impl Atmosphere {
             sample,
             &options.weather,
             lit.then_some(crate::renderer::shelter::Points {
-                settings: &options.lighting,
+                settings: &lighting,
+                daylight,
+                shelter: options.sky.rfd_shelter,
                 lights: &lights,
                 time: super::gpu::water_time(world),
                 clip: (first.1, second.map(|v| v.1)),
             }),
         )
+    }
+
+    pub(super) fn actors(
+        &mut self,
+        world: &World,
+        options: &Options,
+    ) -> Option<super::sky::ActorSky<'_>> {
+        Some(super::sky::ActorSky {
+            daylight: options.daylight(world)?,
+            cover: self.shelter.get_or_insert_with(|| shelter(&world.stage)),
+            shelter: options.sky.rfd_shelter,
+            shadows: options.lighting.shadows,
+        })
     }
 
     pub(super) fn uses_projection(&self) -> bool {
@@ -329,14 +360,9 @@ fn kurenai_disc_weather_shelter() -> tenchu_assets::Result<()> {
             ..Default::default()
         };
         assert!(!cover.exposed(position, blizzard.direction()));
-        assert!(!soles::exposed(roof * UNITS, Vec3::Y, &cover, &ground));
-        assert!(soles::exposed(position, Vec3::Y, &cover, &ground));
-        assert!(!soles::exposed(
-            position,
-            blizzard.direction(),
-            &cover,
-            &ground
-        ));
+        assert!(!exposed(roof * UNITS, Vec3::Y, &cover, &ground));
+        assert!(exposed(position, Vec3::Y, &cover, &ground));
+        assert!(!exposed(position, blizzard.direction(), &cover, &ground));
     }
     Ok(())
 }

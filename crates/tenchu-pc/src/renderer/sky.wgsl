@@ -1,4 +1,4 @@
-// Shared by the PS1 scene and the RFD background pass. Y points down.
+// Shared by the PS1, RFD and Kurenai background passes. Y points down.
 fn sky_radiance(ray: vec3f, day: f32, horizon: vec3f, linear: bool, options: vec4f,
                 backdrop: vec4f, animation: vec4f, sun_direction: vec4f, sun_color: vec3f) -> vec3f {
     var color = sky_gradient(ray, day, horizon);

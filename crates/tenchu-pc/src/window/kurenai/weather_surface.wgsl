@@ -14,19 +14,27 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
     var surface = n * inverseSqrt(max(dot(n,n), 1e-7));
     if dot(surface, point) > 0. { surface = -surface; }
     var normal = surface;
+    let outdoors = sky_exposure(world);
+    var adjusted = in;
+    // Several SMP materials use grayscale textures and keep the leaf
+    // or timber hue entirely in RGB. Lift the baked shade, retain hue,
+    // and cap the gain in the deepest shadows.
+    let peak = max(max(in.color.r, in.color.g), in.color.b);
+    let unlit = in.color.rgb / clamp(peak, .25, 1.);
+    adjusted.color = vec4f(mix(in.color.rgb, unlit, view.eye.w * outdoors), in.color.a);
     var base: vec4f;
     if detail {
-        let material = detailed(in);
+        let material = detailed(adjusted);
         base = material.color;
         normal = normalize(surface - material.slope);
     } else {
-        base = sample_color(Output(in.clip, in.uv, in.color, in.cutoff, 1.));
+        base = sample_color(Output(in.clip, in.uv, adjusted.color, in.cutoff, 1.));
         if base.a < in.cutoff { discard; }
     }
-    let baked = select(in.color.rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
+    let baked = select(adjusted.color.rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
     // GS texture modulation uses display RGB. Convert the additional
     // linear light before applying it to both the stage and snow.
-    let light = illumination(world, normal, surface, false);
+    let light = lit_surface(world, normal, surface, false, outdoors);
     let display = pow(max(light, vec3f(0.)), vec3f(1. / 2.2));
     let color = weather_surface(base.rgb * display, normal, surface, world, max(length(dx),length(dy)),
         false, baked * display, true, true, lighting.rain.z > 0., false);

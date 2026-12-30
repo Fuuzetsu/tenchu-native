@@ -1,4 +1,4 @@
-//! Point-light blockers are the unprojected, opaque stage strips.
+//! Lamp and sky-light blockers are the unprojected, opaque stage strips.
 //! The GS vertex path clips them to the eye and cannot be used here.
 use super::{Gpu, Mesh, Mode, Vertex, w};
 use crate::renderer::{
@@ -10,7 +10,7 @@ use std::ops::Range;
 
 pub(in crate::window::kurenai::graphics) struct Casters {
     pipeline: w::RenderPipeline,
-    layers: Vec<Layer>,
+    layers: Vec<Option<Layer>>,
     rooms: Vec<usize>,
     painted: bool,
     batches: Vec<Vec<Draw>>,
@@ -57,7 +57,7 @@ impl Casters {
             source: w::ShaderSource::Wgsl(include_str!("occlusion.wgsl").into()),
         });
         let matrices = device.create_bind_group_layout(&w::BindGroupLayoutDescriptor {
-            label: Some("Kurenai point projection"),
+            label: Some("Kurenai shadow projection"),
             entries: &[w::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: w::ShaderStages::VERTEX,
@@ -127,19 +127,20 @@ impl Casters {
         if self.rooms != rooms || self.painted != painted {
             self.rooms = rooms;
             self.painted = painted;
-            for layer in &mut self.layers {
+            for layer in self.layers.iter_mut().flatten() {
                 layer.invalidate();
             }
         }
         let mut encoder = None;
         for face in faces {
-            while self.layers.len() <= face.index {
-                self.layers.push(Layer::new(
-                    &gpu.device,
-                    &self.pipeline.get_bind_group_layout(2),
-                ));
+            // The sun occupies the final slot even on a stage with no
+            // active lamps. Allocate a uniform only for submitted faces.
+            if self.layers.len() <= face.index {
+                self.layers.resize_with(face.index + 1, || None);
             }
-            let layer = &mut self.layers[face.index];
+            let layer = self.layers[face.index].get_or_insert_with(|| {
+                Layer::new(&gpu.device, &self.pipeline.get_bind_group_layout(2))
+            });
             let clip = face.matrix * Mat4::from_scale(Vec3::splat(super::super::weather::UNITS));
             if !layer.update(&gpu.queue, clip, face.size, face.generation) {
                 continue;

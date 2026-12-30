@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports **F1 → Sky lighting** and **Time of day**.
+  Both views share the sun, moon and stage clock. The cycle lights
+  outdoor characters and scenery, colors fog and adds glints on water.
+  Modern High and Ultra start at 22:00.
+
 - Fixed a Kurenai co-op interaction where Ayame aiming a hook could
   cancel Rin’s cord kill and cost the team its stealth score.
 

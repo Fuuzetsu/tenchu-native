@@ -89,7 +89,10 @@ fn uniforms(options: &Options, world: &World, index: usize) -> Uniforms {
     rows[1][1] = f32::from(options.water.reflective);
     let environment = &world.display.environment;
     let key = environment.material(false).light;
-    if key.enabled {
+    if let Some((direction, color, day)) = options.sky_key(world) {
+        rows[2] = direction.extend(-1.).into();
+        rows[3] = color.extend(day).into();
+    } else if key.enabled {
         rows[2] = (Vec3::from(key.position) * UNITS).extend(1.).into();
         rows[3] = Vec3::from(key.color).extend(0.).into();
     }

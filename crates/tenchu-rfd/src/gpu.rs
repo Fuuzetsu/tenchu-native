@@ -22,7 +22,7 @@ mod stains;
 pub use stains::{StainPage, StainTiles, StainVertex};
 mod surfaces;
 pub use crate::model::stage::foliage::Branches;
-pub use sky::{Panorama, Sky};
+pub use sky::{Drawing as SkyDrawing, Panorama, Sky, SkyTarget};
 pub use surfaces::{DecalPage, Decals, Particle};
 pub mod water;
 pub use water::Vertex as StageVertex;

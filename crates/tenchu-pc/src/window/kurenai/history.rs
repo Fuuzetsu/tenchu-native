@@ -115,7 +115,7 @@ impl Session {
         self.sync_practice(true);
         if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {
             self.settings.graphics = graphics;
-            self.settings.graphics.weather.validate();
+            self.settings.graphics.validate();
             self.settings.retro = retro;
             self.settings.sharp_text = sharp_text;
             self.settings.kurenai_widescreen = widescreen;
@@ -416,6 +416,10 @@ mod tests {
         s.settings.graphics.water.flow = 17;
         s.settings.graphics.motion.hair = true;
         s.settings.graphics.motion.wind = 25;
+        s.settings.graphics.sky.enabled = true;
+        s.settings.graphics.sky.speed = 32;
+        s.settings.graphics.sky.time = 370;
+        s.settings.graphics.lighting.directional.radius = 55;
         let snapshot = s
             .campaign
             .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
@@ -425,6 +429,8 @@ mod tests {
         s.settings.graphics.water.flow = 43;
         s.settings.graphics.motion.hair = false;
         s.settings.graphics.motion.wind = 80;
+        s.settings.graphics.sky = Default::default();
+        s.settings.graphics.lighting.directional.radius = 10;
         s.settings.kurenai_widescreen = true;
         s.settings.sharp_text = true;
         s.settings.kurenai_hud_size = 85;
@@ -439,6 +445,8 @@ mod tests {
         assert_eq!(s.options().water.flow, 43);
         assert!(!s.options().motion.hair);
         assert_eq!(s.options().motion.wind, 80);
+        assert!(!s.options().sky.enabled);
+        assert_eq!(s.options().lighting.directional.radius, 10);
         assert_eq!((s.options().filtering, s.options().magnification), (5, 2));
         assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 85);
@@ -452,6 +460,9 @@ mod tests {
         assert_eq!(s.options().water.flow, 17);
         assert!(s.options().motion.hair);
         assert_eq!(s.options().motion.wind, 25);
+        assert!(s.options().sky.enabled);
+        assert_eq!((s.options().sky.time, s.options().sky.speed), (370, 32));
+        assert_eq!(s.options().lighting.directional.radius, 55);
         assert_eq!((s.options().filtering, s.options().magnification), (0, 0));
 
         for _ in 0..65 {

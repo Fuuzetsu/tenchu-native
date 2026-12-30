@@ -74,6 +74,7 @@ struct Drawing<'a, S> {
     world: &'a World,
     environment: &'a Environment,
     adjusted_lights: Option<&'a [Light]>,
+    sky: Option<super::sky::ActorSky<'a>>,
     view: Projection,
     model_view: skin::ModelView,
     mesh: &'a mut Mesh,
@@ -337,7 +338,17 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         };
         let point = model.position.into();
         let sources = self.sources(model.nearest_lights, material, point);
-        let light = ModelLighting::from_lights(model.ambient_color, point, sources);
+        let mut light = ModelLighting::from_lights(model.ambient_color, point, sources);
+        let key = self.sky.as_ref().and_then(|sky| {
+            sky.key(
+                self.world,
+                model.world_bounds,
+                material != self.environment.material(false),
+            )
+        });
+        if let Some(key) = &key {
+            key.apply(&mut light);
+        }
         self.queue.push((
             order,
             Packet::Skin {
@@ -357,7 +368,10 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 if mount.visible || drawn == Some(true) {
                     let matrix = pose.map_or(mount.matrix, |m| mount.matrix_for(m));
                     let origin = matrix.w_axis.truncate().into();
-                    let light = ModelLighting::points(material.ambient, origin, sources);
+                    let mut light = ModelLighting::points(material.ambient, origin, sources);
+                    if let Some(key) = &key {
+                        key.apply(&mut light);
+                    }
                     self.request(
                         RigidGroup::Mounted,
                         Key::Weapon(mount.kind),
@@ -401,10 +415,11 @@ impl Actors {
         gpu: &mut Gpu,
         assets: &Assets<impl ReadAt>,
         world: &World,
-        (mesh, materials, poses): (
+        (mesh, materials, poses, sky): (
             &mut Mesh,
             &mut Materials,
             &super::super::interpolation::Poses,
+            Option<super::sky::ActorSky<'_>>,
         ),
         (view, viewer, depth): (Projection, Vec3, f32),
         options: &super::Options,
@@ -466,6 +481,7 @@ impl Actors {
             world,
             environment,
             adjusted_lights: adjusted.as_deref(),
+            sky,
             view,
             model_view,
             mesh,

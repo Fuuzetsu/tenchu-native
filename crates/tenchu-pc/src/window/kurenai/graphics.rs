@@ -52,6 +52,11 @@ mod overlay;
 #[cfg(test)]
 #[path = "screen_tests.rs"]
 mod screen_tests;
+#[path = "sky.rs"]
+mod sky;
+#[cfg(test)]
+#[path = "sky_tests.rs"]
+mod sky_tests;
 #[cfg(test)]
 #[path = "water_tests.rs"]
 mod water_tests;
@@ -92,6 +97,7 @@ pub(super) struct Options {
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub lighting: crate::settings::Lighting,
+    pub sky: crate::settings::Sky,
     pub motion: crate::settings::Motion,
     pub weather: crate::settings::Weather,
     pub water: crate::settings::Water,
@@ -132,6 +138,7 @@ impl Default for Options {
             exposure: 1.,
             post: Default::default(),
             lighting: Default::default(),
+            sky: Default::default(),
             motion: Default::default(),
             weather: Default::default(),
             water: Default::default(),
@@ -230,6 +237,7 @@ struct Stage {
     actors: Actors,
     overlay: overlay::Overlay,
     weather: weather::Atmosphere,
+    dome: sky::Dome,
     casters: Option<gpu::Casters>,
     messages: tenchu_assets::kurenai::messages::Messages,
     round: Option<(Art, usize)>,
@@ -579,6 +587,7 @@ impl Graphics {
                 heroes,
                 overlay,
                 weather: Default::default(),
+                dome: Default::default(),
                 casters: None,
                 scene,
                 chunks,
@@ -718,12 +727,26 @@ impl Graphics {
         let [gx, gy, gz, gw] = view.matrix.to_cols_array_2d();
         let post = (draw_scene && self.options.post.enabled && self.gpu.post_backend.is_some())
             .then_some((self.options.post, self.options.exposure));
-        let [r, g, b] =
-            if post.is_some() && self.options.fog.is_some() && self.options.post.fog_tint != 0 {
-                self.options.post.fog_color().map(|c| c.powf(1. / 2.2))
-            } else {
-                fog.color.map(|c| f32::from(c) / 255.)
-            };
+        let daylight = self.options.daylight(world);
+        let dome = draw_scene
+            && self.options.scene_sky(world)
+            && (daylight.is_some() || self.options.sky.scenery())
+            && world
+                .display
+                .environment
+                .sky
+                .as_ref()
+                .is_some_and(|s| s.visible(sky.0.eye.into()));
+        // The six dome-free maps and the ST04 cave interiors use the
+        // stage fog color as their backdrop, even at noon outdoors.
+        let horizon = daylight.filter(|_| dome || !self.options.sky.rfd_shelter);
+        let [r, g, b] = if let Some(sun) = horizon {
+            sun.horizon.powf(1. / 2.2).to_array()
+        } else if post.is_some() && self.options.fog.is_some() && self.options.post.fog_tint != 0 {
+            self.options.post.fog_color().map(|c| c.powf(1. / 2.2))
+        } else {
+            fog.color.map(|c| f32::from(c) / 255.)
+        };
         let water = self.gpu.water(
             &self.options,
             world,
@@ -751,7 +774,11 @@ impl Graphics {
             .options
             .debug_light
             .unwrap_or_else(|| world.display.environment.material(false).light);
-        let strength = if light.enabled {
+        // A dynamic sky evaluates the relief normal in lit_surface.
+        // Keep the original key from applying a second highlight there.
+        let strength = if light.enabled
+            && (self.options.debug_light.is_some() || self.options.sky_key(world).is_none())
+        {
             glam::Vec3::from(light.color).max_element().clamp(0., 1.)
         } else {
             0.
@@ -788,7 +815,9 @@ impl Graphics {
                 tenchu_assets::relief::GRADIENT_RANGE,
                 strength,
             ],
-            view.eye.extend(0.).to_array(),
+            view.eye
+                .extend(daylight.map_or(0., |s| s.relighting))
+                .to_array(),
             (glam::Vec3::from(light.position) - view.eye)
                 .extend(if light.is_point() { light.radius } else { -1. })
                 .to_array(),
@@ -798,14 +827,27 @@ impl Graphics {
         ];
         self.frame.clear();
         if draw_scene {
-            self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
+            if dome {
+                stage.dome.prepare(
+                    &self.gpu,
+                    world,
+                    &self.options,
+                    glam::Mat4::from_cols_array_2d(&[x, y, z, w]),
+                    glam::Vec3::new(r, g, b).powf(2.2),
+                    uniforms[5][1],
+                );
+            } else {
+                self.frame.rect([0., 0., 512., 224.], [r, g, b, 1.]);
+            }
             stage.overlay.background(
                 &mut self.frame,
                 world,
                 index,
                 sky,
                 aspect,
-                |image, layers| stage.materials.clouds(&mut self.gpu, image, layers),
+                (!dome).then_some(|image, layers| {
+                    stage.materials.clouds(&mut self.gpu, image, layers)
+                }),
             );
         }
         let background = self.frame.batches.len();
@@ -814,7 +856,12 @@ impl Graphics {
                 &mut self.gpu,
                 assets,
                 world,
-                (&mut self.frame, &mut stage.materials, &self.poses),
+                (
+                    &mut self.frame,
+                    &mut stage.materials,
+                    &self.poses,
+                    stage.weather.actors(world, &self.options),
+                ),
                 (view, player.into(), fog.depth),
                 &self.options,
             )?;
@@ -846,7 +893,9 @@ impl Graphics {
         let captures = if draw_scene {
             // GIF priority 0 in task order. Moon (49), system track (60),
             // moving curtains (9400), then the ordinary particle tasks.
-            stage.overlay.moons(&mut self.frame, world, index, sky);
+            if !dome || daylight.is_none() {
+                stage.overlay.moons(&mut self.frame, world, index, sky);
+            }
             if prompts.board {
                 self.frame.curtain([0., 0., 512., 224.], fog.depth);
             }
@@ -1083,6 +1132,9 @@ impl Graphics {
             |gpu, pass| {
                 let mut visible = visible.into_iter().peekable();
                 if draw_scene {
+                    if dome {
+                        stage.dome.draw(gpu, pass);
+                    }
                     self.frame.bind(pass);
                     gpu.batch(pass, &self.frame, 0..background);
                     scenery.bind(pass);

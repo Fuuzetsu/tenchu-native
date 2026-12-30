@@ -199,12 +199,13 @@ impl Overlay {
         index: usize,
         (view, center, roll): (View, glam::Vec2, f32),
         aspect: super::Aspect,
-        clouds: impl FnOnce(usize, tenchu_kurenai::scenery::SkyLayers) -> usize,
+        clouds: Option<impl FnOnce(usize, tenchu_kurenai::scenery::SkyLayers) -> usize>,
     ) {
         let partner = world.partner.as_deref().filter(|_| index == 1);
         let player = partner.map_or(&world.player, |p| &p.player);
         let environment = &world.display.environment;
-        if let Some(sky) = &environment.sky
+        if let Some(clouds) = clouds
+            && let Some(sky) = &environment.sky
             && let Some(&page) = self.slots.get(&0)
         {
             let batch = project_sky(sky, view, center, roll);

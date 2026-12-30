@@ -16,6 +16,8 @@ pub(crate) struct Shelter {
 pub(crate) struct Points<'a> {
     pub settings: &'a crate::settings::Lighting,
     pub lights: &'a [Light],
+    pub daylight: Option<crate::visuals::sky::Daylight>,
+    pub shelter: bool,
     pub time: f32,
     pub clip: (Mat4, Option<Mat4>),
 }
@@ -165,20 +167,29 @@ impl Shelter {
         settings: &crate::settings::Weather,
         points: Option<Points<'_>>,
     ) -> Vec<PointFace> {
-        let mut lighting = crate::settings::Lighting {
-            directional: Default::default(),
-            sky_tint: 0,
-            ..points
-                .as_ref()
-                .map(|p| p.settings.clone())
-                .unwrap_or_default()
-        };
-        // Kurenai's character-shadow switch controls its original
-        // projected actors. The point-light budget is independent.
-        lighting.shadows = lighting.shadow_count > 0 && lighting.intensity > 0;
+        let mut lighting = points
+            .as_ref()
+            .map(|p| p.settings.clone())
+            .unwrap_or_default();
+        let daylight = points.as_ref().and_then(|p| p.daylight);
+        // Kurenai's projected character shadows and the sky map share
+        // one switch. The point-light budget remains independent.
+        let point_shadows = lighting.enabled && lighting.shadow_count > 0 && lighting.intensity > 0;
+        let sky_shadows =
+            lighting.shadows && (daylight.is_some() || lighting.directional.intensity > 0);
+        lighting.shadows = point_shadows || sky_shadows;
+        if !point_shadows {
+            lighting.shadow_count = 0;
+        }
         lighting.resolution = lighting.kurenai_shadow_resolution(self.maps.gl);
         let mut frame =
-            crate::renderer::sun::Frame::new(&lighting, None).with_weather(weather, settings);
+            crate::renderer::sun::Frame::new(&lighting, daylight).with_weather(weather, settings);
+        if !sky_shadows || frame.strength == 0. {
+            frame.settings.directional.intensity = 0;
+        }
+        if daylight.is_some() && points.as_ref().is_some_and(|p| p.shelter) {
+            frame.shelter(&lighting);
+        }
         let lights = if let Some(points) = points {
             frame.visual_time = points.time;
             frame.point_clip = Some(points.clip);
@@ -196,7 +207,14 @@ impl Shelter {
         } else {
             0
         };
-        let shape = |m: &Shadows| (m.views.len(), m.resolution, m.weather_resolution);
+        let shape = |m: &Shadows| {
+            (
+                m.views.len(),
+                m.resolution,
+                m.sun_resolution,
+                m.weather_resolution,
+            )
+        };
         let old = shape(maps);
         maps.configure(device, &frame, lights.len().max(capacity), false);
         if shape(maps) != old {
@@ -208,13 +226,18 @@ impl Shelter {
         let mut encoder = None;
         let mut points = Vec::new();
         for face in views {
-            if face.index < FACES - 1 {
+            if face.index < FACES {
+                let (size, depth) = if face.index == FACES - 1 {
+                    (maps.sun_resolution, &maps.sun)
+                } else {
+                    (maps.point_sizes[face.index / 6], &maps.views[face.index])
+                };
                 points.push(PointFace {
                     index: face.index,
                     generation: self.generation,
                     matrix: face.matrix,
-                    size: maps.point_sizes[face.index / 6],
-                    depth: maps.views[face.index].clone(),
+                    size,
+                    depth: depth.clone(),
                     readable: maps.gl.then(|| maps.readable.face(face.index).clone()),
                 });
                 continue;
@@ -277,6 +300,7 @@ pub(crate) fn shader(gl: bool, point_shadows: bool, water: &str, receiver: &str)
     let gradient = include_str!("../sky_gradient.wgsl");
     let ray = include_str!("../rain_ray.wgsl");
     let bounds = include_str!("bounds_query.wgsl");
+    let exposure = include_str!("exposure.wgsl");
     format!(
         r#"
 const LIGHTING_ENABLED = true;
@@ -300,6 +324,7 @@ const FLAME_MOTION = true;
 {ray}
 {mist}
 {weather}
+{exposure}
 {gradient}
 {receiver}
 "#

@@ -3380,6 +3380,18 @@ pub fn rows_for(
             "Move player one to each selected surface.",
         ));
     }
+    if runtime == super::runtime::Runtime::Kurenai && matches!(page, Page::Sky | Page::Time) {
+        for (item, label, value, _) in &mut entries {
+            match item {
+                Item::Shadows => *label = "Character and sky shadows",
+                Item::DirectionalRadius => {
+                    *value = format!("{} m", s.graphics.lighting.directional.radius)
+                }
+                Item::FogTint if s.graphics.post.fog_tint == 0 => *value = "Disc".into(),
+                _ => {}
+            }
+        }
+    }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Lighting {
         entries.retain(|row| row.0 != Item::Shadows);
         for (item, label, _, _) in &mut entries {
@@ -3429,7 +3441,7 @@ pub fn rows_for(
         ));
         entries.push((
             Item::Shadows,
-            "Character shadows",
+            "Character and sky shadows",
             on(s.graphics.lighting.shadows),
             "Project the original Kurenai character shadows onto the scene.",
         ));

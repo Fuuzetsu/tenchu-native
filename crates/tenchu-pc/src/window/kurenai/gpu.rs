@@ -1937,6 +1937,11 @@ impl Gpu {
         }
     }
 
+    pub(super) fn draw_sky(&self, pass: &mut w::RenderPass<'_>, sky: &tenchu_rfd::gpu::SkyDrawing) {
+        sky.draw(pass);
+        pass.set_bind_group(0, &self.global, &[]);
+    }
+
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
         self.draw_batches(pass, mesh, range, self.scene_pipelines(), None);
     }

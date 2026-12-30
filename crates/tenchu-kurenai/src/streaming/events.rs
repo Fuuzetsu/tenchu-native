@@ -196,6 +196,7 @@ impl Streaming {
         m: &mut Mission,
         p: &Player,
         partner: Option<&Player>,
+        shared_scene: bool,
     ) -> i8 {
         let ep = stage.episode;
         let c = &p.actor;
@@ -276,7 +277,9 @@ impl Streaming {
                 return event;
             }
             (11, 80) => (80, 0x105),
-            (14, 90) if self.markers_left != 0 => return event,
+            // Only co-op can finish the sixth marker while the lead is
+            // already at the gate. Its scene still needs the old rooms.
+            (14, 90) if self.markers_left != 0 || shared_scene && step == 1 => return event,
             (13 | 14, 90) => (90, 0x105),
             (15, 80..=87) => (80, 0x15),
             (16, 93) if step == 1 => return event,

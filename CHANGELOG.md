@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In episode 14 of Kurenai, player two can trigger each sign scene
+  while the lead waits near the start. The boss gate now waits for
+  the final sign scene to finish.
+
 - Older Kurenai snapshots taken during a paired fall now recover the
   missing character pose when loaded.
 

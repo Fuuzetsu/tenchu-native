@@ -17,13 +17,26 @@ pub(super) fn select(
     roster: &mut Roster,
     stage: &Stage,
     p: &Player,
+    partner: Option<&Player>,
 ) -> Option<usize> {
     let position = p.actor.position;
-    let block = stage
-        .events
-        .get(1)
-        .map_or(0, |grid| grid.lookup(position.into()));
+    let cell = |p: &Player| {
+        stage
+            .events
+            .get(1)
+            .map_or(0, |grid| grid.lookup(p.actor.position.into()))
+    };
+    let mut block = cell(p);
     let g = &mut m.game;
+    // EP14 starts in G. None of the six markers can touch the lead
+    // there. Use the other hero's marker cell for the queued variant
+    // only, leaving both the opening and the boss entrance to the lead.
+    if (m.episode, block, g.judgment) == (14, b'G', 1)
+        && g.stage_events & 0xfc != 0
+        && let Some(marker) = partner.map(cell).filter(|&b| !matches!(b, b'F' | b'G'))
+    {
+        block = marker;
+    }
     let scene = gate(
         m.episode,
         block,

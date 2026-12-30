@@ -112,7 +112,7 @@ impl Director {
                 self.phase = Phase::Fade;
                 return Ok(());
             }
-            let Some(scene) = gates::select(m, roster, stage, player) else {
+            let Some(scene) = gates::select(m, roster, stage, player, partner) else {
                 return Ok(());
             };
             if m.game.cutscene_mode == 1 {

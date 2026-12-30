@@ -579,10 +579,7 @@ impl World {
             let route_warp = streaming.tick_players(
                 stage,
                 data,
-                (
-                    player,
-                    partner.as_deref().filter(|p| p.visible).map(|p| &p.player),
-                ),
+                (player, partner.as_deref()),
                 m,
                 story.as_ref().is_some_and(Story::reading),
             )?;

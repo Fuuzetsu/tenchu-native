@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai co-op marker scenes in episode 14 (2026-12-30)
+
+In `tenchu-kurenai-decomp` 8ba3a03, `src/stage/episode_marker.c`
+sets one of bits 2–7 on character contact. `CheckCutSceneEpisode14`
+in `src/stage/episode_gates.c` selects the lowest pending marker and
+clears the whole group outside F/G. All six SLPS-25384 marker locations
+are outside F/G. The opening scene returns the player to G. In solo play
+the lead must therefore leave G before touching a marker.
+
+For co-op, when the lead stays in G at judgment 1, use the partner's
+non-F/G cell for a queued marker. Retain the original grouped consumption
+and both characters' shift checks. `GetEventStage06` in
+`src/stage/event_callbacks.c` tests completion at gate 90, and
+`BackFullLoadStatusSet` in `src/stage/warp_request.c` begins the boss
+room change. A lead waiting there during the last remote pickup could
+evict the marker room before its scene ran. In co-op defer that read
+until the scene returns control. Only the lead can start the boss gate.
+
+The JP fixture uses individual marker contacts with both hero orders,
+a held shift, a waiting lead at the final gate, and a solo control. A
+separate world check reached the first marker from the opening with P2
+running and double-jumping while P1 stayed in G. These are isolated
+simulation checks.
+
 ## Kurenai co-op partners in separate scenery (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query}.c`,

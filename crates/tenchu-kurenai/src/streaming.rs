@@ -373,14 +373,16 @@ impl Streaming {
         &mut self,
         stage: &Stage,
         data: &Resources,
-        (p, partner): (&mut Player, Option<&Player>),
+        (p, partner): (&mut Player, Option<&crate::coop::Partner>),
         m: &mut Mission,
         reading_scene: bool,
     ) -> Result<bool> {
+        let shared_scene = partner.is_some() && m.in_cutscene;
+        let partner = partner.filter(|p| p.visible).map(|p| &p.player);
         self.event = if m.game.paused {
             0
         } else {
-            let event = self.event(stage, m, p, partner);
+            let event = self.event(stage, m, p, partner, shared_scene);
             if let Some(other) = partner {
                 self.partner_gate(stage, m, p, other);
             }

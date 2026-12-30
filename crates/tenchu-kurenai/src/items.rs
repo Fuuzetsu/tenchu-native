@@ -10,6 +10,7 @@ pub use manager::{Anchor, Bee, Item, ItemModel, Manager, Rope, Swarm};
 pub(crate) use manager::{sight_hit, sight_target};
 pub mod physics;
 mod practice;
+pub(crate) use practice::Transfers;
 mod rack;
 pub use rack::Rack;
 
@@ -166,6 +167,10 @@ impl Inventory {
     }
 
     pub fn add(&mut self, item: i16, count: u8) -> bool {
+        self.acquire(item, count, false)
+    }
+
+    pub(crate) fn acquire(&mut self, item: i16, count: u8, temporary: bool) -> bool {
         if self.held(item) {
             return false;
         }
@@ -191,8 +196,11 @@ impl Inventory {
             self.count += 1;
             collected = count;
         }
+        if temporary && collected != 0 {
+            self.practice.get_or_insert_with(Default::default);
+        }
         if let Some(bag) = &mut self.practice {
-            bag.collect(item, collected);
+            bag.collect(item, collected, temporary);
         }
         true
     }
@@ -202,6 +210,9 @@ impl Inventory {
             return false;
         }
         let slot = &mut self.slots[index];
+        if let Some(bag) = &mut self.practice {
+            bag.spend(slot.item);
+        }
         slot.count = slot.count.wrapping_sub(1);
         if slot.count != 0 {
             return false;
@@ -236,6 +247,8 @@ impl Inventory {
         if let Some(i) = self.index(item) {
             if !reusable(items, item)? {
                 self.slots[i].count = self.slots[i].count.wrapping_add(1);
+            } else {
+                return Ok(());
             }
         } else {
             let i = self.previous as usize;
@@ -252,6 +265,9 @@ impl Inventory {
             self.last_cursor = self.previous;
             self.selected = self.previous;
             self.previous = -128;
+        }
+        if let Some(bag) = &mut self.practice {
+            bag.cancel(item);
         }
         Ok(())
     }

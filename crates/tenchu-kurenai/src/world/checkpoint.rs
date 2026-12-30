@@ -19,7 +19,7 @@ struct Identity {
 }
 
 // The first two postcard variants keep the original Option<Rack> layout.
-// Preserve the prior Manual and Technique indices as fields are added.
+// Append variants so existing optional state retains its indices.
 #[derive(serde::Serialize, serde::Deserialize)]
 enum Equipment<R> {
     Empty,
@@ -35,6 +35,14 @@ enum Equipment<R> {
         stances: [crate::practice::Stance; 2],
         remaining: [u8; 2],
         viewers: Vec<Option<usize>>,
+    },
+    Supplies {
+        rack: Option<R>,
+        stances: [crate::practice::Stance; 2],
+        remaining: [u8; 2],
+        viewers: Vec<Option<usize>>,
+        items: Vec<usize>,
+        bags: Vec<(usize, crate::items::Transfers)>,
     },
 }
 
@@ -69,6 +77,29 @@ fn door(group: &Group) -> bool {
 impl WorldSnapshot {
     pub fn has_partner(&self) -> bool {
         self.partner.is_some()
+    }
+
+    fn restore_supplies(&mut self) -> Result<()> {
+        let Equipment::Supplies { items, bags, .. } = &self.equipment else {
+            return Ok(());
+        };
+        for &id in items {
+            self.mission
+                .items
+                .item_mut(id)
+                .ok_or("Missing Kurenai practice item")?
+                .temporary = true;
+        }
+        for &(id, state) in bags {
+            let actor = match id {
+                0 => Some(&mut self.player.actor),
+                crate::coop::PARTNER => self.partner.as_mut().map(|p| &mut p.player.actor),
+                _ => self.roster.by_id_mut(id).map(|e| &mut e.unit.actor),
+            }
+            .ok_or("Missing Kurenai practice supply recipient")?;
+            actor.inventory.restore_transfers(state)?;
+        }
+        Ok(())
     }
 
     /// Existing in-memory resources can be reused across time, even
@@ -110,6 +141,23 @@ impl WorldSnapshot {
                 if !self.has_partner()
                     || !self.mission.game.clash_flash.valid_viewers(viewers)
                     || *remaining != [0; 2] && !self.mission.game.fade.valid_technique(*remaining)
+                {
+                    return false;
+                }
+                rack.is_some()
+            }
+            Equipment::Supplies {
+                rack,
+                remaining,
+                viewers,
+                ..
+            } => {
+                if !viewers.is_empty()
+                    && (!self.has_partner()
+                        || !self.mission.game.clash_flash.valid_viewers(viewers))
+                    || *remaining != [0; 2]
+                        && (!self.has_partner()
+                            || !self.mission.game.fade.valid_technique(*remaining))
                 {
                     return false;
                 }
@@ -202,7 +250,32 @@ impl World {
         out.value(&self.round)?;
         out.value(&self.phase)?;
         let remaining = self.mission.game.fade.technique;
-        let equipment = if let Some(viewers) = self.mission.game.clash_flash.viewers() {
+        let viewers = self.mission.game.clash_flash.viewers();
+        let items: Vec<_> = self
+            .mission
+            .items
+            .items
+            .iter()
+            .filter_map(|item| item.temporary.then_some(item.id))
+            .collect();
+        let enemies = (0..self.roster.slot_count())
+            .filter_map(|slot| self.roster.get(slot))
+            .chain(self.roster.semimaru.as_deref());
+        let bags: Vec<_> = std::iter::once(&self.player.actor)
+            .chain(self.partner.as_ref().map(|p| &p.player.actor))
+            .chain(enemies.map(|e| &e.unit.actor))
+            .filter_map(|c| c.inventory.transfers().map(|t| (c.id, t)))
+            .collect();
+        let equipment = if !items.is_empty() || !bags.is_empty() {
+            Equipment::Supplies {
+                rack: self.rack.as_ref(),
+                stances: self.mission.stances,
+                remaining,
+                viewers: viewers.unwrap_or_default(),
+                items,
+                bags,
+            }
+        } else if let Some(viewers) = viewers {
             Equipment::Flashes {
                 rack: self.rack.as_ref(),
                 stances: self.mission.stances,
@@ -229,6 +302,7 @@ impl World {
         if !state.compatible(self) {
             return Err("Incompatible Kurenai world checkpoint".into());
         }
+        state.restore_supplies()?;
         state.mission.items.resume_placements(&self.item_map)?;
         let mut doors = state.doors.into_iter();
         for (g, disabled) in self.stage.groups.iter_mut().zip(state.disabled) {
@@ -294,6 +368,13 @@ impl World {
                 stances,
                 remaining,
                 viewers,
+            }
+            | Equipment::Supplies {
+                rack,
+                stances,
+                remaining,
+                viewers,
+                ..
             } => {
                 self.mission.stances = stances;
                 self.mission.game.fade.technique = remaining;

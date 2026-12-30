@@ -119,3 +119,107 @@ fn kurenai_disc_coop_survival_partner_medicine() {
         (5700, 5700, None)
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_item_transfer() -> tenchu_assets::Result<()> {
+    use super::{Control, Hero, Vec3, arena_with_hero};
+    use crate::kurenai::checkpoint_tests::{compare, world_state};
+    use tenchu_kurenai::{
+        checkpoint::WorldSnapshot,
+        items::Rack,
+        practice::{Counts, SUPPLIES},
+        world::ActorEdit,
+    };
+
+    // A wall returns the rice to the user. In the open the other player
+    // can collect it. Both routes call Player_GetItemSet.
+    for (owner, recipient) in [(0, 0), (1, 1), (0, 1), (1, 0)] {
+        let blocked = owner == recipient;
+        let mut w = arena_with_hero(34, Hero::Rin);
+        let mut counts = Counts::default();
+        counts[SUPPLIES.binary_search(&8).unwrap()] = Some(1);
+        let bag = if owner == 0 {
+            &mut w.player.actor.inventory
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor.inventory
+        };
+        bag.edit_supplies([Hero::Rin, Hero::Ayame][owner], &counts)?;
+        bag.selected = bag.active().iter().position(|s| s.item == 10008).unwrap() as i8;
+        bag.cursor = bag.selected;
+        let x = if blocked { 3506. } else { 4160. };
+        place_hero(
+            &mut w,
+            owner,
+            Vec3::new(x, -700., -4100.),
+            std::f32::consts::FRAC_PI_2,
+        );
+
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..150 {
+            ports[owner].update(Pad {
+                buttons: if t == 4 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            if t == 12 {
+                assert!(
+                    w.mission
+                        .items
+                        .items
+                        .iter()
+                        .any(|i| i.code == 10008 && i.owner == Some(owner))
+                );
+            }
+            if !blocked && t == 58 {
+                let item = w
+                    .mission
+                    .items
+                    .items
+                    .iter()
+                    .find(|i| i.code == 10008)
+                    .unwrap();
+                w.edit_actor(recipient, ActorEdit::Move(item.body.position))?;
+            }
+            if t == if blocked { 54 } else { 93 } {
+                let p = w.partner.as_ref().unwrap();
+                let icons = [&w.mission.selection, &p.selection];
+                assert!(icons[recipient].acquired.iter().any(|i| i.item == 10008));
+            }
+            if matches!(t, 12 | 93) {
+                let saved = world_state(&w)?;
+                w.restore(saved.decode::<WorldSnapshot>()?)?;
+                compare(&w, &saved, 34, t)?;
+            }
+        }
+        w.mission.game.mode_timer.start(1);
+        for _ in 0..440 {
+            step(&mut w, &Port::default());
+            if w.round.as_ref().unwrap().record_ready() {
+                break;
+            }
+        }
+        let round = w.round.as_ref().unwrap();
+        assert!(round.record_ready());
+        let result = RoundResult::new(round, &w, &mut Save::default())?;
+        assert!(!result.unused);
+        assert_eq!(
+            (result.items, result.total, result.rank),
+            (6200, 6200, None)
+        );
+
+        let mut rack = Rack::from_save([-1; 100]);
+        for (i, bag) in [
+            &mut w.player.actor.inventory,
+            &mut w.partner.as_mut().unwrap().player.actor.inventory,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(bag.count(10008), u8::from(i == recipient));
+            rack.store_remaining(bag, &mut [])?;
+        }
+        assert_eq!(rack.get(8), Some(-1));
+    }
+    Ok(())
+}

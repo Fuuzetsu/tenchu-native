@@ -100,7 +100,9 @@ impl Item {
             2 => {
                 self.frames += 1;
                 if self.frames == 13 {
-                    ctx.owner.actor.receive_item(self.code, 1, ctx.selection);
+                    ctx.owner
+                        .actor
+                        .receive_item(self.code, 1, self.temporary, ctx.selection);
                     self.body.flags |= 8;
                 }
             }

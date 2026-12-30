@@ -33,6 +33,7 @@ impl Manager {
         );
         self.allocate(Some(c.id), if wrapped { 0x2774 } else { code })?;
         let item = self.items.last_mut().unwrap();
+        item.temporary = c.inventory.practice_source(code);
         item.mode = 5;
         item.attached_bone = 1;
         item.user_action = c.action;

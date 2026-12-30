@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now keeps F1 supplies separate from campaign stock and Survival
+  bonuses when either player recovers a dropped or interrupted item.
+
 - In Kurenai co-op, throwing many items no longer removes the other
   player’s held weapon, aimed grappling hook or active rope.
 

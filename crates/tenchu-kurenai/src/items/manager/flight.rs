@@ -134,7 +134,9 @@ impl Item {
             && (self.user_action != c.action || c.action_flags2 & 0x1000000 != 0)
         {
             if self.step == 13 {
-                ctx.owner.actor.receive_item(self.code, 1, ctx.selection);
+                ctx.owner
+                    .actor
+                    .receive_item(self.code, 1, self.temporary, ctx.selection);
                 self.body.flags |= 8;
             } else if self.step == 14 {
                 self.release(&ctx.owner.model);

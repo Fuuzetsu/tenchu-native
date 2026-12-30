@@ -671,6 +671,13 @@ can supply other items. Apply the same displaced counts and subsequent
 pickups as the Story rack when calculating this bonus. Stage A gives
 both heroes 10019, which remains in Rin's bag during a practice edit.
 
+`src/item/{held,placement}.c` return failed throws and placements through
+`Player_GetItemSet` in `src/character/player_item_pickup.c`, also used by
+`src/character/player_item_actions.c` when a character collects an item.
+Keep that visible count and icon. A practice supply retains its temporary
+status through these paths and enemy drops so it never becomes stock or
+a Survival bonus. Mixed stacks spend the temporary units first.
+
 `CmnJob_HitPointRecovery` at the start of a new attempt restores
 health in all three timed modes. That callback also clears the port's
 optional bleeding. During continuous Boss Survival the handoff ends

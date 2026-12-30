@@ -177,6 +177,8 @@ enum Draw {
 pub struct Item {
     pub id: usize,
     pub owner: Option<usize>,
+    #[serde(skip)]
+    pub(crate) temporary: bool,
     pub stored_code: i16,
     pub stored_count: i16,
     pub code: i16,
@@ -282,6 +284,7 @@ impl Manager {
             .ok_or("Unavailable Kurenai item procedure")?;
         let id = self.allocate(Some(owner.id), code)?;
         let item = self.items.last_mut().unwrap();
+        item.temporary = owner.inventory.practice_source(code);
         item.attached_bone = bone;
         item.user_action = owner.action;
         item.body.offset = world.body_offset;

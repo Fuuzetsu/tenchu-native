@@ -114,7 +114,7 @@ impl Player {
         }
         let (code, count) =
             pickup_contents(c, item).ok_or("Invalid Kurenai pickup for this hero")?;
-        c.receive_item(code, count, &mut m.selection);
+        c.receive_item(code, count, item.temporary, &mut m.selection);
         Ok(())
     }
 
@@ -177,6 +177,7 @@ impl crate::character::Character {
         &mut self,
         code: i16,
         count: u8,
+        temporary: bool,
         selection: &mut crate::items::Selection,
     ) {
         if code == 0x2743 {
@@ -187,7 +188,7 @@ impl crate::character::Character {
         }
         // Player_GetItemSet skips the icon only for -1. SetAdditionItem
         // returns zero when a failed placement comes back to a full stack.
-        self.inventory.add(code, count);
+        self.inventory.acquire(code, count, temporary);
         if self.control_type == 0 && !self.inventory.held(code) {
             selection.mark_acquired(code);
         }

@@ -9,6 +9,17 @@ pub(super) struct PracticeBag {
     pub(super) returns: Counts,
     #[serde(skip)]
     held: u64,
+    #[serde(skip)]
+    transfers: Transfers,
+}
+
+// A stack picked up from another actor can contain both ordinary loot and
+// practice supplies. Spend borrowed units first. The item task is allocated
+// after the action has already removed a unit, sometimes the whole stack.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Transfers {
+    counts: [u8; SUPPLIES.len()],
+    issued: Option<i16>,
 }
 
 fn supply(item: i16) -> Option<usize> {
@@ -22,30 +33,75 @@ impl PracticeBag {
         supply(item).is_some_and(|i| self.returns[i].is_some())
     }
 
-    pub(super) fn collect(&mut self, item: i16, count: u8) {
+    pub(super) fn collect(&mut self, item: i16, count: u8, temporary: bool) {
+        let Some(i) = supply(item) else { return };
+        match (&mut self.returns[i], temporary) {
+            (Some(n), false) => *n = n.saturating_add(count).min(99),
+            (None, true) => self.transfers.counts[i] += count,
+            _ => (),
+        }
+    }
+
+    pub(super) fn spend(&mut self, item: i16) {
+        self.transfers.issued = None;
         if let Some(i) = supply(item)
-            && let Some(n) = &mut self.returns[i]
+            && self.transfers.counts[i] > 0
         {
-            *n = n.saturating_add(count).min(99);
+            self.transfers.counts[i] -= 1;
+            self.transfers.issued = Some(item);
+        }
+    }
+
+    pub(super) fn cancel(&mut self, item: i16) {
+        if self.transfers.issued.take() == Some(item) {
+            self.collect(item, 1, true);
         }
     }
 }
 
 impl Inventory {
+    pub(crate) fn practice_source(&self, item: i16) -> bool {
+        self.practice
+            .as_ref()
+            .is_some_and(|bag| bag.edited(item) || bag.transfers.issued == Some(item))
+    }
+
+    pub(crate) fn transfers(&self) -> Option<Transfers> {
+        let t = self.practice.as_ref()?.transfers;
+        (t != Transfers::default()).then_some(t)
+    }
+
+    pub(crate) fn restore_transfers(&mut self, t: Transfers) -> Result<()> {
+        if t.issued.is_some_and(|item| supply(item).is_none())
+            || t.counts.into_iter().zip(SUPPLIES).any(|(n, id)| {
+                let item = BASE + i16::from(id);
+                n != 0 && (n > self.count(item) || self.practice_source(item))
+            })
+        {
+            return Err("Invalid Kurenai practice supply counts".into());
+        }
+        self.practice
+            .as_mut()
+            .ok_or("Missing Kurenai practice bag")?
+            .transfers = t;
+        Ok(())
+    }
+
     /// Return the original supplies and subsequent pickups for the Story
     /// rack or Survival score. Slot zero is the grappling hook.
     pub(crate) fn remaining_items(&self) -> impl DoubleEndedIterator<Item = (i16, u8)> + '_ {
-        let carried = self
-            .active()
-            .iter()
-            .skip(1)
-            .filter(|slot| {
-                !self
-                    .practice
-                    .as_ref()
-                    .is_some_and(|bag| bag.edited(slot.item))
-            })
-            .map(|slot| (slot.item, slot.count));
+        let carried = self.active().iter().skip(1).filter_map(|slot| {
+            if let Some(bag) = &self.practice
+                && let Some(i) = supply(slot.item)
+            {
+                let borrowed = bag.transfers.counts[i];
+                if bag.returns[i].is_some() || borrowed != 0 && borrowed >= slot.count {
+                    return None;
+                }
+                return Some((slot.item, slot.count - borrowed));
+            }
+            Some((slot.item, slot.count))
+        });
         let displaced = self.practice.iter().flat_map(|bag| {
             SUPPLIES
                 .into_iter()
@@ -107,7 +163,8 @@ impl Inventory {
         for (i, item, count) in entries() {
             let original = self.count(item);
             let bag = self.practice.get_or_insert_with(Default::default);
-            bag.returns[i].get_or_insert(original);
+            bag.returns[i].get_or_insert(original.saturating_sub(bag.transfers.counts[i]));
+            bag.transfers.counts[i] = 0;
             if count == 0
                 && let Some(slot) = self.index(item)
             {
@@ -148,6 +205,36 @@ impl Inventory {
 mod tests {
     use super::*;
     use crate::items::Rack;
+
+    #[test]
+    fn borrowed_rice_is_used_before_ordinary_loot() -> Result<()> {
+        let mut bag = Inventory::default();
+        assert!(bag.add(10000, 1));
+        assert!(bag.add(10008, 2));
+        assert!(bag.acquire(10008, 1, true));
+        assert!(bag.add(10008, 1));
+        assert_eq!(bag.count(10008), 4);
+        assert_eq!(bag.remaining_items().collect::<Vec<_>>(), [(10008, 3)]);
+        assert!(bag.scatter(10008));
+        assert!(bag.practice_source(10008));
+        assert_eq!(bag.remaining_items().collect::<Vec<_>>(), [(10008, 3)]);
+        assert!(bag.scatter(10008));
+        assert!(!bag.practice_source(10008));
+        assert_eq!(bag.remaining_items().collect::<Vec<_>>(), [(10008, 2)]);
+
+        // Editing this mixed stack must save only its two ordinary units.
+        assert!(bag.acquire(10008, 1, true));
+        let mut counts = Counts::default();
+        counts[supply(10008).unwrap()] = Some(8);
+        bag.edit_supplies(Hero::Rin, &counts)?;
+        assert!(bag.acquire(10008, 1, true));
+        assert!(bag.add(10008, 1));
+        assert_eq!(bag.count(10008), 10);
+        let mut rack = Rack::from_save([-1; 100]);
+        rack.store_remaining(&mut bag, &mut [])?;
+        assert_eq!(rack.get(8), Some(3));
+        Ok(())
+    }
 
     #[test]
     fn edited_supplies_preserve_the_hook_specials_and_loot_on_return() -> Result<()> {

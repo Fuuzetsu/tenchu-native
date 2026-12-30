@@ -854,3 +854,79 @@ fn kurenai_disc_practice_survival_supplies() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_remembered_round_bags() -> Result<()> {
+    use tenchu_kurenai::{
+        input::{CIRCLE, DOWN, Pad, START},
+        results::RoundStatus,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let root = std::env::temp_dir().join(format!("tenchu-krn-round-bags-{}", std::process::id()));
+    std::fs::create_dir(&root).map_err(|e| e.to_string())?;
+    for episode in [21, 33, 34] {
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut s = Session::with_campaign(
+            Campaign::open(disc, Storage::volatile(), Some((episode, 0)), true)?,
+            Settings {
+                rewind_seconds: 0,
+                ..Default::default()
+            },
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            crate::settings::library::Manager::new(root.join("presets.json")),
+        );
+        let saved = &mut s.settings.experiment;
+        saved.remember_items = true;
+        saved.reduce_item_counts = episode != 33;
+        for (i, n) in [7, 12].into_iter().enumerate() {
+            s.debug.kurenai.pending[i][0] = Some(n);
+        }
+        saved.capture(Runtime::Kurenai, &mut s.debug, Item::RememberItems, false);
+        for attempt in 0..2 {
+            for _ in 0..800 {
+                s.debug.frame_step = true;
+                s.advance()?;
+                if s.campaign.world().unwrap().round.as_ref().unwrap().status
+                    == RoundStatus::Fighting
+                {
+                    break;
+                }
+            }
+            let w = s.campaign.world_mut().unwrap();
+            assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+            for (hero, c) in players(w) {
+                let n = [7, 12][hero as usize];
+                assert_eq!(c.inventory.count(10001), n, "{episode} {attempt} {hero:?}");
+                assert!(c.inventory.scatter(10001));
+                assert_eq!(c.inventory.count(10001), n - u8::from(episode != 33));
+            }
+            if attempt == 0 {
+                // The ordinary pause action retries the same world in place.
+                let generation = s.campaign.generation;
+                for buttons in [START, DOWN, CIRCLE, 0, CIRCLE, 0] {
+                    s.campaign.read(
+                        &mut s.pads,
+                        [
+                            Some(Pad {
+                                buttons,
+                                ..Default::default()
+                            }),
+                            Some(Pad::default()),
+                        ],
+                    );
+                    s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+                }
+                assert_ne!(s.campaign.generation, generation);
+                assert_eq!(s.campaign.world().unwrap().mission.game.episode_step, 600);
+            }
+        }
+    }
+    std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+    Ok(())
+}

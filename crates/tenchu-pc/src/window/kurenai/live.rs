@@ -444,6 +444,8 @@ impl Session {
                 self.cancel_pick();
                 self.sync_practice(false);
                 self.clear_history();
+            } else {
+                self.restore_round_supplies();
             }
             self.death_tick();
             self.cinematic.advance(&self.campaign, &self.settings);

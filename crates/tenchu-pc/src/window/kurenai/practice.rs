@@ -133,6 +133,23 @@ impl Session {
         }
     }
 
+    pub(super) fn restore_round_supplies(&mut self) {
+        // Survival setup and Boss Practice retries install fresh bags on
+        // the battle reset field, after the host has switched generations.
+        if self.settings.experiment.remember_items
+            && !self.randomizer.active()
+            && self.campaign.world().is_some_and(|w| {
+                w.round.is_some()
+                    && w.mission
+                        .game
+                        .requests
+                        .contains(&tenchu_kurenai::game::Request::ClearBattleEffects)
+            })
+        {
+            self.apply_practice(true);
+        }
+    }
+
     pub(super) fn bandage_input(&mut self, held: [bool; 4]) {
         if let Some(world) = self.campaign.world_mut() {
             for ((_, c), pressed) in players(world).zip(held) {

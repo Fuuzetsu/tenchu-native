@@ -614,6 +614,11 @@ checks the defeated actors. This fixes a tenth of a second at a record
 boundary. `src/survival/result.c` stores six frames per completed tenth.
 Both Survival controllers have separate pause callbacks.
 
+The local Remember item counts option follows the actual reset of
+the bags in `src/boss_practice/control.c` case 503 and the Survival
+controllers' case 0. These callbacks follow the corresponding menu
+decision. Transitions between bosses skip that reset.
+
 ## Kurenai camera registration on ledge and item transitions (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now honors **Remember item counts** when starting or
+  retrying Boss Practice, Survival and Boss Survival.
+
 - Kurenai Boss Practice now stops the clock on the finishing hit
   even when you pause on the same frame. This can save a tenth of a
   second on the recorded time.

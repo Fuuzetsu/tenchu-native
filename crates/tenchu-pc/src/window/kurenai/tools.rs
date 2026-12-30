@@ -12,7 +12,11 @@ use crate::{
 };
 use glam::Vec3;
 use tenchu_assets::{Result, kurenai::player::Hero};
-use tenchu_kurenai::{menu::Request, mission::GameMode, player::View, save::mission_number};
+use tenchu_kurenai::{
+    menu::{Request, stage_label},
+    mission::GameMode,
+    player::View,
+};
 
 #[path = "quick_bags.rs"]
 mod quick_bags;
@@ -32,17 +36,6 @@ const SECOND_BAG: usize = 9;
 const LAUNCH: usize = 10;
 const RETRY: usize = LAUNCH + 1;
 const TITLE: usize = RETRY + 1;
-
-pub(super) fn stage_label(episode: u8) -> String {
-    match episode {
-        0..=17 => format!("{episode:02} · Mission {}", mission_number(episode)),
-        21..=31 => format!("{episode} · Boss {}", episode - 20),
-        32 => "32 · Training".into(),
-        33 => "33 · Boss Survival".into(),
-        34..=39 => format!("{episode} · Survival {}", episode - 33),
-        _ => "Unknown stage".into(),
-    }
-}
 
 pub(super) struct Launcher {
     request: Request,

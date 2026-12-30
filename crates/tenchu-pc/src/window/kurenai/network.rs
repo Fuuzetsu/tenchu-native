@@ -78,7 +78,7 @@ impl Session {
             .chain(SURVIVAL_STAGES)
             .chain([32])
             .map(|episode| {
-                let mut label = super::tools::stage_label(episode);
+                let mut label = tenchu_kurenai::menu::stage_label(episode);
                 if episode < 18
                     && let Some(hero) = Hero::for_episode(episode)
                 {

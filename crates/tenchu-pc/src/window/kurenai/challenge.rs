@@ -10,8 +10,8 @@ use tenchu_assets::kurenai::items::{BASE, Stack};
 use tenchu_assets::kurenai::player::Hero;
 use tenchu_kurenai::{
     menu::Request,
+    menu::stage_label,
     mission::GameMode,
-    save::mission_number,
     world::{
         World,
         challenge::{GUARDS, Patrol},
@@ -61,12 +61,7 @@ impl Campaign {
             });
         }
         let stages = (0..18)
-            .map(|ep| {
-                (
-                    ep as usize,
-                    format!("Mission {} · Episode {}", mission_number(ep), ep + 1),
-                )
-            })
+            .map(|ep| (usize::from(ep), stage_label(ep)))
             .collect();
         Ok(Catalog {
             source,
@@ -227,6 +222,15 @@ mod tests {
         let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
         let base = Campaign::open(disc, Storage::volatile(), None, false)?;
         let catalog = base.randomizer_catalog()?;
+        for (episode, name) in [
+            (0, "Episode 00 · Mission 1"),
+            (3, "Episode 03 · Mission 3A"),
+            (4, "Episode 04 · Mission 3B"),
+            (17, "Episode 17 · Mission 12B"),
+        ] {
+            assert_eq!(catalog.stages[episode].0, episode);
+            assert_eq!(catalog.stages[episode].1, name);
+        }
         let mut run = Run::new(Document::for_source(Source::Kurenai));
         let mut changed = 0;
         let mut scaled = 0;

@@ -361,7 +361,7 @@ fn kurenai_library_import_keeps_other_games_and_previews_episode_variants() -> R
         visible
     };
     let visible = draw(&mut editor);
-    assert!(visible.contains("Episode 18 music"));
+    assert!(visible.contains("Episode 17 · Mission 12B music"));
     assert!(visible.contains("Episode variant"));
     assert!(!visible.contains("Rain under the roof"));
     assert!(!visible.contains("Actions only"));

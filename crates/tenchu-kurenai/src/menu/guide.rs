@@ -25,6 +25,33 @@ const OBJECTIVES: [&str; 18] = [
     "Defeat Juzo of the Kuroya.",
 ];
 
+pub(super) fn mission_label(episode: u8) -> Option<String> {
+    use crate::save::{first_episode, mission_number};
+    let number = mission_number(episode);
+    let first = first_episode(number)?;
+    let branch = if episode != first {
+        "B"
+    } else if mission_number(episode + 1) == number {
+        "A"
+    } else {
+        ""
+    };
+    Some(format!("Mission {number}{branch}"))
+}
+
+pub fn stage_label(episode: u8) -> String {
+    match episode {
+        21..=31 => format!("{episode} · Boss {}", episode - 20),
+        32 => "32 · Training".into(),
+        33 => "33 · Boss Survival".into(),
+        34..=39 => format!("{episode} · Survival {}", episode - 33),
+        _ => mission_label(episode).map_or_else(
+            || "Unknown stage".into(),
+            |name| format!("Episode {episode:02} · {name}"),
+        ),
+    }
+}
+
 fn objective(world: &World) -> Option<String> {
     let m = &world.mission;
     if !matches!(

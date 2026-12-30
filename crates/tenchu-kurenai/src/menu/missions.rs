@@ -382,12 +382,7 @@ impl Missions {
             return (self.step == 2)
                 .then(|| Guide::new("Mission selection", &["Circle  Continue"]));
         }
-        let number = mission_number(r.episode);
-        let branch = r.episode.checked_sub(first_episode(number)?)?;
-        let mut label = format!("Mission {number}");
-        if branch != 0 || mission_number(r.episode + 1) == number {
-            label.push(if branch == 0 { 'A' } else { 'B' });
-        }
+        let mut label = super::guide::mission_label(r.episode)?;
         label.push_str(&format!(
             "   /   {:?}   /   {}",
             r.hero,

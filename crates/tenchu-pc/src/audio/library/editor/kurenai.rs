@@ -97,7 +97,7 @@ impl Editor {
             .show_ui(ui, |ui| {
                 for episode in 0..18 {
                     let id = kurenai::episode(episode);
-                    let name = format!("Episode {:02}", episode + 1);
+                    let name = tenchu_kurenai::menu::stage_label(episode);
                     let label = if self.effective.contains_key(&id) {
                         format!("{name} · configured")
                     } else {
@@ -130,8 +130,8 @@ pub(super) fn saved_name(id: &str) -> String {
 }
 
 fn episode_name(id: &str) -> Option<String> {
-    let index = id.strip_prefix("kurenai:episode:")?.parse::<u16>().ok()?;
-    Some(format!("Episode {:02} music", index + 1))
+    let index = id.strip_prefix("kurenai:episode:")?.parse::<u8>().ok()?;
+    (index < 18).then(|| format!("{} music", tenchu_kurenai::menu::stage_label(index)))
 }
 
 fn shortcut_name(id: &str) -> &'static str {

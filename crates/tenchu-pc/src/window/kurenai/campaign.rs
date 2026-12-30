@@ -12,6 +12,8 @@ use tenchu_assets::{
         save::Tables,
     },
 };
+#[cfg(test)]
+use tenchu_kurenai::save::mission_number;
 use tenchu_kurenai::{
     Assets,
     audio::{self, Audio, Music},
@@ -25,7 +27,7 @@ use tenchu_kurenai::{
     practice::SupplyBag,
     random::Random,
     results::{Destination, Results, RoundChoice, RoundResult},
-    save::{Loadout, Save, mission_number},
+    save::{Loadout, Save},
     world::{Playhouse, World},
 };
 
@@ -625,8 +627,8 @@ impl Campaign {
                     _ => "",
                 };
                 format!(
-                    "{title} · Mission {} · Layout {}{state}",
-                    mission_number(run.request.episode),
+                    "{title} · {} · Layout {}{state}",
+                    menu::stage_label(run.request.episode),
                     run.request.layout + 1
                 )
             }

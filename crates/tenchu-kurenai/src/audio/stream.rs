@@ -234,7 +234,7 @@ impl Controller {
             if let (Some(episode), Some(key)) = (episode, &specific) {
                 library.record(
                     key.clone(),
-                    format!("Kurenai · episode {:02} music", episode + 1),
+                    format!("Kurenai · {} music", crate::menu::stage_label(episode)),
                     Original::KurenaiMusic(id),
                 );
             }

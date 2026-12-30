@@ -545,6 +545,17 @@ fn kurenai_disc_network_bags_from_practice() -> Result<()> {
     assert_eq!(w.player.actor.inventory.count(10061), 1);
     s.open_room();
     let mut config = s.multiplayer.configuration.clone();
+    let id = config.options.mission;
+    let (_, name) = s
+        .multiplayer
+        .missions
+        .iter()
+        .find(|(m, _)| *m == id)
+        .unwrap();
+    assert_eq!(id, 4);
+    assert_eq!(config.kurenai_request()?.episode, 3);
+    assert!(name.starts_with("Episode 03 · Mission 3A ·"));
+    assert!(s.campaign.caption().contains("Episode 03 · Mission 3A"));
     config.options.character = 1;
     let equipment = config.kurenai_equipment()?;
     assert!(equipment.bags[0].items().is_empty());

@@ -48,8 +48,10 @@ For example, this starts episode 3 with the first enemy layout.
 tenchu-native play-kurenai "Tenchu Kurenai.iso" --episode 3 --layout 1
 ```
 
-Use the same stage numbers with **F6**, `play-kurenai` and
-`render-kurenai`. Quick launch can open an extra mode before you earn it
+**F6**, the **F7** randomizer, online rooms and F1 audio use the same
+episode numbers as `play-kurenai` and `render-kurenai`. Mission numbers
+start at 1 and episodes start at 0. For example, episode 3 is Mission 3A
+and episode 4 is Mission 3B. Quick launch can open an extra mode before you earn it
 in Story. Only layout 1 is available in the extra modes.
 
 | Episode | Mode |

@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F7 randomizer and F1 audio lists now match the episode
+  numbers in F6 and the command line. The launcher, window title and
+  rooms distinguish mission branches such as 3A and 3B. Existing
+  selections and audio files stay linked to the same episodes.
+
 - Kurenai guards and bosses start a throw on the same tick that
   they choose the item. This corrects the aim and timing of the
   shuriken after a roll in Boss Practice 24.

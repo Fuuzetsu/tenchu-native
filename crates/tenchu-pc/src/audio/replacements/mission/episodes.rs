@@ -16,6 +16,7 @@ impl Episodes {
             Music::with_discs(
                 defaults
                     .store
+                    // Keep existing one-based filenames even though the UI uses disc IDs.
                     .with_extension(format!("episode-{:02}.json", id + 1)),
                 defaults.rfd.clone(),
                 defaults.kurenai.clone(),
@@ -56,7 +57,7 @@ impl Episodes {
     pub(crate) fn show(&mut self, defaults: &mut Music, ui: &mut egui::Ui, edits: &mut Vec<Event>) {
         if defaults.kurenai.is_some() {
             let before = self.selected;
-            let label = |id: u8| format!("Episode {:02}", id + 1);
+            let label = tenchu_kurenai::menu::stage_label;
             egui::ComboBox::from_id_salt("kurenai-music-scope")
                 .selected_text(self.selected.map_or_else(|| "All missions".into(), label))
                 .show_ui(ui, |ui| {

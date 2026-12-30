@@ -84,6 +84,16 @@ impl Camera {
         self.script.is_some()
     }
 
+    pub(crate) fn reposition(&mut self, player: &Player, data: &Presets) {
+        // Moving leaves a wall's event camera immediately. A technique
+        // camera still owns its cut and releases the reservation on exit.
+        *self = Self {
+            script: self.script.take().filter(|s| s.actors.is_some()),
+            technique_driver: self.technique_driver,
+            ..Self::new(player, data)
+        };
+    }
+
     /// Only the attacking player's stealth actions trigger a cinematic handoff.
     pub fn stealth_shot(&self, player: usize) -> bool {
         self.script.as_ref().is_some_and(|s| s.actors.is_some())

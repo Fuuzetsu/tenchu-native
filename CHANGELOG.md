@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Moving a player with F1 during a Kurenai boss scene now keeps
+  the scripted camera running and releases it when the scene ends.
+
 - The Kurenai results screen shows how long you were detected beyond
   the 15-second grace period even after the points penalty reaches 999.
 

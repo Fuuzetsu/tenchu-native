@@ -334,12 +334,14 @@ fn move_player(
     display: &super::display::Display,
 ) -> Result<()> {
     let falling = player.actor.pitfall;
+    let hidden = m.enemy_control & 0x20 != 0 && player.model.skipped_request;
     player.warp(data, m, point, Warp::Neutral)?;
     player.check_bow(data)?;
     player.item.held = None;
     player.reticle = None;
     m.items.interrupt_use(player.actor.id);
     moved_pose(player, data, m, display, falling);
-    *camera = Camera::new(player, &data.camera);
+    player.model.skipped_request |= hidden;
+    camera.reposition(player, &data.camera);
     Ok(())
 }

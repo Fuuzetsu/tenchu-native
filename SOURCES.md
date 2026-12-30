@@ -28,6 +28,13 @@ interruption through the victory pose and the victim's camera 41.
 When the partner rejoins, discard the expired controller's flags
 alongside the camera. Both rematches exercise the response again.
 
+F1 Move rebuilds the follow camera but retains the running TechCam
+and the action recorded by Player_CtrlCamCallTechCamera. Turning
+wall EvCam scripts end immediately when the rider leaves.
+The edited player keeps the current play-stop visibility until the
+next player task. Episode 28 checks relocation, restore, normal fade
+and a subsequent local death camera in solo and co-op.
+
 ## Kurenai local guard replacements (2026-12-30)
 
 Optional F1 edits reuse the Kurenai randomizer's ordinary patrol rules.

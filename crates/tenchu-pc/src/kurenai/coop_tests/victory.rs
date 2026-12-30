@@ -122,6 +122,60 @@ fn bowgun_rematch(w: &mut World, victim: usize) -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_teleport_during_boss_event() -> Result<()> {
+    for (moved, target, coop) in [(0, 0, false), (1, 1, true), (1, 0, true), (0, 1, true)] {
+        let mut w = super::arena_players(28, Hero::Ayame, coop);
+        face_opponent(&mut w, target, 1, 64.);
+        let pos = w.roster.get(1).unwrap().unit.actor.position;
+        let at = w.floor_below(pos + Vec3::new(80., -120., -75.)).unwrap();
+        w.edit_actor(0x101, ActorEdit::Defeat)?;
+        let view = |w: &World| {
+            let (hero, camera) = if moved == 0 {
+                (&w.player, &w.camera)
+            } else {
+                let p = w.partner.as_ref().unwrap();
+                (&p.player, &p.camera)
+            };
+            (
+                camera.scripted(),
+                hero.model.skipped_request,
+                camera.view().eye,
+            )
+        };
+        for t in 0..=490 {
+            if t == 80 {
+                let before = view(&w);
+                assert!(before.0 && before.1);
+                w.edit_actor(moved, ActorEdit::Move(at))?;
+                assert_eq!(view(&w), before);
+                let snap = world_state(&w)?;
+                w.restore(snap.decode::<WorldSnapshot>()?)?;
+                assert_eq!(view(&w), before);
+            } else if t == 490 {
+                // A stale reservation blocks all later local techniques.
+                let hero = if moved == 0 {
+                    &mut w.player
+                } else {
+                    &mut w.partner.as_mut().unwrap().player
+                };
+                hero.actor.life = 0.;
+                hero.actor.change_action(0x20);
+            }
+            w.tick(&Port::default(), Control::default(), &mut || 7)?;
+            if t == 481 {
+                assert_eq!(w.mission.game.fade.view_alpha(moved).round(), 119.);
+            } else if t == 482 {
+                let (script, skipped, _) = view(&w);
+                assert!(!script && !skipped);
+            }
+        }
+        assert_eq!(shots(&w, 34), [moved]);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_boss_victory_camera() -> Result<()> {
     for (episode, victim, pose, end) in [(16, 0, 283, 438), (16, 1, 464, 619), (28, 1, 353, 532)] {
         let mut w = if episode == 16 {

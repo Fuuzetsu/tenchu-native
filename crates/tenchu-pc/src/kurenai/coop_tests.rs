@@ -16,6 +16,8 @@ pub(crate) mod flashes;
 mod fog;
 #[path = "coop_tests/gates.rs"]
 mod gates;
+#[path = "coop_tests/item_pause.rs"]
+mod item_pause;
 #[path = "coop_tests/items.rs"]
 mod items;
 #[path = "coop_tests/lamps.rs"]

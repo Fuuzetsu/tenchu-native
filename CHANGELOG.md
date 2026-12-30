@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- During a Kurenai pause, dropped weapons can finish settling and spread shuriken and caltrops finish spawning. Flight and active timers stay frozen.
+
 - Prevent a Kurenai co-op player from picking up a body visible only
   in the other player’s room. A player already carrying a body can
   still cross the boundary.

@@ -895,6 +895,11 @@ impl Item {
     }
 }
 
+pub(crate) enum ItemPass {
+    Running(Option<crate::player::View>),
+    Paused,
+}
+
 impl Mission {
     /// Runs after characters and weapons at task priority 10000.
     pub fn tick_items(
@@ -917,7 +922,14 @@ impl Mission {
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
         self.tick_swarms(timer);
-        self.run_items(stage, data, (player, None), roster, None, timer)?;
+        self.run_items(
+            stage,
+            data,
+            (player, None),
+            roster,
+            ItemPass::Running(None),
+            timer,
+        )?;
         self.total_count = self.total_count.wrapping_add(1);
         Ok(())
     }
@@ -940,24 +952,33 @@ impl Mission {
         data: &crate::player::Resources,
         (player, mut partner): (&mut Player, Option<&mut crate::coop::Partner>),
         mut roster: Option<&mut crate::enemy::Roster>,
-        scene_camera: Option<crate::player::View>,
+        pass: ItemPass,
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
         let first_event = self.hit_events.len();
         let manager = &mut self.items;
-        for delay in &mut manager.sound_delay {
-            if *delay > 0 {
-                *delay -= 1;
+        let scene_camera = match pass {
+            ItemPass::Running(view) => {
+                for delay in &mut manager.sound_delay {
+                    if *delay > 0 {
+                        *delay -= 1;
+                    }
+                }
+                if manager.fireworks_frames > 0 {
+                    manager.fireworks_frames -= 1;
+                }
+                if self.pending_precaution != 4 {
+                    manager.whistle &= 0x7fff;
+                }
+                manager.phase = manager.phase.wrapping_add(1);
+                manager.hit_phase = manager.phase;
+                view
             }
-        }
-        if manager.fireworks_frames > 0 {
-            manager.fireworks_frames -= 1;
-        }
-        if self.pending_precaution != 4 {
-            manager.whistle &= 0x7fff;
-        }
-        manager.phase = manager.phase.wrapping_add(1);
-        manager.hit_phase = manager.phase;
+            ItemPass::Paused => None,
+        };
+        // ItemManagerPause walks the same list. Placement, weapon drops,
+        // projectile managers and NinguInit have identical callbacks in
+        // both passes. A regular NinguPause only redraws the last pose.
         manager.place(data, &self.selection, &mut self.random, timer);
         let primary = HeroTarget::new(player, true);
         let second = partner
@@ -969,7 +990,21 @@ impl Mission {
         let mut break_probe_used = false;
         let mut i = 0;
         while i < manager.items.len() {
-            if let State::WeaponDrop(source) = manager.items[i].state {
+            let state = manager.items[i].state;
+            if matches!(pass, ItemPass::Paused)
+                && !matches!(
+                    state,
+                    State::MapInit
+                        | State::Initialize
+                        | State::WeaponDrop(_)
+                        | State::Spread
+                        | State::Caltrops
+                )
+            {
+                i += 1;
+                continue;
+            }
+            if let State::WeaponDrop(source) = state {
                 let actor = if source == player.actor.id {
                     Some(&mut *player)
                 } else {
@@ -1014,7 +1049,6 @@ impl Mission {
                     data,
                 )
             };
-            let state = manager.items[i].state;
             if matches!(state, State::Spread | State::Caltrops) {
                 let done = if state == State::Spread {
                     manager.spread_tick(i, owner, &data.items, &mut self.random, timer)
@@ -1198,6 +1232,9 @@ impl Mission {
                 }
             }
             i += 1;
+        }
+        if matches!(pass, ItemPass::Paused) {
+            return Ok(());
         }
         if manager.delete_timer > 0 {
             manager.delete_timer -= 1;

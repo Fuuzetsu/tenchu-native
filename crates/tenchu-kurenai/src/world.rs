@@ -15,7 +15,7 @@ use crate::{
     enemy::Roster,
     game::Screen,
     input::{L2, Port},
-    items::Rack,
+    items::{ItemPass, Rack},
     mission::{GameMode, Mission},
     player::{Control, Player, Resources, Warp},
     projection::Projection,
@@ -725,6 +725,16 @@ impl World {
             );
         }
         if !m.game.event_active && (paused || m.game.player_pauses != 0) {
+            if matches!(phase, Phase::Objects | Phase::Running) {
+                m.run_items(
+                    stage,
+                    data,
+                    (player, partner.as_deref_mut()),
+                    Some(roster),
+                    ItemPass::Paused,
+                    timer,
+                )?;
+            }
             let view = story
                 .as_ref()
                 .and_then(Story::projection)
@@ -798,7 +808,7 @@ impl World {
                         data,
                         (player, partner.as_deref_mut()),
                         Some(roster),
-                        story.as_ref().and_then(Story::view),
+                        ItemPass::Running(story.as_ref().and_then(Story::view)),
                         timer,
                     )?;
                     if let Some(p) = partner.as_deref_mut().filter(|p| p.separate_view(m)) {

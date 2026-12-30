@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai item tasks during pause (2026-12-30)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`src/system/frame.c`, `src/task/{dispatch,lifecycle}.c`,
+`src/character/pause.c` and `src/item/{manager,task_pool,map_loader,
+create,create_map,initialize,lifecycle,spread_manager,caltrop_manager,
+drop_weapon,manager_services}.c`. Both system pause and character
+group pause select ItemManagerPause for the priority 10000 group 17
+task. An active event skips both handlers. The pause handler walks
+the same list, including children created during that walk. Placement,
+NinguInit, HappouManagerRun, MakibisiMasterRun and DropWeapon_Run
+retain their regular callbacks. Established projectiles hold their
+poses. Manager timers and framePhase wait for ItemManagerMainLoop.
+
+ItemHitChange still advances hitPhase for a dropped weapon during
+pause. A controlled episode 3 disc fixture pauses beside a fallen
+archer at hitPhase 217. Three paused fields enable the bow cylinder
+for the first resumed hit check. Adjacent durations wait until the
+fourth active field. Episode 7 checks the spread and caltrop child
+counts, map placement, event suppression, ammo and frozen flight.
+The fixtures include both players and mid-pause restores.
+
 ## Kurenai body pickup in separate rooms (2026-12-30)
 
 Read the supplied tenchu-kurenai-decomp 8ba3a03,

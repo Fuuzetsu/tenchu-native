@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai story scenes, projectiles stuck in a hero now follow
+  the moving character and disappear with a hidden partner.
+
 - Kurenai’s F1 player trail now shows both co-op routes in both
   views, with gold for player one and violet for player two.
 

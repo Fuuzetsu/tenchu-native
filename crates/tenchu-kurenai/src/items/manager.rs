@@ -412,6 +412,7 @@ struct Update<'a> {
     total_count: u32,
     primary: (Vec3, f32),
     partner_position: Option<Vec3>,
+    scene_viewer: Option<Vec3>,
     hero_hips: &'a [Option<(usize, Vec3)>; 2],
     bs04_alive: bool,
     eye: Vec3,
@@ -751,7 +752,6 @@ impl Item {
             && (self.code != 0x2765 || self.step != 0)
         {
             self.update_attachment(ctx);
-            self.culled_attachment = !self.visible;
         }
         if self.state != State::Top {
             self.request_loop(ctx);
@@ -842,7 +842,7 @@ impl Mission {
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
         self.tick_swarms(timer);
-        self.run_items(stage, data, player, roster, None, timer)?;
+        self.run_items(stage, data, (player, None), roster, None, timer)?;
         self.total_count = self.total_count.wrapping_add(1);
         Ok(())
     }
@@ -863,9 +863,9 @@ impl Mission {
         &mut self,
         stage: &Stage,
         data: &crate::player::Resources,
-        player: &mut Player,
+        (player, mut partner): (&mut Player, Option<&mut crate::coop::Partner>),
         mut roster: Option<&mut crate::enemy::Roster>,
-        mut partner: Option<&mut crate::coop::Partner>,
+        scene_camera: Option<crate::player::View>,
         timer: &mut impl FnMut() -> u16,
     ) -> tenchu_assets::Result<()> {
         let first_event = self.hit_events.len();
@@ -885,6 +885,9 @@ impl Mission {
         manager.hit_phase = manager.phase;
         manager.place(data, &self.selection, &mut self.random, timer);
         let primary = (player.actor.stage_position, player.model.rotation.y);
+        // CutReadSeTask switches NowCamera to camera 7 for the shared
+        // scene. The object visibility block follows glbPlayer->position.
+        let scene_viewer = scene_camera.map(|_| player.actor.position);
         let partner_position = partner
             .as_deref()
             .filter(|p| p.visible)
@@ -1053,9 +1056,12 @@ impl Mission {
             } else {
                 let add_bolt =
                     item.code == 0x276d && item.state == State::Release && item.step == 2;
+                let (eye, camera_target) =
+                    scene_camera.map_or((eye, camera_target), |v| (v.eye, v.target));
                 let mut ctx = Update {
                     primary,
                     partner_position,
+                    scene_viewer,
                     hero_hips: &hero_hips,
                     bs04_alive,
                     incense_change: None,

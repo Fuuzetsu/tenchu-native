@@ -63,6 +63,13 @@ impl Item {
     }
 
     pub(super) fn update_attachment(&mut self, ctx: &Update) {
+        if self.hit_target == Some(crate::coop::PARTNER) && ctx.partner_position.is_none() {
+            // Keep the link while the host is out of the cast. The fan
+            // inherits this flag and keeps spinning until the host returns.
+            self.body.flags |= 0x8000;
+            self.visible = false;
+            return;
+        }
         let Some(pose) = self.hit_target.and_then(|id| ctx.combat.poses.get(&id)) else {
             return;
         };
@@ -70,7 +77,7 @@ impl Item {
             ctx.stage,
             ctx.cutscene,
             ctx.eye,
-            ctx.owner.actor.position,
+            ctx.scene_viewer.unwrap_or(ctx.owner.actor.position),
             pose.translation,
         );
         if display.is_none() {
@@ -89,6 +96,7 @@ impl Item {
             self.body.flags |= 0x8000;
             self.visible = false;
         }
+        self.culled_attachment = !self.visible;
     }
 
     fn attach_sweep(&mut self, ctx: &mut Update) {

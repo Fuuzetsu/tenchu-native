@@ -1,4 +1,6 @@
-use super::{Hit, Pad, Port, Vec3, World, active_guard, load, position_for_carry, step};
+use super::{
+    Hit, Pad, Port, Vec3, World, active_guard, load, place_hero, position_for_carry, step,
+};
 use tenchu_kurenai::{
     input::{CIRCLE, R1},
     world::ActorEdit,
@@ -69,43 +71,126 @@ fn verify(w: &World, id: usize, shot: usize) {
     );
 }
 
+// Shoot at the other hero and wait for contact and damage reactions.
+fn shoot(code: i16, scene: bool, hit_partner: bool) -> (World, usize, usize) {
+    let mut w = load(0, scene);
+    let idle = Port::default();
+    for _ in 0..12 {
+        step(&mut w, &idle);
+    }
+    use std::f32::consts::PI;
+    let start = w.player.actor.position;
+    place_hero(&mut w, 1, start - 120. * Vec3::Z, PI);
+    let (shooter, host) = if hit_partner {
+        place_hero(&mut w, 0, start, 0.);
+        (&mut w.player, w.partner.as_ref().unwrap().player.actor.id)
+    } else {
+        (&mut w.partner.as_mut().unwrap().player, w.player.actor.id)
+    };
+    shooter.actor.change_action(0x61);
+    shooter.item.code = code;
+    for _ in 0..120 {
+        step(&mut w, &idle);
+    }
+    let shot = w
+        .mission
+        .items
+        .items
+        .iter()
+        .find(|s| s.hit_target == Some(host))
+        .unwrap()
+        .id;
+    (w, host, shot)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_attachments_in_cast() -> tenchu_assets::Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::checkpoint::WorldSnapshot;
+
+    for hit_partner in [false, true] {
+        let (mut w, host, shot) = shoot(0x272f, true, hit_partner);
+        let fan = w
+            .mission
+            .items
+            .items
+            .iter()
+            .find(|s| s.owner == Some(shot) && s.code == 0x272e)
+            .unwrap()
+            .id;
+        place_hero(&mut w, 0, Vec3::new(8200., -1400., -6750.), 0.);
+        if hit_partner {
+            place_hero(&mut w, 1, Vec3::new(8310., -1400., -6750.), 0.);
+        }
+        let idle = Port::default();
+        for t in 0..=3300 {
+            step(&mut w, &idle);
+            if t == 2400 {
+                w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+            }
+        }
+        let story = w.story.as_ref().unwrap();
+        let view = story.projection().unwrap();
+        assert!(story.cast.player.visible);
+        let draws = || w.item_models(view.eye, w.player.actor.position);
+        let bomb = w.mission.items.item(shot).unwrap();
+        assert_eq!(bomb.hit_target, Some(host));
+        if hit_partner {
+            assert!(!w.partner.as_ref().unwrap().visible);
+            assert!(!bomb.visible);
+            assert!(!draws().any(|d| d.id == shot || d.id == fan));
+        } else {
+            // The thrower's camera is still at the start of the level.
+            // NinguDispCheck uses camera 7 and the moving cast's position.
+            let live = w
+                .player
+                .model
+                .mount_matrix(bomb.attached_bone)
+                .transform_point3(bomb.local_position);
+            assert!(bomb.visible);
+            assert!(live.distance(bomb.body.position) < 0.002);
+            assert!(draws().any(|d| d.id == shot
+                && d.mounted
+                && live.distance(d.matrix.w_axis.truncate()) < 0.002));
+        }
+        for _ in 3301..=4481 {
+            step(&mut w, &idle);
+        }
+        assert!(w.story.as_ref().unwrap().cast.player.active);
+        step(&mut w, &idle);
+        assert!(!w.story.as_ref().unwrap().cast.player.active);
+        assert_eq!(w.mission.game.episode_step, 3);
+        let model = if hit_partner {
+            &w.partner.as_ref().unwrap().player.model
+        } else {
+            &w.player.model
+        };
+        let bomb = w.mission.items.item(shot).unwrap();
+        let live = model
+            .mount_matrix(bomb.attached_bone)
+            .transform_point3(bomb.local_position);
+        assert_eq!(bomb.hit_target, Some(host));
+        assert!(bomb.visible && live.distance(bomb.body.position) < 0.002);
+        assert!(w.mission.items.item(fan).unwrap().visible);
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_attached_weapons_after_warp() {
-    use super::place_hero;
-    use std::f32::consts::{FRAC_PI_4, PI};
+    use std::f32::consts::FRAC_PI_4;
     use tenchu_kurenai::{input::START, player::Control};
 
-    // Shoot towards the lead hero and let contact, attachment and the
-    // target's damage reaction resolve before entering either trigger.
     for (code, scene) in [
         (0x2765, true),
         (0x271a, true),
         (0x272f, true),
         (0x272f, false),
     ] {
-        let mut w = load(0, scene);
+        let (mut w, host, shot) = shoot(code, scene, false);
         let idle = Port::default();
-        for _ in 0..12 {
-            step(&mut w, &idle);
-        }
-        let host = w.player.actor.id;
-        let origin = w.player.actor.position - 120. * Vec3::Z;
-        place_hero(&mut w, 1, origin, PI);
-        let partner = &mut w.partner.as_mut().unwrap().player;
-        partner.actor.change_action(0x61);
-        partner.item.code = code;
-        for _ in 0..120 {
-            step(&mut w, &idle);
-        }
-        let shot = w
-            .mission
-            .items
-            .items
-            .iter()
-            .find(|s| s.hit_target == Some(host))
-            .unwrap()
-            .id;
         if scene {
             place_hero(&mut w, 0, Vec3::new(8200., -1400., -6750.), 0.);
             let mut port = Port::default();

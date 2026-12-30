@@ -45,17 +45,25 @@ impl Story {
         }
     }
 
-    pub fn projection(&self) -> Option<Projection> {
+    pub(crate) fn view(&self) -> Option<View> {
         if !matches!(self.director.phase, Phase::Playing | Phase::Finish) {
             return None;
         }
         let p = &self.director.playback;
-        let view = View {
+        Some(View {
             eye: p.eye,
             target: p.target,
             ..View::default()
-        };
-        Some(Projection::camera(view, 640., Vec2::splat(2048.), p.roll))
+        })
+    }
+
+    pub fn projection(&self) -> Option<Projection> {
+        Some(Projection::camera(
+            self.view()?,
+            640.,
+            Vec2::splat(2048.),
+            self.director.playback.roll,
+        ))
     }
 
     pub(crate) fn tick(

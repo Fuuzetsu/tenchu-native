@@ -459,6 +459,9 @@ impl World {
                         player.actor.update_contact(&mut m.combat, true);
                     }
                 }
+                if story.as_ref().is_some_and(|s| s.cast.player.active) {
+                    player.store_pose(data, m);
+                }
                 roster.apply_responses(data, m, first)?;
                 // Hit-stop also writes to the owner of a projectile. Apply it
                 // before the owner's next motion tick, even across a pause.
@@ -750,9 +753,9 @@ impl World {
                     m.run_items(
                         stage,
                         data,
-                        player,
+                        (player, partner.as_deref_mut()),
                         Some(roster),
-                        partner.as_deref_mut(),
+                        story.as_ref().and_then(Story::view),
                         timer,
                     )?;
                     if let Some(p) = partner.as_deref_mut().filter(|p| p.separate_view(m)) {

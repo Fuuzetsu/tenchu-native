@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai projectile visibility during story playback (2026-12-30)
+
+Checked 8ba3a030 `src/cutscene/{read_sound,character_playback}.c`,
+`src/stage/{display,shade_query}.c`, and
+`src/item/{visibility,display_request,haze_guruma_fan}.c`.
+CutReadSeTask selects camera 7. NinguDispCheck reads that camera, the
+live parent model and the stage object mask at the player's position.
+Use those inputs for either thrower during playback. Suspend the
+mounted projectile and its fan when the co-op partner leaves the cast.
+Episode 0 checks include real Haze Guruma impacts in both directions,
+a mid-scene checkpoint and the return to gameplay.
+
 ## Kurenai attached projectiles at direct warps (2026-12-30)
 
 Checked 8ba3a030 `src/character/warp.c`, `src/motion/game.c`,

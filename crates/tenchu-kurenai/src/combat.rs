@@ -148,7 +148,7 @@ impl Combat {
     }
 
     fn retained(&self, id: usize) -> Option<&Opponent> {
-        // Death and retirement keep the model longer than the hit entry.
+        // A live pair, death or retirement can outlast the hit entry.
         self.poses.get(&id)?;
         self.off_list.get(&id)
     }

@@ -455,23 +455,7 @@ impl Enemy {
             return false;
         }
         let heroes = [lead.actor.id, p.player.actor.id];
-        // The damage pointers already identify the partner on the first
-        // field, before either callback has installed an offset link.
-        // Airborne pairs and double kills can run without a link at all.
-        let paired = match actor.action {
-            0x41 if actor.life < 1. => actor.damage.source,
-            // Kumihimo keeps the item as damageSource. The owner is
-            // the hero whose attack drives the victim through impact.
-            0x47 if actor.damage.target_motions == Some(0) => actor.damage.owner,
-            0x42..=0x47 | 0x4a | 0x4c..=0x4e | 0x50 | 0x52 | 0x54 | 0x56 | 0x58 | 0x5a | 0x69 => {
-                if actor.damage.source == Some(actor.id) {
-                    actor.damage.target
-                } else {
-                    actor.damage.source
-                }
-            }
-            _ => None,
-        };
+        let paired = actor.paired_actor_id();
         for id in [paired, actor.offset_partner].into_iter().flatten() {
             if heroes.contains(&id) {
                 return id == PARTNER;

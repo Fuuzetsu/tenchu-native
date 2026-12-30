@@ -675,7 +675,7 @@ impl Character {
         timer: &mut impl FnMut() -> u16,
     ) {
         let c = self;
-        let Some(source) = m.combat.object_mut(c.damage.source) else {
+        let Some(source) = c.damage.source.and_then(|id| m.combat.partner_mut(id)) else {
             return;
         };
         source.strike.flags = 1;

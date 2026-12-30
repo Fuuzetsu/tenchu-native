@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai grabs crossing the active area (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_activity,pl00_offset_attack,pl01_offset_attack,offset_life}.c`.
+When enemyIsActive expires after ten fields outside the visible blocks,
+the hit entry is unlinked. The other actor can still read the paired
+character and its model, including damageSource at CmnJob_OffsetLifeDown.
+Keep those reads available without advancing an inactive enemy.
+Checked the episode 3 rooftop between blocks 2 and 1, including a Circle
+grab, a connecting 0x38 attack, reactivation and enemy_reset.
+
 ## Kurenai Survival grabs at time-up (2026-12-30)
 
 Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03

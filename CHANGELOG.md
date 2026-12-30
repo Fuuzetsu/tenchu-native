@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a Kurenai crash when a guard moves out of the active area
+  during a grab. Throws can still deal damage as the guard leaves
+  the room.
+
 - In Kurenai co-op Survival, a lethal grab that finishes after the
   timer expires now leads to the defeat screen and retry controls.
 

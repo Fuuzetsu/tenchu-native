@@ -40,14 +40,45 @@ impl Character {
         self.update_contact(combat, player);
     }
 
+    pub(crate) fn paired_actor_id(&self) -> Option<usize> {
+        // The damage pointers already identify the partner on the first
+        // field, before either callback has installed an offset link.
+        // Airborne pairs and double kills can run without a link at all.
+        match self.action {
+            0x41 if self.life < 1. => self.damage.source,
+            // Kumihimo keeps the item as damageSource. The owner is
+            // the hero whose attack drives the victim through impact.
+            0x47 if self.damage.target_motions == Some(0) => self.damage.owner,
+            0x42..=0x47 | 0x4a | 0x4c..=0x4e | 0x50 | 0x52 | 0x54 | 0x56 | 0x58 | 0x5a | 0x69 => {
+                if self.damage.source == Some(self.id) {
+                    self.damage.target
+                } else {
+                    self.damage.source
+                }
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn paired_with(&self, other: &Self) -> bool {
+        self.offset_partner == Some(other.id)
+            || other.offset_partner == Some(self.id)
+            || self.paired_actor_id() == Some(other.id)
+            || other.paired_actor_id() == Some(self.id)
+    }
+
     pub fn leave_hit_list(&mut self, combat: &mut Combat, player: bool) {
+        // enemy_reset unlinks the hit entry before it releases the model.
+        let retiring = !player && self.action_flags2 & 0x1000000 != 0;
+        self.unlink_contact(combat, player, retiring);
+    }
+
+    pub(crate) fn unlink_contact(&mut self, combat: &mut Combat, player: bool, retain_pose: bool) {
         if self.action_flags2 & 0x1000 != 0 {
             return;
         }
         self.action_flags2 |= 0x1000;
-        // enemy_reset unlinks the hit entry before it releases the model.
-        // A paired player can still read the retiring actor during that gap.
-        if player || self.action_flags2 & 0x1000000 == 0 {
+        if !retain_pose {
             combat.poses.remove(&self.id);
         }
         let removed = if player {

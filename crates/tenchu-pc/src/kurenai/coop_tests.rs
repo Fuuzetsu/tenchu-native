@@ -1,3 +1,5 @@
+#[path = "coop_tests/areas.rs"]
+mod areas;
 #[path = "coop_tests/attachments.rs"]
 mod attachments;
 #[path = "coop_tests/cameras.rs"]

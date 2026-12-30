@@ -9,7 +9,7 @@ impl Enemy {
             || self.state.player_distance <= distance
     }
 
-    fn active(&mut self, data: &Resources, m: &mut Mission, visible: bool) -> bool {
+    fn active(&mut self, data: &Resources, m: &mut Mission, visible: bool, paired: bool) -> bool {
         let state = &mut self.state;
         let c = &mut self.unit.actor;
         // A local F1 defeat can be requested outside the active rooms.
@@ -41,7 +41,9 @@ impl Enemy {
         } else if c.flags & 0x4000 == 0 {
             c.flags |= 0x4000;
             if c.action_flags2 & 0x1000 == 0 {
-                c.leave_hit_list(&mut m.combat, false);
+                // enemyIsActive unlinks the contact. A grab still holds a
+                // pointer to that actor and reads its last model transform.
+                c.unlink_contact(&mut m.combat, false, paired);
                 c.flags |= 0x2000;
             } else if c.behavior_state == 0 && c.category < 9000 {
                 m.combat.corpses.delete(c.id);
@@ -74,12 +76,13 @@ impl Enemy {
             return false;
         }
         self.sense_distance(distance, &mut m.master.distance);
+        let paired = self.unit.actor.paired_with(player);
         let visible = m.practice.keep_active
             || stage.object_visible(
                 player.position.into(),
                 self.unit.actor.stage_position.into(),
             );
-        if !self.active(data, m, visible) {
+        if !self.active(data, m, visible, paired) {
             return false;
         }
         let c = &mut self.unit.actor;

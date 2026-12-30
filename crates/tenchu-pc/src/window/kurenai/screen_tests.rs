@@ -1801,3 +1801,44 @@ fn kurenai_disc_player_models() -> Result<()> {
     assert!(g.poses.replacement(PLAYERS[1]).is_some());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_partner_map_views() -> Result<()> {
+    use tenchu_kurenai::{
+        input::{Pad, Port, SELECT},
+        world::ActorEdit,
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, Mission::new(0, 1), &save)?;
+    w.enable_coop(&assets, 0)?;
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    let mut p = Port::default();
+    for field in 0..90 {
+        if field == 40 {
+            w.edit_actor(1, ActorEdit::Move(glam::Vec3::new(8200., -1401., -6750.)))?;
+        }
+        p.update(Pad {
+            buttons: if field == 50 { SELECT } else { 0 },
+            ..Default::default()
+        });
+        w.tick_coop([&p; 2], [Control::default(); 2], &mut || 7)?;
+    }
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    g.options.partner_marker = false;
+    let solo = draw(&mut g, &assets, &w, &target, "map-off")?;
+    g.options.partner_marker = true;
+    let split = draw(&mut g, &assets, &w, &target, "map-on")?;
+    let counts = changed(&solo, &split);
+    assert!(counts.iter().all(|n| (30..600).contains(n)), "{counts:?}");
+    check_views(&mut g, &assets, &w, &Default::default(), &split)?;
+    Ok(())
+}

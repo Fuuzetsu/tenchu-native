@@ -1,5 +1,5 @@
 use super::{
-    Map, World,
+    Map, Player, World,
     area::{self, Goal},
 };
 use crate::math;
@@ -25,6 +25,12 @@ fn exit(t: Transform, position: [f32; 2], alpha: u8) -> Quad {
         [224., 32., 255.5, 63.5],
         [128, 128, 128, alpha],
     )
+}
+
+enum Arrow {
+    Player,
+    Pulse,
+    Partner(f32),
 }
 
 impl Map {
@@ -68,17 +74,18 @@ impl Map {
         )
     }
 
-    fn arrow(&self, layout: &Layout, [x, y]: [f32; 2], alpha: u8, pulse: bool) -> Quad {
-        let (s, c) = crate::math::trig::sin_cos(self.frame.heading);
-        let (first, color, blend) = if pulse {
-            (
+    fn arrow(&self, layout: &Layout, [x, y]: [f32; 2], alpha: u8, arrow: Arrow) -> Quad {
+        let (heading, first, color, blend) = match arrow {
+            Arrow::Pulse => (
+                self.frame.heading,
                 3,
                 [128, 128, 32, (self.frame.pulse * f32::from(alpha)) as u8],
                 Blend::Add,
-            )
-        } else {
-            (0, [128, 32, 32, alpha], Blend::Alpha)
+            ),
+            Arrow::Player => (self.frame.heading, 0, [128, 32, 32, alpha], Blend::Alpha),
+            Arrow::Partner(yaw) => (yaw, 0, [32, 192, 255, alpha], Blend::Alpha),
         };
+        let (s, c) = crate::math::trig::sin_cos(heading);
         let xy = [0, 1, 2, 2].map(|v| {
             let [dx, dz] = layout.cursor[first + v];
             [
@@ -98,7 +105,32 @@ impl Map {
         }
     }
 
-    pub(super) fn draw(&self, world: &World, layout: &Layout, part: u8) -> Vec<Quad> {
+    fn teammate(&self, world: &World, layout: &Layout, other: &Player, alpha: u8) -> Option<Quad> {
+        let actor = &other.actor;
+        let part = area::part(&world.stage, &world.mission, actor.stage_position);
+        let sheet = area::background(
+            layout.transform,
+            &world.mission,
+            part,
+            world.streaming.markers_left == 0,
+            alpha,
+        );
+        // The other hero need not have their map open. Suppress a marker
+        // during a page change, while the cursor still uses the old scale.
+        if sheet.transform != self.transform || self.previous != self.transform {
+            return None;
+        }
+        let point = self.previous.project([actor.position.x, actor.position.z]);
+        Some(self.arrow(layout, point, alpha, Arrow::Partner(actor.rotation.y)))
+    }
+
+    pub(super) fn draw(
+        &self,
+        world: &World,
+        layout: &Layout,
+        part: u8,
+        other: Option<&Player>,
+    ) -> Vec<Quad> {
         let m = &world.mission;
         let alpha = if m.game.paused { 64 } else { self.alpha };
         let background = area::background(
@@ -185,8 +217,11 @@ impl Map {
                 ));
             }
         }
-        quads.push(self.arrow(layout, cursor, alpha, true));
-        quads.push(self.arrow(layout, cursor, alpha, false));
+        if let Some(marker) = other.and_then(|p| self.teammate(world, layout, p, alpha)) {
+            quads.push(marker);
+        }
+        quads.push(self.arrow(layout, cursor, alpha, Arrow::Pulse));
+        quads.push(self.arrow(layout, cursor, alpha, Arrow::Player));
         quads
     }
 }

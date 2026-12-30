@@ -1348,6 +1348,7 @@ impl Runtime {
             return match item {
                 KurenaiCharacterShadows
                 | KurenaiSplit
+                | KurenaiPartnerMarker
                 | KurenaiPlayerPools
                 | KurenaiBody(0..=1)
                 | KurenaiWeapon(0..=1)
@@ -1446,6 +1447,7 @@ impl Runtime {
                 | KurenaiSkills
                 | KurenaiWidescreen
                 | KurenaiSplit
+                | KurenaiPartnerMarker
                 | KurenaiCharacterShadows
                 | KurenaiPlayerPools
                 | KurenaiHudSize

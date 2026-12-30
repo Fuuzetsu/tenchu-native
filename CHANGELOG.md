@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op maps now show a blue arrow for your partner on the same
+  map page. Toggle it in F1 → Graphics → Partner on map.
+
 - When you rebind a Kurenai gamepad or select a different controller,
   held buttons and stick directions stay inactive until you release
   them. This works on either player’s port.

@@ -159,6 +159,10 @@ mod tests {
             rows.iter()
                 .any(|r| r.item == Item::KurenaiSplit && r.value == "Side by side")
         );
+        let marker = Item::KurenaiPartnerMarker;
+        assert!(rows.iter().any(|r| r.item == marker) && s.kurenai_partner_marker);
+        assert!(Runtime::Darkness.unavailable(marker).is_some());
+        assert!(marker.change_setting(&mut s, 1));
         assert!(Runtime::Darkness.unavailable(Item::KurenaiSplit).is_some());
         assert!(Item::KurenaiSplit.change_setting(&mut s, 1));
         assert_eq!(s.kurenai_split, KurenaiSplit::Stacked);
@@ -169,6 +173,8 @@ mod tests {
         assert_eq!(source.kurenai_hud_size, 100);
         assert!(!source.kurenai_widescreen);
         assert_eq!(source.kurenai_split, KurenaiSplit::Stacked);
+        assert!(!source.kurenai_partner_marker);
+        assert!(marker.reset_setting(&mut s) && s.kurenai_partner_marker);
         assert!(Item::KurenaiSplit.reset_setting(&mut s));
         assert_eq!(s.kurenai_split, KurenaiSplit::SideBySide);
         assert_eq!(s.kurenai_hud_size, 125);

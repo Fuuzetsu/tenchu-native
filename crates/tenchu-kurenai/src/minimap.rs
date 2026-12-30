@@ -244,7 +244,7 @@ impl World {
         }
     }
 
-    pub fn minimap_quads(&self, index: usize) -> Vec<Quad> {
+    pub fn minimap_quads(&self, index: usize, show_partner: bool) -> Vec<Quad> {
         let Some(layout) = self.display.map_layout.as_ref() else {
             return Vec::new();
         };
@@ -257,13 +257,18 @@ impl World {
         else {
             return Vec::new();
         };
-        let player = self
+        let pair = self
             .partner
             .as_deref()
-            .filter(|_| index == 1)
-            .map_or(&self.player, |p| &p.player);
+            .filter(|p| p.separate_view(&self.mission));
+        let (player, other) = match (index, pair) {
+            (0, Some(p)) => (&self.player, Some(&p.player)),
+            (1, Some(p)) => (&p.player, Some(&self.player)),
+            (0, None) => (&self.player, None),
+            _ => return Vec::new(),
+        };
         let part = area::part(&self.stage, &self.mission, player.actor.stage_position);
-        map.draw(self, layout, part)
+        map.draw(self, layout, part, other.filter(|_| show_partner))
     }
 }
 

@@ -840,30 +840,36 @@ fn kurenai_disc_coop_maps() {
     for _ in 0..8 {
         step(&mut w, &partner);
     }
-    assert!(w.minimap_quads(1).is_empty());
+    assert!(w.minimap_quads(1, true).is_empty());
     let press = Pad {
         buttons: SELECT,
         ..Default::default()
     };
     partner.update(press);
     step(&mut w, &partner);
-    assert!(w.minimap_quads(0).is_empty());
+    assert!(w.minimap_quads(0, true).is_empty());
     for _ in 0..32 {
         partner.update(Pad::default());
         step(&mut w, &partner);
     }
-    let quads = w.minimap_quads(1);
+    let quads = w.minimap_quads(1, true);
     assert_eq!(quads[0].page, RELOADED + 2);
     assert_eq!(quads[0].xy[0], [64., 56.]);
     assert_eq!(quads[0].color[0], [128, 128, 128, 64]);
     assert_eq!(quads.last().unwrap().color[0], [128, 32, 32, 128]);
+    let marker = quads.len() - 3;
+    let mut without = quads.clone();
+    assert_eq!(without.remove(marker).color[0], [32, 192, 255, 128]);
+    assert_eq!(without, w.minimap_quads(1, false));
     w.mission.game.paused = true;
     step(&mut w, &partner);
-    let paused = w.minimap_quads(1);
+    let paused = w.minimap_quads(1, true);
     assert_eq!(paused[0].color[0][3], 32);
+    assert_eq!(paused[marker].color[0][3], 64);
+    assert_eq!(paused[marker].xy, quads[marker].xy);
     assert_eq!(paused.last().unwrap().xy, quads.last().unwrap().xy);
     step(&mut w, &partner);
-    assert_eq!(paused, w.minimap_quads(1));
+    assert_eq!(paused, w.minimap_quads(1, true));
     w.mission.game.paused = false;
     partner.update(press);
     step(&mut w, &partner);
@@ -871,8 +877,52 @@ fn kurenai_disc_coop_maps() {
         partner.update(Pad::default());
         step(&mut w, &partner);
     }
-    assert!(w.minimap_quads(1).is_empty());
-    assert!(w.minimap_quads(0).is_empty());
+    assert!(w.minimap_quads(1, true).is_empty());
+    assert!(w.minimap_quads(0, true).is_empty());
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_map_pages() {
+    use tenchu_kurenai::input::SELECT;
+    for (episode, remote) in [
+        (7, Vec3::new(6380., -1822., -2445.)),
+        (8, Vec3::new(17640., -3000., -2220.)),
+        (15, Vec3::new(19350., -2200., -7825.)),
+    ] {
+        let mut w = load(episode, false);
+        let mut p = Port::default();
+        for field in 0..48 {
+            if field == 12 {
+                w.mission.game.flags = 0;
+            }
+            p.update(Pad {
+                buttons: if field == 12 { SELECT } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&p; 2], [Control::default(); 2], &mut || 7)
+                .unwrap();
+        }
+        for side in 0..2 {
+            let q = w.minimap_quads(side, true);
+            let other = w.minimap_quads(1 - side, false);
+            assert_eq!(q[q.len() - 3].xy, other.last().unwrap().xy);
+        }
+
+        // Only one player has gone through the crawl to the next sheet.
+        w.edit_actor(1, tenchu_kurenai::world::ActorEdit::Move(remote))
+            .unwrap();
+        for _ in 0..2 {
+            p.update(Pad::default());
+            w.tick_coop([&p; 2], [Control::default(); 2], &mut || 7)
+                .unwrap();
+            for side in 0..2 {
+                let q = w.minimap_quads(side, true);
+                assert!(!q.is_empty());
+                assert_eq!(q, w.minimap_quads(side, false));
+            }
+        }
+    }
 }
 
 #[test]

@@ -151,7 +151,12 @@ The D-pad can select items while you keep moving with the left stick.
 
 Press Select (M or Tab) to toggle the mission map. The search skill
 also opens it and shows nearby enemies. Each co-op player has a
-separate map. Press Start during a mission for the in-game pause menu. Hold L1 when
+separate map. Your arrow is red. A blue arrow shows your partner’s
+position and facing when you’re on the same map page, even if they’ve
+closed their map. You can hide the blue arrow under **F1 → Graphics →
+Partner on map**. This setting works in local and network co-op.
+
+Press Start during a mission for the in-game pause menu. Hold L1 when
 entering training to use Ayame. In the gallery, hold L2 when opening a
 scene to see the hero's armor after obtaining it.
 

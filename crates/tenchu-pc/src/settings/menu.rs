@@ -384,6 +384,7 @@ pub enum Item {
     KurenaiPlayerPools,
     KurenaiWidescreen,
     KurenaiSplit,
+    KurenaiPartnerMarker,
     KurenaiBody(usize),
     KurenaiWeapon(usize),
     KurenaiVoice(usize),
@@ -3577,6 +3578,12 @@ pub fn rows_for(
             "High-definition text",
             on(s.sharp_text),
             "Sharpen disc lettering in subtitles, pause objectives, HUD numbers and selected menu labels. F8 restores the original edges.",
+        ));
+        entries.push((
+            Item::KurenaiPartnerMarker,
+            "Partner on map",
+            on(s.kurenai_partner_marker),
+            "Show a blue arrow for your partner’s position and facing on the same map page. Your own arrow stays red. Applies to local and network co-op.",
         ));
         entries.push((
             Item::KurenaiHudSize,

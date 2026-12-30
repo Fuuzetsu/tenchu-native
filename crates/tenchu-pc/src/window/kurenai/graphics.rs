@@ -105,6 +105,7 @@ pub(super) struct Options {
     pub network_view: Option<usize>,
     pub widescreen: bool,
     pub split_layout: crate::settings::KurenaiSplit,
+    pub partner_marker: bool,
     pub sharp_text: bool,
     pub hud_scale: f32,
     pub bleeding_details: bool,
@@ -150,6 +151,7 @@ impl Default for Options {
             network_view: None,
             widescreen: false,
             split_layout: Default::default(),
+            partner_marker: true,
             sharp_text: false,
             hud_scale: 1.,
             bleeding_details: false,
@@ -1057,9 +1059,10 @@ impl Graphics {
                     },
                 );
             }
-            stage
-                .overlay
-                .quads(&mut self.frame, world.minimap_quads(index));
+            stage.overlay.quads(
+                &mut self.frame,
+                world.minimap_quads(index, self.options.partner_marker),
+            );
         }
         if draw_scene {
             for plate in world.mission.clash_plates_for(index) {

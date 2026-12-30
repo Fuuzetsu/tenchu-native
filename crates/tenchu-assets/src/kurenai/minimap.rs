@@ -9,7 +9,7 @@ pub struct Piece {
     pub offset: [f32; 2],
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Transform {
     pub offset: [f32; 2],
     pub origin: [f32; 2],

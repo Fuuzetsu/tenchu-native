@@ -1015,6 +1015,7 @@ impl Session {
             network_view: None,
             widescreen: s.kurenai_widescreen,
             split_layout: s.kurenai_split,
+            partner_marker: s.kurenai_partner_marker,
             all_areas: false,
             distant_doors: g.distant_doors,
             sharp_text: s.sharp_text,

@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op partner cursor (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 src/minimap/{task,control,draw,
+position,background,area_alpha}.c and the JP minimap_tbl and pcursor data
+at 0x3d0780 and 0x3d0a40. The blue arrow is a native co-op addition.
+It uses the other hero’s current position and yaw with the local cursor’s
+projection, UVs and alpha. Draw it below the pulse and red player cursor.
+Compare projections from both actors’ stage positions so that closing one
+map, changing sheets or entering a boss battle requires no shared state.
+
 ## Kurenai physical controller changes (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/{read,update,clear}.c`,

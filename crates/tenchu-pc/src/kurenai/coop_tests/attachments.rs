@@ -71,6 +71,84 @@ fn verify(w: &World, id: usize, shot: usize) {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_attached_weapons_after_warp() {
+    use super::place_hero;
+    use std::f32::consts::{FRAC_PI_4, PI};
+    use tenchu_kurenai::{input::START, player::Control};
+
+    // Shoot towards the lead hero and let contact, attachment and the
+    // target's damage reaction resolve before entering either trigger.
+    for (code, scene) in [
+        (0x2765, true),
+        (0x271a, true),
+        (0x272f, true),
+        (0x272f, false),
+    ] {
+        let mut w = load(0, scene);
+        let idle = Port::default();
+        for _ in 0..12 {
+            step(&mut w, &idle);
+        }
+        let host = w.player.actor.id;
+        let origin = w.player.actor.position - 120. * Vec3::Z;
+        place_hero(&mut w, 1, origin, PI);
+        let partner = &mut w.partner.as_mut().unwrap().player;
+        partner.actor.change_action(0x61);
+        partner.item.code = code;
+        for _ in 0..120 {
+            step(&mut w, &idle);
+        }
+        let shot = w
+            .mission
+            .items
+            .items
+            .iter()
+            .find(|s| s.hit_target == Some(host))
+            .unwrap()
+            .id;
+        if scene {
+            place_hero(&mut w, 0, Vec3::new(8200., -1400., -6750.), 0.);
+            let mut port = Port::default();
+            for t in 0..=38 {
+                port.update(Pad {
+                    buttons: if t < 29 { 0 } else { START },
+                    ..Default::default()
+                });
+                w.tick_coop([&port, &idle], [Control::default(); 2], &mut || 7)
+                    .unwrap();
+                if t == 37 {
+                    assert!(w.story.as_ref().unwrap().cast.player.active);
+                }
+            }
+            assert_eq!(w.mission.game.episode_step, 3);
+        } else {
+            for yaw in [FRAC_PI_4, -FRAC_PI_4] {
+                place_hero(&mut w, 0, Vec3::new(5750., -500., -11250.), yaw);
+                step(&mut w, &idle);
+            }
+            for _ in 0..19 {
+                step(&mut w, &idle);
+            }
+            assert_eq!(w.mission.game.stage_read_status, 0x4000);
+            assert_eq!(w.player.actor.position, Vec3::new(6150., -1802., -11320.));
+        }
+        let model = &w.player.model;
+        let s = w.mission.items.item(shot).unwrap();
+        let pose = &w.mission.combat.poses[&host];
+        assert_eq!(pose.translation, model.translation);
+        assert_eq!(pose.bones[s.attached_bone], model.bone(s.attached_bone));
+        if scene {
+            assert!(s.visible);
+            let live = model
+                .mount_matrix(s.attached_bone)
+                .transform_point3(s.local_position);
+            assert!(s.body.position.distance(live) < 0.002);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_attached_projectiles() {
     for code in [0x2765, 0x271a, 0x272f] {
         let (mut w, id, shot) = attached(code);

@@ -206,6 +206,9 @@ impl Player {
         self.clear_state();
         self.actor
             .update_contact(&mut m.combat, self.actor.control_type == 0);
+        // A late warp can move the host after its normal callback. Attached
+        // projectiles read that model before the next field's actor pass.
+        self.store_pose(data, m);
         m.renew_camera(&self.actor, 1);
         Ok(())
     }

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai attached projectiles at direct warps (2026-12-30)
+
+Checked 8ba3a030 `src/character/warp.c`, `src/motion/game.c`,
+`src/item/{arrow_attachment,haze_guruma_attachment,visibility,display_request}.c`
+and `src/model/legacy_object.c`. A direct warp updates the model matrix.
+Projectiles use their parent model's translation for visibility and the
+selected bone to update their position. Let those tasks see a warp even
+when the actor has already run. Verified a partner's arrow, shuriken
+and Haze Guruma on the first field after the episode 0 skip, plus the
+Haze Guruma at the area 90 transfer.
+
 ## Kurenai hook contact and first taut pause (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

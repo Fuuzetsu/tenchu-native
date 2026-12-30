@@ -1101,6 +1101,66 @@ fn kurenai_disc_coop_shared_route_item() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_overlapping_pitfalls() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{input::CIRCLE, world::ActorEdit};
+    let idle = Port::default();
+    let pit = Vec3::new(6750., -1599., -4650.);
+    // Both orders, a fall starting after the prompt is armed, and a
+    // higher approach which lands safely on the bridge over the pit.
+    for (first, second, height) in [
+        (0, 0, 0.),
+        (0, 12, 0.),
+        (4, 0, 0.),
+        (41, 0, 64.),
+        (40, 0, 480.),
+    ] {
+        let mut w = load(5, false);
+        w.mission.difficulty = 0;
+        for _ in 0..20 {
+            step(&mut w, &idle);
+        }
+        w.mission.game.flags = 0;
+        w.mission.practice.stealth = true;
+        w.edit_actor(0, ActorEdit::Move(Vec3::new(6625., -1000., -4525.)))?;
+        w.mission.game.record_position(&w.stage, &w.player);
+        assert!(w.mission.game.stage_checkpoint.is_some());
+        let mut pad = Port::default();
+        for field in 0..320 {
+            if field == first {
+                w.edit_actor(0, ActorEdit::Move(pit - Vec3::Y * height))?;
+            }
+            if field == second {
+                w.edit_actor(1, ActorEdit::Move(pit + Vec3::X * 50.))?;
+            }
+            let g = &w.mission.game;
+            let accept = g.step == 2 && g.prompt_alpha >= 128. && w.mission.score.continues == 0;
+            pad.update(Pad {
+                buttons: if accept { CIRCLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&pad, &idle], [Control::default(); 2], &mut || 7)?;
+            if field == 224 {
+                let point = w.mission.game.slots[0].point.position;
+                if height == 480. {
+                    assert_eq!(&point[1..], &[-1800., -4650.]);
+                } else {
+                    assert_eq!(point, w.stage.pitfall(pit.into()).unwrap().rebirth.position);
+                }
+            }
+        }
+        assert!(w.playing() && !w.mission.game.timer_stopped);
+        assert_eq!(w.mission.score.continues, 1);
+        for p in [&w.player, &w.partner.as_ref().unwrap().player] {
+            assert_eq!(p.actor.alive_check(), 1);
+            assert!(!p.actor.pitfall);
+        }
+        assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_pitfall_continue() {
     use tenchu_kurenai::{game::Screen, input::CIRCLE, mission::HitEvent, world::ActorEdit};
     let mut w = load(5, false);

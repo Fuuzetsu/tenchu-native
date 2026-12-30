@@ -302,18 +302,29 @@ impl Mission {
         partner_dead: bool,
     ) -> Result<()> {
         if self.game.continuing {
-            return self.continue_task(data, player, port.digital.pressed);
+            return self.continue_task(stage, data, player, port.digital.pressed, partner_dead);
         }
         if matches!(self.game.screen, Screen::Leaving(_)) {
             return Ok(());
         }
-        let dead = partner_dead || player.actor.alive_check() > 1;
+        let lead_dead = player.actor.alive_check() > 1;
+        let dead = partner_dead || lead_dead;
         if dead {
             if self.in_cutscene || self.game.paused {
                 return Ok(());
             }
             if self.game.cutscene_status & 4 == 0 {
-                self.game.death_position(stage, player);
+                // The partner can start Continue while the lead is still
+                // above the pit. Wait for the landing or the end of the
+                // fall before choosing the team's return position.
+                if !lead_dead
+                    && (player.actor.pitfall
+                        || stage.pitfall(player.actor.position.into()).is_some())
+                {
+                    self.game.slots[0].active = false;
+                } else {
+                    self.game.death_position(stage, player);
+                }
             }
         } else {
             if self.game.paused {
@@ -337,7 +348,14 @@ impl Mission {
         Ok(())
     }
 
-    fn continue_task(&mut self, data: &Resources, player: &mut Player, pressed: u16) -> Result<()> {
+    fn continue_task(
+        &mut self,
+        stage: &Stage,
+        data: &Resources,
+        player: &mut Player,
+        pressed: u16,
+        partner_dead: bool,
+    ) -> Result<()> {
         use Request::*;
         use Screen::*;
         // Only arms with no explicit return fall through to the following step.
@@ -376,6 +394,9 @@ impl Mission {
                     g.screen = Continue;
                     if !g.fade.finished() {
                         break;
+                    }
+                    if partner_dead && !g.slots[0].active && g.cutscene_status & 4 == 0 {
+                        g.death_position(stage, player);
                     }
                     self.restore_checkpoints(data, player)?;
                     self.game.fade.start(60, 0x20000000, 0);

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai shared Continue during a pitfall (2026-12-30)
+
+Checked 8ba3a030 `src/game/{control,continue,checkpoints}.c` and
+`src/stage/{display,rebirth}.c`. GetStgRebirthPlayer records a living
+character's current position, but a fatal fall uses the stage point and
+the map's rebirth limit. Only in native co-op, the partner can trigger the
+prompt while the lead is still falling. Leave slot zero inactive over a
+pit until step 50, then apply the same source selection to the resolved
+fall or landing. Preserve scripted boss slots. Japanese episode 5 checks
+both death orders, a simultaneous fall, late entry and a safe landing.
+
 ## Kurenai actor edits and pending attacks (2026-12-30)
 
 Checked 8ba3a030 `src/character/{weapon,damage_hit,enemy_death}.c`.

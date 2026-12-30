@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op no longer spends a second Easy continue when both
+  heroes fall into a pit a few frames apart.
+
 - Moving a fighter in Kurenai’s F1 menu now cancels the hit at
   their old position. A boss defeated through F1 can no longer start
   a counter at zero health.

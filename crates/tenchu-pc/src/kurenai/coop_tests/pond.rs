@@ -112,9 +112,8 @@ fn kurenai_disc_shots_at_the_pond_edge() -> Result<()> {
     Ok(())
 }
 
-fn mask_choice(w: &mut World, owner: usize, slot: usize, ready: bool) -> Result<()> {
-    // Restore the same close combat decision with a guaranteed special
-    // roll. A mask still in the pool suppresses the request.
+fn special_choice(w: &mut World, owner: usize, slot: usize, ready: bool) -> Result<()> {
+    // Restore the same close combat decision with a guaranteed special roll.
     let before = world_state(w)?;
     let e = w.roster.get_mut(slot).unwrap();
     let c = &mut e.unit.actor;
@@ -140,8 +139,13 @@ fn mask_choice(w: &mut World, owner: usize, slot: usize, ready: bool) -> Result<
         w.tick_coop([&Port::default(); 2], [Control::default(); 2], &mut || 0)?;
     }
     let e = w.roster.get(slot).unwrap();
-    assert_eq!(e.state.buttons == 0x2088, ready);
-    assert_eq!(e.unit.actor.action == 0x41, ready);
+    let (buttons, action) = match e.unit.actor.definition {
+        26 => (0x2088, 0x41),
+        27 => (0x84, 0x38),
+        _ => unreachable!(),
+    };
+    assert_eq!(e.state.buttons == buttons, ready);
+    assert_eq!(e.unit.actor.action == action, ready);
     w.restore(before.decode()?)
 }
 
@@ -180,7 +184,7 @@ fn kurenai_disc_mask_after_diving() -> Result<()> {
                 pad.update(Pad::default());
             }
             if matches!(t, 285 | 404 | 405) {
-                mask_choice(&mut w, owner, slot, t == 405)?;
+                special_choice(&mut w, owner, slot, t == 405)?;
             }
             advance(&mut w, owner, &pad)?;
             let mask = w
@@ -196,6 +200,76 @@ fn kurenai_disc_mask_after_diving() -> Result<()> {
                 assert!(w.mission.combat.object(Some(shot.id)).is_none());
             } else if t == 405 {
                 assert!(mask.is_none());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_top_falls_through_trap_floor() -> Result<()> {
+    for (owner, hero, water) in [(0, Hero::Rin, 151), (1, Hero::Ayame, 150)] {
+        let mut w = pond(9, hero, owner)?;
+        let floor = Vec3::new(953., -1200., -3890.);
+        w.edit_actor(owner, ActorEdit::Move(floor))?;
+        place_hero(&mut w, owner, floor, 0.);
+        let id = w.spawn_actor(10, Vec3::new(645., -1199., -3890.), 90, &mut || 7)?;
+        let slot = id - 0x100;
+        for t in 0..=453 {
+            if t == 17 {
+                let guard = &mut w.roster.get_mut(slot).unwrap().unit;
+                assert_eq!(guard.actor.definition, 27);
+                guard.actor.rotation.y = -FRAC_PI_2;
+                guard.model.set_direction(guard.actor.rotation);
+                guard.actor.target = Some(owner);
+                guard.actor.behavior_state = 17;
+                guard.actor.change_action(0x38);
+                guard.actor.update_contact(&mut w.mission.combat, false);
+                w.mission.master.precaution = 17;
+                w.mission.pending_precaution = 17;
+            }
+            if matches!(t, 55 | 160 | 453) {
+                // The victim's hold action prevents another throw. A loose
+                // top still sinking below the ledge does not.
+                assert_eq!(w.roster.get(slot).unwrap().state.special_attack_ready, 2);
+                special_choice(&mut w, owner, slot, t != 55)?;
+                if t == 160 {
+                    w.roster.get_mut(slot).unwrap().state.special_attack_ready = 0;
+                    special_choice(&mut w, owner, slot, false)?;
+                    w.roster.get_mut(slot).unwrap().state.special_attack_ready = 2;
+                }
+            }
+            advance(&mut w, owner, &Port::default())?;
+            let top = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|i| i.code == 0x2768 && i.owner == Some(id));
+            let action = actor(&w, owner).0.actor.action;
+            match t {
+                59 => {
+                    let item = top.unwrap();
+                    assert_eq!(w.stage.groups[6].flags & 0x10, 0);
+                    assert_eq!(action, 0x6a);
+                    assert_eq!(item.hit_target, Some(owner));
+                    assert_ne!(item.body.flags & 0x1000, 0);
+                }
+                61 => {
+                    assert_ne!(w.stage.groups[6].flags & 0x10, 0);
+                    assert_eq!(action, 0x19);
+                    assert_eq!(top.unwrap().body.flags & 0x1000, 0);
+                }
+                _ if t + 1 == water => assert_eq!(top.unwrap().body.position.y, -249.),
+                _ if (water..water + 300).contains(&t) => {
+                    let item = top.unwrap();
+                    assert_eq!(action, 0x1a);
+                    assert_eq!(item.frames, (water + 299 - t) as i16);
+                    assert!(w.mission.combat.object(Some(item.id)).is_none());
+                }
+                _ if t >= water + 302 => assert!(top.is_none()),
+                _ => (),
             }
         }
     }

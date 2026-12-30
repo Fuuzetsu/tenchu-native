@@ -35,6 +35,16 @@ blocked at fields 285 and 404 and accepted at 405. Episode 5 checks
 Rin's cannon and Ayame's fire arrow at adjacent aim durations where
 one shot sinks and the other explodes on shore, plus a dart and bomb.
 
+For the spinning top, checked `src/character/em06_top.c`,
+`src/item/{koma,koma_attachment,drop_move,physics}.c` and
+`src/stage/pitfall.c` in the same source. The episode 9 trap
+floor opens during the hold. The falling victim leaves action
+0x6a and catches the ledge. KomaAttache sends the detached top to
+NinguDropMove and then the water procedure beneath the trap.
+Selector 27 can spend another throw while the first sinks if the
+victim is free. The controlled disc check covers the hold, release,
+300 submerged fields and another attack with two throws left.
+
 ## Kurenai follow, direct look and climb transitions (2026-12-30)
 
 The movement fixtures compare SLPS-25384 with tenchu-kurenai-decomp 8ba3a03

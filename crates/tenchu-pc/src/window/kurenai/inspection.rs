@@ -478,7 +478,7 @@ impl Session {
             .world_mut()
             .ok_or("Start a mission to edit actors.")?;
         let mut id = if item == Teleport {
-            w.player()
+            w.practice_player(&self.debug)?
         } else {
             self.debug.selected_actor
         };

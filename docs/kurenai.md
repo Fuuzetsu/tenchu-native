@@ -615,8 +615,10 @@ option. **Carried bandages** edits the current practice player's count.
 **Bandages per mission** applies on the next start. F7 uses temporary
 rules. Network rooms keep bleeding disabled.
 
-Select a **Practice player** in local co-op to refill health, try that
-hero's techniques, change armour protection or edit supplies. Each bag
+In local co-op, choose a **Practice player** on the Experiment,
+Teleport / actor, Bleeding or Lighting page. These pages share the
+selection. You can refill that hero's health, try techniques, change
+armour protection or edit supplies. Each bag
 holds seven types including the grappling hook. Use zero to remove a
 supply or pack up to 25. Practice supplies stay out of the campaign
 stock. Results return the displaced counts and ordinary loot. Technique
@@ -631,8 +633,9 @@ controls are unavailable in network rooms.
 Use **F1 → Teleport / actor** during offline play. Set the destination
 in centimetres or copy an actor or free camera position. Lower Y values
 are higher. Floor snapping starts a metre above the destination.
-**Teleport player** moves player one. If a jump skips the trigger that
-loads scenery at your destination, the tool loads the missing room files.
+**Copy player position**, resetting a coordinate and **Teleport player**
+use the practice player. The selected actor is independent. If a jump skips
+the trigger that loads scenery, the game loads the missing room files.
 Wait for any active room transition to finish before moving there.
 Open **Place / edit mission actors** and search the current mission by
 model, role or placement number. Select a row, choose **Facing (degrees)**
@@ -653,9 +656,11 @@ Use F6 to experiment without saving campaign progress.
 
 In the free camera, click a body to select it. **Pick point on floor**
 copies a destination and returns to the menu. **Pick teleport destination**
-moves player one once. **Click to teleport** and **Click to kill** stay on
+moves the practice player once. **Click to teleport** and **Click to kill** stay on
 until you cancel with Esc. You can also tap a target on a touchscreen
 outside the touch controls. Picks use the camera in that half of the screen.
+For example, choose player two and click in player one's view to bring
+player two to that spot.
 
 Use **F1 → Camera → Follow selected actor** for a third-person orbit.
 Choose an actor, then drag or use the right stick to orbit. Controls stay
@@ -709,7 +714,7 @@ farther from a wall. Moving props and animated or translucent stage
 surfaces do not block these lights. Lights beyond the limit can shine
 through walls. F8 restores the original view.
 
-Choose **Preview model shadows** to place a light above player one and
+Choose **Preview model shadows** to place a light above the practice player and
 see how both heroes, nearby guards and their weapons cast shadows on
 the scenery. The preview dims the ambient light and hides the original
 projected shadows. Choose **End shadow preview** to restore your previous
@@ -719,7 +724,7 @@ Turn on **Light source markers** to see where
 stage and effect lights are and how far they reach. **Inspect nearest
 light** aims the free camera at the source closest to the first camera.
 Press **F2** to return. **Movable light** places a temporary light at
-the camera. You can also place it above player one, move it in half-metre
+the camera. You can also place it above the practice player, move it in half-metre
 steps or have it follow the camera. **Lamp / movable light radius** sets
 its reach. The two closest eligible lights still illuminate
 each character or object. With dynamic lighting and at least one shadow

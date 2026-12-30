@@ -416,7 +416,7 @@ impl Runtime {
                     "Show seconds remaining beside the red drop. Two dashes mean the wound lasts until treated. Use the item selector and Triangle or the Bandage shortcut."
                 }
                 Item::Bandages => {
-                    "Edit the current practice player's bandages. In local co-op, choose a player in Experiment."
+                    "Edit the current practice player's bandages. In local co-op, choose a player above."
                 }
                 Item::UseBandage => {
                     "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
@@ -527,9 +527,11 @@ impl Runtime {
                     "Let the movable light compete for the two nearest lights on each model. With dynamic lighting and at least one shadow slot, characters and weapons also block this light on scenery. Stealth stays unchanged."
                 }
                 Item::ShadowPreview => {
-                    "Temporarily light player one from above and show model and weapon shadows on scenery. Select again to restore your lighting. F8 and network play hide the preview."
+                    "Temporarily light the practice player from above and show model and weapon shadows on scenery. Select again to restore your lighting. F8 and network play hide the preview."
                 }
-                Item::PlayerLight => "Place the movable light above and beside player one.",
+                Item::PlayerLight => {
+                    "Place the movable light above and beside the practice player."
+                }
                 Item::FollowLight => {
                     "Move the light with the camera. Turn off to leave it at the current position."
                 }
@@ -613,13 +615,19 @@ impl Runtime {
                     "Click or tap an enemy body to defeat it. This can change mission objectives. Esc cancels."
                 }
                 Item::ClickTeleport => {
-                    "Click or tap a stage surface to move player one. Esc cancels."
+                    "Click or tap a stage surface to move the practice player. Esc cancels."
                 }
                 Item::KillActor => {
                     "Defeat an active enemy. The death sequence runs on the next game ticks and can affect mission objectives."
                 }
                 Item::Teleport => {
-                    "Move player one to the target coordinates and reset the game camera. This may trigger mission events."
+                    "Move the practice player to the target coordinates and reset their camera. This may trigger mission events."
+                }
+                Item::PlayerPosition => {
+                    "Copy the practice player's coordinates to the destination."
+                }
+                Item::PickTeleport => {
+                    "Move the practice player once. Click or tap a surface in either view."
                 }
                 Item::SnapFloor => {
                     "Check for an object floor or terrain starting one metre above the target."

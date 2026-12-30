@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai local co-op, use **Practice player** to choose who
+  teleports, whose coordinates to copy and who gets the shadow preview.
+  Click in either view to move the chosen hero.
+
 - Attached arrows, shuriken and Haze Guruma now move with Kurenai
   heroes on the first frame after a warp or skipped scene.
 

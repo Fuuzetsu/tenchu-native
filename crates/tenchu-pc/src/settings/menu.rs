@@ -1245,9 +1245,6 @@ pub fn rows_for(
                 if d.kurenai.seeded {
                     rows.clear();
                 }
-                if d.kurenai.coop {
-                    rows.push((Item::KurenaiPlayer,"Practice player",format!("{} · {}",d.kurenai.player+1,["Rin","Ayame"][d.kurenai.hero]),"Choose whose bag, health and skills to edit. God mode and Never noticed apply to both local players."));
-                }
                 rows.push((
                     Item::KurenaiHealth,
                     "Refill health",
@@ -3398,12 +3395,26 @@ pub fn rows_for(
                 "Face the same direction as the actor you are following. You can also middle-click or press the right stick."),
         ]);
     }
+    if runtime == super::runtime::Runtime::Kurenai
+        && d.kurenai.coop
+        && matches!(
+            page,
+            Page::Experiment | Page::Actor | Page::Bleeding | Page::Lighting
+        )
+    {
+        entries.insert(0, (
+            Item::KurenaiPlayer,
+            "Practice player",
+            format!("{} · {}", d.kurenai.player + 1, ["Rin", "Ayame"][d.kurenai.hero]),
+            "Choose whose position, light, bag, health and techniques to edit. God mode and Never noticed apply to both players.",
+        ));
+    }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Actor {
         entries.push((
             Item::ClickTeleport,
             "Click to teleport",
             on(d.click_teleport),
-            "Move player one to each selected surface.",
+            "Move the practice player to each selected surface.",
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && matches!(page, Page::Sky | Page::Time) {

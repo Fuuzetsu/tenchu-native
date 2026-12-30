@@ -22,6 +22,9 @@ pub trait Scene {
         1.0
     }
     fn player(&self) -> usize;
+    fn practice_player(&self, _debug: &Debug) -> Result<usize> {
+        Ok(self.player())
+    }
     fn actors(&self) -> impl Iterator<Item = Actor>;
 
     fn actor(&self, id: usize) -> Option<Actor> {
@@ -179,7 +182,7 @@ impl Debug {
             Item::PlayerLight => {
                 self.light = Some(
                     scene
-                        .actor(scene.player())
+                        .actor(scene.practice_player(self)?)
                         .ok_or("No player in this scene")?
                         .position
                         + Vec3::new(2000.0, -4000.0, 2000.0) / scene.millimetres_per_unit(),
@@ -211,7 +214,7 @@ impl Debug {
             }
             Item::PlayerPosition => {
                 self.target = scene
-                    .actor(scene.player())
+                    .actor(scene.practice_player(self)?)
                     .ok_or("No player in this scene")?
                     .position
                     .to_array()
@@ -306,7 +309,7 @@ impl Debug {
             Item::Speed => self.speed = Self::default().speed,
             Item::Target(axis) => {
                 self.target[axis] = scene
-                    .actor(scene.player())
+                    .actor(scene.practice_player(self)?)
                     .map_or(0, |actor| actor.position[axis].round() as i32);
             }
             Item::SnapFloor => self.snap_to_floor = true,

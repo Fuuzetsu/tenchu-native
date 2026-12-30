@@ -1034,6 +1034,17 @@ impl crate::debug::inspection::Scene for tenchu_kurenai::world::World {
     fn player(&self) -> usize {
         self.player.actor.id
     }
+    fn practice_player(&self, debug: &crate::debug::Debug) -> Result<usize> {
+        match debug.kurenai.player {
+            0 => Ok(self.player()),
+            1 if let Some(p) = self.partner.as_deref()
+                && p.visible =>
+            {
+                Ok(p.player.actor.id)
+            }
+            _ => Err("The selected practice player is not on stage.".into()),
+        }
+    }
     fn actors(&self) -> impl Iterator<Item = crate::debug::inspection::Actor> {
         std::iter::once(&self.player.actor)
             .chain(
@@ -1117,6 +1128,107 @@ mod tests {
             assert!(Request::quick(episode, 0, None).is_err());
         }
         assert!(Request::quick(32, 1, None).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_practice_teleport() -> Result<()> {
+        use crate::settings::menu::Page;
+        use Item::*;
+        let root = std::env::temp_dir().join(format!("tenchu-krn-teleport-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut s = Session::with_campaign(
+            Campaign::open(disc, Storage::volatile(), Some((3, 0)), true)?,
+            settings::Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            settings::library::Manager::new(root.join("presets.json")),
+        );
+        for _ in 0..90 {
+            s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        }
+        s.sync_practice(false);
+        let positions = |s: &Session| {
+            let w = s.campaign.world().unwrap();
+            [
+                w.player.actor.stage_position,
+                w.partner.as_ref().unwrap().player.actor.stage_position,
+            ]
+        };
+        let start = positions(&s);
+        s.key(Key::F1, true);
+        s.panel.select_page(Page::Actor);
+        s.apply_edit(Edit::Change(KurenaiPlayer, 1))?;
+        for page in [
+            Page::Experiment,
+            Page::Lighting,
+            Page::Bleeding,
+            Page::Actor,
+        ] {
+            s.panel.select_page(page);
+            let rows = s.rows();
+            assert!(
+                rows.iter()
+                    .any(|r| r.item == KurenaiPlayer && r.value.starts_with("2 · "))
+            );
+        }
+        s.apply_edit(Edit::Change(PlayerPosition, 1))?;
+        let copied = start[1].round().as_ivec3();
+        assert_eq!(s.debug.target.to_array(), copied.to_array());
+        s.apply_edit(Edit::Coordinate(0, copied.x - 100))?;
+        s.apply_edit(Edit::Reset(Target(0)))?;
+        assert_eq!(s.debug.target[0], copied.x);
+        s.apply_edit(Edit::Change(ShadowPreview, 1))?;
+        assert_eq!(s.debug.light, Some(start[1] + Vec3::new(200., -400., 200.)));
+        s.apply_edit(Edit::Change(ShadowPreview, 1))?;
+        s.debug.snap_to_floor = false;
+        s.apply_edit(Edit::Coordinate(0, copied.x + 120))?;
+        s.apply_edit(Edit::Change(Teleport, 1))?;
+        assert_eq!(positions(&s), [start[0], copied.as_vec3() + Vec3::X * 120.]);
+
+        // A pick in the free camera on the left can place the second hero.
+        s.debug.selected_actor = 0;
+        s.apply_edit(Edit::Change(Overhead, 1))?;
+        s.apply_edit(Edit::Change(PickTeleport, 1))?;
+        assert!(s.pointer([1280, 480], [320., 240.]));
+        assert!(!s.debug.teleport_armed, "{:?}", s.notice);
+        assert_eq!(
+            positions(&s),
+            [
+                start[0],
+                Vec3::from_array(s.debug.target.to_array().map(|n| n as f32))
+            ]
+        );
+        assert_eq!(s.debug.selected_actor, 0);
+        s.apply_edit(Edit::Change(ClickTeleport, 1))?;
+        assert!(s.pointer([1280, 480], [380., 260.]));
+        assert!(s.debug.click_teleport);
+        assert_eq!(positions(&s)[0], start[0]);
+
+        s.campaign
+            .world_mut()
+            .unwrap()
+            .partner
+            .as_mut()
+            .unwrap()
+            .visible = false;
+        for action in [PlayerPosition, Teleport, PlayerLight] {
+            assert!(s.apply_edit(Edit::Change(action, 1)).is_err());
+        }
+        assert_eq!(positions(&s)[0], start[0]);
+        s.apply_edit(Edit::Reset(KurenaiPlayer))?;
+        s.apply_edit(Edit::Change(PlayerPosition, 1))?;
+        assert_eq!(
+            s.debug.target.to_array(),
+            start[0].round().as_ivec3().to_array()
+        );
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+        Ok(())
     }
 
     #[test]

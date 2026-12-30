@@ -95,15 +95,15 @@ impl Session {
             d.pick_actor_position = item == Item::PickActorPosition;
             d.click_teleport = item == Item::ClickTeleport;
             d.click_kill = item == Item::ClickKill;
+            let player = d.kurenai.coop.then_some(d.kurenai.player + 1);
             self.close();
-            self.notice = Some(
-                if item == Item::ClickKill {
-                    "Click or tap an enemy to defeat it. Esc cancels."
-                } else {
-                    "Click or tap a stage surface. Esc cancels."
+            self.notice = Some(match item {
+                Item::ClickKill => "Click or tap an enemy to defeat it. Esc cancels.".into(),
+                Item::ClickTeleport | Item::PickTeleport if let Some(player) = player => {
+                    format!("Click or tap a surface to move player {player}. Esc cancels.")
                 }
-                .into(),
-            );
+                _ => "Click or tap a stage surface. Esc cancels.".into(),
+            });
         }
         Ok(())
     }

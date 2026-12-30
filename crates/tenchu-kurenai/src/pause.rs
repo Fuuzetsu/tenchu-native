@@ -5,6 +5,7 @@ use crate::{
     input::{CIRCLE, CROSS, DOWN, Port, START, UP},
     math::{sin_cos, wrap},
     mission::GameMode,
+    results::RoundStatus,
     world::{Phase, World},
 };
 
@@ -77,7 +78,14 @@ impl Pause {
         let g = &mut m.game;
         let loading = world.streaming.load_pause;
         self.tick_loading(loading || g.stage_read_status & 4 != 0);
+        // main2 and in_game exclude both round transition states. Keep
+        // an open menu usable if Practice sees a finishing hit in pause.
         let game = running
+            && (g.paused
+                || world
+                    .round
+                    .as_ref()
+                    .is_none_or(|r| r.status == RoundStatus::Fighting))
             && !m.in_cutscene
             && !g.continuing
             && g.screen == Screen::Playing

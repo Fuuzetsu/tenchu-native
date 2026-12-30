@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai input during round transitions (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/system/{frame,pause}.c`, `src/pause/control.c`,
+`src/boss_practice/control.c` and `src/survival/{boss_control,stage_control}.c`.
+The application's gameplay states gate main2's pause input and the
+soft reset chord. Boss Survival enters APP_SURVIVAL_TRANSITION on
+timeout one field before disabling map control. Neither Start nor a
+missing primary controller should open the menu there. For Practice,
+keep a menu already opened on the finishing hit usable during the
+priority 150 pause callback.
+
+The EP39 card fixture holds the reset chord from Time Up into results
+and checks that the pending record still reaches the card. The EP33
+fixture checks timeout, reconnecting to retry, pausing in a new fight,
+the active 32-field reset and returning to Title without either pad.
+
 ## Kurenai sole heights on shared motions and changes of skin (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

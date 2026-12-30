@@ -2,9 +2,16 @@
 use super::*;
 use tenchu_assets::kurenai::menu::GalleryPage;
 use tenchu_kurenai::{
-    input::{RIGHT, UP},
+    input::{Pad, RIGHT, UP},
     results::RoundStatus,
 };
+
+fn reset_chord() -> Option<Pad> {
+    Some(Pad {
+        buttons: 0x90f,
+        ..Default::default()
+    })
+}
 
 fn fighting(c: &mut Campaign) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
@@ -70,7 +77,16 @@ fn kurenai_disc_survival_retry_keeps_last_stage_and_unlocks_bosses() -> Result<(
         assert_eq!(w.mission.episode, 39);
         assert_eq!(w.data.definition.hero, Hero::Ayame);
         w.mission.game.mode_timer.start(1);
-        advance(&mut c, 0, 360)?;
+        // Hold the reset chord from Time Up into the score display.
+        // The record must survive until the selector offers to save.
+        advance(&mut c, 0, 140)?;
+        let mut pads = Pads::default();
+        for _ in 0..40 {
+            c.read(&mut pads, [reset_chord(), None]);
+            c.tick(&mut pads.ports, &mut || 7)?;
+        }
+        assert!(c.round_dirty);
+        advance(&mut c, 0, 180)?;
         let Process::Game(run) = &c.process else {
             unreachable!()
         };
@@ -135,6 +151,70 @@ fn kurenai_disc_survival_retry_keeps_last_stage_and_unlocks_bosses() -> Result<(
         assert_eq!(resumed.save.game.survival[0].status, 0);
         assert_eq!(resumed.save.game.survival[6], expected);
         fs::remove_dir_all(root).unwrap();
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_survival_timeout_input_and_reset() -> Result<()> {
+    let disc = assets()?;
+    let start = Some(Pad {
+        buttons: START,
+        ..Default::default()
+    });
+    let idle = Some(Pad::default());
+    for coop in [false, true] {
+        let mut c =
+            Campaign::with_disc(Arc::clone(&disc), Storage::volatile(), Some((33, 0)), coop)?;
+        let mut pads = Pads::default();
+        fighting(&mut c)?;
+        c.world_mut().unwrap().mission.game.mode_timer.start(1);
+        advance(&mut c, 0, 6)?;
+        // EP33 switches application state a field before SetMapPlayerCtrl.
+        let g = &c.world().unwrap().mission.game;
+        assert_eq!(g.episode_step, 100);
+        assert_eq!(g.flags & 1, 0);
+        c.read(&mut pads, if coop { [None; 2] } else { [start, None] });
+        c.tick(&mut pads.ports, &mut || 7)?;
+        let g = &c.world().unwrap().mission.game;
+        assert!(!g.paused);
+        assert_eq!(g.episode_step, 700);
+        for _ in 0..225 {
+            c.read(&mut pads, [None; 2]);
+            c.tick(&mut pads.ports, &mut || 7)?;
+        }
+        assert_eq!(
+            c.world().unwrap().round.as_ref().unwrap().status,
+            RoundStatus::Timeout
+        );
+
+        // Reconnect on the loss prompt. Its Start retries. Both the
+        // automatic pause and Start resume are live in the new fight.
+        c.read(&mut pads, [start, None]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        fighting(&mut c)?;
+        c.read(&mut pads, [None; 2]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        assert!(c.world().unwrap().mission.game.paused);
+        c.read(&mut pads, [start, idle]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        assert!(!c.world().unwrap().mission.game.paused);
+
+        for field in 1..=32 {
+            c.read(&mut pads, [reset_chord(), idle]);
+            c.tick(&mut pads.ports, &mut || 7)?;
+            assert_eq!(c.at_title(), field == 32);
+        }
+        for _ in 0..40 {
+            c.read(&mut pads, [None; 2]);
+            c.tick(&mut pads.ports, &mut || 7)?;
+        }
+        assert!(c.at_title());
+        c.read(&mut pads, [idle; 2]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        open_title(&mut c, 4)?;
+        assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
     }
     Ok(())
 }

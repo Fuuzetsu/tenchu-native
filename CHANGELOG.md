@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now ignores new pause and reset requests during Survival
+  and Boss Practice transitions. Resetting at Time Up could previously
+  discard a pending record.
+
 - Fixed sinking or floating feet after using a disguise in Kurenai.
   Foot placement now follows the active outfit and motion for both
   heroes and guards.

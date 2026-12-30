@@ -118,7 +118,11 @@ fn slerp(start: Vec4, mut end: Vec4, weight: f32) -> Vec4 {
     }
     let v = start * end;
     let dot = v.x + v.y + v.z + v.w;
-    let mut angle = if dot > 1.0 { 0.0 } else { dot.acos() };
+    let mut angle = if dot > 1.0 {
+        0.0
+    } else {
+        crate::math::acos(dot)
+    };
     if angle == 0.0 {
         return end;
     }
@@ -212,5 +216,19 @@ fn resolve(bones: &mut [Bone; WORK], index: usize, root: Mat4, parts: u32, bound
         let p = bone.world.w_axis.truncate();
         bounds[0] = bounds[0].min(p);
         bounds[1] = bounds[1].max(p);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opposite_quaternion_signs_keep_the_joint_fixed_during_a_blend() {
+        let q = Vec4::new(0.5, -0.5, 0.5, 0.5);
+        for weight in [0., 0.25, 0.5, 0.75, 1.] {
+            let pose = quaternion_matrix(slerp(q, -q, weight));
+            assert_eq!(pose, quaternion_matrix(q));
+        }
     }
 }

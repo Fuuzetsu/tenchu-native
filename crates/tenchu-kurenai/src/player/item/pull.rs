@@ -100,7 +100,7 @@ impl Player {
         if self.actor.action_flags2 & 0x400 != 0 {
             let delta = self.item.grapple.anchor.point - self.actor.stage_position;
             self.set_yaw(between(delta.x, delta.z, 0.));
-            self.actor.rotation.x = wrap((-direction.y).acos());
+            self.actor.rotation.x = wrap(crate::math::acos(-direction.y));
             if wrap(self.actor.rotation.y - self.item.aim).abs() > std::f32::consts::FRAC_PI_6 {
                 self.air.steer_delay = 5000;
             }
@@ -171,7 +171,7 @@ impl Player {
                 self.actor.action_flags |= 4;
                 self.item.grapple.pull_target = anchor - self.rope_forward() * 50.;
                 let direction = normalized(anchor - self.actor.position);
-                self.item.aim = (-direction.y).acos();
+                self.item.aim = crate::math::acos(-direction.y);
                 self.item.turn_speed = 0.34906584;
                 self.set_attachment_return(
                     self.model.bone_position(1).y - self.actor.stage_position.y,

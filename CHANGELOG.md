@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now uses the game’s inverse cosine for grappling hook pitch,
+  character animation and swinging equipment. Opposite-sign rotation
+  keys can blend without dividing by zero.
+
 - Kurenai movement, moving walls, sliding doors, wind and animation
   blends now use the Japanese game’s sine and cosine calculations.
   This keeps small differences in the host math library from changing

@@ -4,6 +4,7 @@
 const PI_HIGH: f32 = f32::from_bits(0x40490fda);
 const PI_LOW: f32 = f32::from_bits(0x34222168);
 const HALF_PI_HIGH: f32 = f32::from_bits(0x3fc90fda);
+const HALF_PI_LOW: f32 = f32::from_bits(0x33a22168);
 
 pub(crate) fn atan2(y: f32, x: f32) -> f32 {
     if x == 1. {
@@ -41,7 +42,6 @@ pub(crate) fn atan(x: f32) -> f32 {
     if a.to_bits() < 0x31000000 {
         return x;
     }
-    const HALF_PI_LOW: f32 = f32::from_bits(0x33a22168);
     if a.to_bits() >= 0x50800000 {
         return (HALF_PI_HIGH + HALF_PI_LOW).copysign(x);
     }
@@ -95,6 +95,53 @@ pub(crate) fn atan(x: f32) -> f32 {
     angle.copysign(x)
 }
 
+fn asin_correction(z: f32) -> f32 {
+    let mut p = f32::from_bits(0x3811_ef08);
+    for bits in [
+        0x3a4f_7f04,
+        0xbd24_1146,
+        0x3e4e_0aa8,
+        0xbea6_b08f,
+        0x3e2a_aaaa,
+    ] {
+        p = z * p + f32::from_bits(bits);
+    }
+    let mut q = f32::from_bits(0x3d9d_c62d);
+    for bits in [0xbf30_3360, 0x4001_572c, 0xc019_d138] {
+        q = z * q + f32::from_bits(bits);
+    }
+    (z * p) / (z * q + 1.)
+}
+
+pub(crate) fn acos(x: f32) -> f32 {
+    let a = x.abs();
+    if a == 1. {
+        // QuaternionSlerp subtracts this result from the full π.
+        // With -1 the difference must stay nonzero for the sine divisor.
+        return if x < 0. { PI_HIGH } else { 0. };
+    }
+    if a > 1. {
+        return f32::NAN;
+    }
+    if a < 0.5 {
+        if a.to_bits() <= 0x2300_0000 {
+            return HALF_PI_HIGH;
+        }
+        return HALF_PI_HIGH - (x - (HALF_PI_LOW - x * asin_correction(x * x)));
+    }
+
+    let z = 0.5 * (1. - a);
+    let s = z.sqrt();
+    let r = asin_correction(z);
+    if x < 0. {
+        PI_HIGH - 2. * (s + (r * s - HALF_PI_LOW))
+    } else {
+        let high = f32::from_bits(s.to_bits() & !0xfff);
+        let low = (z - high * high) / (s + high);
+        2. * (high + (r * s + low))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,6 +156,22 @@ mod tests {
         assert_eq!(atan2(-0., -1.).to_bits(), 0xc0490fda);
         assert_eq!(atan2(-0., 1.).to_bits(), 0x80000000);
         assert_eq!(atan2(1., -1.).to_bits(), 0x4016cbe4);
+    }
+
+    #[test]
+    fn inverse_cosine_retains_the_split_constants_on_each_side() {
+        for (cosine, bits) in [
+            (-1., 0x4049_0fda),
+            (-0.9944, 0x4042_4921),
+            (-0.5, 0x4006_0a92),
+            (0., 0x3fc9_0fda),
+            (0.001, 0x3fc8_ef16),
+            (0.5, 0x3f86_0a92),
+            (0.999998, 0x3b03_f07d),
+            (1., 0),
+        ] {
+            assert_eq!(acos(cosine).to_bits(), bits);
+        }
     }
 
     #[test]

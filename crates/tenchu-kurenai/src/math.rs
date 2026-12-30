@@ -1,6 +1,6 @@
 mod direction;
 pub(crate) mod trig;
-pub(crate) use direction::{atan, atan2};
+pub(crate) use direction::{acos, atan, atan2};
 
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};

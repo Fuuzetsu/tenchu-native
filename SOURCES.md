@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai joint interpolation and rope pitch (2026-12-30)
+
+Followed src/math/{quaternion,axis_rotation}.c, src/model/attachment_physics.c
+and src/character/item_rope_move.c in tenchu-kurenai-decomp 8ba3a03.
+The Japanese inverse cosine at 0x120cb0 uses separate small, negative
+and positive argument paths. In particular acosf(-1) returns the high
+part of π, so QuaternionSlerp subtracts a slightly smaller angle from
+the full value before taking the sine. Keep the one-sided dot check.
+
+The scalar routine matched 163,852 in-domain inputs in a local isolated
+MIPS comparison with ordinary single precision. A disc scan found no
+exactly antipodal neighboring pair in 1,956,219 playable comparisons.
+The opposite-sign test is an isolated interpolation case. Static clips
+read an adjacent row with zero weight on initialization.
+
 ## Kurenai half-degree table and continuous motion (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/math/{sine_table,quaternion}.c,

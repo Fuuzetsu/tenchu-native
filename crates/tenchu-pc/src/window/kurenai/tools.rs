@@ -938,6 +938,7 @@ impl Session {
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
             lighting: g.lighting.clone(),
+            motion: g.motion.clone(),
             weather: g.weather.clone(),
             water: g.water.clone(),
             blood: g.blood,
@@ -1209,6 +1210,21 @@ mod tests {
         assert_eq!(projection.eye, s.campaign.world().unwrap().projection().eye);
         s.key(Key::F2, true);
         assert!(s.options().camera.is_none());
+        s.panel.select_page(settings::menu::Page::SecondaryMotion);
+        for item in [
+            Item::HairMotion,
+            Item::ClothMotion,
+            Item::EquipmentMotion,
+            Item::MotionWind,
+        ] {
+            s.apply_edit(Edit::Change(item, 1))?;
+        }
+        let m = s.options().motion;
+        assert!(m.hair && m.cloth && m.equipment && m.wind > 0);
+        s.settings.retro = true;
+        assert!(!s.options().motion.actors());
+        s.settings.retro = false;
+        assert_eq!(s.options().motion, m);
         s.panel.select_page(settings::menu::Page::Lighting);
         let rows = s.rows();
         assert!(

@@ -1,4 +1,4 @@
-use super::{Material, Model, Vertex};
+use super::{Material, Model, SecondaryMotion, Vertex, secondary};
 use crate::{
     math::normalized,
     motion::{product, transform},
@@ -93,6 +93,23 @@ impl Line {
         self.velocities[i] = self.positions[i] - old;
     }
 
+    fn pose(&self, strip: &Strip, motion: SecondaryMotion, floor: Option<f32>) -> [Vec3; 8] {
+        let mut points = self.positions;
+        let gravity = 4. * strip.gravity;
+        let pull = gravity / (self.length + gravity).max(f32::EPSILON);
+        for i in 1..8 {
+            let span = self.positions[i] - self.positions[i - 1];
+            let velocity = self.velocities[i] * (1.25 - i as f32 * 0.25);
+            let mut next = motion.link(span, velocity, Vec3::Y * span.length(), pull);
+            let anchor = points[i - 1];
+            if let Some(floor) = floor {
+                next = secondary::limit(span, next, Vec3::Y, floor - anchor.y);
+            }
+            points[i] = anchor + next;
+        }
+        points
+    }
+
     fn background(&mut self, strip: &Strip, wind: Vec3, fraction: &mut impl FnMut() -> f32) {
         self.velocities[0] = Vec3::from(strip.start) - self.positions[0];
         self.positions[0] = Vec3::from(strip.start);
@@ -117,6 +134,9 @@ impl Fabric {
         {
             for (point, old) in to.positions.iter_mut().zip(from.positions) {
                 *point = old.lerp(*point, alpha);
+            }
+            for (v, old) in to.velocities.iter_mut().zip(from.velocities) {
+                *v = old.lerp(*v, alpha);
             }
         }
     }
@@ -174,6 +194,7 @@ pub(super) fn draw(
     character: &Character,
     model: &Model,
     palette: usize,
+    motion: SecondaryMotion,
     emit: &mut impl FnMut(Material, [Vertex; 3]),
 ) {
     let (Some(cloth), Some(level)) = (&character.cloth, character.level(0)) else {
@@ -193,18 +214,28 @@ pub(super) fn draw(
         false,
         true,
     );
-    draw_panels(&fabric.panels, cloth, material, emit)
+    let floor = (model.render_flags & 0x80000 != 0).then_some(model.translation.y - 0.2);
+    let extra = (motion.cloth && motion.strength > 0. && !model.cloth.panels.is_empty())
+        .then_some((motion, floor));
+    draw_panels(&fabric.panels, cloth, material, extra, emit)
 }
 
 fn draw_panels(
     panels: &[[Line; 2]],
     cloth: &Cloth,
     material: Material,
+    extra: Option<(SecondaryMotion, Option<f32>)>,
     emit: &mut impl FnMut(Material, [Vertex; 3]),
 ) {
     for (lines, pair) in panels.iter().zip(&cloth.panels).rev() {
-        let l = &lines[0].positions;
-        let r = &lines[1].positions;
+        let posed;
+        let positions = if let Some((motion, floor)) = extra {
+            posed = [0, 1].map(|side| lines[side].pose(&pair[side], motion, floor));
+            posed.each_ref()
+        } else {
+            lines.each_ref().map(|l| &l.positions)
+        };
+        let [l, r] = positions;
         let mut vertices = [Vertex::default(); 16];
         for i in 0..8 {
             let normals = if i == 7 {
@@ -214,7 +245,7 @@ fn draw_panels(
             };
             for side in 0..2 {
                 vertices[i * 2 + side] = Vertex {
-                    position: lines[side].positions[i],
+                    position: positions[side][i],
                     normal: normals[side],
                     color: [1.; 4],
                     uv: pair[side].uv[i].map(|v| f32::from(v) / 4096.),
@@ -302,9 +333,13 @@ impl StageCloth {
                 let mut material = Material::new(entry.cloth.texture, 0, 0x25c, false, true);
                 material.alpha_test = 2;
                 material.equal_depth = false;
-                draw_panels(&state.panels, &entry.cloth, material, &mut |mat, tri| {
-                    emit(i, mat, tri)
-                });
+                draw_panels(
+                    &state.panels,
+                    &entry.cloth,
+                    material,
+                    None,
+                    &mut |mat, tri| emit(i, mat, tri),
+                );
             }
         }
     }

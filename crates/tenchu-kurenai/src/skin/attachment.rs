@@ -1,4 +1,4 @@
-use super::{Matrices, Model};
+use super::{Matrices, Model, SecondaryMotion, secondary};
 use crate::{
     math::normalized,
     motion::{
@@ -7,7 +7,7 @@ use crate::{
     },
     random::Random,
 };
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use tenchu_assets::kurenai::{
     motion::{BONES, Rig},
     skin::{Attachment, Character, Parameters},
@@ -169,11 +169,60 @@ impl Chain {
         bones::update(&mut self.bones, root, 1., 0);
     }
 
-    fn matrices(&self, rig: &Rig) -> Matrices {
+    fn matrices(&self, rig: &Rig, motion: Option<(SecondaryMotion, Parameters)>) -> Matrices {
+        let swings = motion.map(|(motion, p)| self.swings(motion, p));
         std::array::from_fn(|i| {
             let j = if i >= BONES { i - 17 } else { i };
-            product(self.bones[j].world, Mat4::from_cols_array(&rig.bind[j]))
+            let mut world = self.bones[j].world;
+            if let Some(rotations) = &swings {
+                // Descendants inherit the rotation about every active
+                // parent, including links with two-bone skin weights.
+                let mut cursor = Some(j);
+                while let Some(k) = cursor {
+                    if let Some(turn) = rotations[k] {
+                        world = turn * world;
+                    }
+                    cursor = self.bones[k].parent;
+                }
+            }
+            product(world, Mat4::from_cols_array(&rig.bind[j]))
         })
+    }
+
+    fn swings(&self, motion: SecondaryMotion, p: Parameters) -> [Option<Mat4>; WORK] {
+        let mut turns = [None; WORK];
+        let center = self.bones[20].world.w_axis.truncate();
+        for control in &self.controls {
+            let parent = self.bones[control.parent].world;
+            let anchor = parent.w_axis.truncate();
+            let basis = self.bones[control.grandparent].world;
+            let local = control.rest * control.length;
+            let segment = parent.transform_vector3(local);
+            let rest = basis.transform_vector3(local);
+            let mut next = motion.link(segment, control.velocity, rest, p.stiffness);
+            if next == segment {
+                continue;
+            }
+            // Intersect the link sphere and the source's head exclusion
+            // sphere. Their common circle lies on a plane along this axis.
+            let axis = center - anchor;
+            if p.exclusion_radius_squared > 0.
+                && let Some(normal) = axis.try_normalize()
+            {
+                let distance = (axis.length_squared() + segment.length_squared()
+                    - p.exclusion_radius_squared)
+                    / (2. * axis.length());
+                next = secondary::limit(segment, next, normal, distance);
+            }
+            if let (Some(from), Some(to)) = (segment.try_normalize(), next.try_normalize()) {
+                let q = Quat::from_rotation_arc(from, to);
+                if q != Quat::IDENTITY {
+                    turns[control.parent] =
+                        Some(Mat4::from_rotation_translation(q, anchor - q * anchor));
+                }
+            }
+        }
+        turns
     }
 }
 
@@ -186,6 +235,9 @@ impl Attachments {
     ) {
         for (to, from) in self.chains.iter_mut().zip(&previous.chains) {
             if let (Some(chain), Some(old)) = (to, from) {
+                for (control, prev) in chain.controls.iter_mut().zip(&old.controls) {
+                    control.velocity = prev.velocity.lerp(control.velocity, alpha);
+                }
                 for (bone, prev) in chain.bones.iter_mut().zip(&old.bones) {
                     bone.world = blend(prev.world, bone.world, alpha);
                 }
@@ -203,12 +255,13 @@ impl Attachments {
         rig: &Rig,
         index: usize,
         data: &Attachment,
+        motion: Option<SecondaryMotion>,
     ) -> Matrices {
         let attachment = &data.level.rig;
         if let Some(chain) = &self.chains[index] {
-            chain.matrices(attachment)
+            chain.matrices(attachment, motion.map(|m| (m, data.parameters)))
         } else {
-            Chain::new(attachment, root(model, rig, data)).matrices(attachment)
+            Chain::new(attachment, root(model, rig, data)).matrices(attachment, None)
         }
     }
 }

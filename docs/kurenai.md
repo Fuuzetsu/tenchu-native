@@ -260,6 +260,11 @@ weapons, items and gameplay cameras between 60 Hz ticks in both views.
 Modern High and Ultra turn this on. It adds up to one tick of display
 delay. Pause or step to see the current tick. F8 and Original turn it off.
 
+Use **F1 → Secondary motion** to adjust how hair, sashes, ties and
+accessories move during play and in-engine scenes. **Modern High**
+and **Modern Ultra** set strength to 80% and breeze to 20%.
+Set strength to zero or press **F8** to see the original motion.
+
 **Cinematic stealth-kill camera** in **F1 → Graphics** pans between
 gameplay and the Japanese disc’s stealth shots. Each hero has a separate
 transition in co-op. Modern High and Ultra enable the effect. Original

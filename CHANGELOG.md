@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Secondary motion** adjusts hair, costume ties and accessories
+  in Kurenai gameplay and in-engine scenes. Modern High and Ultra
+  enable these effects.
+
 - A boss counter in Kurenai co-op now catches only the first attacker
   when both players strike in quick succession.
 

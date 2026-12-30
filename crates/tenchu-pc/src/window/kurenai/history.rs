@@ -414,6 +414,8 @@ mod tests {
         s.settings.graphics.weather.heading = 315;
         s.settings.graphics.water.enabled = true;
         s.settings.graphics.water.flow = 17;
+        s.settings.graphics.motion.hair = true;
+        s.settings.graphics.motion.wind = 25;
         let snapshot = s
             .campaign
             .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
@@ -421,6 +423,8 @@ mod tests {
         s.settings.graphics.weather.heading = 20;
         s.settings.graphics.water.enabled = false;
         s.settings.graphics.water.flow = 43;
+        s.settings.graphics.motion.hair = false;
+        s.settings.graphics.motion.wind = 80;
         s.settings.kurenai_widescreen = true;
         s.settings.sharp_text = true;
         s.settings.kurenai_hud_size = 85;
@@ -433,6 +437,8 @@ mod tests {
         assert_eq!(s.options().weather.heading, 20);
         assert!(!s.options().water.enabled);
         assert_eq!(s.options().water.flow, 43);
+        assert!(!s.options().motion.hair);
+        assert_eq!(s.options().motion.wind, 80);
         assert_eq!((s.options().filtering, s.options().magnification), (5, 2));
         assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 85);
@@ -444,6 +450,8 @@ mod tests {
         assert_eq!(s.options().weather.heading, 315);
         assert!(s.options().water.enabled);
         assert_eq!(s.options().water.flow, 17);
+        assert!(s.options().motion.hair);
+        assert_eq!(s.options().motion.wind, 25);
         assert_eq!((s.options().filtering, s.options().magnification), (0, 0));
 
         for _ in 0..65 {

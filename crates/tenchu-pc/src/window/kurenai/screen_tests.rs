@@ -964,6 +964,12 @@ fn kurenai_disc_stow_split_views() -> Result<()> {
         );
     }
     let edited = draw(&mut g, &assets, &w, &target, "stow-switch")?;
+    g.options.detail.heroes = true;
+    let mut preset = crate::settings::Graphics::default();
+    preset.set_preset(crate::settings::presets::MODERN_HIGH);
+    g.options.motion = preset.motion;
+    let refined = draw(&mut g, &assets, &w, &target, "stow-refined")?;
+    assert!(refined != edited);
     w.mission.set_practice(Default::default());
     assert_eq!(
         flags,
@@ -972,15 +978,20 @@ fn kurenai_disc_stow_split_views() -> Result<()> {
             w.partner.as_ref().unwrap().player.model.parts
         ]
     );
+    let sheathed = draw(&mut g, &assets, &w, &target, "stow-refined-original")?;
+    g.options.detail = Detail::default();
+    g.options.motion = Default::default();
     let normal = draw(&mut g, &assets, &w, &target, "stow-original")?;
-    for side in 0..2 {
-        let changed = normal
-            .chunks_exact(4)
-            .zip(edited.chunks_exact(4))
-            .enumerate()
-            .filter(|(i, (a, b))| i % 1024 / 512 == side && a != b)
-            .count();
-        assert!(changed > 15, "view {side} changed {changed} pixels");
+    for (normal, edited) in [(normal, edited), (sheathed, refined)] {
+        for side in 0..2 {
+            let changed = normal
+                .chunks_exact(4)
+                .zip(edited.chunks_exact(4))
+                .enumerate()
+                .filter(|(i, (a, b))| i % 1024 / 512 == side && a != b)
+                .count();
+            assert!(changed > 15, "view {side} changed {changed} pixels");
+        }
     }
     Ok(())
 }

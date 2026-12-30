@@ -2,6 +2,8 @@
 mod attachment;
 mod cloth;
 mod packet;
+mod secondary;
+pub use secondary::SecondaryMotion;
 mod visibility;
 pub use attachment::Attachments;
 pub use cloth::{Fabric, StageCloth};
@@ -291,7 +293,25 @@ pub fn draw(
     focal_length: f32,
     emit: impl FnMut(Material, [Vertex; 3]),
 ) {
-    draw_with_body(skin, model, eye, focal_length, |_, _| false, emit)
+    draw_with_motion(
+        skin,
+        model,
+        eye,
+        focal_length,
+        SecondaryMotion::default(),
+        emit,
+    );
+}
+
+pub fn draw_with_motion(
+    skin: &Skin,
+    model: &Model,
+    eye: Vec3,
+    focal_length: f32,
+    motion: SecondaryMotion,
+    emit: impl FnMut(Material, [Vertex; 3]),
+) {
+    draw_with_body(skin, model, eye, focal_length, motion, |_, _| false, emit)
 }
 
 /// The base mesh shares a palette and pose with expressions and optional parts.
@@ -315,6 +335,7 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
     model: &Model,
     eye: Vec3,
     focal_length: f32,
+    motion: SecondaryMotion,
     body: impl FnOnce(Body<'_>, &mut F) -> bool,
     mut emit: F,
 ) {
@@ -402,13 +423,19 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
             if let Some(data) = data {
                 submit(
                     &data.level.mesh,
-                    &model.attachments.matrices(model, &base.rig, i, data),
+                    &model.attachments.matrices(
+                        model,
+                        &base.rig,
+                        i,
+                        data,
+                        motion.attachment(skin.resource, data.parent),
+                    ),
                     None,
                 );
             }
         }
     }
-    cloth::draw(character, model, palette, &mut emit);
+    cloth::draw(character, model, palette, motion, &mut emit);
 }
 
 /// Cutscene items can follow a character or stand at a fixed world position.

@@ -37,6 +37,7 @@ impl Runtime {
                 Page::Weather,
                 Page::Assets,
                 Page::ModelRefinement,
+                Page::SecondaryMotion,
                 Page::Lighting,
                 Page::Overlays,
                 Page::Camera,
@@ -333,6 +334,24 @@ impl Runtime {
                 }
                 Item::UseBandage => {
                     "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
+                }
+                Item::HairMotion => {
+                    "Add follow-through to the original hair joints on Rin, Ayame and other supported actors. Faces, body animation and hitboxes stay unchanged."
+                }
+                Item::ClothMotion => {
+                    "Add follow-through to loose costume ties, sashes and cloth panels on supported models. The original character and stage cloth simulation keeps running."
+                }
+                Item::EquipmentMotion => {
+                    "Move the ties on Rin’s hood and a hanging accessory on a story character. Weapons and rigid equipment stay on their original mounts."
+                }
+                Item::MotionStrength => {
+                    "Scale the extra movement of each joint and cloth strip. Zero keeps the original PS2 pose, including its built-in motion."
+                }
+                Item::MotionResponse => {
+                    "Adjust the pull towards the resting pose. 50% keeps the original stiffness. Higher values pull back harder."
+                }
+                Item::MotionWind => {
+                    "Add a gentle breeze to enabled hair, cloth and accessories. Both cameras use the stage clock. The original stage wind remains active."
                 }
                 Item::Lighting => {
                     "Light opaque scenery with the stage and effect lights in both players’ rooms. Requires shading. Models keep the original two nearest lights. Stealth and character shadows are unchanged."
@@ -1171,6 +1190,8 @@ impl Runtime {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire => None,
+                HairMotion | ClothMotion | EquipmentMotion | MotionStrength | MotionResponse
+                | MotionWind => None,
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
                 | WaterFoam | WaterSpray | WaterDetail => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount

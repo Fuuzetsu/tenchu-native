@@ -67,6 +67,7 @@ struct Drawing<'a, S> {
     queue: Vec<((u8, u16), Packet<'a>)>,
     margin: f32,
     grapple: Option<Key>,
+    motion: &'a crate::settings::Motion,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -201,6 +202,27 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         }
     }
 
+    fn secondary(&self, model: &Model) -> skin::SecondaryMotion {
+        let s = self.motion;
+        let mut motion = skin::SecondaryMotion {
+            hair: s.hair,
+            cloth: s.cloth,
+            equipment: s.equipment,
+            strength: f32::from(s.strength) / 100.,
+            response: f32::from(s.response) / 100.,
+            breeze: Vec3::ZERO,
+        };
+        if s.wind > 0 && s.strength > 0 && (s.hair || s.cloth || s.equipment) {
+            let fields = self.world.mission.particles.stage.weather_fields();
+            let direction =
+                crate::visuals::motion::breeze(f64::from(fields) / 60., model.position * 10.);
+            // As for the shared spring, the breeze can contribute a
+            // quarter of the allowed travel (a quarter link length).
+            motion.breeze = direction * (f32::from(s.wind) / 1600.);
+        }
+        motion
+    }
+
     fn model(&mut self, id: u16, model: &Model, drawn: Option<bool>, light: ModelLighting) {
         // Part 7 is the stowed weapon mesh. Do not change the sequence's
         // own draw flags, which a later item or cutscene can restore.
@@ -226,6 +248,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             model,
             self.view.eye,
             self.view.focal_length,
+            self.secondary(model),
             |body, emit| self.actors.bodies.draw(id, body, emit),
             |mat, tri| {
                 self.mesh
@@ -438,6 +461,7 @@ impl Actors {
                 .legacy
                 .filter(|_| options.grapple)
                 .map(|(slot, index)| Key::Item(slot, index)),
+            motion: &options.motion,
             actors: self,
             gpu,
             assets,

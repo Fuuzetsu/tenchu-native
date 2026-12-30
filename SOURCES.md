@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai optional secondary motion (2026-12-30)
+
+Checked SLPS-25384 TgMD attachment entries, parent bones, bind
+positions and texture coordinates against tenchu-kurenai-decomp
+8ba3a03 src/model/attachment_type.c, attachment_initialize.c,
+attachment_physics.c, skin_draw.c and src/cloth/step.c. The 29
+attachment rigs include 22 sets of hair or fringe, five loose costume
+ties and sashes, the ties on Rin’s hood and a hanging accessory on
+archive 17. Also checked all 28 KCLo panels in archives 39, 41,
+54–56, 63 and 64 directly. These seven assets were absent from the
+initial pattern-zero story rosters I checked.
+
+The optional drawing pass reads the solved attachment and cloth
+velocities. Response adjusts the pull towards rest relative to the
+native solution. Cap extra travel at a quarter link and rotate
+descendants about the solved joint before the original skin weights.
+Keep the first point of each cloth column pinned, retain the link
+lengths and rebuild normals. The breeze uses the shared secondary
+motion phase and the stage field counter. No extra physics ticks,
+random draws or changes to model flags, rigid weapons, BGCLTH, body
+animation or gameplay. Original and F8 retain the native pose.
+Reviewed Modern High and Ultra and the Secondary Motion and Breeze
+demos. Shared presets select 80% extra motion and 20% breeze.
+
 ## Kurenai co-op counters and mask grabs (2026-12-30)
 
 Checked 8ba3a030 `src/character/{boss_counter,boss_offsets,guard,

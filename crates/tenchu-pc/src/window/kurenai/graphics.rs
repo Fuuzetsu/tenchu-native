@@ -30,6 +30,9 @@ mod impacts;
 mod lighting_tests;
 #[path = "lights.rs"]
 mod lights;
+#[cfg(test)]
+#[path = "motion_tests.rs"]
+mod motion_tests;
 pub(super) use lights::room_lights;
 #[cfg(test)]
 #[path = "lettering_tests.rs"]
@@ -87,6 +90,7 @@ pub(super) struct Options {
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub lighting: crate::settings::Lighting,
+    pub motion: crate::settings::Motion,
     pub weather: crate::settings::Weather,
     pub water: crate::settings::Water,
     pub blood: crate::settings::Blood,
@@ -124,6 +128,7 @@ impl Default for Options {
             exposure: 1.,
             post: Default::default(),
             lighting: Default::default(),
+            motion: Default::default(),
             weather: Default::default(),
             water: Default::default(),
             blood: Default::default(),

@@ -14,6 +14,8 @@ pub(crate) mod flashes;
 mod items;
 #[path = "coop_tests/objects.rs"]
 mod objects;
+#[path = "coop_tests/passages.rs"]
+mod passages;
 #[path = "coop_tests/pickup.rs"]
 mod pickup;
 #[path = "coop_tests/rounds.rs"]

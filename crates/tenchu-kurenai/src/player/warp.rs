@@ -13,6 +13,7 @@ use tenchu_assets::Result;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Warp {
     Direct,
+    Passage,
     Neutral,
     Continue,
 }
@@ -139,7 +140,9 @@ impl Player {
         if kind == Warp::Neutral {
             self.actor.ground_type = 0;
         }
-        if kind != Warp::Direct || self.actor.action_flags & 0x20040000 == 0 {
+        if !matches!(kind, Warp::Direct | Warp::Passage)
+            || self.actor.action_flags & 0x20040000 == 0
+        {
             self.actor.action_flags = 0;
         }
         if kind == Warp::Continue || matches!(self.camera_action, 0x25 | 0x26) {
@@ -204,6 +207,14 @@ impl Player {
         self.actor.death_cause = 0;
         self.actor.behavior_step = 0;
         self.clear_state();
+        if kind == Warp::Passage {
+            // player_hofuku_main skips the ordinary model request. Move
+            // bones and bounds off the old floor before contact and item
+            // tasks run, while keeping the crawl camera and hidden body.
+            self.model.passage_pose();
+            self.lock_target = None;
+            self.camera_action = 18;
+        }
         self.actor
             .update_contact(&mut m.combat, self.actor.control_type == 0);
         // A late warp can move the host after its normal callback. Attached

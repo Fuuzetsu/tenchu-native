@@ -175,6 +175,14 @@ impl Player {
                 self.actor.step = 11;
             }
             11 => {
+                // A co-op stealth lock can outlast both the numbered
+                // entrance and the seam. Stay prone until the route can run.
+                if m.game.shift_locks != 0
+                    && (self.actor.id == crate::coop::PARTNER || m.combat.players[1].is_some())
+                    && crate::streaming::crawl_entry(stage, self).is_some()
+                {
+                    return Ok(());
+                }
                 self.actor.height = -50.0;
                 let (sin, cos) = sin_cos(self.action_facing);
                 let p = self.actor.stage_position - Vec3::new(sin, 0.0, cos) * 100.0;

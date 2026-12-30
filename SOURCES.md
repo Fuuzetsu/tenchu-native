@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai co-op crawl routes and camera updates (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{event_callbacks,event_stage03,event_stage07,event_data,crawl_regions,player_queries,warp_request,background_stream,warp_complete}.c`,
+`src/character/{player_crawl,player_crawl_action,player_crawl_checks,player_crawl_helpers,warp,warp_checks}.c`
+and `src/motion/{game,update_requests}.c`
+supply the numbered entrances, flags, two-sided STG00 cell, height
+and direction gates, full-load destinations, crawl shift and direct
+warp. The Japanese callbacks use one character. In co-op, only the
+crawler crosses these passages. The lead retains the bank read and
+fade. The second player uses the same destinations and separate room
+slots, including a reverse crossing before standing up. A resident
+target bank alone does not prove either rider has crossed. Shared
+gates, episode progression and solo streaming keep their prior rules.
+
+A co-op transfer waits for the entry motion's 100-unit shift to finish
+before applying the exit heading. This matters on the turning STG03
+route. A stealth lock can outlast the entrance cell, so retain the
+actor's snapped crawl anchor while waiting. Refresh all joints once
+at the new floor before the contact and attachment snapshots. The
+ordinary model request skips two possible parents and the crawl task
+itself omits that request. Preserve the hidden body and update only
+the rider's camera and target. Direct JP state fixtures cover both
+roles, reverse and simultaneous entries, separate locks, held guard
+and hook, room masks and replay from a mid-entry checkpoint.
+
 ## Kurenai overhead bowgun targeting (2026-12-30)
 
 Checked 8ba3a030 `src/item/bowgun.c` and `src/character/` files

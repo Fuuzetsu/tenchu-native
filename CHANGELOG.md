@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Co-op heroes can crawl through Kurenai passages independently.
+  Each camera follows its own player through turns and return trips.
+
 - In Kurenai co-op, a volley fired overhead follows the intended hero even
   when the archer leaves the fight before the bolts come down.
 

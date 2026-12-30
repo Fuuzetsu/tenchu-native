@@ -2,7 +2,7 @@
 //! advances even when the GPU never requests the corresponding geometry.
 mod events;
 pub mod rooms;
-pub(crate) use events::direction;
+pub(crate) use events::{crawl_entry, direction};
 
 use crate::{
     Assets, Stage,
@@ -313,23 +313,35 @@ impl Streaming {
             || self.loading_route()
     }
 
-    // The source wall disables the player globally. In co-op that also
-    // releases a held hook early and makes Player_Roof_HoldCheck reject a ledge
-    // across the map. Let the non-rider finish traversal while the rider,
-    // enemies, damage and any shared transition keep their normal locks.
+    // The source locks the pad during a wall turn and a full read. In
+    // co-op, dropping a held button can release a hook or interrupt the
+    // other hero's climb, swim or crawl on the far side of the stage.
     pub(crate) fn player_flags(&self, m: &Mission, player: &Player) -> u32 {
         let flags = m.game.flags;
+        if flags & 9 != 9 {
+            return flags;
+        }
         let actor = &player.actor;
-        let other = self.partner_wall != (actor.id == crate::coop::PARTNER);
-        if self.gimmicks & 0x40000000 != 0
-            && other
-            && flags & 9 == 9
-            && (matches!(
-                actor.action,
-                8..=10 | 12 | 0x13..=0x1b | 0x3a | 0x5b | 0x5c | 0x5f | 0x60 | 0x64 | 0x66
-            ) || actor.action == 0x61 && player.item.code == 0x2710)
-            && !self.shared_map_control(m)
-        {
+        let partner = actor.id == crate::coop::PARTNER;
+        let traversing = matches!(
+            actor.action,
+            8..=10 | 12 | 0x13..=0x1b | 0x3a | 0x5b | 0x5c | 0x5f | 0x60 | 0x64 | 0x66
+        ) || actor.action == 0x61 && player.item.code == 0x2710;
+        let other_wall = self.gimmicks & 0x40000000 != 0
+            && self.partner_wall != partner
+            && traversing
+            && !self.shared_map_control(m);
+        let other_passage = partner
+            && (traversing
+                || actor.action == 0
+                || matches!(actor.action, 1 | 2)
+                    && player.input.buttons.held & crate::input::R2 != 0)
+            && self.crawl_transfer(m.episode)
+            && !m.in_cutscene
+            && m.game.cutscene_status & 0x205 == 0
+            && !m.game.continuing
+            && m.game.screen == crate::game::Screen::Playing;
+        if other_wall || other_passage {
             flags & !1
         } else {
             flags
@@ -356,7 +368,7 @@ impl Streaming {
         Ok(())
     }
 
-    /// True on the field that commits a route's player warp.
+    /// True on the field that commits a shared route's player warp.
     pub(crate) fn tick_players(
         &mut self,
         stage: &Stage,
@@ -370,7 +382,10 @@ impl Streaming {
         } else {
             self.event(stage, m, p, partner)
         };
-        let warped = self.stream(data, p, m, reading_scene)?;
+        let passage = partner.is_some()
+            && p.actor.action_flags & 0x40000 != 0
+            && self.crawl_transfer(m.episode);
+        let warped = self.stream(data, p, m, reading_scene, passage)?;
         self.entered = if self.history == self.event {
             -1
         } else {
@@ -400,7 +415,7 @@ impl Streaming {
             m.game.stage_events &= !0x80;
         }
         if self.current.is_some() {
-            self.stream(data, p, m, reading_scene)?;
+            self.stream(data, p, m, reading_scene, false)?;
         }
         Ok(())
     }
@@ -419,6 +434,7 @@ impl Streaming {
         p: &mut Player,
         m: &mut Mission,
         reading_scene: bool,
+        passage: bool,
     ) -> Result<bool> {
         let g = &mut m.game;
         loop {
@@ -497,25 +513,38 @@ impl Streaming {
                     g.stage_read_status = 0x4000;
                     self.step = Step::Warp;
                 }
-                Step::Warp | Step::Resume => return self.resume(data, p, m),
+                Step::Warp | Step::Resume => return self.resume(data, p, m, passage),
             }
         }
         self.dynamic(m)?;
         Ok(false)
     }
 
-    fn resume(&mut self, data: &Resources, p: &mut Player, m: &mut Mission) -> Result<bool> {
+    fn resume(
+        &mut self,
+        data: &Resources,
+        p: &mut Player,
+        m: &mut Mission,
+        passage: bool,
+    ) -> Result<bool> {
         let mut warped = false;
         if matches!(self.step, Step::Warp) {
             let req = self.current.unwrap();
             if let Some(point) = req.point {
-                let kind = if req.flags & 1 != 0 {
+                let kind = if passage {
+                    // STG03 turns the passage through a right angle. Let the
+                    // rider finish the 100-unit move on the entry axis first.
+                    if p.actor.action == 10 && p.actor.step < 12 {
+                        return Ok(false);
+                    }
+                    Warp::Passage
+                } else if req.flags & 1 != 0 {
                     Warp::Direct
                 } else {
                     Warp::Neutral
                 };
                 p.warp(data, m, point, kind)?;
-                warped = true;
+                warped = !passage;
             }
             if req.flags & 0x10 != 0 {
                 m.game.fade.start(15, 0x20000000, 0);

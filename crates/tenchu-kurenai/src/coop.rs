@@ -400,6 +400,9 @@ impl Partner {
             let first = m.hit_events.len();
             p.player
                 .tick_actor(&p.data, stage, port, control, m, timer)?;
+            if let Some(point) = stream.partner_crawl(stage, m, &p.player) {
+                p.player.warp(&p.data, m, point, Warp::Passage)?;
+            }
             roster.apply_responses(&p.data, m, first)
         })
     }

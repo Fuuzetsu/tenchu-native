@@ -206,8 +206,19 @@ impl Model {
         self.skipped_request = false;
         self.update(BONES - 2);
         if update_bounds {
-            self.world_bounds = self.local_bounds.map(|p| self.translation + p);
+            self.refresh_bounds();
         }
+    }
+
+    pub(crate) fn passage_pose(&mut self) {
+        // The ordinary request can reuse joints 25 and 26 and resolve
+        // a foot against a parent on the far side of the passage.
+        self.update(WORK);
+        self.refresh_bounds();
+    }
+
+    fn refresh_bounds(&mut self) {
+        self.world_bounds = self.local_bounds.map(|p| self.translation + p);
     }
 
     pub fn adjust_sole(&mut self, reference: &Rig) -> f32 {

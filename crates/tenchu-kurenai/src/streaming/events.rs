@@ -1,6 +1,7 @@
 use super::{Load, Streaming};
 use crate::{Stage, mission::Mission, player::Player};
 use std::f32::consts::{FRAC_PI_4, PI};
+use tenchu_assets::kurenai::Start;
 
 pub(crate) fn direction(player: &Player) -> u32 {
     // GetFrontModelDirection uses object.rotation, written by motionExecuteGame.
@@ -17,7 +18,79 @@ pub(crate) fn direction(player: &Player) -> u32 {
     }
 }
 
+// Player_HofukuLoadOK remaps consecutive entry regions starting at 31.
+// The other full load events in these stages are shared gates or scenes.
+fn crawl_events(episode: i16) -> &'static [i8] {
+    match episode {
+        0..=2 => &[93, 92],
+        7 | 8 => &[86, 87],
+        15 => &[81, 83, 84, 85, 86, 87],
+        _ => &[],
+    }
+}
+
+fn crawl_event(episode: i16, entry: i8) -> Option<i8> {
+    crawl_events(episode)
+        .get(entry.wrapping_sub(31) as usize)
+        .copied()
+}
+
+// Event 92 spans both sides of the STG00 seam.
+fn seam(episode: i16, event: i8, x: f32) -> i8 {
+    if episode <= 2 && event == 92 && x > 4750. {
+        93
+    } else {
+        event
+    }
+}
+
+pub(crate) fn crawl_entry(stage: &Stage, p: &Player) -> Option<i8> {
+    let anchor = p.actor.ledge.anchor;
+    let entry = stage.events.get(1)?.lookup(anchor.into()) as i8;
+    crawl_event(i16::from(stage.episode), entry)
+}
+
 impl Streaming {
+    pub(super) fn crawl_transfer(&self, episode: i16) -> bool {
+        let base = if episode <= 2 { 90 } else { 80 };
+        self.pending.or(self.current).is_some_and(|request| {
+            matches!(request.load, Load::Route(index)
+                if request.point.is_some() && crawl_events(episode).contains(&(base + index as i8)))
+        })
+    }
+
+    // The other camera already has its own room slots. Use the entry
+    // anchor because step 11 has moved the actor past the trigger cell.
+    pub(crate) fn partner_crawl(&self, stage: &Stage, m: &Mission, p: &Player) -> Option<Start> {
+        let c = &p.actor;
+        if c.action != 10
+            || !matches!(c.step, 12 | 13)
+            || c.action_flags & 0x40000 == 0
+            || m.game.cutscene_status & 0x205 != 0
+            || (self.loading_route() && !self.crawl_transfer(m.episode))
+            || !m.game.can_shift(c)
+        {
+            return None;
+        }
+        let (event, height) = if c.step == 12
+            && let Some(event) = crawl_entry(stage, p)
+        {
+            (event, c.ledge.anchor.y)
+        } else {
+            // Backing up while still prone crosses the seam directly.
+            let raw = stage.events.get(1)?.lookup(c.position.into()) as i8;
+            let event = seam(m.episode, raw, c.position.x);
+            if !crawl_events(m.episode).contains(&event) {
+                return None;
+            }
+            (event, c.position.y)
+        };
+        let base = if m.episode <= 2 { 90 } else { 80 };
+        let route = self.plan.routes.get((event - base) as usize)?;
+        (height >= route.minimum_height && route.directions & direction(p) != 0)
+            .then_some(route.warp)
+    }
+
     pub(super) fn event(
         &mut self,
         stage: &Stage,
@@ -79,17 +152,12 @@ impl Streaming {
             }
         }
         let crawling = c.action_flags & 0x40000 != 0;
-        if ep <= 2 && event == 92 && pos.x > 4750. {
-            event = 93;
-        } else if crawling && c.action_flags2 & 0x80000000 != 0 {
-            event = match (ep, event) {
-                (0..=2, 31) => 93,
-                (0..=2, 32) => 92,
-                (7 | 8, 31 | 32) => event + 55,
-                (15, 31) => 81,
-                (15, 32..=36) => event + 51,
-                _ => event,
-            };
+        event = seam(m.episode, event, pos.x);
+        if crawling && c.action_flags2 & 0x80000000 != 0 {
+            event = crawl_event(m.episode, event).unwrap_or(event);
+        } else if partner.is_some() && c.action == 10 && c.step == 12 && !self.loading_route() {
+            // A stealth action can cover the entire entry animation.
+            event = crawl_entry(stage, p).unwrap_or(event);
         }
         let (base, flags) = match (ep, event) {
             (2, 90 | 91) if step == 2 => return event,
@@ -132,9 +200,10 @@ impl Streaming {
         };
         let index = (event - base) as usize;
         let route = &self.plan.routes[index];
-        if partner_ready
+        let passage = partner.is_some() && crawling && crawl_events(m.episode).contains(&event);
+        if (partner_ready || passage)
             && (ep == 11 || pos.y >= route.minimum_height)
-            && (matches!(ep, 0..=2 | 5 | 6) || !self.loaded(&route.blocks[0]))
+            && (passage || matches!(ep, 0..=2 | 5 | 6) || !self.loaded(&route.blocks[0]))
             && route.directions & direction(p) != 0
         {
             if ep >= 16 && flags == 0x105 {

@@ -15,6 +15,11 @@ fn hook(episode: u8, player: usize, position: Vec3, yaw: f32) -> Result<World> {
     w.mission.enemy_control = 1;
     face(&mut w, player, yaw);
     w.edit_actor(player, ActorEdit::Move(position))?;
+    equip_hook(&mut w, player);
+    Ok(w)
+}
+
+pub(super) fn equip_hook(w: &mut World, player: usize) {
     let hero = if player == 0 {
         &mut w.player
     } else {
@@ -25,7 +30,6 @@ fn hook(episode: u8, player: usize, position: Vec3, yaw: f32) -> Result<World> {
         assert!(bag.add(0x2710, 1));
     }
     bag.selected = bag.active().iter().position(|i| i.item == 0x2710).unwrap() as i8;
-    Ok(w)
 }
 
 fn approach_wall(w: &mut World, rider: usize) -> Result<()> {

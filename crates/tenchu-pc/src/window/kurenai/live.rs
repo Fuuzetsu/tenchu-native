@@ -129,7 +129,10 @@ impl Session {
         let campaign = Campaign::open(
             assets,
             Storage::new()?,
-            launch.quick,
+            match launch.start {
+                super::Start::Episode(episode, layout) => Some((episode, layout)),
+                _ => None,
+            },
             launch.players != Players::Solo,
         )?;
         let audio = Pcm::new()
@@ -144,6 +147,9 @@ impl Session {
             crate::settings::library::Manager::new(crate::storage::UserFile::Presets.path()?),
         );
         session.reload_artwork();
+        if matches!(launch.start, super::Start::Launcher) {
+            session.open_launcher();
+        }
         Ok(session)
     }
 

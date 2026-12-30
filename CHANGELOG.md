@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- `play-kurenai` can reopen the last Kurenai ISO or prompt for one.
+  Add `--quick` to open the F6 launcher. The shared `play` command
+  with Kurenai and `--quick` now opens that launcher too. Use
+  `--episode 0` to jump straight to the first mission.
+
 - On the Kurenai desktop title, click **English menu guide** to
   see the current choice and PS2 buttons. Keyboard prompts follow
   your bindings. The title also offers a direct Tenchu 2 button.

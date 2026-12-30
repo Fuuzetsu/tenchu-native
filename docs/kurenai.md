@@ -27,7 +27,18 @@ tenchu-native verify "Tenchu Kurenai.iso"
 tenchu-native play-kurenai "Tenchu Kurenai.iso"
 ```
 
+After the first launch, `tenchu-native play-kurenai` reopens the saved ISO
+even when another game was played last. If the path is missing, select
+the ISO in the file picker.
+
 Use **F6 → Mode** to choose Missions, Boss Practice, Survival or Training.
+You can open the same launcher from the command line.
+
+```sh
+tenchu-native play-kurenai --quick
+tenchu-native play-kurenai --quick --coop
+```
+
 Choose a stage, players and outfits. Missions also offer three layouts.
 Missions and Boss Practice let you change difficulty. Quick launches use a temporary copy of
 the campaign. Return to the title screen to resume the original save.

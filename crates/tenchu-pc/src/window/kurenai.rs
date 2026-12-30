@@ -21,9 +21,26 @@ pub(crate) enum Players {
 }
 
 #[derive(Default, Clone, Copy)]
+enum Start {
+    #[default]
+    Title,
+    Launcher,
+    Episode(u8, u8),
+}
+
+#[derive(Default, Clone, Copy)]
 pub(crate) struct Launch {
-    pub quick: Option<(u8, u8)>,
-    pub players: Players,
+    start: Start,
+    players: Players,
+}
+
+impl Launch {
+    pub(crate) fn menu(quick: bool) -> Self {
+        Self {
+            start: if quick { Start::Launcher } else { Start::Title },
+            players: Players::Solo,
+        }
+    }
 }
 
 pub(crate) fn run_with_loop(
@@ -33,7 +50,7 @@ pub(crate) fn run_with_loop(
     events: winit::event_loop::EventLoop<()>,
 ) -> Result<()> {
     let mut app = Application::new(path, assets, launch)?;
-    if launch.quick.is_none() {
+    if matches!(launch.start, Start::Title) {
         app.intro();
     }
     crate::startup::remember(path, crate::startup::Destination::Kurenai);
@@ -49,9 +66,17 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     let usage = if render {
         "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--layout 1..3] [--ticks N] [--coop] [--size WIDTHxHEIGHT]"
     } else {
-        "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17|21..39] [--layout 1..3] [--coop | --two-pads]"
+        "Usage: tenchu-native play-kurenai [GAME.iso] [--quick | --episode 0..17|21..39 [--layout 1..3]] [--coop | --two-pads]"
     };
-    let options = args.get(2 + usize::from(render)..).ok_or(usage)?;
+    let disc = args
+        .get(1)
+        .filter(|arg| !arg.as_encoded_bytes().starts_with(b"--"));
+    if render && disc.is_none() {
+        return Err(usage.into());
+    }
+    let first_option = 1 + usize::from(disc.is_some()) + usize::from(render);
+    let options = args.get(first_option..).ok_or(usage)?;
+    let mut quick = false;
     let mut episode = None;
     let mut layout = 0;
     let mut ticks = 120;
@@ -59,6 +84,10 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     let mut players = Players::Solo;
     let mut options = options.iter();
     while let Some(key) = options.next() {
+        if key == "--quick" && !render && !quick {
+            quick = true;
+            continue;
+        }
         if key == "--coop" || (key == "--two-pads" && !render) {
             if players != Players::Solo {
                 return Err(usage.into());
@@ -87,10 +116,27 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
             _ => return Err(usage.into()),
         }
     }
+    let mut launch = Launch {
+        players,
+        ..Launch::menu(quick)
+    };
     if let Some(id) = episode {
+        if quick {
+            return Err(usage.into());
+        }
         tenchu_kurenai::menu::Request::quick(id, layout, None)?;
+        launch.start = Start::Episode(id, layout);
     }
-    let assets = Assets::open(crate::source::open_disc(Path::new(&args[1]))?)?;
+    let path = match disc {
+        Some(explicit) => std::path::PathBuf::from(explicit),
+        None => {
+            let Some(path) = crate::startup::Destination::Kurenai.disc()? else {
+                return Ok(());
+            };
+            path
+        }
+    };
+    let assets = Assets::open(crate::source::open_disc(&path)?)?;
     if render {
         live::render(
             assets,
@@ -102,13 +148,31 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
         )
     } else {
         run_with_loop(
-            args[1].as_ref(),
+            &path,
             assets,
-            Launch {
-                quick: episode.map(|n| (n, layout)),
-                players,
-            },
+            launch,
             winit::event_loop::EventLoop::new().map_err(|e| e.to_string())?,
         )
     }
+}
+
+#[test]
+fn kurenai_command_checks_launch_choices_before_opening_a_disc() {
+    for args in [
+        "play-kurenai --episode 3 --quick",
+        "play-kurenai --quick --layout 2",
+        "play-kurenai --quick --coop --two-pads",
+        "play-kurenai --quick --quick",
+        "play-kurenai disc.iso --quick --episode 3",
+        "render-kurenai --quick",
+        "render-kurenai disc.iso out.png --quick",
+    ] {
+        let args: Vec<_> = args.split_whitespace().map(OsString::from).collect();
+        assert!(
+            command(&args).unwrap_err().starts_with("Usage:"),
+            "{args:?}"
+        );
+    }
+    let args = ["play-kurenai", "--episode", "18"].map(OsString::from);
+    assert!(command(&args).unwrap_err().contains("0–17"));
 }

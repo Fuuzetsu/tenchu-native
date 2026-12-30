@@ -164,7 +164,7 @@ impl Session {
             || self.randomizer.open()
     }
 
-    fn open_launcher(&mut self) {
+    pub(super) fn open_launcher(&mut self) {
         self.panel.open = false;
         let current = self.campaign.quick_request();
         let lead = match current.mode {

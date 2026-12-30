@@ -48,7 +48,7 @@ impl Destination {
             .or_else(|| self.registered().filter(|p| p.exists())))
     }
 
-    fn disc(self) -> Result<Option<PathBuf>> {
+    pub(super) fn disc(self) -> Result<Option<PathBuf>> {
         if let Some(path) = self.connected()? {
             return Ok(Some(path));
         }

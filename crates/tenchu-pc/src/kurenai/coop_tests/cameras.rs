@@ -1,3 +1,6 @@
+#[path = "cameras/movement.rs"]
+mod movement;
+
 use super::{Control, Hero, Pad, Port, Vec3, World, place_hero, rounds::arena_with_hero, step};
 use crate::kurenai::checkpoint_tests::{compare, world_state};
 use tenchu_assets::Result;

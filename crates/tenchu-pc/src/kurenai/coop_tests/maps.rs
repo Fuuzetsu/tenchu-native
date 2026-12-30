@@ -29,7 +29,7 @@ fn open(w: &mut World) -> Result<()> {
     advance(w, 40, |i| [if i == 2 { SELECT } else { 0 }; 2])
 }
 
-fn opening(episode: u8, coop: bool) -> Result<World> {
+pub(super) fn opening(episode: u8, coop: bool) -> Result<World> {
     let mut w = party(episode, true, 0, Hero::for_episode(episode).unwrap(), coop);
     advance(&mut w, 63, skip)?;
     w.mission.enemy_control = 1;

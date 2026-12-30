@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai follow, direct look and climb transitions (2026-12-30)
+
+The movement fixtures compare SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,indoor_regions}.c`,
+`src/character/{player_camera,player_main,player_attachment,player_hanging,player_squat_neutral}.c`
+and `src/camera/{player_main,player_collision}.c`. They walk across the STG00
+and STG02 camera bounds from either side, then check direct look and R2
+handoffs. The STG00 wall and hook cases cover the dummy yaw and height
+lifetimes, including the field between ledge contact and the first hanging
+callback. The split-camera checks apply the same rules to the second hero.
+These are isolated disc fixtures with explicit starting placements.
+
 ## Kurenai co-op Continue in the second EP7 and EP8 fight (2026-12-30)
 
 Checked `tenchu-kurenai-decomp` 8ba3a03 `src/game/{episode_events,continue}.c`,

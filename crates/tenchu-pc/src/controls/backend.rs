@@ -264,6 +264,13 @@ impl Controls {
             ..Pad::default()
         };
         if let Some(reading) = self.current_reading() {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(ports) = &mut self.xbox
+                && ports.ps2
+                && let Some(id) = id
+            {
+                ports.select(id, reading, &self.bindings);
+            }
             self.pad.axes = reading.axes;
             self.pad.stick = reading.axes.map(|v| super::direction(v, 0));
             self.pad.raw = self

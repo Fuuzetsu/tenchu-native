@@ -65,6 +65,76 @@ impl Controls {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn kurenai_rebinding_held_buttons_waits_for_release_on_both_ports() {
+    let (mut controls, state) = pad();
+    controls.xbox.get_or_insert_default().ps2 = true;
+    let both = |code, pressed: bool| {
+        let mut state = state.lock().unwrap();
+        for id in [7, 8] {
+            assert!(state.key(id, GAMEPAD, code, u32::from(!pressed)));
+        }
+    };
+    let buttons = |controls: &mut Controls| controls.kurenai_pads().map(|p| p.unwrap().buttons);
+    both(96, true);
+    controls.poll(true);
+    assert_eq!(buttons(&mut controls), [input::CROSS; 2]);
+    controls.editor.open = true;
+    controls
+        .bindings
+        .bind_controller(Target::Square, 0, PadInput::Button(Button::South));
+    controls.save_bindings();
+    controls.close_editor();
+    assert_eq!(buttons(&mut controls), [0; 2]);
+
+    // A different control changes while the newly assigned one is still held.
+    both(97, true);
+    controls.poll(true);
+    assert_eq!(buttons(&mut controls), [input::CIRCLE; 2]);
+    both(96, false);
+    both(97, false);
+    controls.poll(true);
+    assert_eq!(buttons(&mut controls), [0; 2]);
+    both(96, true);
+    assert_eq!(controls.poll(true).menu_pressed, input::CROSS);
+    assert_eq!(buttons(&mut controls), [input::SQUARE; 2]);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn kurenai_selected_controller_releases_held_inputs_before_play() {
+    for keyboard_first in [false, true] {
+        let (mut controls, state) = pad();
+        controls.xbox.get_or_insert_default().ps2 = true;
+        controls.reserve_keyboard(keyboard_first);
+        let player = usize::from(keyboard_first);
+        let sample = |controls: &mut Controls| controls.kurenai_pads()[player].unwrap();
+        key(&state, 96, true);
+        let mut axes = [0.; 12];
+        axes[0] = 1.;
+        motion(&state, axes);
+        controls.poll(true);
+        controls.select_device(Some(7));
+
+        key(&state, 97, true);
+        controls.poll(true);
+        let pressed = sample(&mut controls);
+        assert_eq!((pressed.buttons, pressed.left), (input::CIRCLE, [127; 2]));
+
+        key(&state, 96, false);
+        key(&state, 97, false);
+        motion(&state, [0.; 12]);
+        controls.poll(true);
+        assert_eq!(sample(&mut controls), Default::default());
+        key(&state, 96, true);
+        motion(&state, axes);
+        controls.poll(true);
+        let pressed = sample(&mut controls);
+        assert_eq!((pressed.buttons, pressed.left), (input::CROSS, [255, 127]));
+    }
+}
+
 #[test]
 fn android_controller_buttons_preserve_short_taps_bindings_and_menu_positions() {
     let (mut controls, state) = pad();

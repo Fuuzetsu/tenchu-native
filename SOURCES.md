@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai physical controller changes (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/{read,update,clear}.c`,
+`src/character/{pad_mapping,player_main,player_crawl}.c` and
+`src/menu/option_config.c`. The JP pad task records physical edges and
+six-field histories before player controls apply the profile mapping.
+Selecting a physical device or editing host bindings is a native extension.
+Refresh the held masks and stick suppression in both gameplay ports when
+saving new bindings and on the selected controller when switching devices.
+A held button then changes its mapped action only after a fresh press.
+The existing test backend reproduced the additional Square on both ports
+and the unwanted Cross and movement on device selection. These fixtures
+exercise backend samples directly, with keyboard reservation on and off.
+
 ## Kurenai co-op spatial voices (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03

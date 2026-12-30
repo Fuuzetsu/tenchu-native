@@ -121,6 +121,37 @@ impl Ports {
             }
             None => return,
         };
+        self.sample(index, id, reading, bindings, focused);
+    }
+
+    // The binding editor suppresses the old logical masks. Derive the new
+    // masks from the same held physical inputs before resuming either port.
+    pub(super) fn rebind(&mut self, bindings: &Bindings, devices: &[backend::Device]) {
+        for device in devices {
+            if let Some(index) = self.pads.iter().position(|p| p.active == Some(device.id)) {
+                self.sample(index, device.id, device.reading, bindings, false);
+            }
+        }
+    }
+
+    pub(super) fn select(&mut self, id: usize, reading: backend::Reading, bindings: &Bindings) {
+        self.sample(
+            usize::from(self.keyboard_first),
+            id,
+            reading,
+            bindings,
+            false,
+        );
+    }
+
+    fn sample(
+        &mut self,
+        index: usize,
+        id: usize,
+        reading: backend::Reading,
+        bindings: &Bindings,
+        focused: bool,
+    ) {
         if index == 0 {
             self.ps2_disconnected = false;
         }

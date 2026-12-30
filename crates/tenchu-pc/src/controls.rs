@@ -290,7 +290,18 @@ impl Controls {
 
     fn save_bindings(&mut self) {
         self.clear();
-        if let Some(reading) = self.current_reading() {
+        let devices = self.devices();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(ports) = &mut self.xbox
+            && ports.ps2
+        {
+            ports.rebind(&self.bindings, &devices);
+        }
+        if let Some(reading) = devices
+            .iter()
+            .find(|d| Some(d.id) == self.pad.active)
+            .map(|d| d.reading)
+        {
             self.pad.raw = self
                 .bindings
                 .controller(|b| reading.pressed(b), self.pad.stick);

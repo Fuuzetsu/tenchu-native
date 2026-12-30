@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- When you rebind a Kurenai gamepad or select a different controller,
+  held buttons and stick directions stay inactive until you release
+  them. This works on either player’s port.
+
 - Kurenai co-op now plays actions, hits and item sounds near player
   two even when player one is across the map. Moving between the two
   cameras keeps a single voice playing.

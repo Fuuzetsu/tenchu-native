@@ -9,6 +9,9 @@ pub(super) use water::{water_material, water_time};
 #[path = "occlusion.rs"]
 mod occlusion;
 pub(super) use occlusion::Casters;
+#[path = "coating.rs"]
+mod coating;
+pub(super) use coating::{Coating, coats};
 #[path = "weather_surface.rs"]
 mod weather_surface;
 use super::geometry::{Mesh, Vertex};
@@ -2043,10 +2046,14 @@ impl Gpu {
             }
             pass.set_bind_group(1, &texture.binding, &[]);
             let height = texture.height.as_ref().filter(|_| self.use_relief);
-            if let Some(blades) = blades.filter(|_| batch.blade) {
+            use super::geometry::Finish;
+            if let Some(blades) = blades.filter(|_| batch.finish != Finish::Plain) {
                 debug_assert!(batch.mode == Mode::Weapon);
-                pass.set_bind_group(2, &texture.binding, &[]);
-                blades.bind_blade(pass);
+                let index = match batch.finish {
+                    Finish::Coated(i) => i,
+                    _ => 0,
+                };
+                blades.bind_blade(pass, index);
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);
             } else if let Some(weather) = weather.filter(|_| batch.mode == Mode::Opaque) {
                 pass.set_bind_group(2, height.unwrap_or(&texture.binding), &[]);

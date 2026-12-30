@@ -449,7 +449,7 @@ impl Graphics {
                             &actor.lighting,
                             mat,
                             tri,
-                            false,
+                            Default::default(),
                         )
                     },
                 );
@@ -616,7 +616,13 @@ impl Graphics {
         self.gpu.set_samples(self.options.samples);
         self.gpu.filtering = self.options.filtering.min(6);
         if let Scene::Stage(stage) = &mut self.scene {
-            let faces = stage.weather.prepare(&self.gpu, world, &self.options);
+            let coats = ui.tracks.is_some_and(|t| !t.spray.blades.empty())
+                && self.options.blood.weapons
+                && self.options.blood.amount > 0
+                && self.options.blood.weapon_coverage > 0;
+            let faces = stage
+                .weather
+                .prepare(&self.gpu, world, &self.options, coats);
             if !faces.is_empty() {
                 let rooms = lights::caster_rooms(&self.options, world, &stage.scene);
                 let casters = stage.casters.get_or_insert_with(|| {
@@ -839,7 +845,11 @@ impl Graphics {
             glam::Vec3::from(ry).extend(0.).to_array(),
             glam::Vec3::from(rz).extend(0.).to_array(),
             [
-                f32::from(self.options.weapon_reflections) / 100.,
+                if self.options.shading && self.options.textures {
+                    f32::from(self.options.weapon_reflections) / 100.
+                } else {
+                    0.
+                },
                 f32::from(daylight.is_some()),
                 if self.options.debug_light.is_none() {
                     strength
@@ -885,10 +895,12 @@ impl Graphics {
                     &mut stage.materials,
                     &self.poses,
                     stage.weather.actors(world, &self.options),
+                    ui.tracks.map(|t| &t.spray.blades),
                 ),
                 (view, player.into(), fog.depth),
                 &self.options,
             )?;
+            stage.weather.upload_coats(&self.gpu, &self.frame);
             if self.options.shadows {
                 stage.actors.shadows.upload(&self.gpu);
             }

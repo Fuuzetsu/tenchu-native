@@ -51,6 +51,27 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
     return weather_material(in, true);
 }
 
+struct Coat {
+    from_world: mat4x4f,
+    flow: vec4f,
+    tint: vec4f,
+    options: vec4f,
+}
+@group(2) @binding(1) var<uniform> coat: Coat;
+
+// Apply gravity in the weapon's own coordinates, tangent to each
+// facet. Follow the RFD coating projection and millimetre scale.
+fn stained(world: vec3f) -> f32 {
+    if coat.options.x == 0. { return 0.; }
+    let p = (coat.from_world * vec4f(world * .1, 1.)).xyz * 10.;
+    let cross_normal = cross(dpdx(p), dpdy(p));
+    let n = cross_normal * inverseSqrt(max(dot(cross_normal, cross_normal), 1e-20));
+    let flow = coat.flow.xyz;
+    let local = p - (flow - n * dot(flow, n)) * coat.flow.w;
+    let uv = vec2f(local.x * .008 + local.z * .003, local.y * .006 + local.z * .007);
+    return weapon_blood(uv, coat.options.x * .78, coat.flow.w);
+}
+
 // Keep the GS packet's original texture, moving highlight, alpha test
 // and silhouette. Derivatives recover the two sides of each blade
 // after the mounted pose, legacy clipping and GS projection.
@@ -61,8 +82,18 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
     let face = n * inverseSqrt(max(dot(n,n), 1e-7));
     let eye = normalize(-point);
     let normal = select(-face, face, dot(face, eye) > 0.);
-    let base = sample_color(Output(in.clip, in.uv, in.color, in.cutoff, 1.));
+    let out = Output(in.clip, in.uv, in.color, in.cutoff, 1.);
+    let texel = scene_texel(out);
+    let base = modulate(out, texel, 1.);
+    let coverage = stained(world);
     if base.a < in.cutoff { discard; }
+    let dye = select(weapon_color(coat.flow.w), coat.tint.rgb, coat.tint.a != 0.);
+    let pigment = dye * (.65 + .35 * dot(texel.rgb, vec3f(.2126, .7152, .0722)));
+    let lit = select(in.color.rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
+    let shaded = mix(base.rgb, pigment * lit, coverage);
+    if coat.options.y != 0. || view.weapon_reflections == 0. {
+        return vec4f(shaded, base.a);
+    }
 
     let ray = reflect(-eye, normal);
     let sky = sky_gradient(ray, weather_day(), pow(view.fog.rgb, vec3f(2.2)));
@@ -76,8 +107,8 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
         let shine = pow(max(0., dot(ray, delta / distance)), 48.);
         radiance += vec3f(shine * view.static_key * reach * reach);
     }
-    let rgb = exposed_metal(world, base.rgb, normal, normal, eye, radiance,
-        view.weapon_reflections, false, sky_exposure(world));
+    let rgb = exposed_metal(world, shaded, normal, normal, eye, radiance,
+        view.weapon_reflections * (1. - .85 * coverage), false, sky_exposure(world));
     return vec4f(rgb, base.a);
 }
 

@@ -61,6 +61,18 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::BloodWeapons => {
+                    "Direct blade hits stain drawn swords and other verified blades. Swings shed wet drops. Stowed weapons keep their coating until drawn again. Clear blood or switching weapons removes it."
+                }
+                Item::WeaponBloodMetalOnly => {
+                    "Restrict the coating to the blade or tip. Turn off to include the handle and guard of the same weapon. Scabbards, bows and knuckles stay clean."
+                }
+                Item::WeaponBloodCoverage => {
+                    "Adjust stain coverage on equipped weapons. Zero hides the stain. Wet drops and other blood effects are independent."
+                }
+                Item::WeaponBloodFlow => {
+                    "Set how quickly wet streaks move with gravity and drip from the lower end. Zero keeps streaks fixed and drips from the tip. Dry coatings stop moving."
+                }
                 Item::WeaponReflections => {
                     "Reflect the sky and nearby lights on drawn swords and other blades. Requires textures and shading. Indoor lighting keeps sky reflections out of covered areas. Zero keeps only the original moving shine."
                 }
@@ -1297,6 +1309,7 @@ impl Runtime {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
+                BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow => None,
                 SkyTint
                 | DirectionalIntensity
                 | DirectionalColor

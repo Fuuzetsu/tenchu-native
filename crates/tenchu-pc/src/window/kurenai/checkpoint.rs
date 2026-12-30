@@ -361,3 +361,83 @@ fn kurenai_disc_retained_floor_marks() -> Result<()> {
     assert_eq!(count(&c, &s), 0);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_weapon_recording() -> Result<()> {
+    use crate::settings::Settings;
+    use tenchu_assets::kurenai::sequence::Event;
+    use tenchu_kurenai::{input::Port, player::Control};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut c = Campaign::open(assets, Storage::volatile(), Some((3, 0)), true)?;
+    let mut s = Settings::default();
+    s.graphics.blood.weapons = true;
+    s.graphics.blood.weapon_flow = 150;
+    s.graphics.weapon_reflections = 65;
+    let w = c.world_mut().unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    w.mission.particles.no_blood = false;
+    let step = |c: &mut Campaign| -> Result<()> {
+        c.world_mut().unwrap().tick_coop(
+            [&Port::default(); 2],
+            [Control::default(); 2],
+            &mut || 7,
+        )?;
+        c.advance_tracks(&s.graphics);
+        Ok(())
+    };
+    let snapshot = |c: &Campaign| c.checkpoint(&Pads::default(), &s, &mut Recorder::default());
+    for _ in 0..90 {
+        step(&mut c)?;
+    }
+    let w = c.world_mut().unwrap();
+    let attacker = &mut w.player;
+    attacker
+        .weapons
+        .event(Event::Weapon(true), &attacker.actor, &mut attacker.model);
+    let victim = &mut w.partner.as_mut().unwrap().player.actor;
+    victim.life = 0.;
+    victim.change_action(0x20);
+    victim.damage.flags = 1;
+    victim.damage.source = Some(attacker.actor.id);
+    victim.damage.owner = victim.damage.source;
+    victim.damage.category = attacker.actor.category;
+    step(&mut c)?;
+    let first = snapshot(&c)?;
+    let saved = c.decode_checkpoint(&first.bytes()?)?;
+    assert_eq!(saved.graphics.0.weapon_reflections, 65);
+    assert!(saved.graphics.5.as_ref().is_some_and(|t| !t.spray.empty()));
+    c.clear_blood();
+    assert!(
+        c.decode_checkpoint(&snapshot(&c)?.bytes()?)?
+            .graphics
+            .5
+            .is_none()
+    );
+    let mut repeat = None;
+    for _ in 0..2 {
+        c.restore(first.decode()?, false, true)?;
+        assert!(snapshot(&c)?.bytes()? == first.bytes()?);
+        for _ in 0..45 {
+            step(&mut c)?;
+        }
+        let later = snapshot(&c)?.bytes()?;
+        if let Some(previous) = repeat.replace(later.clone()) {
+            assert!(later == previous);
+        }
+    }
+
+    let mut old = serde_json::to_value(Tracks::default()).unwrap();
+    old["spray"]
+        .as_object_mut()
+        .unwrap()
+        .remove("blades")
+        .unwrap();
+    let old: Tracks = serde_json::from_value(old).unwrap();
+    assert!(old.spray.empty());
+    Ok(())
+}

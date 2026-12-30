@@ -1,5 +1,35 @@
 # Source provenance
 
+## Kurenai optional blade coatings (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{damage_work,enemy_damage_effects,weapon_modelled,
+weapon_trail,enemy_death}.c and src/particle/{create_hit,kill_blood}.c.
+Observe effect 54 once via its lead task 2. Use the victim's recorded
+damage source, owner and category to exclude owned projectiles, even
+if a death reaction resets the source. Attribute attack shapes 1 and
+2 to their mounted weapons. After attack closure use the hand flags
+from the JP trails and effect 294. If no hand remains selected for a
+direct cut (types 1 or 2), coat the drawn blades. A delayed death
+burst, an unsourced spray or an item hit alone does not paint a sword.
+
+The coating is a PC effect on the same 19 verified slot 77 weapons as
+reflections. With metal-only off it includes other materials of those
+same mounts. Use tenchu-pc visuals/blood/weapons.rs for wetness,
+gravity, swing shedding and drying, stepping the shared drops every
+two JP fields. Drips start at the tip or the lower strike endpoint.
+Store the liquid state and owner, definition, kind and bone with the
+wound spray. Stowing suspends a coating. A different weapon starts
+clean. Keep meshes and GPU records out of checkpoints.
+
+Reuse tenchu-assets blood.wgsl and the projection and highlight
+attenuation in tenchu-rfd src/gpu/draw.wgsl and tenchu-pc
+renderer/shadows/darkness.wgsl. Transform reconstructed GS fragments
+back to the interpolated mount in millimetres, retaining alpha and
+lighting. The two views share the simulation sample and apply their
+own pose and projection. The shared preset and demo catalog continue
+to supply the same coefficients for their supported games.
+
 ## Kurenai enemy poison during area loads (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_main,status,status_time}.c`,

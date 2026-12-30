@@ -1,7 +1,12 @@
 #[path = "hook.rs"]
 mod hook;
 
-use super::{geometry::Mesh, gpu::Gpu, materials::Materials};
+use super::{
+    geometry::Mesh,
+    gpu::Gpu,
+    materials::Materials,
+    spray::{Blades, Sample},
+};
 use glam::{Mat4, Vec3};
 use std::collections::{HashMap, hash_map::Entry};
 use tenchu_assets::{
@@ -67,6 +72,7 @@ enum Packet<'a> {
         matrix: Mat4,
         light: ModelLighting,
         tint: [f32; 4],
+        coating: Option<Sample>,
     },
 }
 
@@ -75,6 +81,8 @@ struct Drawing<'a, S> {
     margin: f32,
     grapple: Option<Key>,
     motion: &'a crate::settings::Motion,
+    blood: &'a crate::settings::Blood,
+    blades: Option<&'a Blades>,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -120,6 +128,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         matrix: Mat4,
         light: ModelLighting,
         tint: [f32; 4],
+        coating: Option<Sample>,
     ) -> Result<()> {
         let view = self.view;
         let margin = self.margin;
@@ -134,6 +143,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     matrix,
                     light,
                     tint,
+                    coating,
                 },
             ));
         }
@@ -159,13 +169,21 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     matrix,
                     light,
                     tint,
-                } => self.rigid(key, matrix, &light, tint),
+                    coating,
+                } => self.rigid(key, matrix, &light, tint, coating),
             }
         }
         self.actors.group4 = group4.unwrap_or_else(|| self.mesh.screen_boundary());
     }
 
-    fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting, tint: [f32; 4]) {
+    fn rigid(
+        &mut self,
+        key: Key,
+        matrix: Mat4,
+        light: &ModelLighting,
+        tint: [f32; 4],
+        coating: Option<Sample>,
+    ) {
         if let Some(part) = &self.actors.objects[&key] {
             let highlight = (part.skin.texture_slots > 1
                 && matches!(key,Key::Weapon(kind) if kind!=13))
@@ -177,6 +195,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     self.world.display.highlight,
                 )
             });
+            let finish = super::gpu::coats(&mut self.mesh.coatings, matrix, coating, self.blood);
             let emit = |mut mat: skin::Material, mut tri: [skin::Vertex; 3]| {
                 mat.blend |= tint[3] < 1.;
                 if tint != [1.; 4] {
@@ -194,8 +213,14 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     base = image;
                     mat.texture = Some(0);
                 }
-                self.mesh
-                    .model_triangle(&self.model_view, base, light, mat, tri, metal)
+                self.mesh.model_triangle(
+                    &self.model_view,
+                    base,
+                    light,
+                    mat,
+                    tri,
+                    finish[usize::from(metal)],
+                )
             };
             if self.grapple == Some(key) {
                 let head = self
@@ -258,8 +283,14 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             self.secondary(model),
             |body, emit| self.actors.bodies.draw(id, body, emit),
             |mat, tri| {
-                self.mesh
-                    .model_triangle(&self.model_view, base, &light, mat, tri, false);
+                self.mesh.model_triangle(
+                    &self.model_view,
+                    base,
+                    &light,
+                    mat,
+                    tri,
+                    Default::default(),
+                );
             },
         );
         if let Some(start) = start {
@@ -284,7 +315,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         id: u16,
         (current, pose): (&'a Model, Option<&'a Model>),
         stage_position: Option<Vec3>,
-        weapons: Option<(&Weapons, Option<bool>)>,
+        weapons: Option<(&Weapons, Option<bool>, Option<usize>)>,
         track: Option<&Track>,
     ) -> Result<()> {
         let model = pose.unwrap_or(current);
@@ -298,6 +329,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                         matrix,
                         ModelLighting::default(),
                         [1.; 4],
+                        None,
                     )?;
                 }
             }
@@ -311,8 +343,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         if self.world.mission.game.fade.models_hidden() {
             return Ok(());
         }
-        let drawn = weapons.and_then(|(_, drawn)| drawn);
-        let weapons = weapons.filter(|_| drawn != Some(false)).map(|(w, _)| w);
+        let drawn = weapons.and_then(|(_, drawn, _)| drawn);
+        let owner = weapons.and_then(|(_, _, owner)| owner);
+        let weapons = weapons.filter(|_| drawn != Some(false)).map(|(w, _, _)| w);
         // The knuckles check lastRequestFrame even if the owner's bounds
         // missed the view. Equal-priority tasks run newest first.
         if !model.skipped_request
@@ -324,7 +357,14 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     .environment
                     .material(false)
                     .item_lighting(matrix.w_axis.truncate().into(), None);
-                self.request(RigidGroup::Mounted, Key::Knuckle, matrix, light, [1.; 4])?;
+                self.request(
+                    RigidGroup::Mounted,
+                    Key::Knuckle,
+                    matrix,
+                    light,
+                    [1.; 4],
+                    None,
+                )?;
             }
         }
         if !skin::visible(skin, model, self.view.eye, track.is_some())
@@ -386,6 +426,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                         matrix,
                         light,
                         [1.; 4],
+                        owner
+                            .zip(self.blades)
+                            .and_then(|(owner, blades)| blades.sample(self.blood, owner, mount)),
                     )?;
                 }
             }
@@ -411,6 +454,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     .mission
                     .weapon_override(p)
                     .filter(|_| track.is_none()),
+                track.is_none().then_some(p.actor.id),
             )),
             track,
         )
@@ -423,11 +467,12 @@ impl Actors {
         gpu: &mut Gpu,
         assets: &Assets<impl ReadAt>,
         world: &World,
-        (mesh, materials, poses, sky): (
+        (mesh, materials, poses, sky, blades): (
             &mut Mesh,
             &mut Materials,
             &super::super::interpolation::Poses,
             Option<super::sky::ActorSky<'_>>,
+            Option<&Blades>,
         ),
         (view, viewer, depth): (Projection, Vec3, f32),
         options: &super::Options,
@@ -472,7 +517,14 @@ impl Actors {
             // _modelDataDisplayCloth uses lights 0, 0, 1 at the eye.
             let light = environment.material(false).model_lighting(eye, eye, &[]);
             world.objects.cloth.draw(&environment.cloth, |i, mat, tri| {
-                mesh.model_triangle(&model_view, self.cloth[i], &light, mat, tri, false)
+                mesh.model_triangle(
+                    &model_view,
+                    self.cloth[i],
+                    &light,
+                    mat,
+                    tri,
+                    Default::default(),
+                )
             });
         }
         let mut drawing = Drawing {
@@ -483,6 +535,8 @@ impl Actors {
                 .filter(|_| options.grapple)
                 .map(|(slot, index)| Key::Item(slot, index)),
             motion: &options.motion,
+            blood: &options.blood,
+            blades: blades.filter(|_| options.blood.weapons && options.blood.amount > 0),
             actors: self,
             gpu,
             assets,
@@ -502,6 +556,7 @@ impl Actors {
                 instance.matrix,
                 ModelLighting::default(),
                 [1., 1., 1., instance.alpha],
+                None,
             )?;
         }
         let cast = world.story.as_ref().map(|s| &s.cast);
@@ -523,7 +578,7 @@ impl Actors {
                         actor.archive,
                         (&actor.model, None),
                         None,
-                        actor.weapons.as_ref().map(|w| (w, None)),
+                        actor.weapons.as_ref().map(|w| (w, None, None)),
                         Some(&actor.track),
                     )?;
                 }
@@ -549,7 +604,11 @@ impl Actors {
                         p.archive(),
                         (&p.player.model, pose),
                         Some(p.player.actor.stage_position),
-                        Some((&p.player.weapons, world.mission.weapon_override(&p.player))),
+                        Some((
+                            &p.player.weapons,
+                            world.mission.weapon_override(&p.player),
+                            Some(p.player.actor.id),
+                        )),
                         None,
                     )?;
                 }
@@ -580,6 +639,7 @@ impl Actors {
                 matrix,
                 light,
                 item.color,
+                None,
             )?;
         }
         drawing.display();

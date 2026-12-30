@@ -29,13 +29,22 @@ pub(super) struct Batch {
     pub fringe: bool,
     pub full_alpha: bool,
     pub water: Kind,
-    pub blade: bool,
+    pub finish: Finish,
     pub clamp: bool,
     pub indices: Range<u32>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Finish {
+    #[default]
+    Plain,
+    Blade,
+    Coated(u32),
+}
+
 #[derive(Default)]
 pub(super) struct Mesh {
+    pub coatings: Vec<super::gpu::Coating>,
     pub batches: Vec<Batch>,
     vertices: Vec<Vertex>,
     merge_from: usize,
@@ -46,6 +55,7 @@ pub(super) struct Mesh {
 impl Mesh {
     pub fn clear(&mut self) {
         self.vertices.clear();
+        self.coatings.clear();
         self.indices.clear();
         self.batches.clear();
         self.merge_from = 0;
@@ -323,7 +333,7 @@ impl Mesh {
                 fringe: false,
                 full_alpha: false,
                 water: Kind::Off,
-                blade: false,
+                finish: Finish::Plain,
             });
         }
     }
@@ -335,7 +345,7 @@ impl Mesh {
         lighting: &ModelLighting,
         mat: skin::Material,
         mut tri: [skin::Vertex; 3],
-        blade: bool,
+        finish: Finish,
     ) {
         let Some(packet) = view.packet(mat, &tri) else {
             return;
@@ -354,7 +364,7 @@ impl Mesh {
                 tri.swap(0, 1);
             }
         }
-        self.triangle(base, lighting, mat, tri, blade);
+        self.triangle(base, lighting, mat, tri, finish);
     }
 
     pub fn triangle(
@@ -363,7 +373,7 @@ impl Mesh {
         lighting: &ModelLighting,
         mat: skin::Material,
         tri: [skin::Vertex; 3],
-        blade: bool,
+        finish: Finish,
     ) {
         let offset = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
@@ -397,7 +407,7 @@ impl Mesh {
         });
         if self.batches.len() > self.merge_from
             && let Some(last) = self.batches.last_mut()
-            && (last.image, last.mode, last.fringe, last.blade) == (image, mode, fringe, blade)
+            && (last.image, last.mode, last.fringe, last.finish) == (image, mode, fringe, finish)
         {
             last.indices.end += 3;
         } else {
@@ -408,7 +418,7 @@ impl Mesh {
                 fringe,
                 full_alpha: false,
                 water: Kind::Off,
-                blade,
+                finish,
                 indices: start..start + 3,
             });
         }
@@ -449,7 +459,7 @@ impl Mesh {
             fringe: false,
             full_alpha: false,
             water: Kind::Off,
-            blade: false,
+            finish: Finish::Plain,
             indices: start..start + 6,
         });
     }
@@ -519,7 +529,7 @@ impl Mesh {
                 fringe: false,
                 full_alpha: false,
                 water: Kind::Off,
-                blade: false,
+                finish: Finish::Plain,
                 indices: start..end,
             });
         }
@@ -624,7 +634,7 @@ impl Mesh {
             fringe: false,
             full_alpha: false,
             water: Kind::Off,
-            blade: false,
+            finish: Finish::Plain,
             indices: start..self.indices.len() as u32,
         });
     }

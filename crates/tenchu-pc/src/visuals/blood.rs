@@ -40,6 +40,8 @@ mod trails;
 mod vertices;
 pub(crate) mod water;
 mod weapons;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use weapons::WeaponFilm;
 mod wounds;
 use gush::Gush;
 use runoff::Runoff;
@@ -152,7 +154,7 @@ struct Pool {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, PartialEq, Eq)]
-enum DropKind {
+pub(crate) enum DropKind {
     Wound,
     Weapon,
     Gush,

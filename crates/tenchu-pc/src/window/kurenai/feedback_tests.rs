@@ -153,7 +153,13 @@ fn surface(
         ..Default::default()
     });
     for strip in [[0, 1, 2], [2, 1, 3]] {
-        mesh.triangle(0, &light, mat, strip.map(|i| vertices[i]), false);
+        mesh.triangle(
+            0,
+            &light,
+            mat,
+            strip.map(|i| vertices[i]),
+            Default::default(),
+        );
     }
 }
 
@@ -268,7 +274,7 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
                 ..skin
             },
             tri.map(|i| plane[i]),
-            false,
+            Default::default(),
         );
     }
     mesh.upload(&gpu);
@@ -301,7 +307,14 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
             ..Default::default()
         });
         for tri in [[0, 1, 2], [2, 1, 3]] {
-            mesh.model_triangle(&camera, 0, &light, mat, tri.map(|i| plane[i]), false);
+            mesh.model_triangle(
+                &camera,
+                0,
+                &light,
+                mat,
+                tri.map(|i| plane[i]),
+                Default::default(),
+            );
         }
     }
     mesh.upload(&gpu);

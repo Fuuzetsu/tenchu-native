@@ -77,10 +77,8 @@ impl Blood {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn droplets(&self) -> impl Iterator<Item = (Vec3, Vec3, bool)> + '_ {
-        self.drops
-            .iter()
-            .map(|d| (d.position, d.velocity, d.kind == DropKind::Gush))
+    pub(crate) fn droplets(&self) -> impl Iterator<Item = (Vec3, Vec3, DropKind)> + '_ {
+        self.drops.iter().map(|d| (d.position, d.velocity, d.kind))
     }
 
     pub(crate) fn append_drops(

@@ -21,7 +21,7 @@ pub(super) fn draw(
     draw_tracks(g, assets, world, target, review, None)
 }
 
-fn draw_tracks(
+pub(super) fn draw_tracks(
     g: &mut Graphics,
     assets: &Assets<impl ReadAt>,
     world: &World,
@@ -484,6 +484,10 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     let rows = rows_for(runtime, page, &settings, &Default::default(), false);
     for item in [
         Item::BloodPreset,
+        Item::BloodWeapons,
+        Item::WeaponBloodMetalOnly,
+        Item::WeaponBloodCoverage,
+        Item::WeaponBloodFlow,
         Item::BloodHit,
         Item::BloodGround,
         Item::BloodDrips,
@@ -518,6 +522,8 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         assert!(effects.scatter);
         assert!(effects.splashes && effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
+        assert!(b.weapons && b.weapon_metal_only);
+        assert_eq!((b.weapon_coverage, b.weapon_flow), (140, 100));
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
         assert!(Item::BloodHit.change_setting(&mut settings, 1));
         assert_eq!(settings.graphics.blood.hit, BloodStyle::Off);

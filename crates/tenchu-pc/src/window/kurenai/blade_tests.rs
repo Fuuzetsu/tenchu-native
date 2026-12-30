@@ -210,7 +210,7 @@ fn kurenai_blade_shelter_and_shadows() -> Result<()> {
         mesh.scenery_batch(page, &tile, 0x44, Vec3::ZERO, true);
     }
     mesh.batches[0].mode = gpu::Mode::Weapon;
-    mesh.batches[0].blade = true;
+    mesh.batches[0].finish = geometry::Finish::Blade;
     mesh.upload(&gpu);
     let mut casters = gpu::Casters::new(&gpu, &mesh, &[0..1, 1..2], |_| false);
     let target = gpu.capture_target([128, 64]);
@@ -278,5 +278,125 @@ fn kurenai_blade_shelter_and_shadows() -> Result<()> {
     assert!(blocked[0] < blocked[1] - 15, "{blocked:?}");
     assert_eq!(sky, covered);
     assert!(window[0] < window[1] - 15, "{window:?}");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_weapon_blood() -> Result<()> {
+    use crate::window::kurenai::tracks::Tracks;
+    use tenchu_assets::kurenai::sequence::Event;
+    use tenchu_kurenai::{particles::render::blood_contacts, world::ActorEdit};
+    let (mut g, assets, mut w) = coop()?;
+    w.edit_actor(
+        w.partner.as_ref().unwrap().player.actor.id,
+        ActorEdit::Move(Vec3::new(16950., -1000., -8650.)),
+    )?;
+    let sources = [
+        &mut w.player,
+        &mut w.partner.as_mut().unwrap().player,
+        &mut w.roster.get_mut(6).unwrap().unit,
+    ]
+    .map(|unit| {
+        unit.weapons
+            .event(Event::Weapon(true), &unit.actor, &mut unit.model);
+        (unit.actor.id, unit.actor.category)
+    });
+    // Isolate three direct strikes on the same field. Each victim
+    // creates its normal lead spray, with an independent attacker.
+    for (slot, (owner, category)) in [2, 4, 8].into_iter().zip(sources) {
+        let c = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+        c.life = 0.;
+        c.change_action(0x20);
+        c.damage.source = Some(owner);
+        c.damage.owner = Some(owner);
+        c.damage.category = category;
+        c.damage.flags = 1;
+    }
+    super::weather_tests::step(&mut w)?;
+    assert_eq!(blood_contacts(&w).count(), 3);
+    let target = g.gpu.capture_target([1280, 480]);
+    let draw = |g: &mut Graphics, w: &World, t: Option<&Tracks>, name| {
+        screen_tests::draw_tracks(g, &assets, w, &target, name, t)
+    };
+    g.options.hud = false;
+    let ayame = &w.player.weapons;
+    let rin = &w.partner.as_ref().unwrap().player.weapons;
+    g.options.cinematic = [
+        side(&ayame.primary, 17., -85.),
+        side(&rin.primary, -30., -120.),
+    ];
+    let mut tracks = Tracks::default();
+    let mut blood = g.options.blood;
+    blood.weapons = true;
+    blood.weapon_metal_only = true;
+    blood.weapon_coverage = 130;
+    blood.weapon_flow = 150;
+    tracks.spray.advance(&w, &blood);
+    let before = checkpoint(&w)?.bytes()?;
+    let saved = postcard::to_allocvec(&tracks).unwrap();
+    let restored: Tracks = postcard::from_bytes(&saved).unwrap();
+    assert!(!tracks.spray.blades.empty());
+    assert!(saved.len() < 4096, "{} bytes", saved.len());
+    let plain = draw(&mut g, &w, None, "weapon-dry")?;
+    assert!(plain == draw(&mut g, &w, Some(&tracks), "")?);
+    g.options.blood = blood;
+    let coated = draw(&mut g, &w, Some(&tracks), "weapon-coated")?;
+    let n = changed(&plain, &coated);
+    assert!(n.iter().all(|&v| v > 150), "{n:?}");
+    assert!(coated == draw(&mut g, &w, Some(&restored), "")?);
+    let half = g.gpu.capture_target([640, 480]);
+    for i in 0..2 {
+        g.options.network_view = Some(i);
+        let local = screen_tests::draw_tracks(&mut g, &assets, &w, &half, "", Some(&tracks))?;
+        // Match both the selected weapon and the shared light grid.
+        let error = local
+            .chunks_exact(2560)
+            .zip(coated.chunks_exact(5120))
+            .flat_map(|(a, b)| a.iter().zip(&b[i * 2560..][..2560]))
+            .map(|(x, y)| usize::from(x.abs_diff(*y)))
+            .sum::<usize>();
+        assert!(error < local.len(), "camera {i} error {error}");
+    }
+    g.options.network_view = None;
+    g.options.blood.weapon_coverage = 0;
+    assert!(plain == draw(&mut g, &w, Some(&tracks), "")?);
+    g.options.blood = blood;
+    g.options.blood.weapon_metal_only = false;
+    let handles = draw(&mut g, &w, Some(&tracks), "weapon-hilt")?;
+    let h = changed(&coated, &handles);
+    assert!(h.iter().all(|&n| n > 100), "{h:?}");
+    g.options.blood = blood;
+    g.options.sky.enabled = true;
+    g.options.sky.time = 12 * 60;
+    g.options.weapon_reflections = 100;
+    g.options.samples = 4;
+    g.options.cinematic = [
+        side(&w.roster.get(6).unwrap().unit.weapons.primary, -20., -95.),
+        side(ayame.secondary.as_ref().unwrap(), 17., 85.),
+    ];
+    let plain = draw(&mut g, &w, None, "weapon-guard-dry")?;
+    let guard = draw(&mut g, &w, Some(&tracks), "weapon-guard-painted")?;
+    let diff = changed(&plain, &guard);
+    assert!(diff.iter().all(|&n| n > 150), "{diff:?}");
+    assert!(before == checkpoint(&w)?.bytes()?);
+    assert_eq!(saved, postcard::to_allocvec(&tracks).unwrap());
+    // A paused display must neither age a streak nor consume a spray twice.
+    w.mission.game.paused = true;
+    tracks.spray.advance(&w, &blood);
+    assert_eq!(saved, postcard::to_allocvec(&tracks).unwrap());
+    w.mission.game.paused = false;
+    for unit in [
+        &mut w.player,
+        &mut w.partner.as_mut().unwrap().player,
+        &mut w.roster.get_mut(6).unwrap().unit,
+    ] {
+        unit.weapons
+            .event(Event::Weapon(false), &unit.actor, &mut unit.model);
+        unit.weapons
+            .update(&unit.model, &w.data.weapons, w.mission.total_count);
+    }
+    // The sheathed meshes are character skin parts, never coating receivers.
+    assert!(draw(&mut g, &w, Some(&tracks), "")? == draw(&mut g, &w, None, "")?);
     Ok(())
 }

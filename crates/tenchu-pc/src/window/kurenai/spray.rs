@@ -1,10 +1,12 @@
 //! Attach optional wound effects to the same animated poses as the JP spray.
+#[path = "weapon_blood.rs"]
+mod weapon_blood;
 use super::{Mesh, Projection, World, weather::UNITS};
 use crate::{
     render_mesh::Vertex,
     settings::{Blood as Settings, BloodStyle, blood_palette},
     visuals::{
-        blood::{Blood, PartPose},
+        blood::{Blood, DropKind, PartPose},
         interpolation::Part,
     },
     window::kurenai::tracks::contacts,
@@ -17,11 +19,18 @@ use tenchu_kurenai::{
     ground::{Diagonal, Ground, Trace},
     particles::render::blood_contacts,
 };
+pub(super) use weapon_blood::{Blades, Sample};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Spray {
     field: u32,
     active: Option<Box<Blood>>,
+    #[serde(default)]
+    pub(super) blades: Blades,
+}
+
+fn weapons(s: &Settings) -> bool {
+    s.weapons && s.amount > 0
 }
 
 fn drips(s: &Settings) -> bool {
@@ -51,11 +60,15 @@ impl Spray {
 
     pub fn clear(&mut self) {
         self.active = None;
+        self.blades.clear();
     }
 
     pub fn advance(&mut self, w: &World, s: &Settings) {
         let field = w.mission.particles.stage.weather_fields();
-        if (!drips(s) && !s.gush(false)) || !w.mission.particles.keep_stains() {
+        if !weapons(s) {
+            self.blades.clear();
+        }
+        if (!drips(s) && !s.gush(false) && !weapons(s)) || !w.mission.particles.keep_stains() {
             self.clear();
             return;
         }
@@ -91,6 +104,9 @@ impl Spray {
                 inspection: false,
             };
             if let Some(yaw) = yaw {
+                if weapons(s) {
+                    self.blades.hit(w, &actors, actor, u64::from(field / 2));
+                }
                 if !drips(s) {
                     continue;
                 }
@@ -118,6 +134,7 @@ impl Spray {
         }
         // The shared visual effects run at 30 Hz. Retain contacts from
         // both intervening JP fields, even when only one view is rendered.
+        self.blades.advance(w, &actors, blood, field);
         if field.is_multiple_of(2) {
             let transforms = blood
                 .wound_parts()
@@ -147,6 +164,7 @@ impl Spray {
         }
         if blood.wound_parts().next().is_none()
             && blood.gush_parts().next().is_none()
+            && self.blades.empty()
             && !blood.has_drops()
         {
             self.clear();
@@ -165,11 +183,14 @@ impl Spray {
         let facing = Mat3::from_mat4(view.view.transpose());
         let [r, g, b, mode] = blood_palette::uniform(s, [64. / 255., 0., 0.]);
         let mut vertices = Vec::new();
-        for (position, velocity, gush) in blood.droplets() {
-            if !(if gush { s.gush(false) } else { drips(s) }) {
-                continue;
-            }
-            let style = if gush { s.gush_style } else { s.drips };
+        for (position, velocity, kind) in blood.droplets() {
+            let style = match kind {
+                DropKind::Gush if s.gush(false) => s.gush_style,
+                DropKind::Wound if drips(s) => s.drips,
+                DropKind::Weapon if weapons(s) => BloodStyle::Modern,
+                _ => continue,
+            };
+            let gush = kind == DropKind::Gush;
             let modern = style == BloodStyle::Modern;
             let points = Blood::drop_points(
                 facing,

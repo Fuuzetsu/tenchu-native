@@ -152,6 +152,7 @@ impl Atmosphere {
         gpu: &Gpu,
         world: &World,
         options: &Options,
+        coatings: bool,
     ) -> Vec<crate::renderer::shelter::PointFace> {
         self.lights.clear();
         self.active = false;
@@ -169,7 +170,8 @@ impl Atmosphere {
         let lit = options.shading && (options.lighting.enabled || daylight.is_some());
         self.active = lit || sample.wet + sample.puddles + sample.snow > 0.;
         self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
-        self.blades = options.shading && options.textures && options.weapon_reflections > 0;
+        let mirrors = options.shading && options.textures && options.weapon_reflections > 0;
+        self.blades = mirrors || coatings;
         if !self.uses_projection() {
             return Vec::new();
         }
@@ -205,10 +207,10 @@ impl Atmosphere {
             second.map(|v| v.0),
             sample,
             &options.weather,
-            (lit || self.blades).then_some(crate::renderer::shelter::Points {
+            (lit || mirrors).then_some(crate::renderer::shelter::Points {
                 settings: &lighting,
                 daylight,
-                shelter: options.sky.rfd_shelter && (daylight.is_some() || self.blades),
+                shelter: options.sky.rfd_shelter && (daylight.is_some() || mirrors),
                 lights: &self.lights,
                 time: super::gpu::water_time(world),
                 clip: (first.1, second.map(|v| v.1)),
@@ -231,6 +233,12 @@ impl Atmosphere {
 
     pub(super) fn uses_projection(&self) -> bool {
         self.active || self.haze || self.blades
+    }
+
+    pub(super) fn upload_coats(&mut self, gpu: &Gpu, mesh: &Mesh) {
+        if let Some(surface) = self.surface.as_mut().filter(|_| self.blades) {
+            surface.upload_coats(gpu, &mesh.coatings);
+        }
     }
 
     pub(super) fn blades(&self) -> Option<&WeatherSurface> {

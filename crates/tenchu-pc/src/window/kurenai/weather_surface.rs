@@ -1,11 +1,16 @@
 //! Optional lighting on the opaque stage pass and mounted blade materials.
 //! Allocate no pipelines or depth maps on the original path.
-use super::{Gpu, Mode, Vertex, w};
+use super::{
+    Gpu, Mode, Vertex,
+    coating::{Coating, Coatings},
+    w,
+};
 use crate::{renderer::shelter, settings::Weather, visuals::weather::SurfaceWeather};
 use glam::Mat4;
 
 pub(in crate::window::kurenai::graphics) struct WeatherSurface {
     shelter: shelter::Shelter,
+    coats: Coatings,
     pipelines: Pipelines,
     samples: u32,
 }
@@ -19,15 +24,17 @@ impl WeatherSurface {
     pub(in crate::window::kurenai::graphics) fn new(gpu: &Gpu, vertices: &[[f32; 3]]) -> Self {
         let gl = gpu.gl;
         let shelter = shelter::Shelter::new(&gpu.device, gl, vertices);
-        let pipelines = Self::pipelines(gpu, &shelter);
+        let coats = Coatings::new(gpu);
+        let pipelines = Self::pipelines(gpu, &shelter, &coats);
         Self {
             shelter,
+            coats,
             pipelines,
             samples: gpu.samples(),
         }
     }
 
-    fn pipelines(gpu: &Gpu, cover: &shelter::Shelter) -> Pipelines {
+    fn pipelines(gpu: &Gpu, cover: &shelter::Shelter, coats: &Coatings) -> Pipelines {
         let gl = gpu.gl;
         let source = shelter::shader(gl, false, "", include_str!("weather_surface.wgsl"));
         let msaa = gpu.samples() > 1;
@@ -50,6 +57,7 @@ impl WeatherSurface {
                 [
                     tenchu_rfd::gpu::MAGNIFY,
                     tenchu_rfd::gpu::RELIEF,
+                    tenchu_assets::BLOOD_SHADER,
                     include_str!("stage.wgsl"),
                     &source,
                     edges,
@@ -67,11 +75,18 @@ impl WeatherSurface {
                 bind_group_layouts: &[&globals, &gpu.images, &gpu.images, cover.layout()],
                 push_constant_ranges: &[],
             });
+        let blades = gpu
+            .device
+            .create_pipeline_layout(&w::PipelineLayoutDescriptor {
+                label: Some("Weather and blood on weapons"),
+                bind_group_layouts: &[&globals, &gpu.images, &coats.layout, cover.layout()],
+                push_constant_ranges: &[],
+            });
         let materials = ["weather_plain", "weather_detail", "blade"].map(|name| {
             let blade = name == "blade";
             gpu.device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(name),
-                layout: Some(&layout),
+                layout: Some(if blade {&blades} else {&layout}),
                 vertex: w::VertexState {
                     module: &shader,
                     entry_point: Some("surface_vertex"),
@@ -166,7 +181,7 @@ impl WeatherSurface {
         points: Option<shelter::Points<'_>>,
     ) -> Vec<shelter::PointFace> {
         if self.samples != gpu.samples() {
-            self.pipelines = Self::pipelines(gpu, &self.shelter);
+            self.pipelines = Self::pipelines(gpu, &self.shelter, &self.coats);
             self.samples = gpu.samples();
         }
         self.shelter.prepare(
@@ -179,7 +194,16 @@ impl WeatherSurface {
         )
     }
 
-    pub(super) fn bind_blade(&self, pass: &mut w::RenderPass<'_>) {
+    pub(in crate::window::kurenai::graphics) fn upload_coats(
+        &mut self,
+        gpu: &Gpu,
+        data: &[Coating],
+    ) {
+        self.coats.upload(gpu, data);
+    }
+
+    pub(super) fn bind_blade(&self, pass: &mut w::RenderPass<'_>, index: u32) {
+        self.coats.bind(pass, index);
         pass.set_bind_group(3, self.shelter.binding(), &[]);
         pass.set_pipeline(&self.pipelines.materials[2]);
     }

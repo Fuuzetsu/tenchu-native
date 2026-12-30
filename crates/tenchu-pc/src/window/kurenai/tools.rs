@@ -1243,6 +1243,34 @@ mod tests {
         s.settings.retro = false;
         assert_eq!(s.options().weapon_reflections, amount);
         s.apply_edit(Edit::Reset(Item::WeaponReflections))?;
+        for item in [
+            Item::BloodWeapons,
+            Item::WeaponBloodMetalOnly,
+            Item::WeaponBloodCoverage,
+            Item::WeaponBloodFlow,
+        ] {
+            assert!(s.rows().iter().any(|r| r.item == item));
+            s.apply_edit(Edit::Change(item, 1))?;
+        }
+        let stain = s.options().blood;
+        assert!(
+            stain.weapons
+                && stain.weapon_metal_only
+                && stain.weapon_coverage > 100
+                && stain.weapon_flow > 0
+        );
+        s.settings.retro = true;
+        assert!(!s.options().blood.weapons);
+        s.settings.retro = false;
+        assert_eq!(s.options().blood.weapon_coverage, stain.weapon_coverage);
+        for item in [
+            Item::BloodWeapons,
+            Item::WeaponBloodMetalOnly,
+            Item::WeaponBloodCoverage,
+            Item::WeaponBloodFlow,
+        ] {
+            s.apply_edit(Edit::Reset(item))?;
+        }
         s.panel.select_page(settings::menu::Page::Sky);
         assert!(
             s.rows()

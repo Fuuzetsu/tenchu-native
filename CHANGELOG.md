@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Blood on weapons** now coats 19 blade models after direct
+  strikes. F1 controls coverage, flow and whether to stain only the metal.
+  Stowing keeps the mark. Changing weapons clears it.
+
 - Kurenai guards now wait for the route fade or loading pause to clear
   before reacting to poison. Normal background loading leaves them active.
 

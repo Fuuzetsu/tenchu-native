@@ -171,8 +171,9 @@ impl Player {
                 let direction = normalized(anchor - self.actor.position);
                 self.item.aim = (-direction.y).acos();
                 self.item.turn_speed = 0.34906584;
-                self.item.grapple.height =
-                    self.model.bone_position(1).y - self.actor.stage_position.y;
+                self.set_attachment_return(
+                    self.model.bone_position(1).y - self.actor.stage_position.y,
+                );
                 self.actor.step = 1;
             }
             1 => {

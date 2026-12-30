@@ -50,6 +50,125 @@ fn kurenai_disc_swim_onto_bank() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_low_water_hook_after_wall() {
+    use std::f32::consts::FRAC_PI_2;
+    use tenchu_kurenai::{
+        camera::Camera, input::TRIANGLE, items::Rack, player::Warp, world::World,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
+    for hero in [Hero::Rin, Hero::Ayame] {
+        let world = World::load(
+            &assets,
+            hero,
+            0,
+            Mission::new(0, 1),
+            0,
+            &Rack::from_save([-1; 100]),
+        )
+        .unwrap();
+        let (stage, data) = (&world.stage, &world.data);
+        for direct in [false, true] {
+            let mut start = Start {
+                position: [4955., -1925., -1450.],
+                yaw: FRAC_PI_2,
+            };
+            let mut player = Player::new(data, start).unwrap();
+            let mut mission = Mission::new(0, 1);
+            mission.register_player(&mut player.actor);
+            let mut port = Port::default();
+            for tick in 0..50 {
+                port.update(Pad {
+                    buttons: if tick < 25 { R1 } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(
+                        data,
+                        stage,
+                        &port,
+                        Control::default(),
+                        &mut mission,
+                        &mut || 0,
+                    )
+                    .unwrap();
+                if tick == 14 {
+                    assert_eq!((player.actor.action, player.camera_action), (0x1c, 10));
+                }
+            }
+            assert_eq!(player.actor.action, 1);
+            let yaw = player.actor.rotation.y;
+            assert!((yaw - FRAC_PI_2).abs() < 0.001);
+
+            // Keep the wall return angle across the move to the canal.
+            start.position = [4962.5, -1675., -4462.5];
+            player
+                .warp(data, &mut mission, start, Warp::Neutral)
+                .unwrap();
+            player.actor.inventory.add(0x2710, 1);
+            let mut camera = Camera::new(&player, &data.camera);
+            let release = if hero == Hero::Rin { 218 } else { 206 };
+            for tick in 0..=release + 2 {
+                port.update(Pad {
+                    buttons: if (120..160).contains(&tick) {
+                        TRIANGLE
+                    } else {
+                        0
+                    },
+                    ..Default::default()
+                });
+                if tick == release {
+                    assert_eq!((player.actor.action, player.actor.step), (0x64, 6));
+                    assert!((player.item.grapple.anchor.point.x - 4893.125).abs() < 0.01);
+                    if direct {
+                        // Inspect release motion before floor collision snaps Y to the water.
+                        player.actor.action_flags2 |= 0x10000000;
+                    }
+                }
+                let control = Control {
+                    view: camera.view(),
+                    ..Default::default()
+                };
+                player
+                    .tick(data, stage, &port, control, &mut mission, &mut || 0)
+                    .unwrap();
+                mission.tick_items(stage, data, &mut player, &mut || 0);
+                camera
+                    .tick(
+                        (&player, &world.roster),
+                        &data.camera,
+                        stage,
+                        &port,
+                        &mut mission,
+                        &mut || 0,
+                    )
+                    .unwrap();
+                let c = &player.actor;
+                if tick == 160 {
+                    assert!((player.item.grapple.anchor.point.x - 4508.03).abs() < 0.1);
+                }
+                if tick == release {
+                    assert_eq!((c.action, c.step), (0x19, 0));
+                    if direct {
+                        assert!(
+                            (player.model.bone_position(1).y - c.stage_position.y - yaw).abs()
+                                < 0.001
+                        );
+                        break;
+                    }
+                    assert_eq!(c.position.y, -1675.);
+                }
+                if tick == release + 2 {
+                    assert_eq!((c.action, c.motion, c.position.y), (0x5b, 0xcc, -1675.));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_swim_hook_camera() {
     use tenchu_kurenai::input::TRIANGLE;
     fixture(|stage, data, _, mut control| {

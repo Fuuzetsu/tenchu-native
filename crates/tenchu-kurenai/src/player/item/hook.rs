@@ -14,7 +14,7 @@ pub struct Grapple {
     pub anchor: Anchor,
     pub short: bool,
     pub pull_target: Vec3,
-    pub(super) height: f32,
+    pub(in crate::player) height: f32,
     camera_yaw: f32,
 }
 

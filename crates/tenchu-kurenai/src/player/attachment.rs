@@ -46,6 +46,13 @@ impl WallPose {
 }
 
 impl Player {
+    // attachReturnFacing and ropeBodyHeight share one float. Mirror writes
+    // into both JP-19 checkpoint fields since low water hooks skip rope step 0.
+    pub(super) fn set_attachment_return(&mut self, value: f32) {
+        self.wall.return_yaw = value;
+        self.item.grapple.height = value;
+    }
+
     pub(super) fn try_attach(&mut self, stage: &Stage, control: Control, moving: bool) -> bool {
         if control.pending_precaution == 17 || self.enter_crawl(stage, control) {
             return false;
@@ -103,7 +110,7 @@ impl Player {
         };
         self.wall.style(style);
         self.change_motion(data, self.wall.idle(), 12)?;
-        self.wall.return_yaw = yaw;
+        self.set_attachment_return(yaw);
         self.wall.turn_speed = wrap(yaw - facing) / 12.0;
         self.air.steer_delay = 12;
         self.wall.camera = wrap(facing + self.wall.offset);
@@ -241,11 +248,11 @@ impl Player {
     fn wall_release(&mut self) {
         if self.actor.step == 3 {
             let yaw = self.model.angles.y;
-            self.wall.return_yaw = wrap(match self.camera_action {
+            self.set_attachment_return(wrap(match self.camera_action {
                 9 => yaw - FRAC_PI_2,
                 10 => FRAC_PI_2 + yaw,
                 _ => PI + yaw,
-            });
+            }));
             self.wall.turn_speed = wrap(self.wall.return_yaw - yaw) / 12.0;
             self.actor.step = 4;
         }
@@ -333,7 +340,7 @@ impl Player {
                 if !active {
                     self.actor.action_flags2 &= !0x800000;
                     self.actor.flags &= !0x40;
-                    self.wall.return_yaw = self.model.angles.y;
+                    self.set_attachment_return(self.model.angles.y);
                     self.wall.turn_speed = 0.0;
                     self.wall.style = 0;
                     self.wall.previous = 0;

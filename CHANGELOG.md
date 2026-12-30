@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s swimming hook now uses the correct release height when a low
+  anchor follows a wall exit.
+
 - Kurenai’s F6 launcher now opens Boss Practice, Survival, Boss Survival
   and Training before you unlock them. Use episodes 21–39 to play or
   render those stages directly from the command line.

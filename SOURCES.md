@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai wall exit facing and the swimming hook drop (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03 `include/game_character.h` and
+`src/character/{player_attachment,item_use_grappling_hook,item_rope_move,
+player_main}.c`. Wall exit facing and the hook’s body height occupy the
+same float. A water cast that catches less than 100 units above the player
+enters rope step 6 directly. Mirror the shared writes into both existing
+checkpoint fields so release uses the most recent value.
+
 ## Kurenai quick launches for extra modes (2026-12-30)
 
 Use the episode selectors in 8ba3a03 src/boss_practice/menu.c,

@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai impact directions during turns (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_damage_effects,effect_hit_quake,
+enemy_main,player_main}.c`. The hit direction comes from the attacker's
+object rotation. The earthquake task also copies its target's object
+rotation. Japanese guard 15's second attack hits on field 43 of the
+fixture, when the animated heading differs from stageRotation by
+about 0.054 radians.
+
 ## Kurenai armored bear impacts (2026-12-30)
 
 Checked 8ba3a030 `src/character/{bear_death,damage_hit,enemy_damage_effects,

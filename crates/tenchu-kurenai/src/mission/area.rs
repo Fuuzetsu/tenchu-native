@@ -103,7 +103,8 @@ impl Mission {
             }
             let d = c.stage_position - target.stage_position;
             if d.y.abs() < height && (d.x * d.x + d.z * d.z).sqrt() < radius {
-                self.area(c.id, target.stage_position, target.yaw, frames, Kind::Quake);
+                let yaw = self.combat.object_yaw(&target);
+                self.area(c.id, target.stage_position, yaw, frames, Kind::Quake);
             }
         }
     }
@@ -269,8 +270,10 @@ mod tests {
             ..Default::default()
         };
         m.combat.players = [Some(fighter(0, -125.)), Some(fighter(1, 125.))];
+        m.combat.poses.entry(1).or_default().object_yaw = 1.25;
         m.combat.targets.push(fighter(257, 25.));
         m.earthquake(&source, 150., 10., 5);
+        assert_eq!(m.combat.targets[2].yaw, 1.25);
         assert_eq!(
             m.combat.targets[1..]
                 .iter()

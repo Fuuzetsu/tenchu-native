@@ -175,6 +175,12 @@ impl Combat {
         self.object(Some(id)).or_else(|| self.off_list.get(&id))
     }
 
+    pub(crate) fn object_yaw(&self, object: &Opponent) -> f32 {
+        self.poses
+            .get(&object.id)
+            .map_or(object.yaw, |pose| pose.object_yaw)
+    }
+
     pub fn object(&self, id: Option<usize>) -> Option<&Opponent> {
         let id = id?;
         self.players

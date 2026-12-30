@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai hit effects now follow the attacker’s animation during a turn.
+  Ground shockwaves also turn with the target.
+
 - Hits on an armored bear in Kurenai now play the impact sound and
   show blood or sparks when the bear survives the attack.
 

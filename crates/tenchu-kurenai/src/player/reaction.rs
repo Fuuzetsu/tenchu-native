@@ -201,7 +201,7 @@ impl Player {
         let yaw = m
             .combat
             .damage_owner(c.damage.owner)
-            .map_or(c.rotation.y, |o| wrap(PI + o.yaw));
+            .map_or(c.rotation.y, |o| wrap(PI + m.combat.object_yaw(o)));
         let sampled = flags & 0x2000 == 0 || flags & 0x400000 != 0;
         let mut effect = |id| {
             self.effects.push(Effect::Hit {

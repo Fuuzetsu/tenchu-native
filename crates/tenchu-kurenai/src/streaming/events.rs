@@ -282,9 +282,11 @@ impl Streaming {
             (14, 90) if self.markers_left != 0 || shared_scene && step == 1 => return event,
             (13 | 14, 90) => (90, 0x105),
             (15, 80..=87) => (80, 0x15),
-            // P1 can wait here while P2 meets the spy. Judgment changes
-            // before the scene's final stage read, which needs status 1.
-            (16, 93) if step == 1 || shared_scene && step == 2 => return event,
+            (16, 93) if step == 1 => return event,
+            // P1 can enter a reciprocal gate during the spy's fade or
+            // wait at 93 while P2 finds the spy. Both reads would block
+            // the scene's own return, even after judgment changes to 2.
+            (16, 89..=93) if shared_scene && matches!(step, 1 | 2) => return event,
             (16 | 17, 93) => {
                 if ep == 17 {
                     event = 94;

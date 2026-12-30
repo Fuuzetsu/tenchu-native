@@ -48,6 +48,13 @@ redirect to 94. The SLPS-25384 fixture has the partner lead the read
 through gate 89, then places the pair at 93 and the spy. Both the
 Story and All Missions cases reach the next fight after the skip.
 
+The same read interlock occurs at the reciprocal 89–92 gates if
+the lead finishes moving into a gate during the shared spy scene.
+On SLPS-25384, a standing strike by either lead reaches cell 91 on
+the sound-read field while P2 meets the spy. Keep that gate available
+on return. A read already accepted before the spy task, including
+earlier on the same field, still starts in its original order.
+
 ## Kurenai player two at Continue (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/continue.c` and

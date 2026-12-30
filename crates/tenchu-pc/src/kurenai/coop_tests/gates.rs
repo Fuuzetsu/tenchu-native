@@ -525,30 +525,56 @@ fn kurenai_disc_coop_gate_after_first_battle() -> Result<()> {
     Ok(())
 }
 
+fn spy_wing(hero: Hero, timer: u16) -> Result<World> {
+    use tenchu_kurenai::mission::GameMode;
+    let mut w = super::party(16, true, 0, hero, true);
+    if hero != Hero::for_episode(16).unwrap() {
+        w.mission.mode = GameMode::AllMissions;
+    }
+    let mut port = Port::default();
+    port.digital.held = START;
+    for _ in 0..40 {
+        w.tick_coop(
+            [&port, &Port::default()],
+            [Control::default(); 2],
+            &mut || timer,
+        )?;
+    }
+    w.mission.enemy_control = 1;
+    place(&mut w, 1, 89);
+    advance(&mut w, 1, &Port::default())?;
+    finish_read(&mut w, 89)?;
+    Ok(w)
+}
+
+fn skip_spy(w: &mut World, scene: usize) -> Result<()> {
+    use tenchu_kurenai::cutscene::Phase;
+    let mut port = Port::default();
+    port.digital.held = START;
+    let mut played = false;
+    for _ in 0..120 {
+        advance(w, 0, &port)?;
+        let d = &w.story.as_ref().unwrap().director;
+        assert_eq!(d.scene, scene);
+        if d.phase == Phase::Waiting && played {
+            break;
+        }
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        played |= d.phase == Phase::Playing;
+    }
+    let d = &w.story.as_ref().unwrap().director;
+    assert!(played);
+    assert_eq!(d.phase, Phase::Waiting);
+    assert_eq!(w.mission.game.stage_read_status, 4);
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_gate_during_spy_return() -> Result<()> {
-    use tenchu_kurenai::{cutscene::Phase, mission::GameMode};
-
     // The timer selects the two far-side Beniya placements.
     for (hero, timer, scene) in [(Hero::Rin, 34129, 7), (Hero::Ayame, 17435, 8)] {
-        let mut w = super::party(16, true, 0, hero, true);
-        if hero != Hero::for_episode(16).unwrap() {
-            w.mission.mode = GameMode::AllMissions;
-        }
-        let mut port = Port::default();
-        port.digital.held = START;
-        for _ in 0..40 {
-            w.tick_coop(
-                [&port, &Port::default()],
-                [Control::default(); 2],
-                &mut || timer,
-            )?;
-        }
-        w.mission.enemy_control = 1;
-        place(&mut w, 1, 89);
-        advance(&mut w, 1, &Port::default())?;
-        finish_read(&mut w, 89)?;
+        let mut w = spy_wing(hero, timer)?;
         place(&mut w, 0, 93);
         advance(&mut w, 0, &Port::default())?;
         assert_eq!(w.streaming.event, 93);
@@ -558,21 +584,9 @@ fn kurenai_disc_coop_gate_during_spy_return() -> Result<()> {
         place_hero(&mut w, 1, spy, 0.);
         advance(&mut w, 1, &Port::default())?;
         assert_ne!(w.mission.game.stage_events & 0xf0, 0);
-        let mut played = false;
-        for _ in 0..120 {
-            advance(&mut w, 0, &port)?;
-            let d = &w.story.as_ref().unwrap().director;
-            assert_eq!(d.scene, scene);
-            if d.phase == Phase::Waiting && played {
-                break;
-            }
-            assert_eq!(w.mission.game.stage_read_status, 1);
-            played |= d.phase == Phase::Playing;
-        }
-        let d = &w.story.as_ref().unwrap().director;
-        assert!(played);
-        assert_eq!(d.phase, Phase::Waiting);
-        assert_eq!(w.mission.game.stage_read_status, 4);
+        skip_spy(&mut w, scene)?;
+        let mut port = Port::default();
+        port.digital.held = START;
         for _ in 0..160 {
             advance(&mut w, 0, &port)?;
             if w.mission.game.episode_step == 3 {
@@ -585,5 +599,59 @@ fn kurenai_disc_coop_gate_during_spy_return() -> Result<()> {
         assert_eq!(w.story.as_ref().unwrap().director.scene, 1);
         assert!(w.partner.as_ref().unwrap().visible);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_during_spy_fade() -> Result<()> {
+    use tenchu_kurenai::{cutscene::Phase, input::SQUARE};
+    for (hero, z) in [(Hero::Rin, -6435.), (Hero::Ayame, -6444.)] {
+        let mut w = spy_wing(hero, 17435)?;
+        let spy = w.objects.spy.as_ref().unwrap().model.translation;
+        // A standing attack carries P1 across the z = -6500 boundary
+        // just as the spy's fade ends. No movement input after contact.
+        place_hero(&mut w, 0, Vec3::new(853., -900., z), 0.);
+        place_hero(&mut w, 1, spy, 0.);
+        let mut port = Port::default();
+        port.update(Pad {
+            buttons: SQUARE,
+            ..Pad::default()
+        });
+        advance(&mut w, 0, &port)?;
+        assert_eq!(w.mission.game.stage_events & 0xf0, 0x80);
+        assert_ne!(w.streaming.event, 91);
+        for _ in 0..18 {
+            advance(&mut w, 0, &Port::default())?;
+        }
+        assert_eq!(w.story.as_ref().unwrap().director.phase, Phase::ReadSound);
+        assert_eq!(w.streaming.event, 91);
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        skip_spy(&mut w, 8)?;
+        finish_read(&mut w, 91)?;
+    }
+
+    // A gate already accepted before the spy task is still first.
+    let mut w = spy_wing(Hero::Rin, 17435)?;
+    let spy = w.objects.spy.as_ref().unwrap().model.translation;
+    place(&mut w, 0, 91);
+    place_hero(&mut w, 1, spy, 0.);
+    let mut port = Port::default();
+    advance(&mut w, 1, &port)?;
+    assert_eq!(w.mission.game.stage_read_status, 4);
+    assert_eq!(w.mission.game.stage_events & 0xf0, 0x80);
+    port.digital.held = START;
+    for _ in 0..120 {
+        advance(&mut w, 0, &port)?;
+        if w.story.as_ref().unwrap().director.phase == Phase::Waiting {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.judgment, 2);
+    assert_eq!(w.mission.game.stage_read_status, 1);
+    assert_eq!(
+        w.player.actor.position,
+        Vec3::from(w.streaming.plan.routes[11].warp.position)
+    );
     Ok(())
 }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai episode 16, an attack that carries the lead through a
+  return gate during the spy scene now finishes the scene before
+  changing rooms.
+
 - Kurenai diagnostic and crash reports include both heroes, mission
   state and recent pad inputs. Reports saved while viewing a rewind
   clip include its original diagnostics.

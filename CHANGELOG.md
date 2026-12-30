@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Continuing on Easy in Kurenai now clears blood from the previous
+  attempt in solo and co-op.
+
 - In Kurenai co-op, one hero can aim and release the grappling hook
   or catch a ledge while the other turns a revolving wall.
 

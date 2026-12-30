@@ -149,6 +149,7 @@ fn kurenai_disc_story_coop_pause_during_death() -> Result<()> {
             }
         }
         assert_eq!(c.world().unwrap().mission.game.screen, Screen::Continue);
+        assert!(c.world().unwrap().mission.particles.keep_stains());
         ports[0].digital.pressed = CIRCLE;
         c.tick(&mut ports, &mut || 7)?;
         ports[0].digital.pressed = 0;
@@ -158,6 +159,7 @@ fn kurenai_disc_story_coop_pause_during_death() -> Result<()> {
         let w = c.world().unwrap();
         assert!(w.gameplay());
         assert_eq!(w.mission.score.continues, 1);
+        assert!(!w.mission.particles.keep_stains());
         check_armor(w);
         assert!(c.storage.load()?.is_none());
     }

@@ -258,6 +258,7 @@ impl Mission {
     fn restore_checkpoints(&mut self, data: &Resources, player: &mut Player) -> Result<()> {
         self.score.continues = self.score.continues.wrapping_add(1);
         self.game.requests.push(Request::ClearBattleEffects);
+        self.particles.kill_practice_blood();
         let battle = self.game.cutscene_status & 4 != 0;
         for i in 0..self.game.slots.len() {
             let slot = self.game.slots[i];

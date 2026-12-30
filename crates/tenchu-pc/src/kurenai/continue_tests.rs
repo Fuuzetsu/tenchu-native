@@ -81,6 +81,7 @@ fn kurenai_disc_pitfall() {
             if tick == 102 {
                 assert_eq!(m.game.screen, Screen::Continue);
             }
+            assert_eq!(m.particles.keep_stains(), tick < 224);
             if tick == 224 {
                 assert_eq!(player.actor.life, 100.0);
                 assert_eq!(player.actor.position, Vec3::from(pit.rebirth.position));

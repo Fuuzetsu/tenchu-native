@@ -1057,6 +1057,12 @@ The JP fixtures put armor over both saved outfits. Continuing keeps live
 inventory, restarting uses the chosen stacks, and returning to item
 selection reloads the saved rack.
 
+In `src/game/continue.c` case 50 and `src/particle/ground_effect.c`,
+EfKillPracticeBlood raises the stain reset flag when the checkpoint
+warp begins. Declining the prompt bypasses that operation. The EP05
+pitfall and two co-op team defeats exercise that boundary on the JP
+disc.
+
 In `src/game/{control_task,control,episode_events}.c` at 8ba3a03,
 GameCtrlTask also handles pause and dispatches episode control before
 checking SYS_PAUSED. Epidode13CtrlProc can reach case 10 on that path.

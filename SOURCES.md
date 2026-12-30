@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai F1 destinations between loading triggers (2026-12-30)
+
+Checked SLPS-25384 area and background masks and the model directory
+against tenchu-kurenai-decomp 8ba3a03 src/stage/{display,dynamic_loading,
+background_stream}.c. Direct moves can bypass both prefetch and completion
+strips. Resolve missing banks with the same directory selection used by
+a remote co-op camera. Keep the explicit completion block when present.
+The event 40 revolving wall at EE 0x345cc0 owns the delayed gate load
+at 0x3456a0. Active route and gate tasks retain their transitions.
+An episode 0 teleport into region 18 needs files 6 and 7 in place of
+the courtyard. STG07 keeps its episode-specific file 12 or 13.
+
 ## Kurenai snow and puddle contacts (2026-12-30)
 
 Read the JP SLPS-25384 motion command 12 dispatch and

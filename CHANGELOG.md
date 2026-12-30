@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed missing Kurenai scenery after using F1 to teleport past room
+  loading triggers. The fix covers solo play and both co-op cameras.
+
 - In Kurenai, heroes and guards can kick up settled snow and splash
   through rain puddles. Use **F1 → Contact effects → Footstep / landing
   scatter** or choose Modern High or Ultra.

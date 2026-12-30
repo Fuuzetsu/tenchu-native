@@ -207,6 +207,51 @@ fn kurenai_disc_actor_edits() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_teleports_without_load_events() {
+    // Region 18 lies two banks past the initial courtyard. On STG01
+    // the second route instead uses three files with block IDs 10–12.
+    for (episode, position, models) in [
+        (
+            0,
+            [12637., -1500., -3637.],
+            &[(2, 7), (4, 6), (8, 7), (9, 7)][..],
+        ),
+        (
+            3,
+            [10300., 0., -10900.],
+            &[(1, 4), (2, 5), (8, 4), (19, 5)][..],
+        ),
+        (16, [12150., 0., -1900.], &[(0, 12), (8, 12)][..]),
+        (17, [12150., 0., -1900.], &[(0, 13), (8, 13)][..]),
+    ] {
+        let mut w = load(episode);
+        advance(&mut w, 15);
+        let start = w.player.actor.position;
+        let initial = w.streaming.resident;
+        assert_eq!(w.stage.events[1].lookup(position), 0);
+        w.edit_actor(0, ActorEdit::Move(position.into())).unwrap();
+        for &(slot, file) in models {
+            assert_ne!(initial.file(slot), Some(file));
+            assert_eq!(
+                w.streaming.resident.file(slot),
+                Some(file),
+                "{episode}:{slot}"
+            );
+        }
+        assert!(w.streaming.layout.accepts(&w.streaming.resident));
+        w.edit_actor(0, ActorEdit::Move(start)).unwrap();
+        let room = w
+            .streaming
+            .layout
+            .visibility(&w.stage, start.into(), 0, 0, 0);
+        for model in w.streaming.layout.visible_models(&initial, room.background) {
+            assert_eq!(w.streaming.resident.file(model.model), Some(model.file));
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_teleports_across_prefetch_strips() {
     // Each destination is behind a dynamic-load strip on a different map.
     for (ep, position, bank, block) in [

@@ -563,7 +563,7 @@ Use **F1 → Teleport / actor** during offline play. Set the destination
 in centimetres or copy an actor or free camera position. Lower Y values
 are higher. Floor snapping starts a metre above the destination.
 **Teleport player** moves player one. If a jump skips the trigger that
-loads scenery at your destination, the tool loads the required block.
+loads scenery at your destination, the tool loads the missing room files.
 Wait for any active room transition to finish before moving there.
 Open **Place / edit mission actors** and search the current mission by
 model, role or placement number. Select a row, choose **Facing (degrees)**

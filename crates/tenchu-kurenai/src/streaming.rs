@@ -220,9 +220,23 @@ impl Streaming {
             .events
             .get(1)
             .map_or(0, |grid| grid.lookup(position) as i8);
-        let Some([model, block]) = self.completion(event)? else {
+        let completion = self.completion(event)?;
+        // STG03 event 40 owns a delayed gate load. Entering the
+        // trigger, or moving a rider during that load, must leave
+        // the far bank to the revolving wall's task.
+        if completion.is_none()
+            && (self.loading_route() || event == 40 && !self.plan.stage03_gate.is_empty())
+        {
             return Ok(());
-        };
+        }
+        // Away from the paired prefetch/completion strips there may
+        // be no load event at all. Resolve the destination directory
+        // just as we would for a distant co-op camera.
+        let room = self.layout.visibility(stage, position, 0, 0, 0);
+        let destination = rooms::room_slots(&self.layout, self.resident, stage.episode, room);
+        if completion.is_none() && destination == self.resident {
+            return Ok(());
+        }
         if self.pending.is_some()
             || self.current.is_some_and(|r| {
                 !matches!(r.load, Load::Dynamic(_)) || !matches!(self.step, Step::Next)
@@ -230,21 +244,26 @@ impl Streaming {
         {
             return Err("Wait for the current stage load before teleporting here.".into());
         }
-        let entry = self.plan.dynamic[self.dynamic_index(block)?];
-        self.queue.clear();
-        if self.resident.block(model) != Some(u16::from(block))
-            && self.resident.load(
+        let mut slots = destination;
+        if let Some([model, block]) = completion
+            && slots.block(model) != Some(u16::from(block))
+        {
+            let entry = self.plan.dynamic[self.dynamic_index(block)?];
+            slots.load(
                 &self.layout,
                 entry.bank,
                 entry.file,
                 entry.block,
                 entry.evictions,
-            )
-        {
-            for model in self.layout.entries(entry.file) {
+            );
+        }
+        self.queue.clear();
+        for model in self.layout.visible_models(&slots, u32::MAX) {
+            if self.resident.file(model.model) != Some(model.file) {
                 self.animations.install(model);
             }
         }
+        self.resident = slots;
         Ok(())
     }
 

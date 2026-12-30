@@ -1,4 +1,6 @@
 //! Attach optional wound effects to the same animated poses as the JP spray.
+#[path = "model_blood.rs"]
+mod model_blood;
 #[path = "weapon_blood.rs"]
 mod weapon_blood;
 use super::{Mesh, Projection, World, weather::UNITS};
@@ -13,6 +15,7 @@ use crate::{
 };
 use bytemuck::Zeroable;
 use glam::{Mat3, Vec3};
+pub(super) use model_blood::{Marks, Paint};
 use std::collections::BTreeMap;
 use tenchu_kurenai::{
     collision::{Query, Search},
@@ -26,7 +29,9 @@ pub(crate) struct Spray {
     field: u32,
     active: Option<Box<Blood>>,
     #[serde(default)]
-    pub(super) blades: Blades,
+    pub(in crate::window::kurenai) blades: Blades,
+    #[serde(default)]
+    pub(in crate::window::kurenai) bodies: Marks,
 }
 
 fn weapons(s: &Settings) -> bool {
@@ -61,6 +66,7 @@ impl Spray {
     pub fn clear(&mut self) {
         self.active = None;
         self.blades.clear();
+        self.bodies.clear();
     }
 
     pub fn advance(&mut self, w: &World, s: &Settings) {
@@ -68,7 +74,10 @@ impl Spray {
         if !weapons(s) {
             self.blades.clear();
         }
-        if (!drips(s) && !s.gush(false) && !weapons(s)) || !w.mission.particles.keep_stains() {
+        if !s.model_stains || s.amount == 0 {
+            self.bodies.clear();
+        }
+        if (!s.wounds() && !s.gush(false) && !weapons(s)) || !w.mission.particles.keep_stains() {
             self.clear();
             return;
         }
@@ -104,6 +113,9 @@ impl Spray {
                 inspection: false,
             };
             if let Some(yaw) = yaw {
+                if s.model_stains && s.amount != 0 {
+                    self.bodies.hit(w, s, actor, point, yaw);
+                }
                 if weapons(s) {
                     self.blades.hit(w, &actors, actor, u64::from(field / 2));
                 }
@@ -134,6 +146,7 @@ impl Spray {
         }
         // The shared visual effects run at 30 Hz. Retain contacts from
         // both intervening JP fields, even when only one view is rendered.
+        self.bodies.retain(w, &actors, s);
         self.blades.advance(w, &actors, blood, field);
         if field.is_multiple_of(2) {
             let transforms = blood
@@ -165,6 +178,7 @@ impl Spray {
         if blood.wound_parts().next().is_none()
             && blood.gush_parts().next().is_none()
             && self.blades.empty()
+            && self.bodies.empty()
             && !blood.has_drops()
         {
             self.clear();

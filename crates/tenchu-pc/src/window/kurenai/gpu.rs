@@ -46,6 +46,7 @@ pub(super) enum Mode {
     CamouflageMask,
     Weather,
     Sparks,
+    Wound,
     Effect,
     EffectAdd,
     EffectSubtract,
@@ -502,6 +503,8 @@ impl Gpu {
                     tenchu_rfd::gpu::MAGNIFY,
                     tenchu_rfd::gpu::RELIEF,
                     include_str!("stage.wgsl"),
+                    tenchu_assets::BLOOD_SHADER,
+                    include_str!("model_blood.wgsl"),
                     if sampled.is_some() {
                         include_str!("edges.wgsl")
                     } else {
@@ -573,6 +576,7 @@ impl Gpu {
             Mode::CamouflageMask,
             Mode::Weather,
             Mode::Sparks,
+            Mode::Wound,
             Mode::Effect,
             Mode::EffectAdd,
             Mode::EffectSubtract,
@@ -678,6 +682,8 @@ impl Gpu {
                 "material_sprite"
             } else if mode == Mode::Curtain {
                 "curtain"
+            } else if mode == Mode::Wound {
+                "wound_vertex"
             } else if mode == Mode::ResultMask {
                 "result_mask"
             } else if overlay {
@@ -706,6 +712,7 @@ impl Gpu {
                 Mode::Fog => "fog",
                 Mode::Present => "opaque_output",
                 Mode::Weather | Mode::Sparks => "weather",
+                Mode::Wound => "wound",
                 Mode::ScreenEffect => "screen_effect",
                 Mode::Copy => "copy_frame",
                 Mode::Reduce => "reduce_frame",
@@ -738,7 +745,7 @@ impl Gpu {
             } else if rgb
                 || matches!(
                     mode,
-                    Mode::TextureAdd | Mode::ResultText | Mode::Fringe | Mode::Fog
+                    Mode::TextureAdd | Mode::ResultText | Mode::Fringe | Mode::Fog | Mode::Wound
                 )
             {
                 w::ColorWrites::COLOR
@@ -803,11 +810,15 @@ impl Gpu {
                             && !projected
                             && !matches!(
                                 mode,
-                                Mode::Fringe | Mode::WaterMask | Mode::Weather | Mode::Sparks
+                                Mode::Fringe
+                                    | Mode::WaterMask
+                                    | Mode::Weather
+                                    | Mode::Sparks
+                                    | Mode::Wound
                             )
                             && !framebuffer
                             && !rgb,
-                    depth_compare: if mode == Mode::ResultText {
+                    depth_compare: if matches!(mode, Mode::ResultText | Mode::Wound) {
                         w::CompareFunction::Equal
                     } else if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
                         w::CompareFunction::Less

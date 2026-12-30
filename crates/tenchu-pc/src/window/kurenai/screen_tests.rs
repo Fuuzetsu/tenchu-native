@@ -53,6 +53,37 @@ pub(super) fn draw_tracks(
     capture::read_pixels(&g.gpu.device, &g.gpu.queue, target)
 }
 
+pub(super) fn changed(a: &[u8], b: &[u8]) -> [usize; 2] {
+    let mut n = [0; 2];
+    for (i, (a, b)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+        n[(i % 1280) / 640] += usize::from(a != b);
+    }
+    n
+}
+
+pub(super) fn check_views(
+    g: &mut Graphics,
+    assets: &Assets<impl ReadAt>,
+    w: &World,
+    tracks: &super::super::tracks::Tracks,
+    split: &[u8],
+) -> Result<()> {
+    let half = g.gpu.capture_target([640, 480]);
+    for i in 0..2 {
+        g.options.network_view = Some(i);
+        let local = draw_tracks(g, assets, w, &half, "", Some(tracks))?;
+        let error = local
+            .chunks_exact(2560)
+            .zip(split.chunks_exact(5120))
+            .flat_map(|(a, b)| a.iter().zip(&b[i * 2560..][..2560]))
+            .map(|(x, y)| usize::from(x.abs_diff(*y)))
+            .sum::<usize>();
+        assert!(error < local.len(), "camera {i} error {error}");
+    }
+    g.options.network_view = None;
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
 fn kurenai_disc_hud_and_cinema_priority() -> Result<()> {
@@ -484,6 +515,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     let rows = rows_for(runtime, page, &settings, &Default::default(), false);
     for item in [
         Item::BloodPreset,
+        Item::BloodModels,
         Item::BloodWeapons,
         Item::WeaponBloodMetalOnly,
         Item::WeaponBloodCoverage,
@@ -524,7 +556,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         assert!(effects.scatter);
         assert!(effects.splashes && effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
-        assert!(b.weapons && b.weapon_metal_only);
+        assert!(b.model_stains && b.weapons && b.weapon_metal_only);
         assert_eq!((b.water_seconds, b.water_flow), (4, 100));
         assert_eq!((b.weapon_coverage, b.weapon_flow), (140, 100));
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);

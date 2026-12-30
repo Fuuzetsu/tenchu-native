@@ -61,6 +61,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::BloodModels => {
+                    "Keep soft stains at fresh hit contacts on both heroes and guards. They follow body motion and clothing detail. Separate gear and loose cloth stay clean. Clear blood removes the stains."
+                }
                 Item::BloodWeapons => {
                     "Direct blade hits stain drawn swords and other verified blades. Swings shed wet drops. Stowed weapons keep their coating until drawn again. Clear blood or switching weapons removes it."
                 }
@@ -155,13 +158,13 @@ impl Runtime {
                     "Set how long each Original or Original HD ground mark remains visible. It fades over the final second. Retain original blood takes priority."
                 }
                 Item::BloodMarks => {
-                    "Limit the number of stored ground marks. Each death pool uses four marks. Zero removes this limit."
+                    "Limit stored marks on the ground and on bodies separately. Each death pool uses four ground marks. Zero removes this limit."
                 }
                 Item::BloodMemory => {
-                    "Limit storage for ground marks in MiB. Old marks disappear first. Zero removes the memory limit."
+                    "Limit storage for ground and body marks separately in MiB. Old marks disappear first. Zero removes the memory limit."
                 }
                 Item::ClearBlood => {
-                    "Clear retained floor marks and pools for both players. Leaves health, bleeding and active hit spray unchanged."
+                    "Clear retained floor marks, pools and stains on bodies and blades for both players. Leaves health, bleeding and active hit spray unchanged."
                 }
                 Item::BloodDeath => {
                     "Choose how the four parts of a death pool are drawn after landing. Off hides the pool."
@@ -1315,7 +1318,8 @@ impl Runtime {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
-                BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage | WeaponBloodFlow => None,
+                BloodModels | BloodWeapons | WeaponBloodMetalOnly | WeaponBloodCoverage
+                | WeaponBloodFlow => None,
                 SkyTint
                 | DirectionalIntensity
                 | DirectionalColor

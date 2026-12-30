@@ -10,6 +10,9 @@ mod actors;
 mod blade_tests;
 #[path = "body.rs"]
 mod body;
+#[cfg(test)]
+#[path = "model_blood_tests.rs"]
+mod model_blood_tests;
 pub(super) use body::Detail;
 #[path = "areas.rs"]
 mod areas;
@@ -899,7 +902,7 @@ impl Graphics {
                     &mut stage.materials,
                     &self.poses,
                     stage.weather.actors(world, &self.options),
-                    ui.tracks.map(|t| &t.spray.blades),
+                    ui.tracks.map(|t| &t.spray),
                 ),
                 (view, player.into(), fog.depth),
                 &self.options,

@@ -22,6 +22,17 @@ pub(super) struct Vertex {
     cutoff: f32,
 }
 
+impl Vertex {
+    pub(super) fn wound(position: [f32; 4], delta: Vec3, tint: Vec3) -> Self {
+        Self {
+            position,
+            uv: [delta.x, delta.y],
+            color: tint.extend(0.92).to_array(),
+            cutoff: delta.z,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct Batch {
     pub image: usize,
@@ -578,6 +589,14 @@ impl Mesh {
             .extend(indices.into_iter().map(|i| first + u32::from(i)));
         self.screen_batch(0, Mode::Opaque, start, false);
         true
+    }
+
+    pub fn wounds(&mut self, vertices: &[Vertex]) {
+        let first = self.vertices.len() as u32;
+        let start = self.indices.len() as u32;
+        self.vertices.extend_from_slice(vertices);
+        self.indices.extend(first..self.vertices.len() as u32);
+        self.screen_batch(0, Mode::Wound, start, false);
     }
 
     pub fn weather(&mut self, vertices: &[crate::render_mesh::Vertex]) {

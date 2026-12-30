@@ -5,7 +5,7 @@ use super::{
     geometry::Mesh,
     gpu::Gpu,
     materials::Materials,
-    spray::{Blades, Sample},
+    spray::{Blades, Marks, Paint, Sample, Spray},
 };
 use glam::{Mat4, Vec3};
 use std::collections::{HashMap, hash_map::Entry};
@@ -56,6 +56,7 @@ pub(super) struct Actors {
     objects: HashMap<Key, Option<Part>>,
     hook: Option<hook::Head>,
     bodies: super::body::Bodies,
+    paint: Paint,
     characters: HashMap<u16, usize>,
     cloth: Vec<usize>,
 }
@@ -65,6 +66,7 @@ enum Packet<'a> {
         id: u16,
         model: &'a Model,
         drawn: Option<bool>,
+        owner: Option<usize>,
         light: ModelLighting,
     },
     Rigid {
@@ -83,6 +85,7 @@ struct Drawing<'a, S> {
     motion: &'a crate::settings::Motion,
     blood: &'a crate::settings::Blood,
     blades: Option<&'a Blades>,
+    wounds: Option<&'a Marks>,
     actors: &'a mut Actors,
     gpu: &'a mut Gpu,
     assets: &'a Assets<S>,
@@ -162,8 +165,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                     id,
                     model,
                     drawn,
+                    owner,
                     light,
-                } => self.model(id, model, drawn, light),
+                } => self.model(id, model, drawn, owner, light),
                 Packet::Rigid {
                     key,
                     matrix,
@@ -257,7 +261,14 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         motion
     }
 
-    fn model(&mut self, id: u16, model: &Model, drawn: Option<bool>, light: ModelLighting) {
+    fn model(
+        &mut self,
+        id: u16,
+        model: &Model,
+        drawn: Option<bool>,
+        owner: Option<usize>,
+        light: ModelLighting,
+    ) {
         // Part 7 is the stowed weapon mesh. Do not change the sequence's
         // own draw flags, which a later item or cutscene can restore.
         let mut alternate;
@@ -277,11 +288,23 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             .entry(id)
             .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
+        let motion = self.secondary(model);
+        let paint = &mut self.actors.paint;
+        paint.prepare(
+            self.wounds,
+            owner.filter(|_| start.is_none()),
+            id,
+            self.blood,
+        );
         self.model_view.draw_with_body(
             skin,
             model,
-            self.secondary(model),
-            |body, emit| self.actors.bodies.draw(id, body, emit),
+            motion,
+            |body, emit| {
+                self.actors
+                    .bodies
+                    .draw(id, body, (paint, &self.model_view, &light), emit)
+            },
             |mat, tri| {
                 self.mesh.model_triangle(
                     &self.model_view,
@@ -293,6 +316,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 );
             },
         );
+        if paint.active() {
+            paint.submit(self.mesh);
+        }
         if let Some(start) = start {
             let end = self.mesh.screen_boundary();
             if start != end {
@@ -403,6 +429,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 id,
                 model,
                 drawn,
+                owner,
                 light,
             },
         ));
@@ -467,12 +494,12 @@ impl Actors {
         gpu: &mut Gpu,
         assets: &Assets<impl ReadAt>,
         world: &World,
-        (mesh, materials, poses, sky, blades): (
+        (mesh, materials, poses, sky, spray): (
             &mut Mesh,
             &mut Materials,
             &super::super::interpolation::Poses,
             Option<super::sky::ActorSky<'_>>,
-            Option<&Blades>,
+            Option<&Spray>,
         ),
         (view, viewer, depth): (Projection, Vec3, f32),
         options: &super::Options,
@@ -536,7 +563,12 @@ impl Actors {
                 .map(|(slot, index)| Key::Item(slot, index)),
             motion: &options.motion,
             blood: &options.blood,
-            blades: blades.filter(|_| options.blood.weapons && options.blood.amount > 0),
+            blades: spray
+                .filter(|_| options.blood.weapons && options.blood.amount > 0)
+                .map(|s| &s.blades),
+            wounds: spray
+                .filter(|_| options.blood.model_stains && options.blood.amount > 0)
+                .map(|s| &s.bodies),
             actors: self,
             gpu,
             assets,

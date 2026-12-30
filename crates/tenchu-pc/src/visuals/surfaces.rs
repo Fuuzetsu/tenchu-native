@@ -458,7 +458,10 @@ pub(crate) fn intersect_points(
 }
 
 pub fn closest(triangle: &[Vertex; 3], point: Vec3) -> Vec3 {
-    let [a, b, c] = triangle.map(|v| Vec3::from(v.position));
+    closest_point(triangle.map(|v| Vec3::from(v.position)), point)
+}
+
+pub(crate) fn closest_point([a, b, c]: [Vec3; 3], point: Vec3) -> Vec3 {
     let normal = (b - a).cross(c - a).normalize_or_zero();
     let projected = point - normal * (point - a).dot(normal);
     let edges = [(a, b), (b, c), (c, a)];

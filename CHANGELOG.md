@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Stain wounded models** now follows hits on heroes and guards in
+  Kurenai. Marks follow the animation, camera detail level and rewind.
+
 - **Blood diffusion in water** and **Blood drift with water** now work
   in Kurenai’s shallow waterways. Both views follow the same marks.
   Modern High and Ultra use four seconds of diffusion.

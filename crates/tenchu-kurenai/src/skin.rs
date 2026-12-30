@@ -134,7 +134,7 @@ fn emit_mesh(
     flags: u32,
     blend: Option<(&Mesh, f32)>,
     view: Option<(&ModelView, &[Mat4])>,
-    emit: &mut impl FnMut(Material, [Vertex; 3]),
+    emit: &mut impl FnMut(Material, [Vertex; 3], Option<(&Batch, [usize; 3])>),
 ) {
     let mut vertices = [Vertex::default(); 72];
     for (index, batch) in mesh.iter().enumerate() {
@@ -173,7 +173,13 @@ fn emit_mesh(
         let suppressed = if material.scissor
             && let Some((view, projection)) = view
         {
-            view.fans(batch, &mut vertices, projection[0], material, emit)
+            view.fans(
+                batch,
+                &mut vertices,
+                projection[0],
+                material,
+                &mut |m, t| emit(m, t, None),
+            )
         } else {
             [false; 72]
         };
@@ -186,7 +192,7 @@ fn emit_mesh(
         };
         for indices in triangle_indices(batch) {
             if !suppressed[indices[2]] {
-                emit(material, indices.map(vertex));
+                emit(material, indices.map(vertex), Some((batch, indices)));
             }
         }
     }
@@ -330,11 +336,33 @@ pub struct Body<'a> {
     pub lod: usize,
     pub mesh: &'a Mesh,
     pub bones: &'a [Mat4],
+    view: Option<(&'a ModelView, &'a [Mat4])>,
     palette: usize,
     flags: u32,
 }
 
 impl Body<'_> {
+    /// Submit this body's native triangles with their matching bind positions.
+    /// Legacy scissor fans can introduce corners outside the source mesh.
+    pub fn draw(&self, mut emit: impl FnMut(Material, [Vertex; 3], Option<[Vec3; 3]>)) {
+        emit_mesh(
+            self.mesh,
+            self.bones,
+            self.palette,
+            self.flags,
+            None,
+            self.view,
+            &mut |m, t, source| {
+                let bind = source.map(|(batch, indices)| {
+                    indices.map(|j| {
+                        Vec3::from(batch.points[usize::from(batch.corners[j].index)].position)
+                    })
+                });
+                emit(m, t, bind);
+            },
+        );
+    }
+
     pub fn material(&self, index: usize) -> Material {
         Material::batch(&self.mesh[index], self.palette, self.flags, false)
     }
@@ -401,20 +429,22 @@ fn draw_character<F: FnMut(Material, [Vertex; 3])>(
     if palette >= skin.textures.len() {
         palette = 0;
     }
+    // skin_draw.c installs camera × (bone × bind) once per palette.
+    // The VU blends the resulting homogeneous positions before DIV.
+    let compose = |bones: &Matrices| view.map(|v| bones.map(|b| product(v.matrix, b)));
+    let clip = compose(&bones);
+    let projection = view.zip(clip.as_ref().map(Matrices::as_slice));
     let replaced = body(
         Body {
             lod,
             mesh: &level.mesh,
             bones: &bones,
+            view: projection,
             palette,
             flags: model.render_flags,
         },
         &mut emit,
     );
-    // skin_draw.c installs camera × (bone × bind) once per palette.
-    // The VU blends the resulting homogeneous positions before DIV.
-    let compose = |bones: &Matrices| view.map(|v| bones.map(|b| product(v.matrix, b)));
-    let clip = compose(&bones);
     let mut submit = |mesh: &Mesh, blend: Option<(&Mesh, f32)>| {
         emit_mesh(
             mesh,
@@ -422,8 +452,8 @@ fn draw_character<F: FnMut(Material, [Vertex; 3])>(
             palette,
             model.render_flags,
             blend,
-            view.zip(clip.as_ref().map(Matrices::as_slice)),
-            &mut emit,
+            projection,
+            &mut |m, t, _| emit(m, t),
         )
     };
     if !replaced {
@@ -481,7 +511,7 @@ fn draw_character<F: FnMut(Material, [Vertex; 3])>(
                     model.render_flags,
                     None,
                     view.zip(clip.as_ref().map(Matrices::as_slice)),
-                    &mut emit,
+                    &mut |m, t, _| emit(m, t),
                 );
             }
         }
@@ -512,7 +542,15 @@ fn draw_object(
     mut emit: impl FnMut(Material, [Vertex; 3]),
 ) {
     if let Geometry::Object { mesh, flags, .. } = &skin.geometry {
-        emit_mesh(mesh, &[matrix], 0, u32::from(*flags), None, view, &mut emit);
+        emit_mesh(
+            mesh,
+            &[matrix],
+            0,
+            u32::from(*flags),
+            None,
+            view,
+            &mut |m, t, _| emit(m, t),
+        );
     }
 }
 

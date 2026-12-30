@@ -1,6 +1,6 @@
 use super::{
     actors,
-    screen_tests::{coop, draw},
+    screen_tests::{changed, coop, draw},
     weather_tests::checkpoint,
     *,
 };
@@ -80,14 +80,6 @@ fn side(mount: &Mount, center: f32, distance: f32) -> Option<(View, f32)> {
         },
         390.,
     ))
-}
-
-fn changed(a: &[u8], b: &[u8]) -> [usize; 2] {
-    let mut n = [0; 2];
-    for (i, (a, b)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
-        n[(i % 1280) / 640] += usize::from(a != b);
-    }
-    n
 }
 
 #[test]
@@ -345,20 +337,7 @@ fn kurenai_disc_weapon_blood() -> Result<()> {
     let n = changed(&plain, &coated);
     assert!(n.iter().all(|&v| v > 150), "{n:?}");
     assert!(coated == draw(&mut g, &w, Some(&restored), "")?);
-    let half = g.gpu.capture_target([640, 480]);
-    for i in 0..2 {
-        g.options.network_view = Some(i);
-        let local = screen_tests::draw_tracks(&mut g, &assets, &w, &half, "", Some(&tracks))?;
-        // Match both the selected weapon and the shared light grid.
-        let error = local
-            .chunks_exact(2560)
-            .zip(coated.chunks_exact(5120))
-            .flat_map(|(a, b)| a.iter().zip(&b[i * 2560..][..2560]))
-            .map(|(x, y)| usize::from(x.abs_diff(*y)))
-            .sum::<usize>();
-        assert!(error < local.len(), "camera {i} error {error}");
-    }
-    g.options.network_view = None;
+    screen_tests::check_views(&mut g, &assets, &w, &tracks, &coated)?;
     g.options.blood.weapon_coverage = 0;
     assert!(plain == draw(&mut g, &w, Some(&tracks), "")?);
     g.options.blood = blood;

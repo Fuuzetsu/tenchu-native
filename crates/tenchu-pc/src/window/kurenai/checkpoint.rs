@@ -372,6 +372,7 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let mut c = Campaign::open(assets, Storage::volatile(), Some((3, 0)), true)?;
     let mut s = Settings::default();
+    s.graphics.blood.model_stains = true;
     s.graphics.blood.weapons = true;
     s.graphics.blood.weapon_flow = 150;
     s.graphics.weapon_reflections = 65;
@@ -410,7 +411,14 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
     let first = snapshot(&c)?;
     let saved = c.decode_checkpoint(&first.bytes()?)?;
     assert_eq!(saved.graphics.0.weapon_reflections, 65);
-    assert!(saved.graphics.5.as_ref().is_some_and(|t| !t.spray.empty()));
+    assert!(saved.graphics.0.blood.model_stains);
+    assert!(
+        saved
+            .graphics
+            .5
+            .as_ref()
+            .is_some_and(|t| !t.spray.bodies.empty() && !t.spray.blades.empty())
+    );
     c.clear_blood();
     assert!(
         c.decode_checkpoint(&snapshot(&c)?.bytes()?)?
@@ -432,11 +440,9 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
     }
 
     let mut old = serde_json::to_value(Tracks::default()).unwrap();
-    old["spray"]
-        .as_object_mut()
-        .unwrap()
-        .remove("blades")
-        .unwrap();
+    for field in ["blades", "bodies"] {
+        old["spray"].as_object_mut().unwrap().remove(field).unwrap();
+    }
     let old: Tracks = serde_json::from_value(old).unwrap();
     assert!(old.spray.empty());
     Ok(())

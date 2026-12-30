@@ -35,7 +35,33 @@ impl Bodies {
         &mut self,
         id: u16,
         body: Body<'_>,
+        (paint, view, light): (
+            &mut super::spray::Paint,
+            &tenchu_kurenai::skin::ModelView,
+            &tenchu_assets::kurenai::scenery::ModelLighting,
+        ),
         emit: &mut impl FnMut(Material, [SkinVertex; 3]),
+    ) -> bool {
+        if !paint.active() {
+            return self.refined(id, &body, &mut |m, t, _| emit(m, t));
+        }
+        let mut paint_face = |mat, tri, bind: Option<[Vec3; 3]>| {
+            emit(mat, tri);
+            if let Some(bind) = bind {
+                paint.project(view, light, mat, tri, bind);
+            }
+        };
+        if !self.refined(id, &body, &mut paint_face) {
+            body.draw(paint_face);
+        }
+        true
+    }
+
+    fn refined(
+        &mut self,
+        id: u16,
+        body: &Body<'_>,
+        emit: &mut impl FnMut(Material, [SkinVertex; 3], Option<[Vec3; 3]>),
     ) -> bool {
         let mut detail = self.detail;
         if detail.heroes && id < 10 {
@@ -47,10 +73,14 @@ impl Bodies {
         let mesh = self
             .models
             .entry((id, body.lod))
-            .or_insert_with(|| Surface::new(&body, detail));
+            .or_insert_with(|| Surface::new(body, detail));
         let Some(mesh) = mesh else { return false };
         for (batch, vertices) in &mesh.faces {
-            emit(body.material(*batch), vertices.map(|v| v.pose(body.bones)));
+            emit(
+                body.material(*batch),
+                vertices.map(|v| v.pose(body.bones)),
+                Some(vertices.map(|v| v.position)),
+            );
         }
         true
     }

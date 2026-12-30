@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai optional stains on wounded models (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/enemy_damage_effects.c, src/particle/create_hit.c
+and src/model/{skin_bind,skin_draw,skin_lod}.c. Effect 54 starts tasks
+2, 7 and 8 from one position. Use task 2 once on its setup field and
+respect the game content restriction and practice reset. A delayed
+death burst does not stamp a second wound.
+
+This PC effect follows the shared nearest-face and directed-contact
+rules in tenchu-pc visuals/blood/body.rs. Compute the approach from
+the JP spray yaw, locate the hit on a posed body and transfer the
+two triangle edge coordinates to the corresponding bind triangle.
+Keep a small mark per contact keyed by actor, definition and archive.
+This allows the two views to select different levels of detail,
+including refined geometry, without storing skin data in recordings.
+Use tenchu-assets blood.wgsl and the soft depth falloff in
+visuals/surfaces.rs on the matching body packets. Depth equality
+respects occlusion and the skin texture alpha test. Restrict the
+effect to the base body, excluding separate clothing strips, shape
+parts, attachments, optical camouflage and cutscene actors.
+
 ## Kurenai water diffusion (2026-12-30)
 
 This presentation option uses JP tasks 126 and 281 as inputs. See

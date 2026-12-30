@@ -325,6 +325,12 @@ the upward bursts when a character dies. They require a death pool
 style other than Off. The droplets stop on contact with the ground
 or scenery. **Clear blood** also clears these extra effects.
 
+**Stain wounded models** adds marks at the point of impact on both
+heroes and guards. They move with the body and stay in place when
+the camera switches detail levels. Loose cloth, separate equipment
+and movie characters stay clean. The mark count and memory limits
+apply separately to bodies and floors.
+
 **Blood on weapons** leaves a coating after direct hits with 19 types
 of blades and spear tips. **Weapon blood on metal only** keeps handles
 and guards clean. Adjust **Weapon blood coverage** for the stained area

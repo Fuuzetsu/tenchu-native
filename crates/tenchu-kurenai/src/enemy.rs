@@ -380,6 +380,9 @@ impl Roster {
         };
         if let Some(step) = enemy.state.retire_step {
             let c = &mut enemy.unit.actor;
+            let heroes = [Some(player), other.map(|hero| hero.player)]
+                .into_iter()
+                .flatten();
             if step == 0 {
                 c.action_flags2 |= 0x1000000;
                 c.leave_hit_list(&mut m.combat, false);
@@ -388,10 +391,7 @@ impl Roster {
                         *target = None;
                     }
                 }
-                for hero in [Some(player), other.map(|hero| hero.player)]
-                    .into_iter()
-                    .flatten()
-                {
+                for hero in heroes {
                     if hero.lock_target.is_some_and(|target| target.id == c.id) {
                         hero.lock_target = None;
                     }
@@ -401,6 +401,11 @@ impl Roster {
                 // An inactive or carried host may already be outside the hit list.
                 c.update_contact(&mut m.combat, false);
             } else if step == 2 {
+                for hero in heroes {
+                    if hero.actor.damage.last_source == Some(c.id) {
+                        hero.actor.damage.last_source = None;
+                    }
+                }
                 if c.flags & 0x800 == 0 {
                     m.enemies.alive = m.enemies.alive.wrapping_sub(1);
                 }

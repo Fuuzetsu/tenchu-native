@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai substitution now uses the attacker’s last position when the
+  attacker dies during the technique. A replacement guard in the same
+  slot no longer redirects it.
+
 - In Kurenai episode 16 co-op, the arena now opens when the spy scene
   finishes, even if the lead was already waiting at the gate.
 

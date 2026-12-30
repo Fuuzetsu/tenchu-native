@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai substitution after the attacker dies (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_substitution.c`,
+`item_use_warp_search.c`, `item_acquire_checks.c`, `attachment_substitution_warp.c`
+and `enemy_lifecycle.c`. CmnJob_ItemUseUtusemi copies the last human attacker's
+object position and rotation at step zero even after the hit entry is gone.
+Use that pose while the model exists. Release the reference before another
+guard can occupy the slot. Episode 0 checks the real guard strike, a lethal
+poison pulse in solo, and a partner defeating and carrying the attacker
+before or after that copy. Reusing the slot takes the trap branch.
+
 ## Kurenai co-op Beniya gate read (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

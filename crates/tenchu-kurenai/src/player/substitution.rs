@@ -99,14 +99,25 @@ impl Player {
             }
             c.position = c.stage_position;
             let w = &mut self.substitution;
-            let source = m.combat.object(c.damage.last_source).filter(|o| {
-                crate::combat::human_category(c.damage.last_category)
-                    && o.id != c.id
-                    && o.definition != 0x31
-            });
+            // The killer may already be dead and carried. Its object still
+            // owns the position and facing copied by CmnJob_ItemUseUtusemi.
+            let source = c
+                .damage
+                .last_source
+                .and_then(|id| m.combat.partner(id))
+                .filter(|o| {
+                    crate::combat::human_category(c.damage.last_category)
+                        && o.id != c.id
+                        && o.definition != 0x31
+                });
             w.human = source.is_some();
             w.origin = source.map_or(c.stage_position, |o| o.position.with_y(c.stage_position.y));
-            w.base = source.map_or(c.rotation.y, |o| o.yaw);
+            w.base = source.map_or(c.rotation.y, |o| {
+                m.combat
+                    .poses
+                    .get(&o.id)
+                    .map_or(o.yaw, |pose| pose.object_yaw)
+            });
             // GetItemTask returns null when both players exhaust the pool.
             // A missing task has already disappeared, as after Item_AllDelete.
             w.dummy = m.items.dummy(c.id).unwrap_or_default();

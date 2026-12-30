@@ -310,11 +310,7 @@ impl Controls {
         {
             ports.rebind(&self.bindings, &devices);
         }
-        if let Some(reading) = devices
-            .iter()
-            .find(|d| Some(d.id) == self.pad.active)
-            .map(|d| d.reading)
-        {
+        if let Some(reading) = self.current_reading(&devices) {
             self.pad.raw = self
                 .bindings
                 .controller(|b| reading.pressed(b), self.pad.stick);
@@ -572,7 +568,10 @@ impl Controls {
                 self.controller_history.devices(self.devices());
             }
             #[cfg(not(target_arch = "wasm32"))]
+            let mut event = event;
+            #[cfg(not(target_arch = "wasm32"))]
             if let Some(ports) = &mut self.xbox {
+                ports.mask_previous_holds(&mut event);
                 ports.event(&event, &self.bindings, self.selected_device, focused);
                 if self.editor.open {
                     ports.suppress();

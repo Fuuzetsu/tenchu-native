@@ -43,6 +43,7 @@ pub(super) struct Ports {
     pub(super) ps2: bool,
     pub(super) ps2_disconnected: bool,
     keyboard_first: bool,
+    previous_holds: std::collections::HashMap<usize, backend::Reading>,
 }
 
 impl Ports {
@@ -56,6 +57,7 @@ impl Ports {
 
     pub(super) fn reset(&mut self) {
         self.pads = Default::default();
+        self.previous_holds.clear();
         self.ps2_disconnected = false;
     }
 
@@ -137,14 +139,55 @@ impl Ports {
         }
     }
 
-    pub(super) fn select(&mut self, id: usize, reading: backend::Reading, bindings: &Bindings) {
-        self.sample(
-            usize::from(self.keyboard_first),
-            id,
-            reading,
-            bindings,
-            false,
-        );
+    pub(super) fn select(
+        &mut self,
+        primary: Option<usize>,
+        devices: &[backend::Device],
+        bindings: &Bindings,
+    ) {
+        for device in devices {
+            let reading = device.reading;
+            if primary == Some(device.id) {
+                self.sample(
+                    usize::from(self.keyboard_first),
+                    device.id,
+                    reading,
+                    bindings,
+                    false,
+                );
+            } else if reading.buttons != 0 || axes_active(&reading.axes, true) {
+                self.previous_holds.insert(device.id, reading);
+            }
+        }
+    }
+
+    // An automatic slot has no Pad yet. Track releases by device, even
+    // before a fresh press chooses the slot, and leave other inputs live.
+    pub(super) fn mask_previous_holds(&mut self, event: &mut Event) {
+        let Some(held) = self.previous_holds.get_mut(&event.id) else {
+            return;
+        };
+        held.buttons &= event.reading.buttons;
+        event.reading.buttons &= !held.buttons;
+        if matches!(event.change, Change::Button(b, true) if held.pressed(b)) {
+            event.change = Change::Other;
+        }
+        for (previous, current) in held
+            .axes
+            .chunks_exact_mut(2)
+            .zip(event.reading.axes.chunks_exact_mut(2))
+        {
+            if axes_active(previous, true) && axes_active(current, true) {
+                current.fill(0.);
+            } else {
+                previous.fill(0.);
+            }
+        }
+        if matches!(event.change, Change::Disconnected)
+            || (held.buttons == 0 && held.axes == [0.; 4])
+        {
+            self.previous_holds.remove(&event.id);
+        }
     }
 
     fn sample(

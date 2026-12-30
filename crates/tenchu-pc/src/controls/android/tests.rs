@@ -104,23 +104,39 @@ fn kurenai_rebinding_held_buttons_waits_for_release_on_both_ports() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn kurenai_selected_controller_releases_held_inputs_before_play() {
-    for keyboard_first in [false, true] {
+    for (keyboard_first, primary, slot) in [
+        (false, Some(7), 0),
+        (true, Some(7), 1),
+        (false, None, 0),
+        (false, Some(8), 1),
+    ] {
         let (mut controls, state) = pad();
         controls.xbox.get_or_insert_default().ps2 = true;
         controls.reserve_keyboard(keyboard_first);
-        let player = usize::from(keyboard_first);
-        let sample = |controls: &mut Controls| controls.kurenai_pads()[player].unwrap();
+        if primary != Some(7) {
+            controls.select_device(Some(7));
+            for action in [0, 1] {
+                assert!(state.lock().unwrap().key(8, GAMEPAD, 99, action));
+            }
+        }
+        let sample = |controls: &mut Controls| controls.kurenai_pads()[slot].unwrap();
         key(&state, 96, true);
         let mut axes = [0.; 12];
         axes[0] = 1.;
         motion(&state, axes);
         controls.poll(true);
-        controls.select_device(Some(7));
+        controls.select_device(primary);
 
+        // Pad 7 is now either assigned explicitly or waiting for this
+        // first new input to take the automatic primary or secondary slot.
         key(&state, 97, true);
-        controls.poll(true);
+        let update = controls.poll(true);
         let pressed = sample(&mut controls);
         assert_eq!((pressed.buttons, pressed.left), (input::CIRCLE, [127; 2]));
+        assert_eq!(
+            update.menu_pressed,
+            if primary == Some(8) { 0 } else { input::CIRCLE }
+        );
 
         key(&state, 96, false);
         key(&state, 97, false);
@@ -133,6 +149,31 @@ fn kurenai_selected_controller_releases_held_inputs_before_play() {
         let pressed = sample(&mut controls);
         assert_eq!((pressed.buttons, pressed.left), (input::CROSS, [255, 127]));
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn kurenai_automatic_assignment_tracks_releases_before_a_pad_claims_a_slot() {
+    let (mut controls, state) = pad();
+    controls.xbox.get_or_insert_default().ps2 = true;
+    controls.select_device(Some(7));
+    key(&state, 96, true);
+    let mut axes = [0.; 12];
+    axes[0] = 1.;
+    motion(&state, axes);
+    controls.poll(true);
+    controls.select_device(None);
+
+    // Releasing Cross while the stick is still held cannot claim P1.
+    key(&state, 96, false);
+    controls.poll(true);
+    assert_eq!(controls.pad.active, None);
+    assert!(state.lock().unwrap().key(8, GAMEPAD, 99, 0));
+    key(&state, 96, true);
+    controls.poll(true);
+    let [p1, p2] = controls.kurenai_pads().map(Option::unwrap);
+    assert_eq!(p1.buttons, input::SQUARE);
+    assert_eq!((p2.buttons, p2.left), (input::CROSS, [127; 2]));
 }
 
 #[test]
@@ -357,7 +398,7 @@ fn android_controller_respects_motion_ranges_and_rejects_other_sources() {
     );
     assert!(
         !controls
-            .current_reading()
+            .current_reading(&controls.devices())
             .unwrap()
             .pressed(Button::LeftTrigger2)
     );

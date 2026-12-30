@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai automatic controller assignment (2026-12-30)
+
+The automatic device chooser is a host feature. The JP reader in
+tenchu-kurenai-decomp 8ba3a03 `src/pad/update.c` consumes the resulting
+per-port packets unchanged. Compared `controls/backend.rs` device
+snapshots to `controls/xbox.rs` port assignment and reproduced a held
+Cross and full stick tilt reappearing with a new Circle press after
+returning to Automatic. Keep release state by physical device while
+it has no assigned slot. A held stick no longer claims P1 on an
+unrelated release. The controls fixtures cover both automatic slots,
+an explicit primary, keyboard reservation and a fresh press by the
+second device. The raw controller report still sees the original input.
+
 ## Kurenai final boss projectile warnings (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_support.c`,

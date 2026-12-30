@@ -546,7 +546,13 @@ pub fn rows_for(
     } else {
         s.dismemberment
     };
-    let sheath = if xbox { s.rfd_sheathing } else { s.sheathing };
+    let sheath = if xbox {
+        s.rfd_sheathing
+    } else if let Some(actions) = ps2_actions {
+        actions.sheathing.controls
+    } else {
+        s.sheathing
+    };
     let walking = if xbox {
         s.rfd_walking
     } else if runtime == super::runtime::Runtime::Kurenai {
@@ -943,7 +949,13 @@ pub fn rows_for(
             (
                 Item::GuardDraw,
                 "Guard stance draws weapon",
-                on(if xbox { s.rfd_guard_draw } else { s.guard_draw }),
+                on(if xbox {
+                    s.rfd_guard_draw
+                } else if let Some(a) = ps2_actions {
+                    a.sheathing.guard_draw
+                } else {
+                    s.guard_draw
+                }),
                 "With optional T1 R1 guard controls, automatically draw a sheathed weapon. Off keeps it sheathed; enable Allow unarmed blocking to block without drawing. The Circle block/dodge scheme keeps the selected moveset's stance without automatically drawing.",
             ),
             (
@@ -951,6 +963,8 @@ pub fn rows_for(
                 "Allow unarmed blocking",
                 on(if xbox {
                     s.rfd_unarmed_guard
+                } else if let Some(a) = ps2_actions {
+                    a.sheathing.unarmed_guard
                 } else {
                     s.unarmed_guard
                 }),

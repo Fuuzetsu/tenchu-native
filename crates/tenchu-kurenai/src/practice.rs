@@ -1,7 +1,10 @@
 //! Optional local practice controls. The host reapplies these switches to
 //! local sessions. Inventory edits and temporary equipment belong to the
 //! character and therefore survive a checkpoint.
+mod stow;
 use crate::{character::Character, mission::Mission, world::World};
+pub use stow::Sheathing;
+pub(crate) use stow::Stance;
 use tenchu_assets::{Result, kurenai::player::Hero};
 use tenchu_core::ai::escalation::{Encounters, Settings};
 
@@ -28,6 +31,7 @@ pub struct Actions {
     pub r1_guard: bool,
     pub back_special: bool,
     pub align_aim: bool,
+    pub sheathing: Sheathing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +85,9 @@ impl Mission {
     pub fn set_practice(&mut self, options: Options) {
         if !options.damage_escalation.enabled() {
             self.guards.clear();
+        }
+        if !options.actions.sheathing.controls.enabled {
+            self.stances = Default::default();
         }
         self.practice = options;
     }

@@ -1019,6 +1019,10 @@ impl Mission {
             manager.delete_timer -= 1;
         }
         self.enemy_signals(first_event);
+        self.finish_stow(player);
+        if let Some(p) = partner.filter(|p| p.visible) {
+            self.finish_stow(&p.player);
+        }
         Ok(())
     }
 }

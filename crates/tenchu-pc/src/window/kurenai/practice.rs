@@ -283,6 +283,15 @@ impl Session {
                 | GuardControls
                 | BackSpecial
                 | AlignAim
+                | Sheathing
+                | DoubleGuard
+                | GuardDraw
+                | UnarmedGuard
+                | SheathedSpeed
+                | SheathedVisibility
+                | SheathedDamage
+                | SheathedOneHit
+                | StaySheathed
                 | BehaviorProfiles
                 | BehaviorCombat
                 | BehaviorIdle
@@ -396,7 +405,9 @@ impl Session {
                     .ok_or("Start a local mission.")?
                     .set_guard_behavior(self.debug.selected_actor, overrides)?;
             }
-            CircleAction | GuardControls | BackSpecial | AlignAim => {
+            CircleAction | GuardControls | BackSpecial | AlignAim | Sheathing | DoubleGuard
+            | GuardDraw | UnarmedGuard | SheathedSpeed | SheathedVisibility | SheathedDamage
+            | SheathedOneHit | StaySheathed => {
                 let actions = if seeded {
                     &mut self.debug.kurenai.actions
                 } else {
@@ -413,7 +424,13 @@ impl Session {
                     GuardControls => actions.r1_guard = !reset && !actions.r1_guard,
                     BackSpecial => actions.back_special = !reset && !actions.back_special,
                     AlignAim => actions.align_aim = !reset && !actions.align_aim,
-                    _ => unreachable!(),
+                    GuardDraw => {
+                        actions.sheathing.guard_draw = !reset && !actions.sheathing.guard_draw
+                    }
+                    UnarmedGuard => {
+                        actions.sheathing.unarmed_guard = reset || !actions.sheathing.unarmed_guard
+                    }
+                    _ => item.change_sheathing(&mut actions.sheathing.controls, delta, reset),
                 }
             }
             AnalogWalking | WalkThreshold => {
@@ -593,6 +610,15 @@ impl Session {
                         | GuardControls
                         | BackSpecial
                         | AlignAim
+                        | Sheathing
+                        | DoubleGuard
+                        | GuardDraw
+                        | UnarmedGuard
+                        | SheathedSpeed
+                        | SheathedVisibility
+                        | SheathedDamage
+                        | SheathedOneHit
+                        | StaySheathed
                         | BehaviorProfiles
                         | BehaviorCombat
                         | BehaviorShuriken

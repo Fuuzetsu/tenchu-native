@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai optional weapon controls (2026-12-30)
+
+Use the local RFD control and damage rules in
+`crates/tenchu-rfd/src/tools/stow.rs` and the shared Movement sliders.
+Checked the Japanese 8ba3a03 `src/character/{player_initialize,weapon,
+sequence_events}.c` and the remote device in `src/item/haze_guruma_move.c`.
+Use the player's logical guard input. Defer an R3 change until the item
+task has had a chance to use the edge. Draw the equipped mounts or part
+0x80 at presentation time, leaving authored flags and weapon hit shapes
+alone. The stance, guard timing and modifiers are optional offline edits.
+The original rules, including the scripted weapon changes in cutscenes,
+apply with the option disabled.
+
 ## Kurenai boss response to an edited defeat (2026-12-30)
 
 Checked 8ba3a030 `src/character/{life,bs04_event,enemy_initialize}.c`.

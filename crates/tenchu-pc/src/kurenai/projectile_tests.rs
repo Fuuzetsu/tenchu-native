@@ -474,6 +474,7 @@ fn kurenai_disc_sticky() {
             let mut port = Port::default();
             let mut m = Mission::new(0, 1);
             m.register_player(&mut player.actor);
+            m.practice.actions.sheathing.controls.enabled = !attach;
             player.actor.inventory.add(0x272f, 1);
             m.random.add_seed(42);
             let mut hits = vec![];
@@ -530,6 +531,7 @@ fn kurenai_disc_sticky() {
                     m.combat.poses.get_mut(&88).unwrap().bones[12].w_axis.x += 75.;
                 }
                 if tick == 100 {
+                    assert_eq!(m.weapon_display(player.actor.id), None);
                     assert_eq!(player.input.buttons.pressed & R3, 0);
                     if attach {
                         assert_eq!(item.hit_target, Some(88));
@@ -540,6 +542,7 @@ fn kurenai_disc_sticky() {
                     }
                 }
                 if tick == 110 {
+                    assert_eq!(m.weapon_display(player.actor.id).is_some(), !attach);
                     assert_ne!(player.input.buttons.pressed & R3, 0);
                 }
                 if let Some(o) = m.combat.object(Some(item.id))

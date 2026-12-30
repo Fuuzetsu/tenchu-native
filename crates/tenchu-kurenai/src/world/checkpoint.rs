@@ -18,6 +18,15 @@ struct Identity {
     partner: Option<u16>,
 }
 
+// The first two postcard variants keep the original Option<Rack> layout.
+// Only a manual weapon stance or a second guard tap needs the extra state.
+#[derive(serde::Serialize, serde::Deserialize)]
+enum Equipment<R> {
+    Empty,
+    Stock(R),
+    Manual(Option<R>, [crate::practice::Stance; 2]),
+}
+
 #[derive(serde::Deserialize)]
 pub struct WorldSnapshot {
     key: Identity,
@@ -39,7 +48,7 @@ pub struct WorldSnapshot {
     tutorial: Option<Box<TutorialSnapshot>>,
     round: Option<Box<RoundSnapshot>>,
     phase: Phase,
-    placements: Option<Rack>,
+    equipment: Equipment<Rack>,
 }
 
 fn door(group: &Group) -> bool {
@@ -75,7 +84,7 @@ impl WorldSnapshot {
             && self.mission.mode == self.key.mode
             && self.mission.costumes == self.key.costumes
             // Older running checkpoints dropped the rack after placing items.
-            && (self.phase == Phase::Running || self.placements.is_some())
+            && (self.phase == Phase::Running || matches!(self.equipment, Equipment::Stock(_) | Equipment::Manual(Some(_), _)))
             && self.disabled.len() == groups.len()
             && self.doors.len()
                 == groups
@@ -154,7 +163,14 @@ impl World {
         out.value(&self.tutorial)?;
         out.value(&self.round)?;
         out.value(&self.phase)?;
-        out.value(&self.rack)
+        let equipment = if self.mission.stances == [crate::practice::Stance::default(); 2] {
+            self.rack
+                .as_ref()
+                .map_or(Equipment::Empty, Equipment::Stock)
+        } else {
+            Equipment::Manual(self.rack.as_ref(), self.mission.stances)
+        };
+        out.value(&equipment)
     }
 
     pub fn restore(&mut self, mut state: WorldSnapshot) -> Result<()> {
@@ -205,7 +221,14 @@ impl World {
         self.show_hud = state.show_hud;
         self.score_display = state.score_display;
         self.phase = state.phase;
-        self.rack = state.placements;
+        self.rack = match state.equipment {
+            Equipment::Empty => None,
+            Equipment::Stock(rack) => Some(rack),
+            Equipment::Manual(rack, stances) => {
+                self.mission.stances = stances;
+                rack
+            }
+        };
         Ok(())
     }
 }

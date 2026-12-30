@@ -475,6 +475,16 @@ custom layout. Choose **Block / grab** to put those actions on Circle.
 These changes apply to both players in local play. They leave your
 saved PS2 layout and the menu buttons alone.
 
+Enable **F1 → Movement → Draw / sheathe weapons** to switch weapons
+in or out of each local hero’s hands with **H** or **R3**. The remote
+bomb always gets the first use of R3. Attacking or using an item
+restores the usual weapon display. To switch with the guard button,
+turn on **Double guard draws / sheathes** and tap it twice without other buttons.
+
+You can adjust movement speed, guard sight distance, damage and
+blocking while weapons are stowed. Each hero’s stance is independent.
+The switches start off, and network rooms keep the original controls.
+
 **Back + attack special** lets Rin or Ayame use the spin attack with
 their usual weapons. Tilt the left stick fully behind the hero and
 press Square while standing or running. Stealth kills and attacks on

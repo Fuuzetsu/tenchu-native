@@ -96,7 +96,25 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     for item in [CircleAction, GuardControls, BackSpecial, AlignAim] {
         change(&mut s, item, 1)?;
     }
+    for item in [
+        Sheathing,
+        DoubleGuard,
+        GuardDraw,
+        UnarmedGuard,
+        StaySheathed,
+        SheathedOneHit,
+    ] {
+        change(&mut s, item, 1)?;
+    }
+    change(&mut s, SheathedSpeed, 1)?;
+    change(&mut s, SheathedVisibility, -1)?;
+    change(&mut s, SheathedDamage, 2)?;
     let saved = s.store.load()?;
+    let stance = saved.kurenai_actions.sheathing;
+    assert!(stance.guard_draw && !stance.unarmed_guard);
+    let stow = stance.controls;
+    assert!(stow.enabled && stow.double_guard && stow.stay_sheathed && stow.one_hit);
+    assert!(stow.speed > 100 && stow.visibility < 100 && stow.damage > 100);
     assert_eq!(saved.kurenai_walking.threshold, 55);
     assert_eq!(
         saved.kurenai_actions.circle,
@@ -113,6 +131,9 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         (GuardControls, "On"),
         (BackSpecial, "On"),
         (AlignAim, "On"),
+        (Sheathing, "On"),
+        (DoubleGuard, "On"),
+        (UnarmedGuard, "Off"),
     ] {
         assert!(
             movement
@@ -631,4 +652,86 @@ fn kurenai_disc_wait_after_death() -> Result<()> {
         );
     }
     std::fs::remove_dir_all(root).map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stow_and_resume() -> Result<()> {
+    use tenchu_kurenai::input::{CIRCLE, Pad, R3, SQUARE};
+    let mut c = campaign(true)?;
+    let mut pads = super::super::Pads::default();
+    let mut opts = Options::default();
+    opts.actions.sheathing.controls.enabled = true;
+    opts.actions.sheathing.controls.double_guard = true;
+    opts.actions.sheathing.controls.damage = 200;
+    let w = c.world_mut().unwrap();
+    w.mission.set_practice(opts);
+    let step = |c: &mut Campaign, pads: &mut super::super::Pads, keys: [u16; 2]| -> Result<_> {
+        c.read(
+            pads,
+            keys.map(|buttons| {
+                Some(Pad {
+                    buttons,
+                    ..Default::default()
+                })
+            }),
+        );
+        c.tick(&mut pads.ports, &mut || 7)?;
+        let w = c.world().unwrap();
+        Ok([
+            w.player.actor.id,
+            w.partner.as_ref().unwrap().player.actor.id,
+        ]
+        .map(|id| w.mission.weapon_display(id)))
+    };
+    for _ in 0..12 {
+        step(&mut c, &mut pads, [0; 2])?;
+    }
+    let pair = [Some(false), Some(true)];
+    assert_eq!(step(&mut c, &mut pads, [R3; 2])?, pair);
+    let state = c.checkpoint(&pads, &Settings::default(), &mut Recorder::default())?;
+    step(&mut c, &mut pads, [0; 2])?;
+    assert_eq!(step(&mut c, &mut pads, [SQUARE; 2])?, [None; 2]);
+    let mut snapshot = c.decode_checkpoint(&state.bytes()?)?;
+    pads = std::mem::take(&mut snapshot.pads);
+    c.restore(snapshot, false, false)?;
+    let w = c.world_mut().unwrap();
+    w.mission.set_practice(opts);
+    assert_eq!(w.mission.weapon_display(w.player.actor.id), Some(false));
+    assert_eq!(step(&mut c, &mut pads, [0; 2])?, pair);
+
+    let w = c.world_mut().unwrap();
+    let id = w.player.actor.id;
+    let before = w.player.actor.life;
+    w.mission
+        .lose_life(&mut w.player.actor, 10., None, 0, &mut || 1);
+    assert!((14.0..=20.0).contains(&(before - w.player.actor.life)));
+    assert_eq!(w.mission.weapon_display(id), None);
+
+    step(&mut c, &mut pads, [CIRCLE, 0])?;
+    step(&mut c, &mut pads, [0; 2])?;
+    assert_eq!(step(&mut c, &mut pads, [CIRCLE, R3])?, [Some(false); 2]);
+    step(&mut c, &mut pads, [0; 2])?;
+    opts.actions.sheathing.guard_draw = true;
+    opts.actions.sheathing.controls.one_hit = true;
+    opts.god_mode = true;
+    c.world_mut().unwrap().mission.set_practice(opts);
+    assert_eq!(step(&mut c, &mut pads, [0, CIRCLE])?, pair);
+    let w = c.world_mut().unwrap();
+    let life = w.player.actor.life;
+    w.mission
+        .lose_life(&mut w.player.actor, 1., None, 0, &mut || 0);
+    assert_eq!(w.player.actor.life, life);
+    assert!(w.mission.weapon_stowed(id));
+    w.mission.practice.god_mode = false;
+    w.mission
+        .lose_life(&mut w.player.actor, 1., None, 0, &mut || 0);
+    assert_eq!(w.player.actor.life, 0.);
+    w.mission.set_practice(Options::default());
+    assert_eq!(
+        w.mission
+            .weapon_display(w.partner.as_ref().unwrap().player.actor.id),
+        None
+    );
+    Ok(())
 }

@@ -46,6 +46,7 @@ impl World {
         let m = &mut self.mission;
         round.banner.set(Step::Inactive);
         round.status = RoundStatus::Waiting;
+        m.stances = Default::default();
         m.game.end = None;
         m.game.episode_step = if from_pause {
             600

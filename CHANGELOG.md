@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Movement → Draw / sheathe weapons** lets each Kurenai
+  player use H or R3 to draw or stow weapons. You can adjust speed,
+  visibility to guards, blocking and incoming damage while stowed.
+  Remote bombs take priority.
+
 - Using **Kill selected actor** on the bowgun boss in Kurenai episode 28
   now triggers the surviving boss’s second phase.
 

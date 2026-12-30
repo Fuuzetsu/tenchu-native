@@ -244,6 +244,33 @@ impl Runtime {
                 Item::GuardControls => {
                     "With Circle set to Crouch, move block and grab to R1. This matters when you changed the PS2 layout in Options. The other button takes over R1’s old action."
                 }
+                Item::Sheathing => {
+                    "Click the right stick or press H while standing, moving, guarding or crouched. Each hero can draw or stow their own weapon. A remote detonation takes priority. Attacks and item use restore the normal weapon display."
+                }
+                Item::DoubleGuard => {
+                    "With Draw / sheathe enabled, tap Guard twice quickly without other buttons. Follows the current PS2 guard binding and any Circle or R1 swap."
+                }
+                Item::GuardDraw => {
+                    "Press Guard to draw while weapons are stowed. The normal blocking and grab controls still apply."
+                }
+                Item::UnarmedGuard => {
+                    "Allow normal frontal blocks while weapons are stowed. Turning this off makes guarding without drawing leave the hero exposed."
+                }
+                Item::SheathedSpeed => {
+                    "Adjust walking, running and lock-on movement while weapons are stowed. Jumps, rolls and attacks keep their usual speeds."
+                }
+                Item::SheathedVisibility => {
+                    "Reduce guards’ direct sight range toward each hero who stows a weapon. Applies after Enemy sight distance."
+                }
+                Item::SheathedDamage => {
+                    "Increase the health lost to hits while weapons are stowed. God mode still takes priority."
+                }
+                Item::SheathedOneHit => {
+                    "A damaging hit while weapons are stowed costs all remaining health. God mode still protects the hero."
+                }
+                Item::StaySheathed => {
+                    "Keep weapons stowed after a hit. With this off, the hero returns to normal weapon use after taking damage."
+                }
                 Item::CameraRelative => {
                     "Hold the right mouse button and drag to turn the gameplay camera or aim. Movement already follows the view. Uses the original PS2 stick response. Mouse sensitivity and Invert camera vertical axis also apply."
                 }
@@ -1157,6 +1184,8 @@ impl Runtime {
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,
+                Sheathing | DoubleGuard | GuardDraw | UnarmedGuard | SheathedSpeed
+                | SheathedVisibility | SheathedDamage | SheathedOneHit | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
                 | MusicWhilePaused => None,
                 ReinforcementsPerCall

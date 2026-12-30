@@ -442,6 +442,7 @@ impl Settings {
         self.walking.validate();
         self.rfd_walking.validate();
         self.kurenai_walking.validate();
+        self.kurenai_actions.sheathing.controls.validate();
         self.sheathing.validate();
         self.rewind_seconds = self.rewind_seconds.min(30);
         self.rewind_speed = self.rewind_speed.clamp(25, 800);

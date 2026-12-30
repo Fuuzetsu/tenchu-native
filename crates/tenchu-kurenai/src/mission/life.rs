@@ -313,6 +313,11 @@ impl Mission {
                 } else {
                     loss
                 };
+                let loss = if player {
+                    self.stowed_damage(c, loss)
+                } else {
+                    loss
+                };
                 c.life -= loss;
                 if player {
                     if c.life >= 1.

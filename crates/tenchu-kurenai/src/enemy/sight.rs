@@ -161,6 +161,9 @@ impl Enemy {
         if m.practice.sight_percent != 100 && !c.companion() {
             range *= f32::from(m.practice.sight_percent) / 100.;
         }
+        if !c.companion() && m.weapon_stowed(t.id) {
+            range *= f32::from(m.practice.actions.sheathing.controls.visibility) * 0.01;
+        }
         let mut sight = Sight {
             eye,
             facing: PI + self.unit.model.rotation.y,

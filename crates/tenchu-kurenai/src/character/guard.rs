@@ -173,6 +173,12 @@ impl Character {
         if !Self::ready_to_guard(self.action, self.motion, self.category) {
             return 0;
         }
+        if self.control_type == 0
+            && !mission.practice.actions.sheathing.unarmed_guard
+            && mission.weapon_stowed(self.id)
+        {
+            return 0;
+        }
         let blocking = held & CIRCLE != 0;
         if unblockable {
             if self.guard.mode == 1 && !special_item {

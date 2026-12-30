@@ -129,6 +129,42 @@ impl Item {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn change_sheathing(
+        self,
+        s: &mut tenchu_core::game::sheathing::Settings,
+        step: i32,
+        reset: bool,
+    ) {
+        use Item::*;
+        let item = self;
+        match item {
+            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed => {
+                let enabled = match item {
+                    Sheathing => &mut s.enabled,
+                    DoubleGuard => &mut s.double_guard,
+                    UnarmedAttacks => &mut s.unarmed,
+                    SheathedOneHit => &mut s.one_hit,
+                    _ => &mut s.stay_sheathed,
+                };
+                *enabled = !reset && !*enabled;
+            }
+            SheathedSpeed | SheathedVisibility | SheathedDamage => {
+                let slider = item.slider().unwrap();
+                let value = match item {
+                    SheathedSpeed => &mut s.speed,
+                    SheathedVisibility => &mut s.visibility,
+                    _ => &mut s.damage,
+                };
+                *value = if reset {
+                    100
+                } else {
+                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
+                };
+            }
+            _ => unreachable!(),
+        }
+    }
+
     pub(crate) fn change_walking(self, walking: &mut super::Walking, step: i32, reset: bool) {
         if self == Item::AnalogWalking {
             walking.enabled = !reset && !walking.enabled;

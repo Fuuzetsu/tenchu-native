@@ -386,7 +386,10 @@ impl Player {
         }
         self.turn(difference.clamp(-limit, limit));
         if moving {
-            self.add_movement(self.actor.rotation.y, self.move_speed);
+            self.add_movement(
+                self.actor.rotation.y,
+                m.stowed_stride(self.actor.id, self.move_speed),
+            );
         }
         self.run_keys(data, stage, control, m, timer, false)
     }
@@ -436,7 +439,10 @@ impl Player {
                 if self.turn_to(0.017453292) == Turn::Untargeted {
                     self.manual_turn();
                 }
-                self.add_movement(self.action_facing, self.move_speed);
+                self.add_movement(
+                    self.action_facing,
+                    m.stowed_stride(self.actor.id, self.move_speed),
+                );
             }
         } else if self.actor.step == 2 && self.turn_to(0.41887903) != Turn::Turning {
             self.actor.step = 1;

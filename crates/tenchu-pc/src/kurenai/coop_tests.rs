@@ -2751,3 +2751,72 @@ fn kurenai_disc_coop_align_aim() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stow_stride_sight_and_guard() {
+    use tenchu_kurenai::{
+        combat::Opponent,
+        enemy::SightStance,
+        input::{CIRCLE, R3},
+    };
+    let mut w = load(0, false);
+    w.mission.practice.keep_active = true;
+    w.mission.practice.sight_percent = 75;
+    let opt = &mut w.mission.practice.actions.sheathing.controls;
+    opt.enabled = true;
+    opt.speed = 150;
+    opt.visibility = 50;
+    let mut port = Port::default();
+    for t in 0..24 {
+        port.update(Pad {
+            buttons: if t == 14 { R3 } else { 0 },
+            left: [127, if t > 15 { 0 } else { 127 }],
+            ..Default::default()
+        });
+        let before = [
+            w.player.actor.position,
+            w.partner.as_ref().unwrap().player.actor.position,
+        ];
+        w.tick_coop([&port; 2], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        if t < 18 {
+            continue;
+        }
+        let guard = w.roster.get(5).unwrap();
+        for (i, p) in [&w.player, &w.partner.as_ref().unwrap().player]
+            .into_iter()
+            .enumerate()
+        {
+            let step = (p.actor.position - before[i]).with_y(0.).length();
+            assert!((step - [9.75, 6.5][i]).abs() < 0.001);
+            let sight = guard
+                .sight(&w.data, &w.mission, p, SightStance::Stand)
+                .unwrap();
+            assert_eq!(sight.range, [600., 1200.][i]);
+        }
+    }
+    port.update(Pad {
+        buttons: CIRCLE,
+        ..Default::default()
+    });
+    w.tick_coop([&port; 2], [Control::default(); 2], &mut || 7)
+        .unwrap();
+    let c = &mut w.player.actor;
+    let strike = Opponent {
+        category: 1000,
+        position: c.stage_position - Vec3::new(c.rotation.y.sin(), 0., c.rotation.y.cos()) * 20.,
+        ..Default::default()
+    };
+    for allow in [false, true] {
+        w.mission.practice.actions.sheathing.unarmed_guard = allow;
+        let block = c.guard_response(
+            &strike,
+            CIRCLE,
+            &mut w.mission,
+            &w.data.rates,
+            &mut || panic!(),
+        );
+        assert_eq!(block != 0, allow);
+    }
+}

@@ -341,30 +341,9 @@ impl Practice {
             DetectionDamage | DetectionDamageLimit => {
                 item.change_escalation(&mut settings.rfd_damage_escalation, step, reset);
             }
-            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed => {
-                let s = &mut settings.rfd_sheathing;
-                let enabled = match item {
-                    Sheathing => &mut s.enabled,
-                    DoubleGuard => &mut s.double_guard,
-                    UnarmedAttacks => &mut s.unarmed,
-                    SheathedOneHit => &mut s.one_hit,
-                    _ => &mut s.stay_sheathed,
-                };
-                *enabled = !reset && !*enabled;
-            }
-            SheathedSpeed | SheathedVisibility | SheathedDamage => {
-                let slider = item.slider().unwrap();
-                let s = &mut settings.rfd_sheathing;
-                let value = match item {
-                    SheathedSpeed => &mut s.speed,
-                    SheathedVisibility => &mut s.visibility,
-                    _ => &mut s.damage,
-                };
-                *value = if reset {
-                    100
-                } else {
-                    (i32::from(*value) + step * slider.step).clamp(slider.min, slider.max) as u16
-                };
+            Sheathing | DoubleGuard | UnarmedAttacks | SheathedOneHit | StaySheathed
+            | SheathedSpeed | SheathedVisibility | SheathedDamage => {
+                item.change_sheathing(&mut settings.rfd_sheathing, step, reset);
             }
             BleedingDetails => settings.bleeding_details = !reset && !settings.bleeding_details,
             Bleeding | MedicineBleeding | BleedChance | BleedSeconds | BleedDamage

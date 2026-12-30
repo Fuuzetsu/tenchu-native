@@ -937,3 +937,50 @@ fn kurenai_disc_character_detail() -> Result<()> {
     assert_eq!(hands, heroes.map(|p| p.model.bone_position(7)));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_stow_split_views() -> Result<()> {
+    use tenchu_kurenai::input::{Pad, Port, R3};
+    let (mut g, assets, mut w) = coop()?;
+    let target = g.gpu.capture_target([1024, 384]);
+    g.options.hud = false;
+    let mut p = Port::default();
+    p.update(Pad {
+        buttons: R3,
+        ..Default::default()
+    });
+    w.mission.practice.actions.sheathing.controls.enabled = true;
+    w.tick_coop([&p, &p], [Control::default(); 2], &mut || 7)?;
+    let mut flags = [0; 2];
+    for (i, hero) in [&w.player, &w.partner.as_ref().unwrap().player]
+        .into_iter()
+        .enumerate()
+    {
+        flags[i] = hero.model.parts;
+        assert_eq!(
+            w.mission.weapon_display(hero.actor.id),
+            Some(!hero.weapons.primary.visible)
+        );
+    }
+    let edited = draw(&mut g, &assets, &w, &target, "stow-switch")?;
+    w.mission.set_practice(Default::default());
+    assert_eq!(
+        flags,
+        [
+            w.player.model.parts,
+            w.partner.as_ref().unwrap().player.model.parts
+        ]
+    );
+    let normal = draw(&mut g, &assets, &w, &target, "stow-original")?;
+    for side in 0..2 {
+        let changed = normal
+            .chunks_exact(4)
+            .zip(edited.chunks_exact(4))
+            .enumerate()
+            .filter(|(i, (a, b))| i % 1024 / 512 == side && a != b)
+            .count();
+        assert!(changed > 15, "view {side} changed {changed} pixels");
+    }
+    Ok(())
+}

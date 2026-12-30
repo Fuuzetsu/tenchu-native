@@ -52,6 +52,7 @@ enum Packet<'a> {
     Skin {
         id: u16,
         model: &'a Model,
+        drawn: Option<bool>,
         light: ModelLighting,
     },
     Rigid {
@@ -138,7 +139,12 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 group4 = Some(self.mesh.screen_boundary());
             }
             match packet {
-                Packet::Skin { id, model, light } => self.model(id, model, light),
+                Packet::Skin {
+                    id,
+                    model,
+                    drawn,
+                    light,
+                } => self.model(id, model, drawn, light),
                 Packet::Rigid {
                     key,
                     matrix,
@@ -195,7 +201,19 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         }
     }
 
-    fn model(&mut self, id: u16, model: &Model, light: ModelLighting) {
+    fn model(&mut self, id: u16, model: &Model, drawn: Option<bool>, light: ModelLighting) {
+        // Part 7 is the stowed weapon mesh. Do not change the sequence's
+        // own draw flags, which a later item or cutscene can restore.
+        let mut alternate;
+        let model = if let Some(drawn) = drawn
+            && drawn == (model.parts & 0x80 != 0)
+        {
+            alternate = model.clone();
+            alternate.parts ^= 0x80;
+            &alternate
+        } else {
+            model
+        };
         let skin = &self.world.display.skins[&id];
         let base = *self
             .actors
@@ -236,7 +254,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         id: u16,
         (current, pose): (&'a Model, Option<&'a Model>),
         stage_position: Option<Vec3>,
-        weapons: Option<&Weapons>,
+        weapons: Option<(&Weapons, Option<bool>)>,
         track: Option<&Track>,
     ) -> Result<()> {
         let model = pose.unwrap_or(current);
@@ -263,6 +281,8 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         if self.world.mission.game.fade.models_hidden() {
             return Ok(());
         }
+        let drawn = weapons.and_then(|(_, drawn)| drawn);
+        let weapons = weapons.filter(|_| drawn != Some(false)).map(|(w, _)| w);
         // The knuckles check lastRequestFrame even if the owner's bounds
         // missed the view. Equal-priority tasks run newest first.
         if !model.skipped_request
@@ -297,7 +317,15 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         let point = model.position.into();
         let sources = self.sources(model.nearest_lights, material, point);
         let light = ModelLighting::from_lights(model.ambient_color, point, sources);
-        self.queue.push((order, Packet::Skin { id, model, light }));
+        self.queue.push((
+            order,
+            Packet::Skin {
+                id,
+                model,
+                drawn,
+                light,
+            },
+        ));
         if let Some(weapons) = weapons {
             let sources = self.sources(model.weapon_lights, material, point);
             for mount in weapons
@@ -305,7 +333,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 .iter()
                 .chain(std::iter::once(&weapons.primary))
             {
-                if mount.visible {
+                if mount.visible || drawn == Some(true) {
                     let matrix = pose.map_or(mount.matrix, |m| mount.matrix_for(m));
                     let origin = matrix.w_axis.truncate().into();
                     let light = ModelLighting::points(material.ambient, origin, sources);
@@ -334,7 +362,13 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             self.world.display.archive(p.actor.model_resource),
             (&p.model, pose),
             Some(p.actor.stage_position),
-            Some(&p.weapons),
+            Some((
+                &p.weapons,
+                self.world
+                    .mission
+                    .weapon_display(p.actor.id)
+                    .filter(|_| track.is_none()),
+            )),
             track,
         )
     }
@@ -443,7 +477,7 @@ impl Actors {
                         actor.archive,
                         (&actor.model, None),
                         None,
-                        actor.weapons.as_ref(),
+                        actor.weapons.as_ref().map(|w| (w, None)),
                         Some(&actor.track),
                     )?;
                 }
@@ -469,7 +503,10 @@ impl Actors {
                         p.archive(),
                         (&p.player.model, pose),
                         Some(p.player.actor.stage_position),
-                        Some(&p.player.weapons),
+                        Some((
+                            &p.player.weapons,
+                            world.mission.weapon_display(p.player.actor.id),
+                        )),
                         None,
                     )?;
                 }

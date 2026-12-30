@@ -800,6 +800,7 @@ impl Player {
             self.climb_stamina = 6000;
         }
         if !crawling && !substituting {
+            mission.stow_input(self);
             self.actor.guard.input(self.input.buttons);
         }
         self.update_status(data, mission);

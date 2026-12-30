@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.84.4 — 2026-12-30
+
 - Windows now uses **SDL automatic** by default for controller detection,
   including SDL's 8BitDo driver. Added missing DirectInput layouts for
   controllers such as the 8BitDo Pro 2, Lite 2 and Ultimate 2C. Saved driver

@@ -116,6 +116,9 @@ impl Streaming {
             // GetEventStage00 skips BackFillLoadStartCheck. Dynamic
             // prefetch can have both sides of this gate loaded at once.
             (0 | 1, 90 | 91) => return Some(usize::from(event - 90)),
+            // STG01's exit into G starts a scene only in episode 3.
+            (4, 90) => 91,
+            (4, 91) => 90,
             (7 | 8, 80) => 81,
             (7 | 8, 81) => 80,
             (15, 80) => 82,
@@ -133,11 +136,12 @@ impl Streaming {
         } else {
             self.resident
         };
+        let base = if stage.episode == 4 { 90 } else { 80 };
         let loaded = |cell: u8| {
-            let b = self.plan.routes[usize::from(cell - 80)].blocks[0];
+            let b = self.plan.routes[usize::from(cell - base)].blocks[0];
             slots.block(b.bank) == Some(b.block)
         };
-        (loaded(origin) && !loaded(event)).then_some(usize::from(event - 80))
+        (loaded(origin) && !loaded(event)).then_some(usize::from(event - base))
     }
 
     pub(super) fn partner_gate(
@@ -147,7 +151,7 @@ impl Streaming {
         lead: &Player,
         other: &Player,
     ) {
-        if !matches!(stage.episode, 0 | 1 | 7 | 8 | 15..=17)
+        if !matches!(stage.episode, 0 | 1 | 4 | 7 | 8 | 15..=17)
             || self.shared_map_control(m)
             || m.game.flags & 9 != 0
             || m.game.cutscene_status & 0x205 != 0

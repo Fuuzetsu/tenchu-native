@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai STG01 co-op and pursuit split (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{map01,create_callbacks,event_callbacks,event_data,episode_gates}.c`
+pair GetEventStage01 with CheckCutSceneEpisode04. Gate 91 lands
+in G in both episode IDs 3 and 4. In 3 the load flags are 0x105,
+G starts scene 3 and gate 90 is inactive. In 4 the flags are 0x15,
+G is inert, and 90 returns over the same wall. Let P2 lead the party
+through this pair only in 4. Keep the 92 boss read lead-owned.
+
+Direct JP fixtures keep the story director active, check both sides
+of this distinction and verify that Boss Practice 22 and Survival
+33/34 ignore the reused STG20 entrance.
+
 ## Kurenai local player model selection (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 src/game/costume.c and

@@ -171,7 +171,7 @@ free to enter a story scene.
 Each hero can crawl through a tunnel independently. In episodes 7 and 8,
 the two heroes can also swim between pools in either direction. Either
 hero can lead the party through two-way ground gates in episodes 0, 1,
-7, 8 and 15–17 once both are free to travel. Player one still leads story
+4, 7, 8 and 15–17 once both are free to travel. Player one still leads story
 transitions.
 
 When players reach different rooms, water and animated textures

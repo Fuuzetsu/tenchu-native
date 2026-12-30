@@ -32,7 +32,7 @@ fn place(w: &mut World, hero: usize, event: u8) {
 fn finish_read(w: &mut World, event: u8) -> Result<()> {
     assert_eq!(w.mission.game.stage_read_status, 4);
     assert_eq!(w.mission.game.flags & 9, 9);
-    let base = if w.stage.episode < 2 { 90 } else { 80 };
+    let base = if w.stage.episode <= 4 { 90 } else { 80 };
     let index = usize::from(event - base);
     let mut arrived = false;
     for _ in 0..60 {
@@ -54,6 +54,12 @@ fn finish_read(w: &mut World, event: u8) -> Result<()> {
                     .iter()
                     .all(|b| b.distance(other.position) < 250.)
             );
+            for viewer in 0..2 {
+                let (player, camera) = actor(w, viewer);
+                assert!(!camera.scripted());
+                assert!(camera.view().eye.distance(player.actor.position) < 600.);
+                assert!(camera.view().target.distance(player.actor.position) < 200.);
+            }
             for block in &route.blocks {
                 assert_eq!(w.streaming.resident.block(block.bank), Some(block.block));
             }
@@ -178,11 +184,16 @@ fn kurenai_disc_coop_gate_during_lead_hook() -> Result<()> {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_gate_reused_arena_cells() -> Result<()> {
-    for ep in [30, 31, 33, 34, 35, 36, 37, 38, 39] {
+    for ep in [22, 30, 31, 33, 34, 35, 36, 37, 38, 39] {
         let mut w = arena_with_hero(ep, Hero::Ayame);
         assert!(w.streaming.plan.routes.is_empty());
         let resident = w.streaming.resident;
-        if matches!(ep, 30 | 31 | 38 | 39) {
+        if matches!(ep, 22 | 33 | 34) {
+            // STG20 has STG01's G entrance but no route table.
+            let gate = [12150., -1600., -10850.];
+            assert_eq!(w.stage.events[1].lookup(gate), 91);
+            place_hero(&mut w, 1, gate.into(), FRAC_PI_2);
+        } else if matches!(ep, 30 | 31 | 38 | 39) {
             // STG25 and STG26 retain the STG07 cell numbers.
             place(&mut w, 1, 90);
         }
@@ -304,6 +315,63 @@ fn kurenai_disc_coop_gate_after_local_passage() -> Result<()> {
         }
         finish_read(&mut w, event)?;
         assert_eq!(w.streaming.resident, before);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_before_pursuit() -> Result<()> {
+    use tenchu_kurenai::cutscene::Phase;
+
+    for ep in [3, 4] {
+        let mut w = super::load(ep, true);
+        for _ in 0..40 {
+            advance(&mut w, 0, &Port::default())?;
+        }
+        w.mission.enemy_control = 1;
+        let gate = [12155., -1600., -10850.];
+        assert_eq!(w.stage.events[1].lookup(gate), 91);
+        assert_eq!(
+            w.stage.events[1].lookup(w.streaming.plan.routes[1].warp.position),
+            b'G'
+        );
+        place_hero(&mut w, 1, gate.into(), FRAC_PI_2);
+        advance(&mut w, 1, &Port::default())?;
+        if ep == 3 {
+            // G starts the pursuit with a scene load. Only P1 can
+            // take this gate in the preceding episode.
+            assert_eq!(w.mission.game.stage_read_status, 1);
+            place_hero(&mut w, 1, Vec3::new(12300., -1520., -10850.), 0.);
+            place_hero(&mut w, 0, gate.into(), FRAC_PI_2);
+            advance(&mut w, 0, &Port::default())?;
+            assert_eq!(w.mission.game.stage_read_status, 4);
+            assert_ne!(w.mission.game.cutscene_status & 0x100, 0);
+            for _ in 0..90 {
+                advance(&mut w, 0, &Port::default())?;
+                if w.story.as_ref().unwrap().director.phase == Phase::Playing {
+                    break;
+                }
+            }
+            let director = &w.story.as_ref().unwrap().director;
+            assert_eq!((director.phase, director.scene), (Phase::Playing, 3));
+            continue;
+        }
+
+        finish_read(&mut w, 91)?;
+        // The boss arena on this map still has its own lead-only read.
+        let arena = [4410., -1150., -6350.];
+        assert_eq!(w.stage.events[1].lookup(arena), 92);
+        place_hero(&mut w, 1, arena.into(), PI);
+        advance(&mut w, 1, &Port::default())?;
+        assert_eq!(w.mission.game.stage_read_status, 1);
+        assert_eq!(w.streaming.event, b'G' as i8);
+        place_hero(&mut w, 1, Vec3::new(12030., -1600., -10750.), -FRAC_PI_2);
+        advance(&mut w, 1, &Port::default())?;
+        finish_read(&mut w, 90)?;
+        let director = &w.story.as_ref().unwrap().director;
+        assert_eq!((director.phase, director.scene), (Phase::Waiting, 0));
+        assert_eq!(w.mission.game.cutscene_status, 0);
     }
     Ok(())
 }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Either Kurenai co-op player can lead the team through the two-way
+  gate in episode 4. Player one still triggers the pursuit in episode 3
+  and the boss entrance.
+
 - **F1 → Player model** in Kurenai lets either hero wear any of the
   eight player outfits on your disc. Each choice is local and leaves
   equipment, armor protection and campaign unlocks unchanged.

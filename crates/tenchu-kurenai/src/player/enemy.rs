@@ -202,7 +202,14 @@ impl Enemy {
                 || other
                     .as_ref()
                     .is_some_and(|hero| *hero.camera_flags & 4 != 0);
-            self.think(roster, data, stage, (player, technique), m, timer)?;
+            self.think(
+                roster,
+                data,
+                stage,
+                (player, technique, other.as_ref()),
+                m,
+                timer,
+            )?;
         }
         let a = &mut self.unit;
         if !companion && m.game.flags & 4 != 0 {

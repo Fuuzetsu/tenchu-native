@@ -54,7 +54,7 @@ impl Enemy {
         roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
-        (player, technique): (&Actor, bool),
+        (player, technique, other): (&Actor, bool, Option<&super::OtherHero<'_>>),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -134,7 +134,7 @@ impl Enemy {
                         self.civilian_alarm(roster, data, stage, player, m, timer)?
                     }
                     14 | 17 if matches!(c.guard.mode,1..=39|44|46..=53) => {
-                        self.engage(roster, data, stage, (player, technique), m, timer)?
+                        self.engage(roster, data, stage, (player, technique, other), m, timer)?
                     }
                     _ => (),
                 }

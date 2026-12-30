@@ -178,7 +178,7 @@ impl Enemy {
         roster: &mut Roster,
         data: &Resources,
         stage: &crate::Stage,
-        (player, technique): (&Actor, bool),
+        (player, technique, other): (&Actor, bool, Option<&super::OtherHero<'_>>),
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -193,7 +193,7 @@ impl Enemy {
         if self.unit.actor.flags & 0x80000000 != 0 && self.evade_aim(roster, player, m, timer)? {
             return Ok(());
         }
-        if self.communication(roster, player, m, timer)
+        if self.communication(roster, data, player, other, m, timer)
             || self.profile_combat(roster, data, stage, player, m, timer)
         {
             return Ok(());

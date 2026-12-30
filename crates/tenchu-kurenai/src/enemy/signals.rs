@@ -8,9 +8,8 @@ use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_3};
 use tenchu_assets::Result;
 
-fn projected_aim(m: &Mission, body: Vec3) -> Vec3 {
-    let eye = m.items.eye;
-    normalized(m.items.camera_target - eye) * (body - eye).length() + eye
+fn projected_aim(eye: Vec3, target: Vec3, body: Vec3) -> Vec3 {
+    normalized(target - eye) * (body - eye).length() + eye
 }
 
 impl crate::character::Character {
@@ -42,7 +41,7 @@ impl Enemy {
             return Ok(false);
         }
         let body = self.unit.model.bone_position(1);
-        let delta = body - projected_aim(m, body);
+        let delta = body - projected_aim(m.items.eye, m.items.camera_target, body);
         if c.target_distance <= 200.
             || c.target_distance >= 1200.
             || delta.length_squared() >= 10000.
@@ -76,7 +75,9 @@ impl Enemy {
     pub(super) fn communication(
         &mut self,
         roster: &Roster,
+        data: &super::Resources,
         player: &Actor,
+        other: Option<&super::OtherHero<'_>>,
         m: &mut Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> bool {
@@ -139,17 +140,41 @@ impl Enemy {
                 let Some(target) = roster.actor(c.target, player) else {
                     return false;
                 };
-                let body = self.unit.model.bone_position(1);
-                let p = if target.actor.action_flags & 0x20000 != 0 {
-                    projected_aim(m, body)
-                } else {
-                    let origin = target.model.bone_position(1);
-                    origin + forward(target.actor.rotation.y) * (body - origin).length()
-                };
-                if c.target_distance <= 50.
-                    || c.target_distance >= 1200.
-                    || (body - p).length_squared() >= 10000.
+                // The source has one player. In co-op the projectile can
+                // come from the hero BS00 isn't pursuing. Check the throw
+                // against that hero's view without changing his AI target.
+                let (shooter, eye, aim, distance) = if let Some(other) =
+                    other.filter(|o| Some(o.player.actor.id) == sender)
                 {
+                    if m.combat.players[1].is_none() {
+                        return false;
+                    }
+                    let Some(sight) = self.sight(data, m, other.player, super::SightStance::Player)
+                    else {
+                        return false;
+                    };
+                    (
+                        &*other.player,
+                        other.eye,
+                        other.camera_target,
+                        sight.distance,
+                    )
+                } else {
+                    (
+                        target,
+                        m.items.eye,
+                        m.items.camera_target,
+                        c.target_distance,
+                    )
+                };
+                let body = self.unit.model.bone_position(1);
+                let p = if shooter.actor.action_flags & 0x20000 != 0 {
+                    projected_aim(eye, aim, body)
+                } else {
+                    let origin = shooter.model.bone_position(1);
+                    origin + forward(shooter.actor.rotation.y) * (body - origin).length()
+                };
+                if distance <= 50. || distance >= 1200. || (body - p).length_squared() >= 10000. {
                     return false;
                 }
                 self.state.buttons = 0x2088;

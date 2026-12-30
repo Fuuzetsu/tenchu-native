@@ -12,10 +12,13 @@ use tenchu_assets::{Result, kurenai::patrol::Layout};
 pub const REINFORCEMENT_LIMIT: u16 = 127;
 type Players<'a> = [Option<&'a Actor>; 2];
 
-/// The selected player's camera is in Mission. BS04's play stop binds both.
+/// The selected player's camera is in Mission. The other gameplay view
+/// supplies shot direction for BS00, and BS04's play stop binds both.
 pub(crate) struct OtherHero<'a> {
     pub player: &'a mut Actor,
     pub camera_flags: &'a mut u32,
+    pub eye: Vec3,
+    pub camera_target: Vec3,
 }
 
 mod activity;
@@ -459,6 +462,8 @@ impl Roster {
                         let other = Some(OtherHero {
                             player,
                             camera_flags: &mut p.camera_flags,
+                            eye: p.eye,
+                            camera_target: p.camera_target,
                         });
                         self.run_enemy(slot, &p.data, stage, (&mut p.player, other), m, timer)
                     })?;
@@ -467,6 +472,8 @@ impl Roster {
                     let other = partner.as_deref_mut().map(|p| OtherHero {
                         player: &mut p.player,
                         camera_flags: &mut p.camera_flags,
+                        eye: p.eye,
+                        camera_target: p.camera_target,
                     });
                     self.run_enemy(slot, data, stage, (player, other), m, timer)?;
                     if let Some(p) = partner.as_deref_mut() {

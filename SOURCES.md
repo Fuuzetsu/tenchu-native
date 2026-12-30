@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai final boss projectile warnings (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_support.c`,
+`item_use_scatter.c`, `item_use_aimed_throw.c`, `enemy_think_kill.c`,
+`enemy_item_evasion.c`, `enemy_communication.c`, `bs00_guard.c`,
+`guard.c`, `damage_hit.c` and `sequence_events.c`. Message 15 checks the
+player's aim or facing at the boss's distance, after normal item evasion.
+The co-op extension uses the sending hero's bone, facing or gameplay
+camera and range when BS00 is pursuing the other hero. This preserves
+the pursuit target and its sight memory. JP Boss Practice checks use
+real spread blades and an aimed shuriken, plus two-field guard and
+counter contacts against BS00 and BS04.
+
 ## Kurenai gamepad release after suspension (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/update.c` and

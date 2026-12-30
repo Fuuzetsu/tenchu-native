@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, the final boss now reacts to the aim of the ninja who fired even when he is chasing the other player.
+
 - Kurenai controllers with slight stick drift can regain control after
   closing settings or returning to the Android app.
 

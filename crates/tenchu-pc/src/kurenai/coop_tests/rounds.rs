@@ -3,6 +3,8 @@ use tenchu_kurenai::{
     input::SQUARE, math::wrap, mission::GameMode, results::RoundStatus, save::Save,
 };
 
+#[path = "defense.rs"]
+mod defense;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "victory.rs"]

@@ -153,6 +153,9 @@ impl Current {
                     native.menu.notice(error);
                     return;
                 }
+                if !app.tenchu2.open && matches!(app.campaign.screen, Screen::Launcher) {
+                    app.tenchu2_action(crate::tenchu2::menu::Event::Open);
+                }
                 if app.tenchu2.open {
                     app.tenchu2.notice = error;
                 } else if let Some(frontend) = &mut app.frontend {
@@ -327,6 +330,16 @@ mod tests {
                         assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
                         app.frontend_action(Action::Left);
                         assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
+                        app.tenchu2_action(crate::tenchu2::menu::Event::Quick);
+                        self.current
+                            .switch_error("Select Japanese Tenchu Kurenai (SLPS-25384)".into());
+                        let Current::Gaisen(app) = &mut self.current else {
+                            panic!()
+                        };
+                        assert!(app.tenchu2.open && !app.tenchu2.title);
+                        assert!(app.tenchu2.notice.contains("SLPS-25384"));
+                        app.tenchu2_action(crate::tenchu2::menu::Event::Close);
+                        assert!(matches!(app.campaign.screen, Screen::Launcher));
                     }
                     Current::Tenchu2(app) => {
                         assert_eq!(target, Destination::Tenchu2);

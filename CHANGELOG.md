@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- If a disc fails to open from Gaisen’s F6 launcher, show the error
+  in **Connect game discs** so you can select another file.
+
 - Match Kurenai’s original timing between the title, Options, Mission
   Select and Item Select. When leaving the supply screen, stop its music
   at the end of the transition and ignore late item commands.

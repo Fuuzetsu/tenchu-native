@@ -1,5 +1,7 @@
 use super::{Assets, Control, Hero, Mission, Pad, Port, Vec3, World, place_hero, step};
-use tenchu_kurenai::{math::wrap, mission::GameMode, results::RoundStatus, save::Save};
+use tenchu_kurenai::{
+    input::SQUARE, math::wrap, mission::GameMode, results::RoundStatus, save::Save,
+};
 
 fn arena(episode: u8) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -7,7 +9,11 @@ fn arena(episode: u8) -> World {
     let save = Save::default();
     let loadout = save.loadout(Hero::Ayame);
     let mut m = Mission::new(i16::from(episode), 1);
-    m.mode = GameMode::BossPractice;
+    m.mode = if episode >= 33 {
+        GameMode::Survival
+    } else {
+        GameMode::BossPractice
+    };
     let mut w = loadout.load_world(&assets, 0, m, &save).unwrap();
     loadout.enable_partner(&assets, &mut w, &save).unwrap();
     for _ in 0..640 {
@@ -19,11 +25,11 @@ fn arena(episode: u8) -> World {
     panic!("Arena {episode} did not enter combat");
 }
 
-fn face_boss(w: &mut World, hero: usize, distance: f32) {
-    let boss = &w.roster.get(0).unwrap().unit;
-    let yaw = wrap(boss.model.angles.y + std::f32::consts::PI);
+fn face_opponent(w: &mut World, hero: usize, slot: usize, distance: f32) {
+    let enemy = &w.roster.get(slot).unwrap().unit;
+    let yaw = wrap(enemy.model.angles.y + std::f32::consts::PI);
     let (x, z) = yaw.sin_cos();
-    let position = boss.actor.position + Vec3::new(x, 0., z) * distance;
+    let position = enemy.actor.position + Vec3::new(x, 0., z) * distance;
     place_hero(w, hero, position, yaw);
 }
 
@@ -34,8 +40,8 @@ fn kurenai_disc_coop_boss_grab_contacts() {
     // can hit both. A grab needs one target for the entire sequence.
     for (episode, victim) in [(21, None), (23, Some(0)), (23, Some(1))] {
         let mut w = arena(episode);
-        face_boss(&mut w, 0, 128.);
-        face_boss(&mut w, 1, 128.);
+        face_opponent(&mut w, 0, 0, 128.);
+        face_opponent(&mut w, 1, 0, 128.);
         w.roster.get_mut(0).unwrap().unit.actor.change_action(0x35);
         for t in 0..=371 {
             if t == 95 && victim == Some(1) {
@@ -74,7 +80,7 @@ fn kurenai_disc_coop_boss_grab_contacts() {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_bowgun_support() {
     let mut w = arena(28);
-    face_boss(&mut w, 1, 64.);
+    face_opponent(&mut w, 1, 0, 64.);
     let mut hits = Vec::new();
     for t in 0..=453 {
         if t == 20 {
@@ -122,7 +128,7 @@ fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
     };
     for victim in 0..2 {
         let mut w = arena(25);
-        face_boss(&mut w, victim, 164.);
+        face_opponent(&mut w, victim, 0, 164.);
         let idle = Port::default();
         for _ in 0..93 {
             step(&mut w, &idle);
@@ -163,6 +169,121 @@ fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
         assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
         for c in [&w.player.actor, &w.partner.as_ref().unwrap().player.actor] {
             assert_eq!((c.life, c.offset_partner), (100., None));
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_survival_chain() {
+    let mut w = arena(34);
+    face_opponent(&mut w, 1, 0, 64.);
+    let mut port = Port::default();
+    for t in 0..=320 {
+        port.update(Pad {
+            buttons: if t < 210 && t % 18 == 0 { SQUARE } else { 0 },
+            ..Default::default()
+        });
+        step(&mut w, &port);
+        let r = w.round.as_ref().unwrap();
+        let p = &w.partner.as_ref().unwrap().player.actor;
+        match t {
+            17 | 42 | 69 => {
+                let c = &w.roster.get(0).unwrap().unit.actor;
+                assert_eq!(c.target, Some(p.id));
+                assert_eq!(c.damage.owner, Some(p.id));
+                let stats = match t {
+                    17 => (1, 120, 0),
+                    42 => (2, 240, 0),
+                    _ => (3, 1670, 1),
+                };
+                assert_eq!((r.combo, r.score, r.kills), stats);
+            }
+            140 => {
+                assert!(p.life < 100.);
+                assert_eq!(w.player.actor.life, 100.);
+                assert_eq!((r.combo, r.score), (0, 1670));
+            }
+            317 | 320 => {
+                let c = &w.roster.get(0).unwrap().unit.actor;
+                assert!(c.life > 0.);
+                assert_eq!(c.damage.owner, None);
+                assert_eq!(
+                    c.target,
+                    Some(if t == 317 { w.player.actor.id } else { p.id })
+                );
+            }
+            _ => (),
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_survival_simultaneous_hits() {
+    let mut w = arena(34);
+    for owner in 0..2 {
+        face_opponent(&mut w, owner, owner, 96.);
+    }
+    let mut ports = [Port::default(), Port::default()];
+    for t in 0..=93 {
+        // The two heroes' first swings now collide on the same field.
+        for (port, start) in ports.iter_mut().zip([2, 0]) {
+            port.update(Pad {
+                buttons: if t >= start && (t - start) % 18 == 0 {
+                    SQUARE
+                } else {
+                    0
+                },
+                ..Default::default()
+            });
+        }
+        w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
+            .unwrap();
+        let r = w.round.as_ref().unwrap();
+        match t {
+            16 => {
+                for slot in 0..2 {
+                    let c = &w.roster.get(slot).unwrap().unit.actor;
+                    assert_eq!((c.target, c.damage.owner), (Some(slot), Some(slot)));
+                }
+                assert_eq!(w.mission.score.enemy_hits, 2);
+            }
+            17 => assert_eq!((r.combo, r.score, w.mission.score.enemy_hits), (2, 240, 0)),
+            93 => assert_eq!((r.combo, r.score, r.kills), (7, 4290, 2)),
+            _ => (),
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_survival_boss_handoff() {
+    let mut w = arena(33);
+    face_opponent(&mut w, 1, 0, 164.);
+    for t in 0..=338 {
+        step(&mut w, &Port::default());
+        let boss = &w.roster.get(0).unwrap().unit.actor;
+        let first = &w.player.actor;
+        let second = &w.partner.as_ref().unwrap().player.actor;
+        match t {
+            20 | 231 => {
+                let captive = if t == 20 { second } else { first };
+                assert_eq!((boss.action, captive.action), (0x42, 0x43));
+                assert_eq!(boss.offset_partner, Some(captive.id));
+                assert_eq!(boss.target, Some(captive.id));
+                assert_eq!(captive.offset_partner, Some(boss.id));
+            }
+            127 => {
+                assert_eq!((boss.offset_partner, second.offset_partner), (None, None));
+                assert!(second.life < 100.);
+                assert_eq!(first.life, 100.);
+            }
+            338 => {
+                assert_eq!((boss.offset_partner, first.offset_partner), (None, None));
+                assert!(first.life < 100.);
+            }
+            _ => (),
         }
     }
 }

@@ -166,8 +166,8 @@ pub(crate) fn product(a: Mat4, b: Mat4) -> Mat4 {
 
 pub(crate) fn orientation(angles: Vec3, origin: Vec3) -> Mat4 {
     let mut matrix = product(
-        Mat4::from_rotation_y(angles.y),
-        Mat4::from_rotation_x(angles.x),
+        crate::math::rotation::y(angles.y),
+        crate::math::rotation::x(angles.x),
     );
     matrix.w_axis = origin.extend(1.0);
     matrix

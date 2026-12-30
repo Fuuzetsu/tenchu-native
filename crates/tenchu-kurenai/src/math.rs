@@ -1,4 +1,5 @@
 mod direction;
+pub(crate) mod rotation;
 pub(crate) mod trig;
 pub(crate) use direction::{acos, atan, atan2};
 

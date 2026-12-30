@@ -357,10 +357,10 @@ impl Line {
             // Both the input vector and the initial translation are the
             // source vertex, including the translation for line velocity.
             let v = Vec3::new(a, b, 0.);
-            let mut m = product(Mat4::from_rotation_x(x), Mat4::from_translation(v));
-            m = product(Mat4::from_rotation_y(y), m);
+            let mut m = product(crate::math::rotation::x(x), Mat4::from_translation(v));
+            m = product(crate::math::rotation::y(y), m);
             if z.to_bits() != 0 {
-                m = product(Mat4::from_rotation_z(z), m);
+                m = product(crate::math::rotation::z(z), m);
             }
             m.w_axis += offset.extend(0.);
             transform(m, v.extend(1.)).truncate()

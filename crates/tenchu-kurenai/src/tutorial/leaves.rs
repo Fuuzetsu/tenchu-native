@@ -4,7 +4,7 @@ use crate::{
     motion::{product, transform},
     random::Random,
 };
-use glam::{Mat4, Vec2, Vec4};
+use glam::{Vec2, Vec4};
 use std::f32::consts::PI;
 use tenchu_assets::kurenai::{
     tutorial::COMMON,
@@ -70,8 +70,8 @@ impl Leaves {
 impl Leaf {
     fn quad(&self) -> Quad {
         let mut mat = product(
-            Mat4::from_rotation_z(self.angle.y),
-            Mat4::from_rotation_y(self.angle.x),
+            crate::math::rotation::z(self.angle.y),
+            crate::math::rotation::y(self.angle.x),
         );
         mat.w_axis = self.position.extend(0.).extend(1.);
         mat.x_axis *= self.scale;

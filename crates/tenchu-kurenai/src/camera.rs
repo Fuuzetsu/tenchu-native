@@ -39,13 +39,13 @@ struct Pair {
 }
 
 fn rotate_y(v: Vec3, yaw: f32) -> Vec3 {
-    let (s, c) = yaw.sin_cos();
+    let (s, c) = crate::math::trig::sin_cos(yaw);
     Vec3::new(c * v.x + s * v.z, v.y, -s * v.x + c * v.z)
 }
 
 fn pitch_around(eye: Vec3, target: Vec3, pitch: f32) -> Vec3 {
     let v = eye - target;
-    let (s, c) = pitch.sin_cos();
+    let (s, c) = crate::math::trig::sin_cos(pitch);
     Vec3::new(v.x, c * v.y - s * v.z, s * v.y + c * v.z) + target
 }
 

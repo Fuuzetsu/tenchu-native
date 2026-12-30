@@ -194,7 +194,7 @@ impl Step<'_> {
 fn rotation(angles: Vec3) -> Mat4 {
     let mut rotation = orientation(angles, Vec3::ZERO);
     if angles.z.to_bits() != 0 {
-        rotation = product(Mat4::from_rotation_z(angles.z), rotation);
+        rotation = product(crate::math::rotation::z(angles.z), rotation);
     }
     rotation
 }

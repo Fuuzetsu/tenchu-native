@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai cameras, aiming and hit positions now use the same rotation
+  calculations as character poses. Thrown weapons keep their aim
+  correction separate from the owner’s facing.
+
 - Kurenai now uses the game’s inverse cosine for grappling hook pitch,
   character animation and swinging equipment. Opposite-sign rotation
   keys can blend without dividing by zero.

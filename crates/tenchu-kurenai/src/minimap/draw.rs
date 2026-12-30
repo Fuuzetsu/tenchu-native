@@ -69,7 +69,7 @@ impl Map {
     }
 
     fn arrow(&self, layout: &Layout, [x, y]: [f32; 2], alpha: u8, pulse: bool) -> Quad {
-        let (s, c) = self.frame.heading.sin_cos();
+        let (s, c) = crate::math::trig::sin_cos(self.frame.heading);
         let (first, color, blend) = if pulse {
             (
                 3,

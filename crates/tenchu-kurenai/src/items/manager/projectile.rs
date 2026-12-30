@@ -133,14 +133,17 @@ impl Item {
         let horizontal = (d.x * d.x + d.z * d.z).sqrt();
         let pitch = wrap(crate::math::atan2(-d.y, horizontal)).clamp(-pitch_limit, pitch_limit);
         // The retail matrix applies the two yaw rotations separately.
-        let x = -yaw.sin() * pitch.cos();
-        let z = -yaw.cos() * pitch.cos();
+        let (pitch_sin, pitch_cos) = crate::math::trig::sin_cos(pitch);
+        let (yaw_sin, yaw_cos) = crate::math::trig::sin_cos(yaw);
+        let (facing_sin, facing_cos) = crate::math::trig::sin_cos(facing);
+        let x = -yaw_sin * pitch_cos;
+        let z = -yaw_cos * pitch_cos;
         Some((
             target,
             Vec3::new(
-                facing.cos() * x + facing.sin() * z,
-                pitch.sin(),
-                -facing.sin() * x + facing.cos() * z,
+                facing_cos * x + facing_sin * z,
+                pitch_sin,
+                -facing_sin * x + facing_cos * z,
             ),
         ))
     }

@@ -291,7 +291,7 @@ fn trim(out: &mut Vec<Quad>) {
 }
 
 fn transform(q: &mut Quad, [cx, cy]: [f32; 2], angle: f32) {
-    let (s, c) = angle.sin_cos();
+    let (s, c) = crate::math::trig::sin_cos(angle);
     let fixed = |v: f32| (v * 16.) as i32 as f32 / 16.;
     q.xy = q.xy.map(|[x, y]| {
         [

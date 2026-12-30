@@ -68,24 +68,6 @@ pub(crate) fn camera_yaw(eye: Vec3, target: Vec3) -> f32 {
     wrap(crate::math::atan2(forward.x, divisor))
 }
 
-fn roll_up(axis: Vec3, up: Vec3, roll: f32) -> Vec3 {
-    let (s, c) = (-roll).sin_cos();
-    let v = axis * s;
-    let mut x = axis * axis.x * (1. - c);
-    let mut y = axis * axis.y * (1. - c);
-    let mut z = axis * axis.z * (1. - c);
-    x.x += c;
-    x.y -= v.z;
-    x.z += v.y;
-    y.x += v.z;
-    y.y += c;
-    y.z -= v.x;
-    z.x -= v.y;
-    z.y += v.x;
-    z.z += c;
-    x * up.x + y * up.y + z * up.z
-}
-
 fn lens(center: Vec2, focal_length: f32, scale_y: f32, max_depth: f32) -> Mat4 {
     let near = 0.5;
     let far = 6553600.;
@@ -122,7 +104,11 @@ impl Projection {
         let eye = view.eye;
         let (sight, up) = camera_axes(eye, view.target);
         let up = if roll != 0. {
-            roll_up(sight, up, roll)
+            transform(
+                crate::math::rotation::axis(sight, roll, Vec4::W),
+                up.extend(0.),
+            )
+            .truncate()
         } else {
             up
         };

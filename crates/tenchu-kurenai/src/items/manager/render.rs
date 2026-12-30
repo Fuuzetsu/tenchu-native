@@ -153,7 +153,7 @@ impl Item {
             }
             let base = orientation(parent.angles, p);
             return (
-                product(base, Mat4::from_rotation_y(self.angles.y)),
+                product(base, crate::math::rotation::y(self.angles.y)),
                 p,
                 false,
             );
@@ -162,10 +162,10 @@ impl Item {
             && (self.spin != 0. || self.angles.z != 0.)
             && self.body.flags & 0x200000 == 0
         {
-            let mut m = Mat4::from_rotation_y(self.spin);
-            m = product(Mat4::from_rotation_x(angles.x), m);
-            m = product(Mat4::from_rotation_z(angles.z), m);
-            m = product(Mat4::from_rotation_y(angles.y), m);
+            let mut m = crate::math::rotation::y(self.spin);
+            m = product(crate::math::rotation::x(angles.x), m);
+            m = product(crate::math::rotation::z(angles.z), m);
+            m = product(crate::math::rotation::y(angles.y), m);
             m.w_axis = p.extend(1.);
             return (m, p, false);
         }

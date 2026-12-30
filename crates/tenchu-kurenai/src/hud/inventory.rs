@@ -85,7 +85,7 @@ impl Cursor {
     }
 
     fn draw(&self) -> Quad {
-        let (s, c) = (self.angle * PI / 180.).sin_cos();
+        let (s, c) = crate::math::trig::sin_cos(crate::math::wrap(self.angle * PI / 180.));
         let mut quad = sprite(0, [0.; 4], [0., 0., 48., 48.], [128; 4]);
         let r = self.size;
         quad.xy = [[-r, -r], [r, -r], [-r, r], [r, r]].map(|[x, y]| {

@@ -3,7 +3,6 @@ use crate::{
     math::{normalized, wrap},
     motion::{orientation, product, transform},
 };
-use glam::Mat4;
 use std::f32::consts::FRAC_PI_3;
 
 impl Item {
@@ -44,7 +43,7 @@ impl Item {
                 ))
                 .clamp(0.698_131_7, FRAC_PI_3);
                 let rotation = product(
-                    Mat4::from_rotation_y(owner.rotation.y),
+                    crate::math::rotation::y(owner.rotation.y),
                     orientation(Vec3::new(pitch, self.angles.y, 0.), Vec3::ZERO),
                 );
                 self.direction = transform(rotation, Vec3::NEG_Z.extend(0.)).truncate();

@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai rotation matrices (2026-12-30)
+
+SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/math/{rotation,axis_rotation}.c
+and src/motion/{game,blend,execute}.c use sinf and cosf with a left
+multiply at each step. Followed src/camera/{player_vectors,view}.c,
+src/model/attachment_matrices.c and src/item/{target_limit,shuriken,
+explosive_kunai_flight}.c. Camera roll and accessory attachments share
+the negative-angle RotMatrixAxis basis. Pitch, relative yaw and owner
+yaw stay separate in GetDirectionLimitExtra. Applied the same basis
+to particle animation, explosion lines, leaves, the heading cursor,
+items/cursor_control.c and character/stealth_cut_sprite.c.
+
 ## Kurenai joint interpolation and rope pitch (2026-12-30)
 
 Followed src/math/{quaternion,axis_rotation}.c, src/model/attachment_physics.c

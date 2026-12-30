@@ -53,18 +53,6 @@ fn depth(bones: &[Bone; WORK], index: usize) -> usize {
     }
 }
 
-fn rotation(axis: Vec3, angle: f32, translation: Vec4) -> Mat4 {
-    let (sin, cos) = crate::math::trig::sin_cos(-angle);
-    let side = axis * sin;
-    let mut x = axis * axis.x * (1. - cos);
-    let mut y = axis * axis.y * (1. - cos);
-    let mut z = axis * axis.z * (1. - cos);
-    x += Vec3::new(cos, -side.z, side.y);
-    y += Vec3::new(side.z, cos, -side.x);
-    z += Vec3::new(-side.y, side.x, cos);
-    Mat4::from_cols(x.extend(0.), y.extend(0.), z.extend(0.), translation)
-}
-
 impl Control {
     fn step(
         &mut self,
@@ -115,7 +103,8 @@ impl Control {
         if cosine < 0.99999 {
             let axis = normalized(rest.cross(direction));
             let axis = transform(inverse(basis), axis.extend(0.)).truncate();
-            let local = rotation(axis, crate::math::acos(cosine), parent.local.w_axis);
+            let local =
+                crate::math::rotation::axis(axis, crate::math::acos(cosine), parent.local.w_axis);
             bones[self.parent].local = local;
             bones[self.parent].world = product(base, local);
         }

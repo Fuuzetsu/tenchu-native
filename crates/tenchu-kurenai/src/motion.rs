@@ -340,8 +340,8 @@ impl Model {
             bone.interpolate(index, self.frame, self.flags, end);
             if index == 10 && !cutscene {
                 let correction = product(
-                    Mat4::from_rotation_z(self.bone10.y),
-                    Mat4::from_rotation_x(self.bone10.x),
+                    crate::math::rotation::z(self.bone10.y),
+                    crate::math::rotation::x(self.bone10.x),
                 );
                 let translation = bone.local.w_axis;
                 bone.local = product(correction, bone.local);

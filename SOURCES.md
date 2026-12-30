@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai co-op Continue above collapsing floors (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/{control,checkpoints,continue}.c`,
+`src/stage/{pitfall,pitfall_regions,rebirth}.c` and `src/character/abyss_check.c`.
+The original stores a stage checkpoint and applies a separate rebirth
+height limit for a fall. Co-op can release a surviving lead's grip on a
+second broken panel when both heroes return. Check the support beneath
+that lead at the final placement decision and use the same stage and
+pit height rules if the floor is gone. Episode 9 covers this pair of
+traps, climbing back up, bypassing the checkpoint, the reverse death
+order and the original solo case.
+
 ## Kurenai minimap goals and scene handoffs (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

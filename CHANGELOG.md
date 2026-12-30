@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Team Continue in Kurenai episode 9 returns both players to safety
+  when one falls while the other is hanging over a collapsed floor.
+  Climbing back onto solid ground still lets the team resume there.
+
 - In Kurenai episode 16, an attack that carries the lead through a
   return gate during the spy scene now finishes the scene before
   changing rooms.

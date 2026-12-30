@@ -397,6 +397,19 @@ impl Mission {
                     }
                     if partner_dead && !g.slots[0].active && g.cutscene_status & 4 == 0 {
                         g.death_position(stage, player);
+                        // The lead may still be hanging above a dropped panel.
+                        // Continue releases the grip, so test the floor below
+                        // before using that position for the team.
+                        let c = &player.actor;
+                        if c.life >= 1.
+                            && let Some(pit) = stage.pitfall(c.position.into())
+                            && c.ground_high(stage, c.position) > pit.limit
+                        {
+                            g.slots[0].point = g
+                                .stage_checkpoint
+                                .filter(|p| p.position[1] < pit.rebirth_limit)
+                                .unwrap_or(pit.rebirth);
+                        }
                     }
                     self.restore_checkpoints(data, player)?;
                     self.game.fade.start(60, 0x20000000, 0);

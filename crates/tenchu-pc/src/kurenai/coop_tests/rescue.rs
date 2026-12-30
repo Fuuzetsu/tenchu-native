@@ -144,3 +144,80 @@ fn kurenai_disc_continue_water_depth() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_continue_above_collapsing_panels() -> Result<()> {
+    use super::traps::setup;
+    let checkpoint = Vec3::new(500., -1499., -3700.);
+    for (coop, fall, climb, approach) in [
+        (false, 0, false, true),
+        (true, 0, false, true),
+        (true, 1, false, true),
+        (true, 1, false, false),
+        (true, 1, true, true),
+    ] {
+        let mut w = setup(9, coop)?;
+        w.mission.difficulty = 0;
+        w.mission.enemy_control |= 1;
+        if approach {
+            w.edit_actor(0, ActorEdit::Move(checkpoint))?;
+            w.mission.game.record_position(&w.stage, &w.player);
+        }
+        if coop {
+            w.edit_actor(1 - fall, ActorEdit::Move(Vec3::new(900., -1200., -3900.)))?;
+        }
+        w.edit_actor(fall, ActorEdit::Move(Vec3::new(485., -1200., -3903.)))?;
+        let mut pad = Port::default();
+        for t in 0..=147 {
+            // Both panels fall. Release the first lip, then optionally
+            // have the survivor climb onto the second before the prompt.
+            let left = if (100..104).contains(&t) {
+                [127, 255]
+            } else if climb && (110..122).contains(&t) {
+                [127, 0]
+            } else {
+                [127; 2]
+            };
+            pad.update(Pad {
+                left,
+                ..Default::default()
+            });
+            advance(&mut w, if t < 110 { fall } else { 0 }, &pad)?;
+        }
+        assert!(actor(&w, fall).0.actor.pitfall);
+        let mut expected = checkpoint;
+        if coop {
+            let other = &actor(&w, 1 - fall).0.actor;
+            assert_eq!(
+                (other.action, other.step),
+                (0x1a, if climb { 12 } else { 5 })
+            );
+            if !climb {
+                let pit = w.stage.pitfall(other.position.into()).unwrap();
+                assert!(other.position.y < pit.limit);
+                assert!(other.ground_high(&w.stage, other.position) > pit.limit);
+                if !approach {
+                    expected = pit.rebirth.position.into();
+                }
+            }
+        }
+        accept(&mut w)?;
+        let saved = Vec3::from(w.mission.game.slots[0].point.position);
+        if climb {
+            assert!(saved.z < -4000. && (saved.x - 887.).abs() < 1.);
+        } else {
+            assert_eq!(saved, expected);
+        }
+        for _ in 0..80 {
+            advance(&mut w, 0, &Port::default())?;
+        }
+        assert_eq!(w.mission.score.continues, 1);
+        assert_eq!(w.mission.game.screen, Screen::Playing);
+        for i in 0..=usize::from(coop) {
+            let c = &actor(&w, i).0.actor;
+            assert!(c.life >= 1. && !c.pitfall);
+        }
+    }
+    Ok(())
+}

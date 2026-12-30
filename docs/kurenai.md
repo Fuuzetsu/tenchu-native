@@ -15,6 +15,11 @@ Return from Darkness title screen. The first time, select the Japanese
 PS2 ISO. From Return from Darkness you can also press **Right**.
 From Shinobi Gaisen press **Left**. Cancelling leaves the current game open.
 
+In Gaisen’s **F6** launcher, choose **Play Tenchu Kurenai…** to switch
+games. You can also register the ISO using **Connect another disc…**
+and choose **Tenchu Kurenai · PS2 Japan**. Press **F6** again once
+Kurenai opens to pick a mission.
+
 If two or more games are available, **F1 → General → Game at startup →
 Ask every time** opens a chooser on launch. Choose **Connect Tenchu
 Kurenai…** to select the ISO, or **Tenchu Kurenai** if it’s already

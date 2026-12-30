@@ -58,21 +58,8 @@ impl Menu {
         }
         ui.separator();
         ui.strong("Supported games");
-        ui.small("Select a connected game to open it in the quick launcher.");
-        for (game, platform) in [
-            (Game::Gaisen, ""),
-            (Game::Tenchu2(Edition::Europe), ""),
-            (Game::Tenchu2(Edition::Japan), ""),
-            (Game::Stages(darkness::Edition::Xbox), "Xbox"),
-            (Game::Stages(darkness::Edition::Ps2), "PS2 USA"),
-        ] {
-            let connected = game == Game::Gaisen || self.disc(game).is_some();
-            let selected = game == self.selected;
-            let mut name = game.name().to_owned();
-            if !platform.is_empty() {
-                name.push_str(" · ");
-                name.push_str(platform);
-            }
+        ui.small("Select a connected game. Tenchu Kurenai opens its own title screen.");
+        let mut row = |name: &str, connected: bool, selected: bool, action: Event| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if selected {
@@ -85,7 +72,7 @@ impl Menu {
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         if connected {
                             if ui.selectable_label(selected, name).clicked() {
-                                event = Some(Event::Select(game));
+                                event = Some(action);
                             }
                         } else {
                             ui.add_space(ui.spacing().button_padding.x);
@@ -94,7 +81,32 @@ impl Menu {
                     });
                 });
             });
+        };
+        for (game, platform) in [
+            (Game::Gaisen, ""),
+            (Game::Tenchu2(Edition::Europe), ""),
+            (Game::Tenchu2(Edition::Japan), ""),
+            (Game::Stages(darkness::Edition::Xbox), "Xbox"),
+            (Game::Stages(darkness::Edition::Ps2), "PS2 USA"),
+        ] {
+            let mut name = game.name().to_owned();
+            if !platform.is_empty() {
+                name.push_str(" · ");
+                name.push_str(platform);
+            }
+            row(
+                &name,
+                game == Game::Gaisen || self.disc(game).is_some(),
+                game == self.selected,
+                Event::Select(game),
+            );
         }
+        row(
+            "Tenchu Kurenai · PS2 Japan",
+            self.kurenai_connected,
+            false,
+            Event::KurenaiTitle,
+        );
         ui.separator();
         ui.strong("T1 resource discs");
         ui.small(
@@ -111,10 +123,6 @@ impl Menu {
                     "Not connected"
                 }
             ));
-        }
-        ui.separator();
-        if ui.button("Back to launcher").clicked() {
-            event = Some(Event::Close);
         }
         event
     }

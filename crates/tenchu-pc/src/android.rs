@@ -381,9 +381,9 @@ pub extern "system" fn Java_org_tenchu_nativeport_LauncherActivity_prepareDisc<'
                         },
                     ));
                 }
-                if disc.find("SLPS_253.84").is_ok() {
-                    let key = crate::startup::import_kurenai(&path, disc)?;
-                    return Ok((path, key));
+                if crate::startup::is_kurenai(&disc) {
+                    crate::startup::connect_kurenai(&path, disc)?;
+                    return Ok((path, crate::startup::Destination::Kurenai.android_key()));
                 }
                 if tenchu_assets::darkness::supports(&disc) {
                     crate::darkness::connect(&path)?;

@@ -244,6 +244,16 @@ impl Application {
                     let path = std::fs::canonicalize(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
+                    if crate::startup::is_kurenai(&disc) {
+                        crate::startup::connect_kurenai(&path, disc)?;
+                        self.tenchu2.path.clear();
+                        self.tenchu2.refresh_discs();
+                        self.tenchu2.notice = "Tenchu Kurenai connected. Choose Tenchu Kurenai to open its title screen.".into();
+                        if matches!(self.campaign.screen, Screen::Launcher) && !self.tenchu2.title {
+                            self.campaign.cursor = 21;
+                        }
+                        return Ok(());
+                    }
                     if tenchu_assets::tenchu1::Edition::detect(&disc).is_ok() {
                         let edition = crate::tenchu1::discs::connect(&path)?;
                         self.tenchu2.path.clear();

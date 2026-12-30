@@ -28,7 +28,7 @@ fn run_events(events: EventLoop<()>, app: &mut impl ApplicationHandler) -> Resul
 }
 
 impl Destination {
-    pub(super) fn connected(self) -> Result<Option<PathBuf>> {
+    pub(crate) fn connected(self) -> Result<Option<PathBuf>> {
         #[cfg(target_os = "android")]
         if let Some(path) = self
             .imported(crate::android::data_dir()?)

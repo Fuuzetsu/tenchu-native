@@ -68,7 +68,11 @@ fn click(app: &mut Application, ctx: &egui::Context, label: &str) {
 #[test]
 fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
     use tenchu_assets::tenchu2::Edition;
-    for size in [egui::vec2(360.0, 740.0), egui::vec2(1280.0, 900.0)] {
+    for size in [
+        egui::vec2(640.0, 360.0),
+        egui::vec2(360.0, 740.0),
+        egui::vec2(1280.0, 900.0),
+    ] {
         let ctx = egui::Context::default();
         crate::fonts::install(&ctx);
         let mut menu = crate::tenchu2::menu::Menu::default();
@@ -90,12 +94,21 @@ fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
             );
         }
         let mut bottom = text_rect(&output, "Browse…").unwrap().bottom();
+        if size.y < 400.0 {
+            let back = text_rect(&output, "Back to launcher").unwrap();
+            assert!(
+                screen.shrink(12.0).contains_rect(back) && back.top() > bottom,
+                "{back:?}"
+            );
+            continue;
+        }
         for label in [
             "Shinobi Gaisen",
             "Tenchu 2 (Europe)",
             "Tenchu 2 (Japan)",
             "Return from Darkness · Xbox",
             "Wrath of Heaven · PS2 USA",
+            "Tenchu Kurenai · PS2 Japan",
             "Back to launcher",
         ] {
             let rect =
@@ -109,6 +122,43 @@ fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
         assert!(text_rect(&output, "Not connected").is_some());
         assert!(text_rect(&output, "Connected").is_some());
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, TENCHU_KURENAI_DISC and private disc preferences"]
+fn f6_connects_kurenai_without_replacing_the_sandbox_or_last_game() {
+    use crate::startup::Destination;
+    for key in ["TENCHU_KURENAI_CONFIG", "TENCHU_LAUNCH_TITLE"] {
+        std::env::var_os(key).unwrap_or_else(|| panic!("Isolate {key}"));
+    }
+    let path = std::fs::canonicalize(std::env::var_os("TENCHU_KURENAI_DISC").unwrap()).unwrap();
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let mut app = crate::window::tests::application(Options::default());
+    app.apply_tenchu2(Event::Quick).unwrap();
+    Destination::Gaisen.played();
+    click(&mut app, &ctx, "Play Tenchu Kurenai…");
+    assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
+    app.apply_tenchu2(Event::Open).unwrap();
+    let games = app.tenchu2.discs.clone();
+    app.tenchu2.path = path.to_string_lossy().into();
+    app.apply_tenchu2(Event::Connect).unwrap();
+    assert_eq!(Destination::Kurenai.registered(), Some(path));
+    assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
+    assert_eq!(app.tenchu2.selected, LauncherGame::Gaisen);
+    assert_eq!(app.tenchu2.discs, games);
+    assert!(app.tenchu2.path.is_empty());
+    click(&mut app, &ctx, "Tenchu Kurenai · PS2 Japan");
+    assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
+    app.apply_tenchu2(Event::Close).unwrap();
+    app.action(Action::Start);
+    assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
+    app.action(Action::Up);
+    app.action(Action::Confirm);
+    assert_eq!(app.switch_title.take(), Some(Destination::Darkness));
+    app.action(Action::Down);
+    app.action(Action::Confirm);
+    assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
 }
 
 #[test]

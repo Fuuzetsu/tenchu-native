@@ -131,14 +131,16 @@ fn open_kurenai(
     Ok(Box::new(assets))
 }
 
-#[cfg(target_os = "android")]
-pub(crate) fn import_kurenai(
+pub(crate) fn is_kurenai(disc: &tenchu_assets::disc::Disc<source::DiscSource>) -> bool {
+    disc.find("SLPS_253.84").is_ok()
+}
+
+pub(crate) fn connect_kurenai(
     path: &Path,
     disc: tenchu_assets::disc::Disc<source::DiscSource>,
-) -> Result<&'static str> {
+) -> Result<()> {
     open_kurenai(disc)?;
-    register(path, Destination::Kurenai)?;
-    Ok(Destination::Kurenai.android_key())
+    register(path, Destination::Kurenai)
 }
 
 fn load_game(path: &Path) -> Result<Game> {
@@ -148,7 +150,7 @@ fn load_game(path: &Path) -> Result<Game> {
             tenchu_rfd::verify(&disc)?;
             return Ok(Game::Darkness(disc));
         }
-        if disc.find("SLPS_253.84").is_ok() {
+        if is_kurenai(&disc) {
             return Ok(Game::Kurenai(open_kurenai(disc)?));
         }
         if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {

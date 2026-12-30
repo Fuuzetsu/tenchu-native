@@ -30,6 +30,9 @@ impl Menu {
                 .into_iter()
                 .chain(Some(Rittai).filter(connected))
                 .collect();
+            self.kurenai_connected = crate::startup::Destination::Kurenai
+                .connected()
+                .is_ok_and(|path| path.is_some());
             self.discs = super::known_discs()
                 .into_iter()
                 .map(|(edition, path)| (Game::Tenchu2(edition), path))
@@ -165,17 +168,17 @@ impl Menu {
         }
         let sandbox = matches!(self.selected, Game::Tenchu2(_)) && !self.native();
         let rows: &[usize] = if self.native() {
-            &[20, 7, 4, 5, 3, 11, 1, 12, 8]
+            &[20, 21, 7, 4, 5, 3, 11, 1, 12, 8]
         } else if self.imported() {
-            &[20, 7, 13, 4, 5, 2, 3, 14, 1, 8]
+            &[20, 21, 7, 13, 4, 5, 2, 3, 14, 1, 8]
         } else if self.selected == Game::Tenchu2(Edition::Japan) {
-            &[20, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
+            &[20, 21, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
         } else if matches!(self.selected, Game::Tenchu2(_)) {
-            &[20, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
+            &[20, 21, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
         } else if cfg!(target_arch = "wasm32") {
             &[4, 5, 2, 3, 6, 1, 0]
         } else {
-            &[20, 7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
+            &[20, 21, 7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
         };
         #[cfg(not(target_arch = "wasm32"))]
         let rows: &[usize] = if matches!(self.selected, Game::Stages(_)) {
@@ -202,11 +205,16 @@ impl Menu {
                 };
                 match campaign.cursor {
                     #[cfg(not(target_arch = "wasm32"))]
-                    20 => {
+                    20 | 21 => {
                         return (
                             true,
-                            matches!(action, Action::Confirm | Action::Start)
-                                .then_some(Event::DarknessTitle),
+                            matches!(action, Action::Confirm | Action::Start).then_some(
+                                if campaign.cursor == 20 {
+                                    Event::DarknessTitle
+                                } else {
+                                    Event::KurenaiTitle
+                                },
+                            ),
                         );
                     }
                     7 => {
@@ -411,12 +419,17 @@ impl Menu {
                     let selected = |row, name: &str| {
                         if campaign.cursor == row { format!("> {name}") } else { name.to_owned() }
                     };
-                    if !cfg!(target_arch = "wasm32") {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
                         ui.horizontal_wrapped(|ui| {
-                            #[cfg(not(target_arch = "wasm32"))]
                             if ui.button(selected(20, "Play Return from Darkness…")).clicked() {
                                 event = Some(Event::DarknessTitle);
                             }
+                            if ui.button(selected(21, "Play Tenchu Kurenai…")).clicked() {
+                                event = Some(Event::KurenaiTitle);
+                            }
+                        });
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(selected(7, "Game"));
                             let mut game = self.selected;
                             egui::ComboBox::from_id_salt("quick-game").selected_text(game.name()).show_ui(ui, |ui| {

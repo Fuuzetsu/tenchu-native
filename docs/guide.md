@@ -523,6 +523,10 @@ cues. This follows the selected body in Original and Modern presets; it needs
 no additional setting. T1 bodies and custom meshes without compatible T2 facial
 textures retain their existing appearance.
 
+In Gaisen, **F6 → Play Tenchu Kurenai…** opens the
+[Kurenai title screen](kurenai.md#starting-a-session).
+You can also register the Japanese PS2 ISO under **Connect another disc…**.
+
 To play the Xbox campaign directly, [open the RFD disc](rfd.md#start-the-xbox-game).
 For shared assets, **F6 → Connect another disc…** accepts both **Return from Darkness** (Xbox)
 and **Wrath of Heaven** (USA PS2). Choose **Browse…** for either game.

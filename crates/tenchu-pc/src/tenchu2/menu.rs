@@ -15,12 +15,12 @@ pub(crate) enum Game {
     Stages(crate::darkness::Edition),
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Game {
     fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Shinobi Gaisen",
             Self::Tenchu2(edition) => edition.name(),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Stages(edition) => edition.name(),
         }
     }
@@ -31,6 +31,8 @@ pub struct Menu {
     pub(crate) remove_on_exit: Option<crate::disc_storage::Entry>,
     #[cfg(not(target_arch = "wasm32"))]
     storage: Option<storage::Storage>,
+    #[cfg(not(target_arch = "wasm32"))]
+    kurenai_connected: bool,
     #[cfg(not(target_arch = "wasm32"))]
     pub darkness: crate::darkness::menu::Menu,
     pub open: bool,
@@ -72,6 +74,8 @@ impl Default for Menu {
             remove_on_exit: None,
             #[cfg(not(target_arch = "wasm32"))]
             storage: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            kurenai_connected: false,
             #[cfg(not(target_arch = "wasm32"))]
             darkness: Default::default(),
             open: false,
@@ -173,14 +177,17 @@ impl Menu {
             .collapsible(false)
             .resizable(false)
             .default_width(width)
-            .default_height(530.0)
+            .default_height((ctx.screen_rect().height() - 70.0).clamp(160.0, 650.0))
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .max_width(width)
             .show(ctx, |ui| {
                 ui.set_width(width);
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::ui::theme::style(ui);
+                let list_height = (ctx.screen_rect().height() - 124.0).clamp(100.0, 600.0);
                 egui::ScrollArea::vertical()
-                    .max_height((ctx.screen_rect().height() - 100.0).max(160.0))
+                    .max_height(list_height)
                     .show(ui, |ui| {
                         #[cfg(target_arch = "wasm32")]
                         ui.label(
@@ -188,7 +195,6 @@ impl Menu {
                         );
                         #[cfg(not(target_arch = "wasm32"))]
                         {
-                            crate::ui::theme::style(ui);
                             if self.storage.is_some() {
                                 if !self.notice.is_empty() {
                                     ui.label(&self.notice);
@@ -199,6 +205,13 @@ impl Menu {
                             }
                         }
                     });
+                #[cfg(not(target_arch = "wasm32"))]
+                if self.storage.is_none() {
+                    ui.separator();
+                    if ui.button("Back to launcher").clicked() {
+                        event = Some(Event::Close);
+                    }
+                }
             });
         if !open {
             event = Some(Event::Close);

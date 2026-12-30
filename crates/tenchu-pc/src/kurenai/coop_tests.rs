@@ -1288,11 +1288,25 @@ fn kurenai_disc_coop_cord_owner() -> tenchu_assets::Result<()> {
             &w.partner.as_ref().unwrap().player
         }
     }
-    for (lead, coop, owner) in [
-        (Hero::Rin, false, 0),
-        (Hero::Rin, true, 0),
-        (Hero::Ayame, true, 1),
+    fn equip(w: &mut World, owner: usize, item: i16) {
+        let bag = if owner == 0 {
+            &mut w.player.actor.inventory
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor.inventory
+        };
+        if bag.count(item) == 0 {
+            assert!(bag.add(item, 1));
+        }
+        bag.selected = bag.active().iter().position(|s| s.item == item).unwrap() as i8;
+    }
+    for (lead, coop, reuse) in [
+        (Hero::Rin, false, false),
+        (Hero::Rin, true, false),
+        (Hero::Ayame, true, false),
+        (Hero::Rin, true, true),
+        (Hero::Ayame, true, true),
     ] {
+        let owner = usize::from(lead != Hero::Rin);
         let mut w = party(0, false, 0, lead, coop);
         let mut ports = [Port::default(), Port::default()];
         for _ in 0..16 {
@@ -1307,13 +1321,10 @@ fn kurenai_disc_coop_cord_owner() -> tenchu_assets::Result<()> {
             // Ayame stands nearer to the victim than the hero firing the cord.
             w.edit_actor(1 - owner, ActorEdit::Move(pos + Vec3::X * 70.))?;
         }
-        let bag = if owner == 0 {
-            &mut w.player.actor.inventory
-        } else {
-            &mut w.partner.as_mut().unwrap().player.actor.inventory
-        };
-        assert!(bag.add(0x2748, 1));
-        bag.selected = bag.active().iter().position(|s| s.item == 0x2748).unwrap() as i8;
+        equip(&mut w, owner, 0x2748);
+        if reuse {
+            equip(&mut w, 1 - owner, 0x2710);
+        }
         for tick in 0..=377 {
             ports[owner].update(Pad {
                 buttons: if tick < 48 { TRIANGLE } else { 0 },
@@ -1321,7 +1332,13 @@ fn kurenai_disc_coop_cord_owner() -> tenchu_assets::Result<()> {
             });
             if coop {
                 ports[1 - owner].update(Pad {
-                    buttons: if tick == 347 { CIRCLE } else { 0 },
+                    buttons: if reuse && (98..360).contains(&tick) {
+                        TRIANGLE
+                    } else if tick == 347 {
+                        CIRCLE
+                    } else {
+                        0
+                    },
                     ..Default::default()
                 });
                 w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
@@ -1354,6 +1371,13 @@ fn kurenai_disc_coop_cord_owner() -> tenchu_assets::Result<()> {
                 assert_eq!(p.actor.motion, 227);
                 assert_ne!(c.damage.source, Some(owner));
                 assert_eq!(c.damage.owner, Some(owner));
+            }
+            if tick == 345 {
+                assert_eq!((c.life, c.damage.last_category), (0., 0x2748));
+                if reuse {
+                    let hook = w.mission.items.item(c.damage.source.unwrap()).unwrap();
+                    assert_eq!((hook.code, hook.owner), (0x2710, Some(1 - owner)));
+                }
             }
             if tick >= 345 {
                 // The hit retracts one point on t345. The new pause holds

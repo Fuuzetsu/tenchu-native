@@ -117,13 +117,28 @@ impl Player {
     }
 
     fn cord_damage(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
+        use crate::coop::PARTNER;
+
         let c = &mut self.actor;
-        let source = c.damage.source.and_then(|id| {
+        let mut source = c.damage.source.and_then(|id| {
             m.combat
                 .object(Some(id))
                 .copied()
                 .or_else(|| m.items.damage_source(id))
         });
+        // The projectile is gone before the paired motion starts. If the
+        // other player has reused its slot by frame 280, use the category
+        // and owner recorded on impact for this hit alone.
+        if let Some(item) = &mut source
+            && c.damage.category == 0x2748
+            && matches!(
+                (c.damage.owner, item.owner),
+                (Some(0), Some(PARTNER)) | (Some(PARTNER), Some(0))
+            )
+        {
+            item.category = c.damage.category;
+            item.owner = c.damage.owner;
+        }
         c.damage.owner = c.damage.source;
         m.lose_life(c, 20.0, source.as_ref(), 0, timer);
         m.hit_events.push(HitEvent::enemy_life(c));

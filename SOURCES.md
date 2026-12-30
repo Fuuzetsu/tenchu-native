@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai delayed cord damage in co-op (2026-12-30)
+
+Checked 8ba3a030 `src/character/{damage_work,pl00_cord_victim,life}.c`
+and `src/item/task_pool.c`. The victim records the projectile's
+category and owner on impact. Its motion applies damage at index 280,
+after the projectile slot can be reused. In co-op, if the other
+participant takes that slot, the hit uses the original attacker's
+category and owner. The live replacement and solo allocator retain
+their source behavior. The SLPS-25384 episode 0 fixture verifies a
+held hook in the same slot and one type-7 stealth kill in either order.
+
 ## Kurenai cord retraction during assassination pause (2026-12-30)
 
 Checked 8ba3a030 `src/task/{lifecycle,dispatch}.c`,

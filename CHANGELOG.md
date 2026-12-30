@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed a Kurenai co-op interaction where Ayame aiming a hook could
+  cancel Rin’s cord kill and cost the team its stealth score.
+
 - Kurenai now honors **Remember item counts** when starting or
   retrying Boss Practice, Survival and Boss Survival.
 

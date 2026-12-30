@@ -292,15 +292,23 @@ fn retry_at_pause(w: &mut World) {
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_retry_on_the_clash_field() {
     let idle = Port::default();
-    for (ep, lead, owner, strike, retired) in
-        [(33, Hero::Ayame, 0, 56, 17), (21, Hero::Rin, 1, 133, 33)]
-    {
+    for (ep, lead, owner, strike, retry_early) in [
+        (33, Hero::Ayame, 0, 56, 0),
+        (21, Hero::Rin, 1, 133, 0),
+        (33, Hero::Ayame, 0, 56, 16),
+    ] {
+        let retired = if ep == 33 { 17 } else { 33 } - retry_early;
         let mut w = arena_with_hero(ep, lead);
         face_opponent(&mut w, owner, 0, 117.);
         let mut port = Port::default();
         // Meet motion 94 with Ayame's second swing on the active field.
         for t in 0..=strike {
-            let buttons = if t + 29 == strike || t + 13 == strike {
+            if t + retry_early == strike + 1 {
+                // Both swings are already buffered. The clash now opens
+                // on enemy_reset's first field, before the boss can reply.
+                retry_at_pause(&mut w);
+            }
+            let buttons = if t + 29 == strike || t + 16 == strike {
                 SQUARE
             } else {
                 0
@@ -322,7 +330,9 @@ fn kurenai_disc_coop_retry_on_the_clash_field() {
         let (x, z) = yaw.sin_cos();
         let position = opponent.actor.position + Vec3::new(x, 0., z) * 164.;
         place_hero(&mut w, owner, position, yaw);
-        retry_at_pause(&mut w);
+        if retry_early == 0 {
+            retry_at_pause(&mut w);
+        }
         w.mission.random = Default::default();
         w.tick_coop([&idle; 2], [Control::default(); 2], &mut || 0)
             .unwrap();
@@ -330,12 +340,14 @@ fn kurenai_disc_coop_retry_on_the_clash_field() {
             step(&mut w, &idle);
             let hero = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor][owner];
             if t == 0 {
-                assert_eq!((hero.action, hero.offset_partner), (0x4a, Some(boss)));
+                assert_eq!(hero.action, 0x4a);
+                assert_eq!(hero.offset_partner, (retry_early == 0).then_some(boss));
             }
             if t == retired {
+                let expected = if retry_early == 0 { 2 } else { 0 };
                 assert_eq!(
                     (hero.action, hero.step, hero.offset_partner),
-                    (0x4a, 2, None)
+                    (0x4a, expected, None)
                 );
                 assert!(!w.mission.combat.poses.contains_key(&boss));
                 assert!(w.roster.get(0).is_none());

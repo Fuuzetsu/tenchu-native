@@ -24,7 +24,11 @@ releases the skin before the player warp. Use the last damage target
 record for the pending comparisons, without retaining a pose or
 restoring the hit entry. The SLPS-25384 EP21 and EP33 fixtures align
 Ayame's motion 85 with boss motion 94 and confirm Retry just before
-the clash on each port. These are isolated state checks.
+the clash on each port. In the second EP33 case both attacks are
+already queued when the fade starts 16 fields earlier. enemy_reset
+replaces the very first enemy clash callback, so the hero still reads
+the opponent's zero actionStep after the skin disappears. These are
+isolated state checks.
 
 ## Kurenai blade effects from delayed traps (2026-12-30)
 

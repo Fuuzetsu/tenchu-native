@@ -126,22 +126,21 @@ impl Player {
             .damage
             .target
             .ok_or("Missing Kurenai clash opponent")?;
-        // enemy_reset can free the skin before the retry warp. Only step
-        // zero reads its pose. The running clash still reads the last
-        // action flags and press count through the damage target.
-        let target = *if self.actor.step == 0 {
-            m.combat.partner(id)
-        } else {
-            m.combat.damage_owner(Some(id))
-        }
-        .ok_or("Missing Kurenai clash opponent state")?;
+        // enemy_reset leaves the opponent's step, flags and press count
+        // intact. If it replaces the opponent's very first clash callback,
+        // both steps stay at zero until the retry warp, even after skin loss.
+        let target = *m
+            .combat
+            .damage_owner(Some(id))
+            .ok_or("Missing Kurenai clash opponent state")?;
         if self.actor.step == 0 {
             self.actor.think(6);
             self.actor.action_flags2 |= 8;
-            if target.step != 0 {
+            if target.step != 0
+                && let Some(pose) = m.combat.poses.get(&id)
+            {
                 self.camera_action = 0;
-                let yaw = m.combat.object_yaw(&target);
-                self.set_yaw(wrap(yaw + PI));
+                self.set_yaw(wrap(pose.object_yaw + PI));
                 self.change_motion(data, 37, 0)?;
                 self.actor.begin_pair(m, id);
                 self.model.hold(false);

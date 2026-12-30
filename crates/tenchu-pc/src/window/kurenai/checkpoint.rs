@@ -5,6 +5,14 @@ use crate::rewind::{Recorder, Snapshot};
 use tenchu_assets::checkpoint::Capture;
 use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
 
+// Keep the two original boolean bytes for unmodified campaigns.
+#[derive(serde::Serialize, serde::Deserialize)]
+enum Launch<T> {
+    Campaign,
+    Quick,
+    Patrols { quick: bool, guards: T },
+}
+
 const SIGNATURE: &str = "kurenai-jp-19";
 
 // The original jp-19 JSON array ends after the HUD size. Append the
@@ -23,7 +31,7 @@ struct Visuals<G, T>(
 pub(in crate::window::kurenai) struct Checkpoint {
     signature: String,
     save: Save,
-    quick: bool,
+    launch: Launch<crate::enemy_replacements::Lineup>,
     coop: bool,
     round_dirty: bool,
     random: Random,
@@ -102,7 +110,18 @@ impl Campaign {
         out.begin();
         out.value(self.state_signature().as_ref())?;
         out.shared(&self.save)?;
-        out.value(&self.backup.is_some())?;
+        let quick = self.backup.is_some();
+        let launch = if !run.guards.is_empty() {
+            Launch::Patrols {
+                quick,
+                guards: &run.guards,
+            }
+        } else if quick {
+            Launch::Quick
+        } else {
+            Launch::Campaign
+        };
+        out.value(&launch)?;
         out.value(&self.coop)?;
         out.value(&self.round_dirty)?;
         out.value(&self.random)?;
@@ -150,7 +169,7 @@ impl Campaign {
         let Checkpoint {
             signature,
             save,
-            quick,
+            launch,
             coop,
             round_dirty,
             random,
@@ -169,10 +188,19 @@ impl Campaign {
         {
             return Err("Incompatible Kurenai state.".into());
         }
+        let (quick, guards) = match launch {
+            Launch::Campaign => (false, Default::default()),
+            Launch::Quick => (true, Default::default()),
+            Launch::Patrols { quick, guards } if self.challenge.is_none() && !guards.is_empty() => {
+                (quick, guards)
+            }
+            _ => return Err("Invalid Kurenai patrol state.".into()),
+        };
         let tracks = graphics.5.unwrap_or_default();
         if rewind
             && let Process::Game(run) = &mut self.process
             && run.request == request
+            && run.guards == guards
             && world.compatible(&run.world)
         {
             run.world.restore(*world)?;
@@ -188,11 +216,13 @@ impl Campaign {
             // the saved cast while keeping the lobby setting for later rounds.
             let paired = coop && world.has_partner();
             let mut loaded = self.load_world(request, &loadout, &save, paired)?;
+            patrols::apply(&mut loaded, &guards)?;
             loaded.restore(*world)?;
             let mut sound = Audio::load(&self.assets)?;
             sound.restore(&self.assets, *audio)?;
             self.audio = sound;
             self.process = Process::Game(Box::new(Run {
+                guards,
                 request,
                 loadout,
                 world: loaded,

@@ -728,6 +728,7 @@ impl Session {
             return Ok(());
         }
         match edit {
+            Edit::EnemyReplacements(event) => self.edit_patrols(event)?,
             Edit::Benchmark => self.open_benchmarks()?,
             Edit::WeatherPreview(seconds) => {
                 self.campaign.preview_weather(seconds)?;
@@ -738,6 +739,8 @@ impl Session {
                 let defaults = settings::Settings::default();
                 self.store.write(&defaults)?;
                 self.settings = defaults;
+                self.campaign
+                    .install_patrols(&self.settings.enemy_replacements);
                 self.randomizer.reset_tools_on_return();
                 self.reset_tools();
             }

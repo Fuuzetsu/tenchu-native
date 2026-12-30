@@ -573,7 +573,8 @@ impl Tools {
                 self.debug.inspection_eye(&self.scene)?,
             )
             .ok_or("No lamp or flame emitters found in this scene")?;
-            self.debug.focus_light(&self.scene, source.light.position)?;
+            self.debug
+                .focus_position(&self.scene, source.light.position)?;
         }
         if !self.edits.is_empty() {
             let edits = self.edits.drain(..);

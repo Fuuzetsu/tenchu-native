@@ -431,14 +431,58 @@ impl Session {
                     .total_cmp(&eye.distance_squared(*b))
             })
             .ok_or("No active stage or effect lights in this scene.")?;
-        self.debug.focus_light(w, nearest)?;
+        self.debug.focus_position(w, nearest)?;
         self.settings.graphics.lighting.markers = true;
         self.close();
         Ok(())
     }
 
+    pub(super) fn edit_patrols(
+        &mut self,
+        event: crate::enemy_replacements::Event,
+    ) -> tenchu_assets::Result<()> {
+        use crate::enemy_replacements::Event;
+        if self.multiplayer.active() || self.randomizer.active() || self.rewind.preview {
+            return Err("Guard replacements require a local, unrandomized mission.".into());
+        }
+        match event {
+            Event::Focus(slot) => {
+                let anchor = self.campaign.guard_position(slot)?;
+                let world = self
+                    .campaign
+                    .world()
+                    .ok_or("Start a Kurenai mission first.")?;
+                self.debug.focus_position(world, anchor - Vec3::Y * 75.)?;
+            }
+            Event::ReturnCamera => self.debug.return_camera(),
+            Event::Apply { key, lineup } => {
+                self.restore_death()?;
+                self.campaign.restart_with_patrols(&key, lineup.clone())?;
+                if lineup.is_empty() {
+                    self.settings.enemy_replacements.remove(&key);
+                } else {
+                    self.settings.enemy_replacements.insert(key, lineup);
+                }
+                self.clear_history();
+                self.pads = Default::default();
+                self.cancel_pick();
+                self.debug.return_camera();
+                self.debug.photo_mode = false;
+                self.paused = false;
+                self.close();
+                self.store.write(&self.settings)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn actor_catalog(&mut self) {
         self.panel.actor_models.clear();
+        if self.multiplayer.active() || self.rewind.preview {
+            self.panel.kurenai_patrols = Default::default();
+        } else {
+            self.campaign.patrol_editor(&mut self.panel.kurenai_patrols);
+        }
         if let Some(w) = self.campaign.world() {
             self.panel
                 .actor_models

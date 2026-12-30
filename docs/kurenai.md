@@ -698,12 +698,29 @@ are higher. Floor snapping starts a metre above the destination.
 use the practice player. The selected actor is independent. If a jump skips
 the trigger that loads scenery, the game loads the missing room files.
 Wait for any active room transition to finish before moving there.
+
+Open **Mission guard replacements** to change the ordinary patrols
+in a local Story or All Missions episode, including Quick launch.
+Choose a patrol by placement number. **View start** points the free
+camera at its starting position. **Return camera** restores your view.
+The list offers guard types already present on that layout and
+difficulty. The selected guard brings its model, weapon, health and
+combat behavior to the original route. Bosses, civilians, groups,
+scripted patrols and item carriers keep their roles.
+
+**Save and restart mission** clears rewind and saves this lineup
+for the episode, layout and difficulty. It applies in solo and local
+co-op. To remove it, choose **All original** and save again. Loading
+a state or recording restores its patrols for the current attempt.
+Retry uses your saved F1 lineup. F7 and network rooms keep their own
+rules.
+
 Open **Place / edit mission actors** and search the current mission by
 model, role or placement number. Select a row, choose **Facing (degrees)**
 and press **Place new actor**. The new actor has its own health and gear
 and follows the original patrol route, so it can walk away from the
 placement point. Placing actors can change the score and objectives.
-Mid-mission saves keep them. Retry reloads the original mission.
+Mid-mission saves keep them. Retry removes these extra actors.
 
 **Move selected here** works for
 either local player or an active enemy. Defeating a guard runs the game's
@@ -848,7 +865,9 @@ behavior for shots already in flight.
 States can now keep the focus distances for both the gameplay and
 cutscene cameras. Older builds cannot load states with the extra
 camera data. When loading an older state, the inactive camera starts
-with the stage defaults.
+with the stage defaults. States with custom guard replacements also
+require a build that supports those lineups. States without guard edits
+retain the earlier mission format.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

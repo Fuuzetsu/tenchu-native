@@ -17,6 +17,9 @@ pub(super) fn show(
         );
         ui.separator();
     }
+    if runtime == Runtime::Kurenai {
+        menu.kurenai_patrols.show(ui, edits);
+    }
     ui.collapsing("Place / edit mission actors", |ui| {
         ui.weak(if runtime == Runtime::Kurenai {
             "Place a fresh copy of a mission actor with its own health and equipment. Copies keep the original patrol route. Adding or removing an actor can affect objectives until the mission reloads."

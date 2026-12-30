@@ -36,6 +36,56 @@ fn ordinary(episode: u8, difficulty: u8, row: &Placement) -> bool {
 }
 
 impl World {
+    pub fn patrol_definition(
+        &self,
+        selector: u8,
+    ) -> Option<&tenchu_assets::kurenai::character::Definition> {
+        self.data.characters.get(&selector)
+    }
+
+    pub fn ordinary_patrols(&self) -> impl Iterator<Item = (usize, u8)> + '_ {
+        let mission = matches!(self.mission.mode, GameMode::Story | GameMode::AllMissions)
+            && self.stage.episode < 18;
+        let layout = &self.roster.layout;
+        layout.placements[..layout.initial]
+            .iter()
+            .enumerate()
+            .filter_map(move |(slot, row)| {
+                (mission && ordinary(self.stage.episode, self.mission.difficulty as u8, row))
+                    .then_some((slot, row.selector))
+            })
+    }
+
+    /// Change the character definition and its matching guard behavior
+    /// before enemy_add. Resolve every choice against the unedited layout.
+    pub fn replace_patrols(
+        &mut self,
+        lineup: &std::collections::BTreeMap<usize, (u8, u8)>,
+    ) -> Result<()> {
+        if self.phase != Phase::Player || !self.roster.challenge_life.is_empty() {
+            return Err("Kurenai patrols require a fresh, unrandomized mission.".into());
+        }
+        for (&slot, &(original, replace)) in lineup {
+            if original == replace
+                || !self
+                    .ordinary_patrols()
+                    .any(|entry| entry == (slot, original))
+                || !self.ordinary_patrols().any(|(_, id)| id == replace)
+            {
+                return Err(format!(
+                    "Invalid Kurenai guard replacement at placement {}.",
+                    slot.saturating_add(1)
+                ));
+            }
+        }
+        for (&slot, &(_, id)) in lineup {
+            let row = &mut self.roster.layout.placements[slot];
+            row.selector = id;
+            row.guard_mode = id + 2;
+        }
+        Ok(())
+    }
+
     pub fn configure_challenge(
         &mut self,
         health: Option<u16>,

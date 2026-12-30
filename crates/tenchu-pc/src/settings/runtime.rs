@@ -1902,6 +1902,7 @@ impl Runtime {
                     | Edit::GameplayPreset(_)
                     | Edit::Coordinate(0..=2, _)
                     | Edit::Multiplayer
+                    | Edit::EnemyReplacements(_)
                     | Edit::Randomizer
                     | Edit::Benchmark
                     | Edit::WeatherPreview(_)
@@ -1938,9 +1939,8 @@ impl Runtime {
             Edit::Preference(change) => change.capability().and_then(|item| self.unavailable(item)),
             Edit::Preset(_) | Edit::PresetLibrary | Edit::Controls | Edit::Campaign(_) => None,
             Edit::Multiplayer => None,
-            Edit::EnemyReplacements(_) => {
-                Some("Enemy replacement tables currently support T1 campaigns")
-            }
+            Edit::EnemyReplacements(_) if self == Self::Kurenai => None,
+            Edit::EnemyReplacements(_) => Some("Mission replacements support Gaisen and Kurenai."),
             Edit::Coordinate(axis, _) => self.unavailable(Item::Target(*axis)),
             Edit::Benchmark | Edit::WeatherPreview(_) => None,
             Edit::Diagnostics | Edit::CombatSound(_) => None,

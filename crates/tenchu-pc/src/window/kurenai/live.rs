@@ -149,13 +149,14 @@ impl Session {
     }
 
     fn with_campaign(
-        campaign: Campaign,
+        mut campaign: Campaign,
         settings: Settings,
         store: Store,
         players: Players,
         audio: Option<Pcm>,
         presets: crate::settings::library::Manager,
     ) -> Self {
+        campaign.install_patrols(&settings.enemy_replacements);
         Self {
             campaign,
             benchmarks: Default::default(),

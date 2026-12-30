@@ -18,7 +18,7 @@ use tenchu_kurenai::{
     },
 };
 
-fn profile(id: u8) -> String {
+pub(super) fn profile(id: u8) -> String {
     format!("kurenai:guard:{id}")
 }
 

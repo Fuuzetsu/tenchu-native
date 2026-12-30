@@ -1284,6 +1284,8 @@ mod tests {
                 (Page::Experiment, true),
                 (Page::General, true),
                 (Page::EnemyBehavior, true),
+                #[cfg(not(target_arch = "wasm32"))]
+                (Page::Actor, false),
             ] {
                 let ctx = phone_context();
                 ctx.style_mut(|style| style.animation_time = 0.0);
@@ -1295,12 +1297,43 @@ mod tests {
                 if last {
                     menu.row = menu::rows(page, &settings, &debug, false).len() - 1;
                 }
+                #[cfg(not(target_arch = "wasm32"))]
+                if page == Page::Actor {
+                    use crate::enemy_replacements::{Lineup, Replacement, kurenai::Editor};
+                    let guards = Lineup::from([(
+                        2,
+                        Replacement {
+                            original: 16,
+                            model: "kurenai:guard:17".to_owned(),
+                        },
+                    )]);
+                    menu.kurenai_patrols = Editor::new(
+                        "kurenai:3:0:1".to_owned(),
+                        "Episode 03 · Layout 1 · Normal".to_owned(),
+                        [(16, 20, 35), (17, 19, 40)]
+                            .map(|(id, weapon, hp)| {
+                                (
+                                    id,
+                                    (
+                                        format!("kurenai:guard:{id}"),
+                                        format!(
+                                            "Guard {id} · model 23 · weapon {weapon} · {hp} HP"
+                                        ),
+                                    ),
+                                )
+                            })
+                            .into(),
+                        vec![(2, 16), (3, 17)],
+                        &guards,
+                        Some(&guards),
+                    );
+                }
                 let mut overlay =
                     egui_wgpu::Renderer::new(&renderer.device, format, None, 1, false);
                 let mut free = Vec::new();
                 let mut jobs = Vec::new();
                 for frame in 0..8 {
-                    menu.reveal_row = true;
+                    menu.reveal_row = page != Page::Actor;
                     let output = ctx.run(
                         egui::RawInput {
                             screen_rect: Some(egui::Rect::from_min_size(
@@ -1315,7 +1348,11 @@ mod tests {
                                 ctx,
                                 &mut menu,
                                 State {
-                                    runtime: Runtime::Gaisen,
+                                    runtime: if page == Page::Actor {
+                                        Runtime::Kurenai
+                                    } else {
+                                        Runtime::Gaisen
+                                    },
                                     settings: &settings,
                                     debug: &debug,
                                     paused: false,

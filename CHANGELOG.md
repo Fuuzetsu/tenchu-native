@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Teleport / actor** page lets you change individual
+  patrols in solo and local co-op. Save a lineup for each episode,
+  layout and difficulty. States and recordings keep their own lineup.
+
 - The second scene in Kurenai Playhouse selection 13 now starts with
   its own sky, wind, fog and cloth animation.
 

@@ -264,6 +264,116 @@ mod tests {
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_guard_replacements() -> Result<()> {
+        use crate::enemy_replacements::{Event, Lineup, Replacement};
+
+        let root = std::env::temp_dir().join(format!("tenchu-krn-patrols-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let open = |coop: bool, settings| -> Result<Session> {
+            let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+            Ok(Session::with_campaign(
+                Campaign::open(disc, Storage::volatile(), Some((3, 0)), coop)?,
+                settings,
+                Store {
+                    path: root.join("settings.json"),
+                },
+                Players::Keyboard,
+                None,
+                crate::settings::library::Manager::new(root.join("presets.json")),
+            ))
+        };
+        let mut s = open(true, Settings::default())?;
+        let advance = |s: &mut Session| -> Result<()> {
+            for _ in 0..90 {
+                s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+            }
+            Ok(())
+        };
+        let capture = |s: &Session| {
+            s.campaign
+                .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?
+                .bytes()
+        };
+        let guard = |s: &Session| {
+            let w = s.campaign.world().unwrap();
+            let row = &w.roster.layout.placements[2];
+            let actor = (0..w.roster.slot_count())
+                .filter_map(|slot| w.roster.get(slot))
+                .find(|e| e.state.placement == 2)
+                .unwrap();
+            (
+                actor.unit.actor.selector.unwrap(),
+                row.guard_mode,
+                row.position,
+                row.routes[0].address,
+            )
+        };
+        advance(&mut s)?;
+        let before = capture(&s)?;
+        let (original, ai, pos, route) = guard(&s);
+        assert_eq!((original, ai), (16, 18));
+        s.actor_catalog();
+        s.edit_patrols(Event::Focus(2))?;
+        assert!(s.debug.camera.is_some());
+        s.edit_patrols(Event::ReturnCamera)?;
+        assert!(s.debug.camera.is_none());
+        let change = |slot, from, to| {
+            (
+                slot,
+                Replacement {
+                    original: from,
+                    model: format!("kurenai:guard:{to}"),
+                },
+            )
+        };
+        let restart = |lineup| Event::Apply {
+            key: "kurenai:3:0:1".into(),
+            lineup,
+        };
+        // A protected actor, a nonexistent profile, and a stale source must
+        // each reject the entire edit without committing a valid first row.
+        for invalid in [change(5, 16, 17), change(3, 17, 24), change(3, 15, 17)] {
+            assert!(
+                s.edit_patrols(restart(Lineup::from([change(2, 16, 17), invalid])))
+                    .is_err()
+            );
+            assert_eq!(capture(&s)?, before);
+        }
+        let lineup = Lineup::from([change(2, 16, 17), change(3, 17, 16)]);
+        s.edit(Edit::EnemyReplacements(restart(lineup.clone())));
+        assert_eq!(s.store.load()?.enemy_replacements["kurenai:3:0:1"], lineup);
+        advance(&mut s)?;
+        assert_eq!(guard(&s), (17, 19, pos, route));
+        let altered = capture(&s)?;
+        s.campaign.retry()?;
+        advance(&mut s)?;
+        assert_eq!(guard(&s), (17, 19, pos, route));
+        let mut solo = open(false, s.store.load()?)?;
+        advance(&mut solo)?;
+        assert_eq!(guard(&solo), (17, 19, pos, route));
+        // Restoring the same mission with a different lineup must reload
+        // its placement table even when the rewind shortcut is available.
+        s.restore_checkpoint(s.campaign.decode_checkpoint(&before)?, Some(false), false)?;
+        assert_eq!(guard(&s), (16, 18, pos, route));
+        s.edit_patrols(restart(Lineup::new()))?;
+        assert!(
+            !s.store
+                .load()?
+                .enemy_replacements
+                .contains_key("kurenai:3:0:1")
+        );
+        s.restore_checkpoint(s.campaign.decode_checkpoint(&altered)?, Some(false), false)?;
+        assert_eq!(guard(&s), (17, 19, pos, route));
+        assert_eq!(altered, capture(&s)?);
+        s.campaign.retry()?;
+        advance(&mut s)?;
+        assert_eq!(guard(&s), (16, 18, pos, route));
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_reset_equipment_after_state_load() -> Result<()> {
         use tenchu_assets::kurenai::player::Hero;
         use tenchu_kurenai::{menu::Request, save::Save};

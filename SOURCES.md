@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai local guard replacements (2026-12-30)
+
+Optional F1 edits reuse the Kurenai randomizer's ordinary patrol rules.
+Compared SLPS-25384 enemy_layout placements, the patrol scripts under
+8ba3a03 src/patrol and the selector lookup in src/character/enemy_initialize.c.
+A replacement uses a definition already loaded for another ordinary
+placement and its matching guard mode. Resolve the complete set before
+enemy_add, leaving positions, routes, timing and RNG alone. Exclude
+grouped and item-carrying actors, reinforcements, special scripts and
+episode 12 selectors 29 through 31 used in the boss search.
+
+The desktop checkpoint stores active changes before the world snapshot.
+An unmodified mission retains the original campaign or quick-launch
+byte. Restore builds the recorded placement table before applying actor
+state. Only an identical lineup can take the in-place rewind path.
+
 ## Kurenai chained Playhouse stage reset (2026-12-30)
 
 SLPS-25384 CSelEpisodeTbl at 0x34d7d0 and tenchu-kurenai-decomp

@@ -150,6 +150,8 @@ impl Session {
             self.controls.reserve_keyboard(previous.keyboard_first);
             self.notice = previous.notice;
             if previous.reset_tools {
+                self.campaign
+                    .install_patrols(&self.settings.enemy_replacements);
                 self.reset_tools();
             }
         }

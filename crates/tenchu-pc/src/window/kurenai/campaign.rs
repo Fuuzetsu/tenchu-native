@@ -33,6 +33,8 @@ use tenchu_kurenai::{
 mod challenge;
 #[path = "checkpoint.rs"]
 mod checkpoint;
+#[path = "patrols.rs"]
+mod patrols;
 use super::tracks::Tracks;
 #[path = "loading.rs"]
 mod loading;
@@ -41,6 +43,7 @@ pub(super) use checkpoint::Checkpoint;
 pub(super) type Disc = Assets<DiscSource>;
 
 struct Run {
+    guards: crate::enemy_replacements::Lineup,
     request: Request,
     loadout: Loadout,
     world: Box<World>,
@@ -73,6 +76,7 @@ impl Process {
 }
 
 pub(super) struct Campaign {
+    patrols: crate::enemy_replacements::Saved,
     pub(super) assets: Arc<Disc>,
     storage: Storage,
     pub(super) challenge: Option<Box<challenge::Challenge>>,
@@ -148,6 +152,7 @@ impl Campaign {
             audio: Audio::load(&assets)?,
             assets,
             storage,
+            patrols: Default::default(),
             challenge: None,
             backup: quick.map(|_| Box::new(save.clone())),
             coop,
@@ -242,6 +247,18 @@ impl Campaign {
         mut world: Box<World>,
         loading: Option<menu::Loading>,
     ) -> Result<()> {
+        let guards = self.saved_patrols(&mut world, request);
+        self.activate(request, loadout, world, loading, guards)
+    }
+
+    fn activate(
+        &mut self,
+        request: Request,
+        loadout: Loadout,
+        mut world: Box<World>,
+        loading: Option<menu::Loading>,
+        guards: crate::enemy_replacements::Lineup,
+    ) -> Result<()> {
         let mut story_after_tutorial = false;
         if let Some(tutorial) = &mut world.tutorial {
             if let Process::Game(run) = &self.process
@@ -257,6 +274,7 @@ impl Campaign {
         self.audio.begin_world(&self.assets, &world)?;
         self.generation = self.generation.wrapping_add(1);
         self.process = Process::Game(Box::new(Run {
+            guards,
             request,
             loadout,
             world,

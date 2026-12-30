@@ -605,9 +605,10 @@ impl Shadows {
         self.grid
             .update(queue, &lights[..count], usize::from(settings.count));
         let mut data = vec![0.0f32; LIGHT_WORDS + FACES * 16];
-        let receivers = super::culling::Volume::new(camera);
         let other_camera = second_view;
-        let second_view = second_view.map(super::culling::Volume::new);
+        let (primary, other) = frame.point_clip.unwrap_or((camera, second_view));
+        let receivers = super::culling::Volume::new(primary);
+        let second_view = other.map(super::culling::Volume::new);
         let eye = camera.inverse().project_point3(Vec3::ZERO);
         let other_eye = other_camera.map(|c| c.inverse().project_point3(Vec3::ZERO));
         let mut flame_offsets = [Vec3::ZERO; MAX_SHADOW_LIGHTS];

@@ -751,6 +751,13 @@ impl Default for Directional {
 }
 
 impl Lighting {
+    /// Six depth faces per point. At most 192 MiB, or 104 MiB on GL
+    /// including its readable copy and one padding layer per array.
+    pub(crate) fn kurenai_shadow_resolution(&self, gl: bool) -> u32 {
+        let limit = if self.shadow_count <= 2 { 2048 } else { 1024 };
+        self.resolution.min(if gl { limit / 2 } else { limit })
+    }
+
     fn validate(&mut self) {
         self.radius = self.radius.clamp(2, 50);
         self.intensity = self.intensity.min(400);

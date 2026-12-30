@@ -32,19 +32,23 @@ fn kurenai_stage_lighting_presets() {
         Item::LightIntensity,
         Item::LightAmbient,
         Item::FlameMotion,
+        Item::LightResolution,
+        Item::ShadowCount,
+        Item::ShadowSoftness,
+        Item::LightSourceSize,
     ] {
         assert!(rows.iter().any(|r| r.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    assert!(
-        rows.iter()
-            .all(|r| !matches!(r.item, Item::ShadowCount | Item::ShadowPreview))
-    );
+    assert!(rows.iter().all(|r| r.item != Item::ShadowPreview));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
         let g = &settings.rendering().graphics;
         assert!(g.shading && g.lighting.enabled && g.lighting.fires && g.lighting.lamps);
         assert!(g.lighting.count > 0 && g.lighting.flame_motion > 0);
+        assert!(g.lighting.shadow_count > 0);
+        assert_eq!(g.lighting.kurenai_shadow_resolution(false), 1024);
+        assert_eq!(g.lighting.kurenai_shadow_resolution(true), 512);
         settings.retro = true;
         assert!(!settings.rendering().graphics.lighting.enabled);
         settings.retro = false;
@@ -144,6 +148,7 @@ fn kurenai_disc_lighting_rooms() -> Result<()> {
     g.options.lighting = Lighting {
         enabled: true,
         count: 8,
+        shadow_count: 0,
         ..Default::default()
     };
     let points = g.options.stage_lights(&world);
@@ -164,18 +169,64 @@ fn kurenai_disc_lighting_rooms() -> Result<()> {
     assert!(left > 1000 && right == 0, "{left} {right}");
     g.options.lighting.lamps = true;
     assert!(draw(&mut g, &world, "")? == lit);
+    g.options.lighting.shadow_count = 2;
+    let shadow = draw(&mut g, &world, "shadows")?;
+    let updates = |g: &Graphics| match &g.scene {
+        Scene::Stage(stage) => stage.casters.as_ref().map_or(0, |c| c.updates),
+        _ => unreachable!(),
+    };
+    let first = updates(&g);
+    assert!(difference(&lit, &shadow).iter().all(|&n| n > 1000));
+    assert!(first > 0 && first <= 12);
+    assert!(shadow == draw(&mut g, &world, "")?);
+    g.options.lighting.flame_motion = 50;
+    assert!(shadow != draw(&mut g, &world, "")?);
+    g.options.lighting.flame_motion = 0;
+    assert_eq!(updates(&g), first);
     for index in 0..2 {
         g.options.network_view = Some(index);
         let peer = draw(&mut g, &world, "")?;
         let error = peer
             .chunks_exact(2048)
-            .zip(lit.chunks_exact(4096))
+            .zip(shadow.chunks_exact(4096))
             .flat_map(|(a, b)| a.iter().zip(&b[index * 2048..][..2048]))
             .map(|(x, y)| usize::from(x.abs_diff(*y)))
             .sum::<usize>();
         assert!(error < peer.len(), "camera {index} error {error}");
     }
     g.options.network_view = None;
+    assert_eq!(updates(&g), first);
+    g.options.lighting.softness = 4;
+    g.options.lighting.source_size = 0;
+    let sharp = draw(&mut g, &world, "sharp")?;
+    assert!(difference(&shadow, &sharp).iter().all(|&n| n > 100));
+    assert_eq!(updates(&g), first);
+    g.options.lighting.resolution = 256;
+    let low = draw(&mut g, &world, "")?;
+    assert!(updates(&g) > first);
+    assert!(difference(&sharp, &low).iter().all(|&n| n > 100));
+    g.options.lighting.shadow_count = 0;
+    assert!(lit == draw(&mut g, &world, "")?);
+    // A movable light in the lead room can use the first slot
+    // independently of both the stage and transient banks.
+    g.options.lighting.lamps = false;
+    g.options.lighting.fires = false;
+    g.options.debug_light = Some(Light {
+        position: [2850., -1640., -7650.],
+        color: [1., 0.88, 0.7],
+        radius: 1200.,
+        flags: 0,
+        ..Light::FALLBACK
+    });
+    let free = draw(&mut g, &world, "movable")?;
+    g.options.lighting.shadow_count = 1;
+    let blocked = draw(&mut g, &world, "blocked")?;
+    let [left, right] = difference(&free, &blocked);
+    assert!(left > 1000 && right == 0, "{left} {right}");
+    g.options.debug_light = None;
+    g.options.lighting.fires = true;
+    g.options.lighting.lamps = true;
+    g.options.lighting.shadow_count = 0;
     g.options.lighting.count = 0;
     assert!(ambient == draw(&mut g, &world, "")?);
     g.options.lighting.ambient = 100;
@@ -201,6 +252,8 @@ fn kurenai_disc_lighting_rooms() -> Result<()> {
     assert!(original == draw(&mut g, &world, "")?);
     assert!(before.bytes()? == checkpoint(&world)?.bytes()?);
     g.options.lighting.enabled = true;
+    g.options.lighting.shadow_count = 2;
+    let flicker = draw(&mut g, &world, "")?;
     for _ in 0..6 {
         step(&mut world)?;
     }
@@ -276,5 +329,106 @@ fn kurenai_disc_lighting_effects_and_lanterns() -> Result<()> {
     assert_eq!(movable[0].radius, 18000.);
     options.shading = false;
     assert!(options.stage_lights(&world).is_empty());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn kurenai_stage_lighting_shadow_cutout() -> Result<()> {
+    use crate::renderer::shelter::Points;
+    use glam::{Mat4, Vec4};
+    use tenchu_assets::{kurenai::scenery::AlphaTest, pixels::Image};
+    let mut gpu = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Gpu::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    // A cutout halfway between the source and a floor. Only the
+    // left half of the cutout passes GREATER(63).
+    let texture = gpu.upload(&[Image {
+        size: [2, 1],
+        rgba: vec![255, 255, 255, 255, 255, 255, 255, 0],
+    }]);
+    let mut mesh = Mesh::default();
+    for (i, y) in [100., 50.].into_iter().enumerate() {
+        let mut tile = material_tests::quad(1., 1., [110; 3]);
+        for vertex in &mut tile.vertices {
+            let [x, z, _] = vertex.position;
+            vertex.position = [x * y * 2., y, z * y];
+        }
+        if i == 1 {
+            tile.texture = Some(0);
+            tile.test = AlphaTest::Greater(63);
+        }
+        mesh.scenery_batch(texture, &tile, 0x44, Vec3::ZERO, true);
+    }
+    mesh.upload(&gpu);
+    let mut casters = gpu::Casters::new(&gpu, &mesh, &[0..1, 1..2], |_| false);
+    let mut surface = gpu::WeatherSurface::new(&gpu, &[]);
+    let target = gpu.capture_target([128, 64]);
+    let mut view = gpu::SCREEN;
+    let clip = Mat4::from_cols(Vec4::X / 200., Vec4::Z / 200., Vec4::Y / 100., Vec4::W);
+    view[..4].copy_from_slice(&clip.to_cols_array_2d());
+    view[5][1] = 1.;
+    let mut draw = |rooms: Vec<usize>, count, elevation| -> Result<([u8; 4], usize)> {
+        let lights = [crate::lighting::Light {
+            flame: false,
+            emission_radius: 0.,
+            position: Vec3::Y * elevation,
+            color: [1.; 3],
+            radius: 6000.,
+        }];
+        let settings = Lighting {
+            enabled: true,
+            shadows: false,
+            count: 1,
+            shadow_count: count,
+            ambient: 0,
+            resolution: 256,
+            ..Default::default()
+        };
+        let faces = surface.prepare(
+            &gpu,
+            Mat4::IDENTITY,
+            None,
+            Default::default(),
+            &Default::default(),
+            Some(Points {
+                settings: &settings,
+                lights: &lights,
+                time: 0.,
+                clip: (clip * Mat4::from_scale(Vec3::splat(0.1)), None),
+            }),
+        );
+        casters.draw(&gpu, &mesh, rooms, &faces);
+        gpu.draw(&target, &view, [0., 0., 128., 64.], true, |gpu, pass| {
+            mesh.bind(pass);
+            gpu.stage_batch(pass, &mesh, 0..1, Some(&surface));
+        });
+        let image = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+
+        // The outer samples are on the X faces. Both triangles cross
+        // the point-light eye there, unlike the two inner samples.
+        Ok((
+            [20, 48, 80, 108].map(|x| image[(32 * 128 + x) * 4]),
+            casters.updates,
+        ))
+    };
+    let (lit, _) = draw(vec![0, 1], 0, 0.)?;
+    let (shadow, count) = draw(vec![0, 1], 1, 0.)?;
+    let same = draw(vec![0, 1], 1, 0.)?;
+    let (unloaded, second) = draw(vec![0], 1, 0.)?;
+    let (moved, third) = draw(vec![0, 1], 1, 750.)?;
+    assert!(lit.iter().all(|&v| v > 60), "{lit:?}");
+    assert!(
+        shadow[..2].iter().all(|&v| v < 10) && shadow[2..].iter().all(|&v| v > 60),
+        "{shadow:?}"
+    );
+    assert_eq!((shadow, count), same);
+    assert!(unloaded.iter().all(|&v| v > 60), "{unloaded:?}");
+    assert!(moved.iter().all(|&v| v > 30), "{moved:?}");
+    assert!(third > second && second > count);
     Ok(())
 }

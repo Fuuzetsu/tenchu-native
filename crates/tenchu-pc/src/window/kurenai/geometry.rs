@@ -95,6 +95,19 @@ impl Mesh {
         self.buffers = Some((v, i));
     }
 
+    pub(super) fn batch_bounds(&self, range: Range<u32>) -> [Vec3; 2] {
+        self.indices[range.start as usize..range.end as usize]
+            .iter()
+            .fold(
+                [Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)],
+                |[low, high], &i| {
+                    let [x, y, z, _] = self.vertices[i as usize].position;
+                    let point = Vec3::new(x, y, z);
+                    [low.min(point), high.max(point)]
+                },
+            )
+    }
+
     pub fn bind(&self, pass: &mut wgpu::RenderPass<'_>) {
         if let Some((v, i)) = &self.buffers {
             pass.set_vertex_buffer(0, v.slice(..));

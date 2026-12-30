@@ -308,7 +308,7 @@ impl Runtime {
                     "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
                 }
                 Item::Lighting => {
-                    "Light opaque scenery with the stage and effect lights in both players’ rooms. Requires shading. Models keep the original two nearest lights. Stealth and shadows are unchanged."
+                    "Light opaque scenery with the stage and effect lights in both players’ rooms. Requires shading. Models keep the original two nearest lights. Stealth and character shadows are unchanged."
                 }
                 Item::FireLights => {
                     "Light scenery near tagged candles and torches as well as active effect lights, including explosions. Does not hide the flames."
@@ -317,7 +317,19 @@ impl Runtime {
                     "Include lanterns and other stage lamps on opaque scenery. Candles and torches use Fire / explosion lights."
                 }
                 Item::LightCount => {
-                    "Allow up to 16 overlapping lights per region. Zero keeps only ambient light on scenery. These extra lights can shine through walls."
+                    "Allow up to 16 overlapping lights per region. Zero keeps only ambient light on scenery. Shadowed lights have a separate budget."
+                }
+                Item::ShadowCount => {
+                    "Up to eight nearby lights can cast shadows from opaque scenery. The movable light has priority, then the cameras take turns. Zero disables scenery shadows. Moving props and actors do not block these lights."
+                }
+                Item::LightResolution => {
+                    "Maximum pixels per side of each shadow face. Distant lights use smaller maps. Choosing more than two shadowed lights lowers the maximum to limit memory."
+                }
+                Item::LightSourceSize => {
+                    "Emitter radius in millimetres. Larger light sources soften shadows with distance from the blocker. Zero gives sharper shadows and saves GPU time."
+                }
+                Item::ShadowSoftness => {
+                    "Set the shadow filter radius in texels. Zero uses bilinear filtering. Higher values smooth the edges."
                 }
                 Item::LightRadius => {
                     "Set the movable light radius. On scenery, 12 m also keeps each lamp’s original model search range. Other values scale that range proportionally. Fire ranges stay fixed."
@@ -329,10 +341,10 @@ impl Runtime {
                     "How much of the stage’s baked lighting remains outside the added lights. 100% preserves the original brightness there."
                 }
                 Item::FlameMotion => {
-                    "Add brightness variation to flames and flickering lamps on scenery. Zero keeps the original flicker. The effect follows the stage clock."
+                    "Vary brightness and sway the shadow edges of flames and flickering lamps on scenery. Zero keeps the original flicker. The effect follows the stage clock."
                 }
                 Item::DebugLight => {
-                    "Let the movable light compete for the two nearest lights on each model. Dynamic lighting also lights the surrounding scenery. Stealth and shadows are unchanged."
+                    "Let the movable light compete for the two nearest lights on each model. Dynamic lighting also gives it the first scenery shadow slot. Stealth and character shadows stay unchanged."
                 }
                 Item::PlayerLight => "Place the movable light above and beside player one.",
                 Item::FollowLight => {
@@ -1161,6 +1173,7 @@ impl Runtime {
                 | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
                 | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
                 | Lighting | FireLights | LampLights | LightCount | LightAmbient | FlameMotion
+                | ShadowCount | LightResolution | LightSourceSize | ShadowSoftness
                 | LightRadius | LightIntensity | LightMarkers | FocusLight | DebugLight
                 | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2) | StateSlot
                 | SaveState | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition

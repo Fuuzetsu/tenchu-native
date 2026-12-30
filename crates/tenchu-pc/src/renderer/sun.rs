@@ -79,6 +79,9 @@ pub struct Frame {
     pub wind: f32,
     pub day: f32,
     pub elapsed: Option<f32>,
+    /// Override the receiver projection when the eye matrices are
+    /// affine views (used to build the precipitation cover).
+    pub point_clip: Option<(Mat4, Option<Mat4>)>,
     pub adaptive_shadows: bool,
     pub radius_scaled_shadows: bool,
 }
@@ -102,6 +105,7 @@ impl Frame {
             wind: 0.0,
             day: 0.0,
             elapsed: None,
+            point_clip: None,
             adaptive_shadows: false,
             radius_scaled_shadows: false,
         };

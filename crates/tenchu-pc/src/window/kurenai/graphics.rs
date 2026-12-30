@@ -219,6 +219,7 @@ struct Stage {
     actors: Actors,
     overlay: overlay::Overlay,
     weather: weather::Atmosphere,
+    casters: Option<gpu::Casters>,
     messages: tenchu_assets::kurenai::messages::Messages,
     round: Option<(Art, usize)>,
 }
@@ -566,6 +567,7 @@ impl Graphics {
                 heroes,
                 overlay,
                 weather: Default::default(),
+                casters: None,
                 scene,
                 chunks,
                 areas,
@@ -579,7 +581,17 @@ impl Graphics {
         self.gpu.set_samples(self.options.samples);
         self.gpu.filtering = self.options.filtering.min(6);
         if let Scene::Stage(stage) = &mut self.scene {
-            stage.weather.prepare(&self.gpu, world, &self.options);
+            let faces = stage.weather.prepare(&self.gpu, world, &self.options);
+            if !faces.is_empty() {
+                let rooms = lights::caster_rooms(&self.options, world, &stage.scene);
+                let casters = stage.casters.get_or_insert_with(|| {
+                    stage.stage.upload(&self.gpu);
+                    gpu::Casters::new(&self.gpu, &stage.stage, &stage.chunks, |chunk| {
+                        stage.scene.chunks[chunk].animated_texture.is_some()
+                    })
+                });
+                casters.draw(&self.gpu, &stage.stage, rooms, &faces);
+            }
             stage.projected.configure_falls(
                 &mut stage.stage,
                 &stage.chunks,

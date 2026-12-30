@@ -14,7 +14,7 @@ enum Source {
 pub(super) struct Cache {
     art: Option<Arc<Images>>,
     scale: u16,
-    enabled: bool,
+    pub(super) enabled: bool,
     by_page: Vec<Option<Material>>,
     uploaded: BTreeMap<(Source, bool, bool), Material>,
 }

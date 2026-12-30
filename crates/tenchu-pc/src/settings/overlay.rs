@@ -447,12 +447,21 @@ fn show_on_screen(
                     }
                     if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
                         let light = &settings.graphics.lighting;
-                        let shadowed = if runtime != Runtime::Kurenai && light.enabled && light.shadows {
+                        let shadowed = if light.enabled && (runtime == Runtime::Kurenai || light.shadows) {
                             lights.min(light.shadow_count as usize)
                         } else {
                             0
                         };
                         ui.label(format!("{lights} scene lights · up to {} per region · {shadowed} shadowed", light.count));
+                        if runtime == Runtime::Kurenai && shadowed > 0 {
+                            let size = light.kurenai_shadow_resolution(false);
+                            let gl = light.kurenai_shadow_resolution(true);
+                            if size != gl {
+                                ui.weak(format!("Up to {size} px per face · {gl} px on GL"));
+                            } else {
+                                ui.weak(format!("Up to {size} px per face"));
+                            }
+                        }
                         if lights > shadowed {
                             ui.colored_label(
                                 Color32::from_rgb(231, 179, 104),

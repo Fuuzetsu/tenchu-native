@@ -3354,6 +3354,8 @@ pub fn rows_for(
                 Item::LightRadius => *label = "Lamp / movable light radius",
                 Item::LampLights => *label = "Lamp / lantern lights",
                 Item::FlameMotion => *label = "Flame flicker",
+                Item::ShadowCount => *label = "Shadowed scenery lights",
+                Item::LightSourceSize => *label = "Emitter radius (mm)",
                 _ => {}
             }
         }

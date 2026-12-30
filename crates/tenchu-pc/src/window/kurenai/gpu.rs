@@ -6,6 +6,9 @@ mod paint;
 #[path = "water.rs"]
 mod water;
 pub(super) use water::{water_material, water_time};
+#[path = "occlusion.rs"]
+mod occlusion;
+pub(super) use occlusion::Casters;
 #[path = "weather_surface.rs"]
 mod weather_surface;
 use super::geometry::{Mesh, Vertex};
@@ -347,8 +350,13 @@ impl Gpu {
                     required_features: adapter.features()
                         & (crate::renderer::timing::FEATURES
                             | w::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES),
-                    required_limits: w::Limits::downlevel_defaults()
-                        .using_resolution(adapter.limits()),
+                    // Use the shared GL limits so array_layers pads groups
+                    // of six faces, which wgpu otherwise treats as cubes.
+                    required_limits: if adapter.get_info().backend == w::Backend::Gl {
+                        crate::renderer::device_limits(adapter)
+                    } else {
+                        w::Limits::downlevel_defaults().using_resolution(adapter.limits())
+                    },
                     ..Default::default()
                 },
                 None,

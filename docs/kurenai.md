@@ -563,18 +563,25 @@ its own stick response. Press **F2** to return to it.
 
 Under **F1 → Lighting**, turn on **Dynamic lighting** with shading to
 light opaque scenery from nearby lamps, torches and combat effects.
-Choose **Lantern / prop lights** or **Fire / explosion lights** separately.
+Choose **Lamp / lantern lights** or **Fire / explosion lights** separately.
 Set **Lights per region** up to 16. Modern High and Ultra use eight.
 At 12 m, lamps keep the range the game uses when lighting models.
-These extra lights can shine through walls. F8 restores the original view.
+Set **Shadowed scenery lights** to let up to eight nearby lights cast shadows
+through doorways and around walls. Modern High uses six and Ultra uses eight.
+The movable light takes priority. In split screen, the cameras take turns
+choosing the remaining lights and share the result. **Shadow resolution**
+sets the maximum detail. Increase **Emitter radius** for softer shadows
+farther from a wall. Moving props, characters and animated or translucent
+surfaces do not block these lights. Lights beyond the limit can shine
+through walls. F8 restores the original view.
 
 Turn on **Light source markers** to see where
 stage and effect lights are and how far they reach. **Inspect nearest
 light** aims the free camera at the source closest to the first camera.
 Press **F2** to return. **Movable light** places a temporary light at
 the camera. You can also place it above player one, move it in half-metre
-steps or have it follow the camera. **Light radius** also sets the
-movable light’s reach. The two closest eligible lights still illuminate
+steps or have it follow the camera. **Lamp / movable light radius** sets
+its reach. The two closest eligible lights still illuminate
 each character or object. Character shadows and guard detection stay
 unchanged. F8 and network play hide the test light and markers.
 

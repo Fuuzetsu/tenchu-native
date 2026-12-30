@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Lighting → Shadowed scenery lights** in Kurenai lets up to eight
+  lights cast shadows from fixed scenery. Both cameras share the shadows.
+  Modern High uses six lights and Ultra uses eight.
+
 - Kurenai now supports **F1 → Weather → Snow footprints**. Both heroes and
   patrolling guards leave tracks on snowy ground. Adjust **Fresh-snow burial**
   or clear the tracks in both views without clearing the snow.

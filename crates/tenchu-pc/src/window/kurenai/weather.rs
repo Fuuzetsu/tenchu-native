@@ -113,11 +113,16 @@ fn rain_height(ground: &Ground<'_>, position: Vec3) -> Option<f32> {
 mod soles;
 
 impl Atmosphere {
-    pub(super) fn prepare(&mut self, gpu: &Gpu, world: &World, options: &Options) {
+    pub(super) fn prepare(
+        &mut self,
+        gpu: &Gpu,
+        world: &World,
+        options: &Options,
+    ) -> Vec<crate::renderer::shelter::PointFace> {
         self.active = false;
         self.haze = false;
         if world.mission.game.hidden || options.collision_only {
-            return;
+            return Vec::new();
         }
         let fields = world.mission.particles.stage.weather_fields();
         let sample = self
@@ -128,29 +133,42 @@ impl Atmosphere {
         self.active = lit || sample.wet + sample.puddles + sample.snow > 0.;
         self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
         if !self.active && !self.haze {
-            return;
+            return Vec::new();
         }
         let surface = self
             .surface
             .get_or_insert_with(|| WeatherSurface::new(gpu, &casters(&world.stage)));
         // Both camera positions contribute to the shared shelter maps
         // and both rooms to the light grid, including on a network peer.
-        let lights = options.stage_lights(world);
+        let mut lights = options.stage_lights(world);
+        let aspect = options.aspect(world);
         let camera = |index| {
-            options.projection(world, index).view * Mat4::from_scale(Vec3::splat(1. / UNITS))
+            let p = options.projection(world, index);
+            let mm = Mat4::from_scale(Vec3::splat(1. / UNITS));
+            let clip = Mat4::from_cols_array_2d(&aspect.clip(p.matrix)) * mm;
+            (p.view * mm, clip, p.eye * UNITS)
         };
+        let first = camera(0);
+        let second = options.split(world).then(|| camera(1));
+        super::lights::shadow_order(
+            &mut lights,
+            options,
+            (first.1, first.2),
+            second.map(|v| (v.1, v.2)),
+        );
         surface.prepare(
             gpu,
-            camera(0),
-            options.split(world).then(|| camera(1)),
+            first.0,
+            second.map(|v| v.0),
             sample,
             &options.weather,
             lit.then_some(crate::renderer::shelter::Points {
                 settings: &options.lighting,
                 lights: &lights,
                 time: super::gpu::water_time(world),
+                clip: (first.1, second.map(|v| v.1)),
             }),
-        );
+        )
     }
 
     pub(super) fn uses_projection(&self) -> bool {

@@ -158,7 +158,7 @@ impl WeatherSurface {
         sample: SurfaceWeather,
         settings: &Weather,
         points: Option<shelter::Points<'_>>,
-    ) {
+    ) -> Vec<shelter::PointFace> {
         if self.samples != gpu.samples() {
             self.pipelines = Self::pipelines(gpu, &self.shelter);
             self.samples = gpu.samples();
@@ -170,7 +170,7 @@ impl WeatherSurface {
             sample,
             settings,
             points,
-        );
+        )
     }
 
     pub(super) fn bind(&self, pass: &mut w::RenderPass<'_>, detail: bool) {

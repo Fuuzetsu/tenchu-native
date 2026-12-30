@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai optional scenery shadows (2026-12-30)
+
+Checked the static SLPS-25384 SMP triangles, alpha thresholds and
+room masks against tenchu-kurenai-decomp 8ba3a03
+src/model/background_display.c and src/stage/light_search.c.
+The PC depth pass uses the original world positions, texture UVs,
+opaque material cutoff and selected static texture at level zero.
+SMP alpha is one at all three corners. Interpolating that constant
+across a point-light eye on GL broke the cutouts on the side faces.
+Use the texture alpha directly. Omit translucent materials, animated
+texture targets, props and actors. Native projected actor shadows
+remain independent. Unselected lights retain the unshadowed path.
+
+Reuse the shared point matrices, regional selection, adaptive face
+size, blocker search and shadow filtering. The movable light takes
+the first slot. The two views alternate choices and share the union
+of their rooms. Cache each depth face while its matrix, size, room
+list, texture override and target allocation remain unchanged. Limit
+the six-face arrays to 192 MiB on native desktop backends and at most
+104 MiB on GL including the packed depth copy and padding. Request the
+shared GL device limits to keep six-layer multiples as texture arrays.
+The existing High and Ultra presets select six and eight shadowed
+lights. Original and F8 bypass the pass. Reviewed the shared point,
+shadow-filter and flame demos.
+
 ## Kurenai snow tracks on original stage geometry (2026-12-30)
 
 KMTv motion command 12 in the supplied SLPS-25384 data, decoded against
@@ -83,8 +108,8 @@ and display-space conversion. The 12 m setting preserves that range
 for lamps. Flames and transient effects keep fixed ranges. Sample
 the optional flicker from the saved stage field. The two cameras
 share the same grid with up to 16 sources per cell, including when
-displaying one peer. These point lights have no shadow maps and can
-shine through walls. The original nearest pair, model shadows,
+displaying one peer. Sources outside the optional shadow budget
+can shine through walls. The original nearest pair, model shadows,
 darkness checks and random draws are independent of this pass.
 Water retains its own reflection controls. Original and F8 bypass
 the enhancement. Modern High and Ultra already opt into eight

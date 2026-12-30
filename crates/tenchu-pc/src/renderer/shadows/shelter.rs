@@ -10,18 +10,71 @@ pub(crate) struct Shelter {
     vertices: w::Buffer,
     count: u32,
     faces: [Layer; 2],
+    generation: u64,
 }
 
 pub(crate) struct Points<'a> {
     pub settings: &'a crate::settings::Lighting,
     pub lights: &'a [Light],
     pub time: f32,
+    pub clip: (Mat4, Option<Mat4>),
 }
 
-struct Layer {
+pub(crate) struct PointFace {
+    pub index: usize,
+    pub generation: u64,
+    pub matrix: Mat4,
+    pub size: u32,
+    pub depth: w::TextureView,
+    pub readable: Option<w::TextureView>,
+}
+
+pub(crate) struct Layer {
     matrix: w::Buffer,
-    binding: w::BindGroup,
-    cached: Option<(Mat4, u32)>,
+    pub binding: w::BindGroup,
+    cached: Option<(Mat4, u32, u64)>,
+}
+
+impl Layer {
+    pub fn new(device: &w::Device, layout: &w::BindGroupLayout) -> Self {
+        let matrix = device.create_buffer(&w::BufferDescriptor {
+            label: Some("Static depth projection"),
+            size: 64,
+            usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let binding = device.create_bind_group(&w::BindGroupDescriptor {
+            label: Some("Static depth projection"),
+            layout,
+            entries: &[w::BindGroupEntry {
+                binding: 0,
+                resource: matrix.as_entire_binding(),
+            }],
+        });
+        Self {
+            matrix,
+            binding,
+            cached: None,
+        }
+    }
+
+    pub fn invalidate(&mut self) {
+        self.cached = None;
+    }
+
+    pub fn update(&mut self, queue: &w::Queue, matrix: Mat4, size: u32, generation: u64) -> bool {
+        let key = (matrix, size, generation);
+        if self.cached == Some(key) {
+            return false;
+        }
+        self.cached = Some(key);
+        queue.write_buffer(
+            &self.matrix,
+            0,
+            bytemuck::cast_slice(&matrix.to_cols_array()),
+        );
+        true
+    }
 }
 
 impl Shelter {
@@ -80,31 +133,12 @@ impl Shelter {
             multiview: None,
             cache: None,
         });
-        let faces = std::array::from_fn(|_| {
-            let matrix = device.create_buffer(&w::BufferDescriptor {
-                label: Some("Shelter projection"),
-                size: 64,
-                usage: w::BufferUsages::UNIFORM | w::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            let binding = device.create_bind_group(&w::BindGroupDescriptor {
-                label: Some("Shelter projection"),
-                layout: &pipeline.get_bind_group_layout(0),
-                entries: &[w::BindGroupEntry {
-                    binding: 0,
-                    resource: matrix.as_entire_binding(),
-                }],
-            });
-            Layer {
-                matrix,
-                binding,
-                cached: None,
-            }
-        });
+        let faces = std::array::from_fn(|_| Layer::new(device, &pipeline.get_bind_group_layout(0)));
         Self {
             maps: Shadows::create(device, None, gl, true),
             pipeline,
             faces,
+            generation: 0,
             count: vertices.len() as u32,
             vertices: device.create_buffer_init(&w::util::BufferInitDescriptor {
                 label: Some("Static weather cover"),
@@ -130,11 +164,8 @@ impl Shelter {
         weather: SurfaceWeather,
         settings: &crate::settings::Weather,
         points: Option<Points<'_>>,
-    ) {
-        // This pass only has the two shelter layers. Point lights
-        // share its grid without allocating any shadow faces.
-        let lighting = crate::settings::Lighting {
-            shadows: false,
+    ) -> Vec<PointFace> {
+        let mut lighting = crate::settings::Lighting {
             directional: Default::default(),
             sky_tint: 0,
             ..points
@@ -142,31 +173,57 @@ impl Shelter {
                 .map(|p| p.settings.clone())
                 .unwrap_or_default()
         };
+        // Kurenai's character-shadow switch controls its original
+        // projected actors. The point-light budget is independent.
+        lighting.shadows = lighting.shadow_count > 0 && lighting.intensity > 0;
+        lighting.resolution = lighting.kurenai_shadow_resolution(self.maps.gl);
         let mut frame =
             crate::renderer::sun::Frame::new(&lighting, None).with_weather(weather, settings);
         let lights = if let Some(points) = points {
             frame.visual_time = points.time;
+            frame.point_clip = Some(points.clip);
+            frame.adaptive_shadows = true;
+            frame.radius_scaled_shadows = true;
             points.lights
         } else {
             &[]
         };
         let maps = &mut self.maps;
-        maps.configure(device, &frame, 0, false);
+        // Keep the allocation across transient lights. A change to
+        // either array also recreates the other GLES readable copy.
+        let capacity = if maps.resolution == lighting.resolution {
+            maps.views.len() / 6
+        } else {
+            0
+        };
+        let shape = |m: &Shadows| (m.views.len(), m.resolution, m.weather_resolution);
+        let old = shape(maps);
+        maps.configure(device, &frame, lights.len().max(capacity), false);
+        if shape(maps) != old {
+            self.generation += 1;
+        }
+        // Seek and rewind must choose the same face sizes as a fresh draw.
+        maps.point_sizes.fill(1);
         let (views, _) = maps.prepare(queue, &frame, camera, lights, &[], second);
         let mut encoder = None;
+        let mut points = Vec::new();
         for face in views {
-            let index = face.index - FACES;
-            let layer = &mut self.faces[index];
-            let key = (face.matrix, maps.weather_resolution);
-            if layer.cached == Some(key) {
+            if face.index < FACES - 1 {
+                points.push(PointFace {
+                    index: face.index,
+                    generation: self.generation,
+                    matrix: face.matrix,
+                    size: maps.point_sizes[face.index / 6],
+                    depth: maps.views[face.index].clone(),
+                    readable: maps.gl.then(|| maps.readable.face(face.index).clone()),
+                });
                 continue;
             }
-            layer.cached = Some(key);
-            queue.write_buffer(
-                &layer.matrix,
-                0,
-                bytemuck::cast_slice(&face.matrix.to_cols_array()),
-            );
+            let index = face.index - FACES;
+            let layer = &mut self.faces[index];
+            if !layer.update(queue, face.matrix, maps.weather_resolution, self.generation) {
+                continue;
+            }
             let encoder =
                 encoder.get_or_insert_with(|| device.create_command_encoder(&Default::default()));
             let readable = maps.gl.then(|| w::RenderPassColorAttachment {
@@ -202,6 +259,7 @@ impl Shelter {
         if let Some(encoder) = encoder {
             queue.submit([encoder.finish()]);
         }
+        points
     }
 }
 

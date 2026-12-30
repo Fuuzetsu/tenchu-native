@@ -3,7 +3,7 @@
 //! the host's separate world-space grid.
 use super::{Light, Options, World, model_lights, weather::UNITS};
 use crate::lighting::{self, Source, Sources};
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use std::{borrow::Cow, ops::Range};
 
 pub(in crate::window::kurenai) fn room_lights(
@@ -73,7 +73,11 @@ fn source(lamp: &Light, effect: bool, sources: &mut Sources) {
 
 impl Options {
     pub(in crate::window::kurenai) fn stage_lights(&self, world: &World) -> Vec<lighting::Light> {
-        if !self.shading || !self.lighting.enabled || self.lighting.count == 0 {
+        if !self.shading
+            || !self.lighting.enabled
+            || self.lighting.count == 0
+            || self.lighting.intensity == 0
+        {
             return Vec::new();
         }
         let (lamps, effects) = room_lights(world, self.split(world));
@@ -88,4 +92,61 @@ impl Options {
             .map(|source| source.light)
             .collect()
     }
+}
+
+/// Shadow slots are shared, including in a single-view network draw.
+/// Reserve the first for the movable light. Then let each camera pick
+/// its nearest visible source before either gets another turn.
+pub(super) fn shadow_order(
+    lights: &mut [lighting::Light],
+    options: &Options,
+    first: (Mat4, Vec3),
+    second: Option<(Mat4, Vec3)>,
+) {
+    let budget = lights.len().min(usize::from(options.lighting.shadow_count));
+    let start = usize::from(options.debug_light.is_some());
+    if start >= budget {
+        return;
+    }
+    let camera = |(clip, eye)| (crate::renderer::Frustum::new(clip), eye);
+    let first = camera(first);
+    let second = second.map(camera);
+    for i in start..budget {
+        let (volume, eye) = if !(i - start).is_multiple_of(2) {
+            second.as_ref().unwrap_or(&first)
+        } else {
+            &first
+        };
+        let nearest = lights[i..]
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| volume.contains([l.position; 2], l.radius))
+            .min_by(|(_, a), (_, b)| {
+                eye.distance_squared(a.position)
+                    .total_cmp(&eye.distance_squared(b.position))
+            });
+        if let Some((offset, _)) = nearest {
+            lights.swap(i, i + offset);
+        }
+    }
+}
+
+pub(super) fn caster_rooms(options: &Options, world: &World, scene: &super::Scenery) -> Vec<usize> {
+    let resident = &world.streaming.resident;
+    let mut chunks = if options.all_areas && options.camera.is_some() {
+        super::areas::Areas::selection(scene, resident, world.stage.episode)
+    } else {
+        Vec::new()
+    };
+    if let Some(rooms) = world.split_rooms() {
+        for (slots, mask) in rooms {
+            chunks.extend(scene.visible_mask(&slots, mask));
+        }
+    } else if chunks.is_empty() {
+        let mask = world.background_mask(world.player.actor.position.into());
+        chunks.extend(scene.visible_mask(resident, mask));
+    }
+    chunks.sort_unstable();
+    chunks.dedup();
+    chunks
 }

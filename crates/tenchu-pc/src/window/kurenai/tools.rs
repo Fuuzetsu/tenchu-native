@@ -1222,6 +1222,11 @@ mod tests {
         assert!(!s.options().lighting.lamps);
         s.apply_edit(Edit::Reset(Item::LampLights))?;
         assert!(s.options().lighting.lamps);
+        let actor_shadows = s.options().shadows;
+        s.apply_edit(Edit::Change(Item::ShadowCount, 1))?;
+        assert_eq!(s.options().lighting.shadow_count, 3);
+        assert_eq!(s.options().shadows, actor_shadows);
+        s.apply_edit(Edit::Reset(Item::ShadowCount))?;
         s.apply_edit(Edit::Change(Item::PlayerLight, 1))?;
         let light = s.options().debug_light.unwrap();
         s.apply_edit(Edit::Change(Item::LightAxis(0), 1))?;

@@ -63,7 +63,7 @@ impl Areas {
         }
     }
 
-    fn selection(scene: &Scenery, resident: &Residency, episode: u8) -> Vec<usize> {
+    pub(super) fn selection(scene: &Scenery, resident: &Residency, episode: u8) -> Vec<usize> {
         let mut visible: Vec<_> = scene.visible_mask(resident, u32::MAX).collect();
         let live = visible.len();
         let alternate = arena_file(resident, episode) == 13;

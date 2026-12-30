@@ -5,6 +5,8 @@ use tenchu_kurenai::{
 
 #[path = "defense.rs"]
 mod defense;
+#[path = "movement.rs"]
+mod movement;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "victory.rs"]

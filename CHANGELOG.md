@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, enemies carry their approach into a running jump.
+  Standing jumps and missed quick draws keep the shorter travel.
+
 - The desktop startup chooser offers **Connect Tenchu Kurenai…**
   and other missing games below your connected discs. A failed switch
   from the Gaisen title now leaves you on that title screen.

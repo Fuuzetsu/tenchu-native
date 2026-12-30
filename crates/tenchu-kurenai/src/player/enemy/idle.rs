@@ -220,8 +220,9 @@ impl Enemy {
         } else {
             12
         };
-        if a.actor.step == 0 || a.actor.motion != motion {
-            a.change_motion(data, motion, 4)?;
+        if a.actor.step == 0 || a.move_mode != motion {
+            a.move_mode = motion;
+            a.change_motion(data, motion.into(), 4)?;
             let def = data.character(&a.actor);
             if walk {
                 a.move_speed = if motion == 9 { def.run } else { def.walk };

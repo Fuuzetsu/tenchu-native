@@ -268,8 +268,10 @@ impl Enemy {
             _ if buttons & 0x2000 != 0 => 5,
             _ => 6,
         };
-        if start || a.actor.motion != motion {
-            a.change_motion(data, motion, 4)?;
+        // movementMotion shares the short that Ene_SuperJump reads as jumpType.
+        if start || a.move_mode != motion {
+            a.move_mode = motion;
+            a.change_motion(data, motion.into(), 4)?;
             if action == 2 {
                 let yaw = a.actor.rotation.y;
                 (a.action_facing, a.move_speed) = match motion {

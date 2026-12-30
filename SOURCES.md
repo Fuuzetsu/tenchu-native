@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai enemy jumps after combat movement (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,
+`src/character/enemy_{normal_run,lock_run,battle_turn,patrol,step}.c`,
+`boss_special.c`, `bs07_charge.c`, `enemy_jump_{select,data}.c`,
+`player_jump.c` and `jump_orbit.c`. The movement clip, hit branch result
+and jump type occupy the same short. A run or strafe can survive a
+return to idle and select profile 2 at the next super jump. A missed
+quick draw clears that value and selects profile 6. Both play motion
+0x4c. Only profile 2 has the 20-unit forward speed and retains the
+combat flag on descent. The disc fixtures cover the approach, launch,
+travel and landing of the fighters in Boss Practice 24, 25 and 27,
+including both starting ranges and a switch to the second hero.
+
 ## Kurenai attached effects in separate rooms (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

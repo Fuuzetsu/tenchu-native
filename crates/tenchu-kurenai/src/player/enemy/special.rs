@@ -18,8 +18,7 @@ impl Enemy {
                 a.actor.action_flags2 |= 8;
                 a.model.hold(true);
                 a.change_motion(data, 0x54, 2)?;
-                a.attack.hit_step = 0;
-                a.attack.hit_flags = 0;
+                a.begin_hit_branch();
                 a.actor.step = 1;
             }
             1 => {
@@ -34,8 +33,7 @@ impl Enemy {
             }
             2 => {
                 a.model.hold(false);
-                a.attack.hit_flags |= a.branch_contact(&m.combat);
-                if a.attack.hit_flags & 2 != 0 {
+                if a.hit_branch(m) {
                     a.change_motion(data, 0x57, 0)?;
                     a.actor.step = 3;
                 } else {
@@ -56,6 +54,20 @@ impl Enemy {
 }
 
 impl Actor {
+    // attackHitFlags occupies the same field as jumpType. A missed quick
+    // draw can therefore cancel the forward speed of the next super jump.
+    fn begin_hit_branch(&mut self) {
+        self.attack.hit_step = 0;
+        self.attack.hit_flags = 0;
+        self.move_mode = 0;
+    }
+
+    fn hit_branch(&mut self, m: &Mission) -> bool {
+        self.attack.hit_flags |= self.branch_contact(&m.combat);
+        self.move_mode = self.attack.hit_flags as u8;
+        self.attack.hit_flags & 2 != 0
+    }
+
     pub(super) fn intimidate(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         let step = self.actor.step;
         match step {
@@ -127,13 +139,11 @@ impl Actor {
                 self.actor.action_flags2 |= 8;
                 self.change_motion(data, 0x5d, 0)?;
                 self.attack.cancel_step = 0;
-                self.attack.hit_step = 0;
-                self.attack.hit_flags = 0;
+                self.begin_hit_branch();
                 self.actor.step = 1;
             }
             1 => {
-                self.attack.hit_flags |= self.branch_contact(&m.combat);
-                if self.model.index > 43 && self.attack.hit_flags & 2 != 0 {
+                if self.hit_branch(m) && self.model.index > 43 {
                     self.change_motion(data, 0x59, 0)?;
                     self.actor.step = 2;
                 } else if self.motion_end() {

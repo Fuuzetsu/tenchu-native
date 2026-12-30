@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai bosses now play the victory pose and camera after defeating
+  a hero. The surviving partner can interrupt the pose in co-op.
+
 - Kurenai’s follow camera switches to indoor framing at the original
   room boundaries, including in reused arenas. Each co-op view follows
   its own player’s room.

@@ -5,6 +5,8 @@ use tenchu_kurenai::{
 
 #[path = "recovery.rs"]
 mod recovery;
+#[path = "victory.rs"]
+mod victory;
 
 fn arena(episode: u8) -> World {
     arena_with_hero(episode, Hero::Ayame)
@@ -1043,6 +1045,8 @@ fn kurenai_disc_coop_boss_pause_on_finishing_hit() {
         for _ in 0..480 {
             w.tick(&Port::default(), Control::default(), &mut || 7)
                 .unwrap();
+            assert_eq!(w.mission.enemies.win_pose, None);
+            assert!(victory::shots(&w, 42).is_empty());
             if w.round.as_ref().unwrap().record_ready() {
                 break;
             }

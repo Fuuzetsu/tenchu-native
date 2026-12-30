@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai boss victory poses after player death (2026-12-30)
+
+Checked 8ba3a030 `src/game/starting_settings.c` and
+`src/character/{enemy_master_win,enemy_death_loop,enemy_activity,bs07_charge,action_tables}.c`.
+GetNowBossPointer scans active battle checkpoints 1 through 5 and
+keeps the first highest-HP character. Read those live registrations
+on death. EneMst_WinPoseEndCheck waits through action 0x59 before
+the fallen player's camera 41. The boss camera 42 is shared in local
+co-op. JP fixtures cover episode 16 and practice battles 21 and 28,
+including a nonlethal boss winning the HP comparison, simultaneous
+defeat, a partner interrupting the pose, a restored camera and an
+ordinary player victory.
+
 ## Kurenai indoor follow camera (2026-12-30)
 
 Compared 8ba3a03 src/stage/{task,display,create_callbacks,indoor_regions}.c,

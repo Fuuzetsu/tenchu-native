@@ -8,6 +8,7 @@ pub struct Enemies {
     pub semimaru: Option<usize>,
     pub alive: i16,
     pub dead: i16,
+    /// Retained for checkpoint compatibility. Live boss records are in Game::slots.
     pub bosses: [Option<usize>; 5],
     pub win_pose: Option<usize>,
 }
@@ -33,10 +34,12 @@ impl Mission {
     }
 
     pub fn current_boss(&self) -> Option<&Opponent> {
-        self.enemies
-            .bosses
+        // GetNowBossPointer walks the five active battle checkpoints in order.
+        self.game.slots[1..]
             .iter()
-            .filter_map(|&id| self.combat.object(id))
+            .filter(|slot| slot.active)
+            .filter_map(|slot| self.combat.damage_owner(Some(slot.actor)))
+            .filter(|actor| actor.action_flags2 & 0x1000000 == 0)
             .reduce(|boss, next| if next.life <= boss.life { boss } else { next })
     }
 
@@ -159,7 +162,11 @@ mod tests {
                 ..Default::default()
             });
         }
-        m.enemies.bosses = [None, Some(1), Some(3), None, Some(2)];
+        for (slot, actor) in [(2, 1), (3, 3), (5, 2)] {
+            m.game.slots[slot].active = true;
+            m.game.slots[slot].actor = actor;
+        }
+        m.game.slots[1].actor = 2;
         let mut player = Character::default();
         player.damage.owner = Some(1);
         m.call_win_pose(&player, 4);

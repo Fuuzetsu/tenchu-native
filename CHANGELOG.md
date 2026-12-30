@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In co-op practice, player two now keeps pickups after a win even when
+  the team skipped item selection. They carry into the temporary Story or
+  All Missions run. Returning to the title restores the original campaign.
+
 - The Kurenai English menu guide also covers training, pause, Continue,
   Game Over and results, including the different choices after each ending.
 

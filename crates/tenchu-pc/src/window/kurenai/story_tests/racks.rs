@@ -224,6 +224,64 @@ fn kurenai_disc_story_coop_unique_weapon_stock() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_coop_default_bag_through_temporary_results() -> Result<()> {
+    let assets = assets()?;
+    for replay in [false, true] {
+        // CLI Story and an F6 launch with the opposite lead both start
+        // a real second player without a second supply selection.
+        let quick = (!replay).then_some((10, 0));
+        let mut c = Campaign::with_disc(Arc::clone(&assets), Storage::volatile(), quick, true)?;
+        let request = Request::quick(10, 0, replay.then_some(Hero::Rin))?;
+        let partner = request.hero.other() as usize;
+        if replay {
+            c.save.game.characters[partner].stock[1] = 7;
+            c.launch(request, true)?;
+        }
+        let saved = c.save.clone();
+        inventory::ready(&mut c)?;
+        let w = c.world_mut().unwrap();
+        w.mission.game.flags = 0;
+        w.mission.enemy_control = 1;
+        take_pickup(&mut c, 1, 10001)?;
+        let count = owner_actor(c.world().unwrap(), 1).inventory.count(10001);
+        assert!(count > 0);
+        if !replay {
+            take_pickup(&mut c, 0, 10081)?;
+            assert_eq!(owner_actor(c.world().unwrap(), 0).inventory.count(10081), 1);
+        }
+        c.world_mut().unwrap().mission.game.end = Some(Exit::Results);
+        for _ in 0..144 {
+            advance(&mut c, 0, 1)?;
+            if !matches!(c.process, Process::Game(_)) {
+                break;
+            }
+        }
+        assert!(matches!(c.process, Process::Results(..)));
+        assert!(select_result(&mut c, if replay { START } else { CIRCLE })?);
+        let expected = saved.game.characters[partner].stock[1] + count as i8;
+        assert_eq!(c.save.game.characters[partner].stock[1], expected);
+        if !replay {
+            assert_eq!(c.save.game.characters[Hero::Ayame as usize].stock[81], 1);
+            first_picture(&mut c, Part::Preview(11), 7)?;
+            skip_movie(&mut c, Part::Preview(11))?;
+            first_picture(&mut c, Part::Narration(11), 30)?;
+            skip_movie(&mut c, Part::Narration(11))?;
+        }
+        let Process::Menu(menu) = &c.process else {
+            panic!("Expected item select");
+        };
+        assert_eq!(menu.screen(), Page::Items);
+        assert_eq!(menu.request.hero, Hero::Rin);
+        assert_eq!(menu.request.episode, if replay { 10 } else { 11 });
+        c.main_menu()?;
+        assert_eq!(c.save, saved);
+        assert!(c.storage.load()?.is_none());
+    }
+    Ok(())
+}
+
 fn take_starting_supplies(c: &mut Campaign) -> Result<()> {
     assert_eq!(c.process.page(), Some(Page::Items));
     advance(c, 0, 15)?;

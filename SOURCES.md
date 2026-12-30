@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai temporary co-op item returns (2026-12-30)
+
+In `tenchu-kurenai-decomp` at `8ba3a03`, `src/game/direct.c` step 201
+returns carried supplies through `src/items/rack_return.c` for Story
+and All Missions wins. `src/menu/result_main.c` step 602 then calls
+`storeItemRack_MemCardData` in `src/items/rack.c` for both protagonists.
+The JP game has one player. Native co-op applies the return to each active
+bag, with mission rewards going to the lead.
+
+A temporary CLI or F6 launch can use a second player without opening
+the second item selection. Match `Loadout::enable_partner` by starting
+that bag's return from the saved stock for the other hero. The EP10
+SLPS-25384 fixture checks a placed medicine pickup, Story's next lead,
+an All Missions replay, and restoration of the original profile at Title.
+It sets the win condition directly and uses a volatile card.
+
 ## Kurenai guide during missions (2026-12-30)
 
 The opt-in guide reads the existing pause rows, the game control screen

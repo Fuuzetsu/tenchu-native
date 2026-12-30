@@ -151,16 +151,20 @@ impl Results {
                     &mut mission.selection.acquired,
                 )?;
             }
-            if let Some(mut items) = loadout.partner {
-                let partner = world
-                    .partner
-                    .as_deref_mut()
-                    .ok_or("Missing Kurenai partner at results")?;
-                items.rack.store_remaining(
+            if let Some(partner) = world.partner.as_deref_mut() {
+                // As in Loadout::enable_partner, a quick launch can skip
+                // the second supply selection and start with the default bag.
+                let mut returned = loadout.partner.map_or_else(
+                    || save.loadout(loadout.hero.other()).rack,
+                    |items| items.rack,
+                );
+                returned.store_remaining(
                     &mut partner.player.actor.inventory,
                     &mut partner.selection.acquired,
                 )?;
-                partner_rack = Some(items.rack);
+                partner_rack = Some(returned);
+            } else if loadout.partner.is_some() {
+                return Err("Missing Kurenai partner at results".into());
             }
         }
         save.game.collect(mission);

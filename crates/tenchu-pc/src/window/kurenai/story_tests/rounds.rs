@@ -162,6 +162,54 @@ fn kurenai_disc_survival_retry_keeps_last_stage_and_unlocks_bosses() -> Result<(
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_survival_equal_scores_and_autosave() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("tenchu-krn-tie-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let disc = assets()?;
+    let open = || {
+        Campaign::with_disc(
+            Arc::clone(&disc),
+            Storage::at(root.join(CARD_FILE)),
+            None,
+            false,
+        )
+    };
+    let mut initial = Save::default();
+    initial.game.survival[6].status = 1;
+    initial.game.survival[6].scores[1] = [2250, 2250, 5];
+    Storage::at(root.join(CARD_FILE)).write(&mut initial)?;
+    let request = Request::quick(39, 0, Some(Hero::Ayame))?;
+    for rank in [Some(2), None] {
+        let mut c = open()?;
+        c.start(request, c.save.loadout(request.hero))?;
+        fighting(&mut c)?;
+        c.world_mut().unwrap().mission.game.mode_timer.start(1);
+        advance(&mut c, 0, 360)?;
+        let Process::Game(run) = &c.process else {
+            unreachable!()
+        };
+        let result = run.result.as_ref().unwrap();
+        assert_eq!((result.rank, result.total), (rank, 2250));
+        assert_eq!(c.round_dirty, rank.is_some());
+        if rank.is_some() {
+            return_to_survival(&mut c)?;
+        } else {
+            advance(&mut c, CIRCLE, 230)?;
+            assert_eq!(c.process.page(), Some(Page::Survival));
+        }
+        let saved = c.storage.load()?.unwrap();
+        assert_eq!(saved.game.survival[6].scores[1], [2250; 3]);
+        assert_eq!(
+            saved.game.survival[6].scores[0],
+            initial.game.survival[6].scores[0]
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_survival_timeout_input_and_reset() -> Result<()> {
     let disc = assets()?;
     let start = Some(Pad {

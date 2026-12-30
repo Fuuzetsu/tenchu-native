@@ -108,12 +108,19 @@ impl Text<'_> {
                 self.number(336, y + 12, 1, &format!("{:2}", s.continues), PENALTY);
             }
             if i == 2 {
-                let t = s.penalty_seconds;
+                // The 999-second counter only enables the row. Subtract
+                // the grace period from the separately capped clock.
+                let [mut minutes, mut seconds, _] = s.detected_time.map(i32::from);
+                seconds -= 15;
+                if seconds < 0 {
+                    seconds += 60;
+                    minutes -= 1;
+                }
                 self.number(
                     336,
                     y + 12,
                     1,
-                    &format!("{:02}:{:02}", t / 60, t % 60),
+                    &format!("{minutes:02}:{seconds:02}"),
                     PENALTY,
                 );
             }

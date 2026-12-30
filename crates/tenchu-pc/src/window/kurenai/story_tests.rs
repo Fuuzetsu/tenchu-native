@@ -8,6 +8,8 @@ mod inventory;
 mod objectives;
 #[path = "story_tests/racks.rs"]
 mod racks;
+#[path = "story_tests/records.rs"]
+mod records;
 #[path = "story_tests/rounds.rs"]
 mod rounds;
 #[path = "story_tests/training.rs"]
@@ -266,12 +268,14 @@ fn record(c: &mut Campaign, next: u8) -> Result<()> {
     choose_destination(c, if next == 100 { CROSS } else { CIRCLE })
 }
 
-fn select_result(c: &mut Campaign, button: u16) -> Result<()> {
+fn select_result(c: &mut Campaign, button: u16) -> Result<bool> {
     let mut ports = [Port::default(), Port::default()];
+    let mut improved = false;
     for _ in 0..1500 {
         let Process::Results(result, _) = &c.process else {
             break;
         };
+        improved = result.improved;
         // Step 702 can accept the destination immediately after ability credit.
         let a = &result.abilities;
         ports[0].digital.pressed = match result.phase() {
@@ -282,7 +286,7 @@ fn select_result(c: &mut Campaign, button: u16) -> Result<()> {
         c.tick(&mut ports, &mut || 7)?;
     }
     assert!(!matches!(c.process, Process::Results(..)));
-    Ok(())
+    Ok(improved)
 }
 
 fn choose_destination(c: &mut Campaign, button: u16) -> Result<()> {

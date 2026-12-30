@@ -1177,6 +1177,14 @@ fn kurenai_disc_practice_time_and_hidden_boss() {
         result.tick(&Port::default());
     }
     assert_eq!(result.draw(&art).len(), 9);
+    // Ties keep their order. The same clear can displace slower times
+    // without moving ahead of an existing 1.1-second finish.
+    for rank in [Some(1), Some(2), None] {
+        let tie = RoundResult::new(&round, &world, &mut save).unwrap();
+        assert_eq!(tie.rank, rank);
+    }
+    assert_eq!(save.game.bosses[0].times[1][2], [66; 3]);
+    assert_eq!(save.game.bosses[0].times[0][2], [359994; 3]);
     let mut m = Mission::new(33, 1);
     m.mode = GameMode::Survival;
     let mut world = save

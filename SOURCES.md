@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai result clocks and equal records (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/score/{timing,result}.c`,
+`src/menu/{result_text,result_record}.c` and
+`src/survival/{result,score}.c`. The penalty row in resultStrDisplay
+tests a 999-second counter, then subtracts 15 seconds from the separate
+detection clock capped at 59:59.9. Score arithmetic remains unchanged.
+SLPS-25384 fixtures check the actual result glyphs and a local card
+round trip at equal scores, where only a shorter time rounded down to
+tenths improves a mission record. Practice and Survival insert behind
+ties only if a worse record remains. Tests use isolated state at the
+mission and round boundaries.
+
 ## Kurenai shared BS04 camera after BS05 falls (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a030

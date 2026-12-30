@@ -12,15 +12,20 @@ fn graphics() -> Result<Graphics> {
     })
 }
 
-fn panel(assets: &Assets<impl ReadAt>) -> Result<(Results, Art)> {
+fn panel(assets: &Assets<impl ReadAt>, detected: u32) -> Result<(Results, Art)> {
     let mut save = Save::default();
     let loadout = save.loadout(Hero::Ayame);
     let mut world = loadout.load_world(assets, 0, Mission::new(0, 2), &save)?;
     world.mission.mode = GameMode::AllMissions;
     world.mission.game.next_episode = Some(1);
-    world.mission.score.secret = -350;
+    if detected != 0 {
+        world.mission.score.start_detection(0, 0);
+        world.mission.stage_ticks = detected;
+    } else {
+        world.mission.score.secret = -350;
+    }
     let mut r = Results::new(&mut world, 2, loadout, &mut save)?;
-    assert_eq!(r.score.rank(), 2);
+    assert_eq!(r.score.rank(), if detected == 0 { 2 } else { 0 });
     let art = assets.menu_art(r.screen(0))?;
     let tables = assets.save_tables()?;
     for _ in 0..800 {
@@ -39,7 +44,7 @@ fn panel(assets: &Assets<impl ReadAt>) -> Result<(Results, Art)> {
 fn kurenai_disc_result_mask() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
-    let (mut r, art) = panel(&assets)?;
+    let (mut r, art) = panel(&assets, 0)?;
     let mut graphics = graphics()?;
     let target = graphics.gpu.capture_target([1024, 768]);
     let fade = Fade::default();
@@ -91,6 +96,18 @@ fn kurenai_disc_result_mask() -> Result<()> {
                 );
             }
         }
+    }
+    if let Some(root) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+        let (mut r, art) = panel(&assets, (20 * 60 + 8) * 60)?;
+        r.panel.scroll_y = -96;
+        graphics.options.sharp_text = false;
+        graphics.menu(&art, &r.draw(&art), &fade, r.preview(), &target)?;
+        capture::read_image(
+            &graphics.gpu.device,
+            &graphics.gpu.queue,
+            &target,
+            &Path::new(&root).join("kurenai-result-detection.png"),
+        )?;
     }
     Ok(())
 }

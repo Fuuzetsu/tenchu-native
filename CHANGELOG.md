@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Kurenai results screen shows how long you were detected beyond
+  the 15-second grace period even after the points penalty reaches 999.
+
 - Kurenai co-op now keeps both views together during the episode 28
   boss scene when a bolt lands after the gunner falls. Retry releases
   the earlier camera lock for both players.

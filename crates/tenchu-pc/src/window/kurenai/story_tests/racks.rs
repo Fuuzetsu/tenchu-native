@@ -320,9 +320,18 @@ fn kurenai_disc_story_death_then_inventory_or_award() -> Result<()> {
                 }
                 advance(&mut c, 0, 1)?;
             }
+            let Process::Results(r, _) = &c.process else {
+                unreachable!()
+            };
+            assert_eq!((r.score.continues, r.score.continue_penalty), (1, -200));
+            let score = r.score.total;
+            let rank = r.score.rank();
             select_result(&mut c, START)?;
             commit_save(&mut c)?;
             let saved = open()?;
+            let record = &saved.save.game.missions[episode as usize];
+            assert_eq!(record.score[id][0][0], i32::from(score));
+            assert_eq!(record.rank[id][0][0], rank as i8);
             let earned = &saved.save.game.characters[id];
             assert_eq!(earned.stock[ix], 1);
             assert_eq!(earned.stock[83], 1);
@@ -357,6 +366,7 @@ fn kurenai_disc_story_death_then_inventory_or_award() -> Result<()> {
             commit_save(&mut c)?;
             let reloaded = open()?;
             assert_eq!(reloaded.save.game.characters[id], save.game.characters[id]);
+            assert_eq!(reloaded.save.game.missions, save.game.missions);
             assert_eq!(
                 reloaded.save.game.movies[usize::from(mission_number(episode))],
                 0

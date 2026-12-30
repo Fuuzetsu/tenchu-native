@@ -15,6 +15,8 @@ mod sky;
 pub use sky::Sky;
 pub(crate) use sky::backdrop;
 mod weather;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use weather::Forecast;
 pub use weather::{Climate, Conditions, Weather, WeatherMode};
 mod water;
 pub use water::Water;

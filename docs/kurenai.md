@@ -687,6 +687,13 @@ silhouettes by position. Both cameras see the same plants. The original
 collision and guard sight lines stay in place. Try the autumn valley in
 episode 5 with Modern High or Ultra.
 
+Use **F1 → Contact effects → Falling autumn leaves** to let leaves
+drift from the red and gold canopies in episodes 5, 6, 15–17, 21, 23,
+24 and 35. Set **Falling foliage amount** from 0 to 200%. The leaves
+follow the wind and settle on fixed scenery. Rewinding a long way or
+changing density can briefly pause the picture while the game rebuilds
+their positions.
+
 In **F1 → Visual assets**, set **Texture reconstruction** to **Scale2x**
 or **Scale4x** to smooth stair-steps in scene textures. This works
 without a texture pack. Larger scales use more video memory. Local

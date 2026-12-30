@@ -1187,7 +1187,11 @@ pub fn rows_for(
             ),
             (
                 Item::FallingLeaves,
-                "Falling petals / leaves",
+                if runtime == super::runtime::Runtime::Kurenai {
+                    "Falling autumn leaves"
+                } else {
+                    "Falling petals / leaves"
+                },
                 on(s.graphics.effects.leaves),
                 "Seasonal foliage drifts from tagged tree canopies, settles briefly, then fades. Wind redirects it.",
             ),

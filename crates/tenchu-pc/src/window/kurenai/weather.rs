@@ -1,5 +1,7 @@
 //! Optional stage weather. The active weather tasks and wind still run
 //! on the original schedule. Neither the camera nor F1 advances the field.
+#[path = "leaves.rs"]
+mod leaves;
 use super::{
     Aspect, Mesh, Options, Projection, World,
     geometry::StageDraw,
@@ -23,6 +25,7 @@ pub(super) const UNITS: f32 = 10.;
 #[derive(Default)]
 pub(super) struct Atmosphere {
     shelter: Option<Surfaces>,
+    groves: Option<leaves::Groves>,
     accumulation: Accumulation,
     roofs: [Option<Roofs>; 2],
     surface: Option<WeatherSurface>,

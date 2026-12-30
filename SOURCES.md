@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai optional autumn leaves (2026-12-30)
+
+Inspect the indexed tree cards in SLPS-25384 episodes 5, 6, 15–17,
+21, 23, 24 and 35. 0ztree07 and 0ztree08 give 12 and 11 patches of
+red and gold leaves in the first valley. 6ztree07 has 16 patches in
+the far gorge. 7_zha has nine sparse patches. Group the actual vertices
+as in tenchu-rfd src/model/stage/foliage.rs, with ten-metre cells and
+the square root of the average baked light from window/darkness/impacts.rs.
+Preserve the two dark cells on the outside of the gorge. Exclude the
+00ztree backdrop. 174 of its 186 SMP vertices are below a fixed floor
+by over 25 cm in the first valley.
+
+Reuse tenchu-pc visuals/contact for autumn tint, birth rates, folding,
+flight, fixed surface contacts and fading. The optional leaf stream
+for each patch seeds each 30 Hz step from that patch and the existing
+priority 23000 clock. Rebuild living leaves on a seek and cache one
+sample per second through the rewind window. Both views use the same
+world-space leaves in their active rooms. Precipitation and clear spells
+use their respective wind speeds, including the seeded Random forecast.
+
+These are extra PC effects. Preserve the camera tasks in the supplied
+tenchu-kurenai-decomp 8ba3a03 src/particle/{create_environment,
+animation_special,ground_effect}.c and leave the separate menu Momiji
+in src/particle/{momiji,momiji_draw}.c alone. Original, zero density
+and F8 skip the additions. No game RNG or snapshot changes.
+
 ## Kurenai optional paired stealth animation (2026-12-30)
 
 Checked 8ba3a03 src/character/player_stealth_{search,check,select_data,

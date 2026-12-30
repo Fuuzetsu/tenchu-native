@@ -114,6 +114,54 @@ fn offscreen_effects_preserve_crossing_tails_and_interpolated_positions() {
 }
 
 #[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn leaves_rebuild_from_the_same_clock_after_landing_and_rewind() {
+    let canopy = foliage::Canopy {
+        min: Vec3::new(-1200., -300., -1500.),
+        max: Vec3::new(1100., -70., 900.),
+        color: [0.4, 0.3, 0.2],
+        blossom: false,
+    };
+    let settings = crate::settings::Effects {
+        leaves: true,
+        leaf_density: 200,
+        ..Default::default()
+    };
+    let ground = Surfaces::new(&floor(Vec3::ZERO, render_mesh::FOG));
+    let sample = |branch: &mut foliage::Branch, tick| {
+        let mut out = Contact::default();
+        branch.sample(
+            tick,
+            &ground,
+            &settings,
+            |t| if t % 50 < 40 { Vec3::X } else { Vec3::Z },
+            &mut out,
+        );
+        out
+    };
+    let spawn = || foliage::Branch::new(13, canopy);
+    let mut branch = spawn();
+    for tick in [
+        100, 500, 1555, 1942, 2700, 2696, 2201, 2055, 2701, 90000, 89999,
+    ] {
+        let advanced = sample(&mut branch, tick);
+        let seek = sample(&mut spawn(), tick);
+        assert!(advanced.particles.iter().any(|p| p.ground.is_some()));
+        assert!(advanced.particles.iter().all(|p| p.position.y < 0.));
+        assert_eq!(
+            postcard::to_allocvec(&advanced).unwrap(),
+            postcard::to_allocvec(&seek).unwrap()
+        );
+    }
+    let restored = sample(&mut branch, 77);
+    let direct = sample(&mut spawn(), 77);
+    assert_eq!(
+        postcard::to_allocvec(&restored).unwrap(),
+        postcard::to_allocvec(&direct).unwrap()
+    );
+}
+
+#[test]
 fn settled_litter_fades_and_weather_clear_keeps_foliage() {
     let mut contact = Contact::default();
     contact.particle(Kind::Petal, Vec3::ZERO, Vec3::ZERO, [1.0, 0.7, 0.8], 18.0);

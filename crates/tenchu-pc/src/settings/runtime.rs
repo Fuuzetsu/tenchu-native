@@ -153,10 +153,10 @@ impl Runtime {
                     "Set the density of optional rain or snow and the strength of added rain sounds. The map’s rain height and fixed walls and roofs shelter the particles."
                 }
                 Item::WeatherWind => {
-                    "Tilt optional rain and snow. Stronger wind lengthens blowing snow in a blizzard and increases wind sounds. Flags, leaves and the game’s wind remain unchanged."
+                    "Tilt added rain and snow and carry optional autumn leaves during precipitation. Stronger wind lengthens blowing snow in a blizzard and increases wind sounds. Original stage wind stays active."
                 }
                 Item::WeatherHeading => {
-                    "Choose the direction of falling rain and snow around the map. Zero degrees points along positive Z and 90 degrees along positive X."
+                    "Choose the drift direction for extra leaves, rain and snow. Zero degrees points along positive Z and 90 degrees along positive X."
                 }
                 Item::WeatherQuality => {
                     "Set the particle budget and shelter map resolution. Low uses 384 particles and 256-pixel maps, Medium 896 and 512, High 1,792 and 1,024. Storms can increase particle counts."
@@ -362,6 +362,12 @@ impl Runtime {
                 Item::UseBandage => {
                     "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
                 }
+                Item::FallingLeaves => {
+                    "Let red and gold leaves drift from autumn trees, land on fixed surfaces and fade. Both views use the same patches of branches. Original particles stay active."
+                }
+                Item::LeafDensity => {
+                    "Set the amount of added autumn leaves from 0 to 200%. Zero keeps only the original leaves."
+                }
                 Item::FoliageDetail => {
                     "Give tagged Japanese stage grasses and leafy branches more volume. Botanical modes add folded leaves sampled from the original canopy textures. Collision and enemy sight stay unchanged."
                 }
@@ -384,7 +390,7 @@ impl Runtime {
                     "Adjust the pull towards the resting pose. 50% keeps the original stiffness. Higher values pull back harder."
                 }
                 Item::MotionWind => {
-                    "Add a gentle breeze to enabled hair, cloth and accessories. Both cameras use the stage clock. The original stage wind remains active."
+                    "Add a gentle breeze to enabled hair, cloth and accessories. Also carries optional autumn leaves when added rain and snow are off. Both cameras use the stage clock."
                 }
                 Item::Lighting => {
                     "Light opaque scenery with the stage and effect lights in both players’ rooms. Requires shading. Models keep the original two nearest lights. Stealth and character shadows are unchanged."
@@ -1222,7 +1228,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
-                FoliageDetail | VegetationVariation => None,
+                FoliageDetail | VegetationVariation | FallingLeaves | LeafDensity => None,
                 GrappleDetail | ContactSparks | SparkDensity | Gunfire | ContactSplashes
                 | ContactScatter => None,
                 HairMotion | ClothMotion | EquipmentMotion | MotionStrength | MotionResponse

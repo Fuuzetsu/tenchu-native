@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s autumn maps now have optional windblown leaves. Adjust
+  the amount under **F1 → Contact effects**. Modern High and Ultra
+  enable the effect.
+
 - Kurenai’s **F1 → Movement** lets you choose a stealth-kill animation
   for either hero. Single kills on level ground use the selected pair
   while mission scoring follows your approach.

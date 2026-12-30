@@ -304,14 +304,17 @@ impl Contact {
     }
 
     fn advance(&mut self, surfaces: &Surfaces, graphics: &Graphics, eyes: &[Vec3]) {
-        let options = &graphics.effects;
-        let wind_strength = if graphics.weather.mode.precipitates() {
-            graphics.weather.wind
-        } else {
-            graphics.motion.wind
-        };
-        let heading = f32::from(graphics.weather.heading).to_radians();
-        let wind = Vec3::new(heading.sin(), 0.0, heading.cos()) * f32::from(wind_strength) * 0.5;
+        let wind = foliage::wind(&graphics.weather, graphics.motion.wind);
+        self.advance_with(surfaces, &graphics.effects, wind, eyes);
+    }
+
+    fn advance_with(
+        &mut self,
+        surfaces: &Surfaces,
+        options: &crate::settings::Effects,
+        wind: Vec3,
+        eyes: &[Vec3],
+    ) {
         let mut wet_hits = Vec::new();
         for p in &mut self.particles {
             p.previous = p.position;

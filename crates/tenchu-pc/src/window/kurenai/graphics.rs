@@ -875,6 +875,14 @@ impl Graphics {
                 (!replace, &self.options.blood, &replaced_ropes, ui.tracks),
             );
             impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
+            stage.weather.leaves(
+                &mut self.frame,
+                world,
+                view,
+                &self.options,
+                &stage.projected,
+                &map,
+            );
             stage.projected.spray(
                 &mut self.frame,
                 chunks,

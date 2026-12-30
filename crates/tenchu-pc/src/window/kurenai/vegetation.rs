@@ -1,6 +1,7 @@
 //! SMP uses named textures, sometimes with the same name for unrelated
 //! images in different stages. Keep each addition on its source triangle.
 use super::{Mesh, Patch, StageView, Vertex};
+use crate::visuals::contact::foliage::{Canopy, Tint};
 use crate::{
     render_mesh,
     visuals::{
@@ -218,6 +219,57 @@ impl StageView {
             );
         }
         view
+    }
+
+    /// As in RFD, one SMP batch can span an entire grove. Use 10 m
+    /// patches and sample the original branch colors, regardless of F1
+    /// mesh detail, replacement pages or which camera asked first.
+    pub(in crate::window::kurenai::graphics) fn canopies(
+        &self,
+        source: &Mesh,
+    ) -> BTreeMap<usize, Vec<Canopy>> {
+        let mut trees = BTreeMap::new();
+        for (&image, plant) in &self.plants.textures {
+            // 00ztree lies below the playable valley floor.
+            if plant.kind != Kind::Autumn || plant.material.id == "00ztree" {
+                continue;
+            }
+            let mut tint = Tint::default();
+            tint.sample(&plant.material.image.rgba);
+            let color = Vec3::from(tint.color(false));
+            let mut cells = BTreeMap::new();
+            for batch in source.batches.iter().filter(|b| b.image == image) {
+                for at in batch.indices.clone() {
+                    let v = source.vertices[source.indices[at as usize] as usize];
+                    let [x, y, z, _] = v.position;
+                    let point = Vec3::new(x, y, z) * UNITS;
+                    let cell = [x, z].map(|n| (n / 1000.).floor() as i32);
+                    let (min, max, light, count) =
+                        cells
+                            .entry(cell)
+                            .or_insert((point, point, Vec3::ZERO, 0u32));
+                    *min = min.min(point);
+                    *max = max.max(point);
+                    let [r, g, b, _] = v.color;
+                    *light += Vec3::new(r, g, b);
+                    *count += 1;
+                }
+            }
+            trees.insert(
+                image,
+                cells
+                    .into_values()
+                    .filter(|(min, max, _, _)| min != max)
+                    .map(|(min, max, light, count)| Canopy {
+                        min,
+                        max,
+                        color: (color * (light / count as f32).map(f32::sqrt)).to_array(),
+                        blossom: false,
+                    })
+                    .collect(),
+            );
+        }
+        trees
     }
 
     pub(in crate::window::kurenai::graphics) fn configure_plants(

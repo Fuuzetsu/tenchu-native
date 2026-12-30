@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai episode 3 pursuit and F1 placement (2026-12-30)
+
+Checked 8ba3a030 `src/character/{warp,enemy_initialize,bs00_patrol_setup,bs00_patrol_responses}.c`
+and `src/game/episode_events.c`. Player_DirectAreaWarp sends bosses to
+combat state 17. The mode 45 patrol treats that state as a pursuit
+failure. Every copy also sets the shared control bit 0x40 during setup
+and can fail the mission independently. F1 Move preserves the target's
+patrol state and step during the pursuit. Spawn declines a second target
+before setup. The mission's own warp after the gate still runs normally.
+Japanese solo and co-op fixtures exercise a resumed patrol, the gate
+camera, deliberate defeat and an unrelated spawn. The PC panel fixture
+checks the duplicate warning.
+
 ## Kurenai title input and inactivity (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/title/{control,background}.c`,

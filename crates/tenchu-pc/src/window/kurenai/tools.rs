@@ -1287,6 +1287,16 @@ mod tests {
         assert_eq!(s.debug.light, Some(start[1] + Vec3::new(200., -400., 200.)));
         s.apply_edit(Edit::Change(ShadowPreview, 1))?;
         s.debug.snap_to_floor = false;
+        let w = s.campaign.world().unwrap();
+        let target = w.mission.game.targets[1].unwrap();
+        let placement = w.roster.get(target).unwrap().state.placement;
+        s.panel.spawn_model = placement.to_string();
+        s.edit(Edit::Change(SpawnActor, 1));
+        assert!(
+            s.panel.notice.contains("pursuit already has a target"),
+            "{}",
+            s.panel.notice
+        );
         s.apply_edit(Edit::Coordinate(0, copied.x + 120))?;
         s.apply_edit(Edit::Change(Teleport, 1))?;
         assert_eq!(positions(&s), [start[0], copied.as_vec3() + Vec3::X * 120.]);

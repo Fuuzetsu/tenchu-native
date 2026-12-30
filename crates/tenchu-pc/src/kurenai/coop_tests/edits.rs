@@ -56,6 +56,69 @@ fn kurenai_disc_actor_edits_at_guard_escape() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_actor_edits_during_pursuit() -> Result<()> {
+    use tenchu_kurenai::game::Screen;
+
+    for coop in [false, true] {
+        let mut w = party(3, false, 0, Hero::for_episode(3).unwrap(), coop);
+        let advance = |w: &mut super::World, count| -> Result<()> {
+            for _ in 0..count {
+                w.tick(&Port::default(), Control::default(), &mut || 7)?;
+            }
+            Ok(())
+        };
+        advance(&mut w, 4)?;
+        w.mission.game.judgment = 1;
+        w.player.actor.inventory.add(10008, 1);
+        advance(&mut w, 3)?;
+        let slot = w.mission.game.targets[1].unwrap();
+        let tail = &w.roster.get(slot).unwrap();
+        let template = tail.state.placement;
+        let id = tail.unit.actor.id;
+        let origin = tail.unit.actor.stage_position;
+        w.edit_actor(0, ActorEdit::Move(origin + Vec3::Z * 270.))?;
+        w.mission.practice.stealth = true;
+        let spare = origin + Vec3::X * 450.;
+        w.mission.enemy_control &= !0x40;
+        let random = w.mission.random;
+        assert!(w.spawn_actor(template, spare, 0, &mut || 7).is_err());
+        assert_eq!(w.mission.enemy_control & 0x40, 0);
+        assert_eq!(w.mission.random, random);
+        let guard = w.spawn_actor(active_guard(&w).0, spare, 0, &mut || 7)?;
+        w.edit_actor(guard, ActorEdit::Remove)?;
+
+        w.edit_actor(id, ActorEdit::Move(origin))?;
+        advance(&mut w, 57)?;
+        let c = &w.roster.get(slot).unwrap().unit.actor;
+        assert!(c.stage_position.distance(origin) > 100.);
+        assert_eq!(c.behavior_state, 1);
+        let before = (c.behavior_step, c.flags & 0x8000);
+        w.edit_actor(id, ActorEdit::Move(c.stage_position + Vec3::X * 12.))?;
+        let c = &w.roster.get(slot).unwrap().unit.actor;
+        assert_eq!((c.behavior_step, c.flags & 0x8000), before);
+        advance(&mut w, 73)?;
+        assert!(!w.mission.game.special_end);
+        let progress = world_state(&w)?;
+        w.edit_actor(id, ActorEdit::Defeat)?;
+        advance(&mut w, 60)?;
+        assert_eq!(w.mission.game.screen, Screen::GameOver);
+
+        w.restore(progress.decode::<WorldSnapshot>()?)?;
+        let gate = Vec3::new(4351., -1010., -6370.);
+        w.edit_actor(0, ActorEdit::Move(gate - Vec3::Z * 220.))?;
+        w.edit_actor(id, ActorEdit::Move(gate))?;
+        advance(&mut w, 2)?;
+        assert!(w.mission.game.event_active && w.camera.scripted());
+        advance(&mut w, 123)?;
+        let g = &w.mission.game;
+        assert_eq!((g.judgment, g.episode_step, g.special_end), (2, 8, false));
+        assert!(w.roster.get(slot).unwrap().state.sleep);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_actor_edits_before_stealth() -> Result<()> {
     for coop in [false, true] {
         let mut w = party(0, false, 0, Hero::Ayame, coop);

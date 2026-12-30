@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai episode 3, moving the pursuit target in F1 preserves the
+  patrol. The actor panel warns when a second copy would break the mission.
+
 - The Kurenai Start prompt now stays on screen through the button press.
   Attract movies also start on the Japanese title screen’s original timing.
 

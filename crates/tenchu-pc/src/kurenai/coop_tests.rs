@@ -2478,6 +2478,11 @@ fn kurenai_disc_boss_throw_recovery() {
         for _ in 0..12 {
             step(&mut w, &Port::default());
         }
+        if episode == 3 {
+            // Place the extra combatant after the pursuit camera.
+            w.mission.game.episode_step = 8;
+            w.mission.game.judgment = 2;
+        }
         let pos = w.player.actor.position - Vec3::Z * 60.;
         let owner = w.spawn_actor(place, pos, 180, &mut || 7).unwrap();
         let slot = owner - 0x100;

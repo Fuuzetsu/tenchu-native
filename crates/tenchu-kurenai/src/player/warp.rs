@@ -14,6 +14,7 @@ use tenchu_assets::Result;
 pub enum Warp {
     Direct,
     Passage,
+    Pursuit,
     Neutral,
     Rejoin,
     Continue,
@@ -141,7 +142,7 @@ impl Player {
         if matches!(kind, Warp::Neutral | Warp::Rejoin) {
             self.actor.ground_type = 0;
         }
-        if !matches!(kind, Warp::Direct | Warp::Passage)
+        if !matches!(kind, Warp::Direct | Warp::Passage | Warp::Pursuit)
             || self.actor.action_flags & 0x20040000 == 0
         {
             self.actor.action_flags = 0;
@@ -196,7 +197,7 @@ impl Player {
             damage.repeated_item_hits = 0;
             damage.successive = 0;
         }
-        if (9000..10000).contains(&self.actor.category) {
+        if kind != Warp::Pursuit && (9000..10000).contains(&self.actor.category) {
             self.actor.behavior_state = 17;
             self.actor.flags |= 0x8000;
             if !matches!(self.actor.definition, 6 | 8 | 10) {
@@ -206,7 +207,9 @@ impl Player {
         }
         self.actor.pitfall = false;
         self.actor.death_cause = 0;
-        self.actor.behavior_step = 0;
+        if kind != Warp::Pursuit {
+            self.actor.behavior_step = 0;
+        }
         self.clear_state();
         if matches!(kind, Warp::Passage | Warp::Rejoin) {
             // Move bones and bounds before contact and item tasks run.

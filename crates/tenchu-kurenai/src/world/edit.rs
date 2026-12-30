@@ -100,6 +100,13 @@ impl World {
             2 if g.episode_step <= 1 => {
                 return Err("Wait for the elimination counter to start.".into());
             }
+            // Initializing another tail task changes both the distance
+            // alarm and the mission-wide loss condition.
+            3 if g.episode_step <= 6
+                && self.roster.layout.placements[placement].guard_mode == 45 =>
+            {
+                return Err("The pursuit already has a target. Choose another actor.".into());
+            }
             // A new boss group expects an empty roster after the bank change.
             33 if matches!(g.episode_step, 22 | 23) => {
                 return Err("Wait for the next boss group to appear.".into());
@@ -225,7 +232,13 @@ impl World {
             ActorEdit::Move(_) => {
                 let point = destination(actor, edit)?;
                 let falling = actor.pitfall;
-                enemy.warp(&self.data, m, point)?;
+                if m.episode == 3 && m.game.episode_step <= 6 && actor.guard.mode == 45 {
+                    // This boss is still following a mission route. Entering
+                    // combat state 17 would end the pursuit immediately.
+                    enemy.unit.warp(&self.data, m, point, Warp::Pursuit)?;
+                } else {
+                    enemy.warp(&self.data, m, point)?;
+                }
                 moved_pose(&mut enemy.unit, &self.data, m, &self.display, falling);
             }
             ActorEdit::Defeat => {

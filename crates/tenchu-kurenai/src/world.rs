@@ -835,15 +835,18 @@ impl World {
                         .scrolls
                         .tick(m, &p.data.effects, p.player.actor.kaiden_points, timer);
                 }
+                let (visible, suspended_partner) = match partner.as_deref() {
+                    Some(p) if p.separate_view(m) => (Some(&p.player), None),
+                    Some(p) => (None, Some(p.player.actor.id)),
+                    None => (None, None),
+                };
                 let scene = crate::particles::Scene {
                     display,
                     roster,
                     player,
                     partner_view: partner.as_deref().and_then(|p| p.projection(m)),
-                    partner: partner
-                        .as_deref()
-                        .filter(|p| p.separate_view(m))
-                        .map(|p| &p.player),
+                    partner: visible,
+                    suspended_partner,
                     cast: story.as_ref().map(|s| &s.cast),
                 };
                 m.run_particles(stage, data, projection, Some(scene), timer);

@@ -1,7 +1,7 @@
 use super::{Blend, Draw, Primitive, Texture, Vertex, World, fixed, quad};
 use crate::{
     math::{normalized, sin_cos},
-    particles::{Animation, Particle},
+    particles::{Animation, Particle, status},
 };
 use glam::{Vec3, Vec4};
 use tenchu_assets::kurenai::effects::Recipe;
@@ -70,8 +70,11 @@ impl Draw<'_> {
         let kind = task.kind;
         if task.delay != 0
             || matches!(kind, 5 | 10 | 11)
-            || (world.mission.game.cutscene_status & 1 != 0
-                && matches!(kind, 34 | 35 | 85 | 259 | 260 | 263 | 264 | 348 | 349))
+            || status::tracked(kind)
+                && (world.mission.game.cutscene_status & 1 != 0
+                    || world.partner.as_deref().is_some_and(|p| {
+                        task.owner == Some(p.player.actor.id) && !p.separate_view(&world.mission)
+                    }))
         {
             return;
         }

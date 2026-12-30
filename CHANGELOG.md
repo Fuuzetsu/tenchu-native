@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai pauses the partner’s fire and status effects while a story scene hides them, then resumes the same effects on return.
+
 - Kurenai keeps poison and fire effects on guards outside the active area and clears their blood effects before reusing a Survival slot.
 
 - When both Kurenai players reach the same item, player two can take

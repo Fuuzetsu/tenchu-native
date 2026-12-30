@@ -243,6 +243,7 @@ impl Playhouse {
                 player: &w.player,
                 partner_view: None,
                 partner: None,
+                suspended_partner: None,
                 cast: w.story.as_ref().map(|s| &s.cast),
             }),
             timer,

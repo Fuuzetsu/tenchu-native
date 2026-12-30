@@ -13,6 +13,10 @@ pub(super) fn attached(kind: u16) -> bool {
     matches!(kind, 34 | 35 | 259 | 260 | 263 | 264 | 348 | 349)
 }
 
+pub(super) fn tracked(kind: u16) -> bool {
+    attached(kind) || kind == 85
+}
+
 impl Effects {
     pub(super) fn status(&mut self, kind: u16, actor: usize, position: Vec3, angles: Vec3) {
         let (flash, body) = match kind {
@@ -47,7 +51,7 @@ impl Animation {
     }
 
     pub(super) fn status_ended(&mut self, ctx: &Step, flags: u64) -> bool {
-        if !attached(self.kind) && self.kind != 85 {
+        if !tracked(self.kind) {
             return false;
         }
         let Some(body) = self.owner.and_then(|id| ctx.attachment(id)) else {

@@ -363,6 +363,15 @@ impl Animation {
 
     fn tick(&mut self, ctx: &mut Step) -> Option<Vec3> {
         self.frame.samples.clear();
+        // A scripted scene suspends the partner's status timers. Keep existing
+        // attachments at the same phase without animating a hidden actor.
+        if status::tracked(self.kind) && ctx.suspended(self.owner) {
+            match self.phase {
+                Phase::Init => self.phase = Phase::Reset,
+                Phase::Set | Phase::Play => return None,
+                _ => (),
+            }
+        }
         let recipe = &ctx.recipes[usize::from(self.kind)];
         let (flags, action) = ctx.lifetime(self.owner);
         if matches!(self.phase, Phase::Set | Phase::Play) && self.status_ended(ctx, flags) {
@@ -568,7 +577,7 @@ impl Animation {
             if p.life == 0 && !self.repeating {
                 continue;
             }
-            let active = ctx.cutscene && (status::attached(self.kind) || self.kind == 85)
+            let active = ctx.cutscene && status::tracked(self.kind)
                 || matches!(
                     self.kind,
                     95 | 100 | 101 | 103 | 218 | 219 | 247 | 251 | 337 | 350 | 351

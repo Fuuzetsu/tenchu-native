@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai partner effects during story scenes (2026-12-30)
+
+Checked 8ba3a030 `src/character/{item_use_recovery,status_time,options}.c`
+and `src/particle/{create_hit,task_render,burning_update,recipe_data,
+texture_recipe_data}.c`. The 0x2712 boost creates five pairs of 34/35
+layers. Its status and poison layers are suppressed during authored
+scenes. In the co-op extension these existing layers and body flames
+pause with the suspended partner. Episode 0 tests use both hero orders,
+a checkpoint during the scene and the page 5 additive sprites from
+recipe 34 to check that a hidden partner emits no aura.
+
 ## Kurenai attached effects on sleeping guards (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_activity,effect_lifetime,options,

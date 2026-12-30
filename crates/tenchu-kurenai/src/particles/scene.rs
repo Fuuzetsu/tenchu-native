@@ -14,6 +14,7 @@ pub(crate) struct Scene<'a> {
     pub roster: &'a crate::enemy::Roster,
     pub player: &'a Player,
     pub partner: Option<&'a Player>,
+    pub suspended_partner: Option<usize>,
     pub partner_view: Option<crate::projection::Projection>,
     pub cast: Option<&'a Cast>,
 }
@@ -60,6 +61,10 @@ impl Attachment<'_> {
 }
 
 impl Step<'_> {
+    pub(super) fn suspended(&self, owner: Option<usize>) -> bool {
+        owner.is_some() && self.scene.is_some_and(|s| s.suspended_partner == owner)
+    }
+
     pub(super) fn attachment(&self, id: usize) -> Option<Attachment<'_>> {
         if let Some(a) = self.scene.as_ref().and_then(|s| s.actor(id)) {
             return Some(Attachment::Actor(a));

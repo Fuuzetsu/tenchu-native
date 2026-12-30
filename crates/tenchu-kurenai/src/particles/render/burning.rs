@@ -16,7 +16,7 @@ impl Draw<'_> {
         } else if let Some(p) = world
             .partner
             .as_deref()
-            .filter(|p| p.visible && p.player.actor.id == id)
+            .filter(|p| p.separate_view(&world.mission) && p.player.actor.id == id)
         {
             (&p.player, p.archive())
         } else {

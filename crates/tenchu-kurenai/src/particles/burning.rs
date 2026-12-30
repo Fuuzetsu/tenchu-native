@@ -67,6 +67,9 @@ impl Burning {
             self.bones.clear();
             return;
         }
+        if ctx.suspended(Some(self.owner)) {
+            return;
+        }
         let Some(body) = ctx.attachment(self.owner) else {
             self.bones.clear();
             return;

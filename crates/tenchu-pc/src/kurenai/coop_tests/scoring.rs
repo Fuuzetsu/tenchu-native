@@ -208,6 +208,16 @@ fn kurenai_disc_mine_feedback_during_substitution() -> Result<()> {
             }
             assert_eq!(actor(&mut w, victim).damage.owner, Some(owner));
             assert_eq!(pulses, [(214, owner as u8, 0, 100, 18)]);
+            let burning_time = |w: &World| {
+                w.mission
+                    .particles
+                    .tasks
+                    .iter()
+                    .find_map(|task| match task {
+                        Task::Burning(b) if b.owner == victim => Some(b.remaining),
+                        _ => None,
+                    })
+            };
             if victim == GUARD {
                 // The mine lit this guard at field 214. Leaving the hit list
                 // mid-burn does not stop the 120-field body task.
@@ -215,19 +225,99 @@ fn kurenai_disc_mine_feedback_during_substitution() -> Result<()> {
                     w.roster.get_mut(1).unwrap().state.sleep = field < 243;
                     owner_tick(&mut w, owner, &port)?;
                     assert_eq!(w.mission.combat.object(Some(GUARD)).is_none(), field < 243);
-                    let time = w
-                        .mission
-                        .particles
-                        .tasks
-                        .iter()
-                        .find_map(|task| match task {
-                            Task::Burning(b) if b.owner == GUARD => Some(b.remaining),
-                            _ => None,
-                        });
-                    assert_eq!(time, Some((214 + 119 - field) as u8));
+                    assert_eq!(burning_time(&w), Some((214 + 119 - field) as u8));
                 }
+            } else if victim == 1 {
+                let remaining = burning_time(&w).unwrap();
+                w.mission.game.cutscene_status = 1;
+                for _ in 0..5 {
+                    owner_tick(&mut w, owner, &port)?;
+                    assert!(!w.partner.as_ref().unwrap().visible);
+                    assert_eq!(burning_time(&w), Some(remaining));
+                }
+                w.mission.game.cutscene_status = 0;
+                owner_tick(&mut w, owner, &port)?;
+                assert_eq!(burning_time(&w), Some(remaining - 1));
             }
         }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_partner_power_during_scene() -> Result<()> {
+    use tenchu_kurenai::particles::render::{self, Blend, Primitive, Texture};
+
+    let layers = |w: &World| {
+        w.mission
+            .particles
+            .tasks
+            .iter()
+            .filter_map(|task| match task {
+                Task::Animation(a) if matches!(a.kind, 34 | 35) => {
+                    Some((a.kind, a.position, a.particles[0].position))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let draws = |w: &World, projection| {
+        let mut count = 0;
+        let point = w.partner.as_ref().unwrap().player.actor.stage_position;
+        render::draw_for(w, projection, point, 1, |texture, blend, primitive| {
+            if let (Texture::Page(5), Blend::Add, Primitive::Quad(q)) = (texture, blend, primitive)
+                && q[0].uv == [224.5, 64.5]
+                && q[0].color == [108, 5, 0, 5]
+            {
+                count += 1;
+            }
+        });
+        count
+    };
+    for lead in [Hero::Rin, Hero::Ayame] {
+        let mut w = party(0, false, 0, lead, true);
+        let mut port = Port::default();
+        for _ in 0..12 {
+            step(&mut w, &port);
+        }
+        w.mission.game.flags = 0;
+        w.mission.enemy_control = 1;
+        equip(&mut w, 1, 0x2712);
+        for field in 0..220 {
+            port.update(Pad {
+                buttons: if field == 10 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            step(&mut w, &port);
+        }
+        let visible = w.projection_for(1);
+        let time = actor(&mut w, 1).power_time;
+        let before = layers(&w);
+        assert_eq!(before.len(), 10);
+        assert!(draws(&w, visible) > 0);
+        w.mission.game.cutscene_status = 1;
+        for field in 0..10 {
+            step(&mut w, &port);
+            assert!(!w.partner.as_ref().unwrap().visible);
+            assert_eq!(actor(&mut w, 1).power_time, time);
+            assert_eq!(layers(&w), before);
+            assert_eq!(draws(&w, visible), 0);
+            if field == 4 {
+                w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+            }
+        }
+        // A paused display uses the live samples. Keep the old camera facing
+        // the hidden player while control returns from the authored cast.
+        w.mission.game.cutscene_status = 0;
+        w.mission.game.paused = true;
+        assert_eq!(draws(&w, visible), 0);
+        w.mission.game.paused = false;
+        step(&mut w, &port);
+        assert!(w.partner.as_ref().unwrap().visible);
+        assert_eq!(actor(&mut w, 1).power_time, time - 1);
+        assert_eq!(layers(&w).len(), 10);
+        assert!(draws(&w, w.projection_for(1)) > 0);
     }
     Ok(())
 }

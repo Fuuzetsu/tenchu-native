@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s follow camera now uses the configured lock button, R2 by
+  default. Cycling items with L2 no longer changes the direction of
+  the next run.
+
 - In Kurenai co-op, hide the destination room and its shadows until the
   fade reveals the stage to both cameras.
 

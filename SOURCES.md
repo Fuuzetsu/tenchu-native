@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai lock, item cycling and camera-relative movement (2026-12-30)
+
+Compared the SLPS-25384 executable with read-only `tenchu-kurenai-decomp`
+8ba3a030, `src/character/{pad_mapping,player_main,input_checks,player_camera}.c`
+and `src/camera/player_main.c`. The eight masks read by `Player_PadSet`
+at 0x347420 are Square 0x80, Circle 0x20, Triangle 0x10, Cross 0x40,
+R1 0x08, R2 0x02, L1 0x04 and L2 0x01. `Player_ContorlCamera` reads
+the actor's mapped held buttons, testing L1 at 0x1830f8 and R2 at
+0x1833a8. R2 locks follow yaw to the actor in modes 0–4, 6, 0x11
+and 0x13. L2 alone leaves the right stick free to turn. The next run
+uses the eye-to-target direction in `Player_GetMoveDirection`.
+Controlled episode 0 checks use both heroes with default controls
+and with the physical triggers exchanged and toggle lock enabled
+in co-op. A separate check exercises look priority on hook mode 0x24.
+
 ## Kurenai background requests on the co-op fade-in field (2026-12-30)
 
 Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

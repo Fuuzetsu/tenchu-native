@@ -1,4 +1,4 @@
-use crate::input::{Buttons, L1, L2};
+use crate::input::{Buttons, L1, R2};
 
 pub(super) fn mode(mut action: u16, buttons: Buttons, frames: &mut i16, flags: &mut u32) -> u16 {
     *flags &= !1;
@@ -31,7 +31,7 @@ pub(super) fn mode(mut action: u16, buttons: Buttons, frames: &mut i16, flags: &
         action |= 0x8000;
     } else {
         *frames = 0;
-        if buttons.held & L2 != 0 {
+        if buttons.held & R2 != 0 {
             if matches!(action, 0..=4 | 6 | 0x11 | 0x13) {
                 action |= 0x8000;
             }
@@ -54,6 +54,27 @@ pub(super) fn mode(mut action: u16, buttons: Buttons, frames: &mut i16, flags: &
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::L2;
+
+    #[test]
+    fn lock_changes_the_aim_mode_after_look_releases() {
+        let mut frames = 0;
+        let mut flags = 0;
+        let mut b = Buttons {
+            held: L1 | R2,
+            pressed: L1,
+            ..Default::default()
+        };
+        assert_eq!(mode(0x24, b, &mut frames, &mut flags), 0xc024);
+        assert_eq!(flags, 1);
+        b.pressed = 0;
+        b.held = R2;
+        assert_eq!(mode(0x24, b, &mut frames, &mut flags), 0x24);
+        assert_eq!(flags, 0);
+        b.held = L2;
+        assert_eq!(mode(0x24, b, &mut frames, &mut flags), 0x8024);
+        assert_eq!(flags, 1);
+    }
 
     #[test]
     fn direct_hold_resets_and_wall_look_skips_delay() {

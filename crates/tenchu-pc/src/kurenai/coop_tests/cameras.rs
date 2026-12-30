@@ -3,10 +3,73 @@ use crate::kurenai::checkpoint_tests::{compare, world_state};
 use tenchu_assets::Result;
 use tenchu_kurenai::{
     checkpoint::WorldSnapshot,
-    input::{CIRCLE, R3},
+    input::{CIRCLE, L2, R2, R3},
     math::wrap,
     mission::HitEvent,
+    save::Save,
 };
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_lock_camera_and_run_direction() -> Result<()> {
+    for hero in [Hero::Rin, Hero::Ayame] {
+        for (coop, lead_lock) in [(false, true), (false, false), (true, true), (true, false)] {
+            let mut w = super::party(0, false, 0, hero, coop);
+            let mut pads: [Port; 2] = Default::default();
+            let mut save = Save::default();
+            if coop {
+                assert!(save.settings.remap(7, 5));
+                save.settings.toggle_lock = true;
+            }
+            let control = Control {
+                pad: save.settings.controls(),
+                ..Default::default()
+            };
+            for field in 0..=40 {
+                let turning = (12..26).contains(&field);
+                for (i, pad) in pads.iter_mut().enumerate() {
+                    let locked = lead_lock ^ (i != 0);
+                    // Co-op swaps the physical triggers and taps lock twice.
+                    let buttons = match (coop, locked) {
+                        (true, true) if matches!(field, 12 | 26) => L2,
+                        (false, false) if turning => L2,
+                        (false, true) | (true, false) if turning => R2,
+                        _ => 0,
+                    };
+                    pad.update(Pad {
+                        buttons,
+                        right: [if turning { 255 } else { 127 }, 127],
+                        left: [127, if field >= 26 { 0 } else { 127 }],
+                    });
+                }
+                if coop {
+                    w.tick_coop([&pads[0], &pads[1]], [control; 2], &mut || 7)?;
+                } else {
+                    w.tick(&pads[0], control, &mut || 7)?;
+                }
+                if field == 25 {
+                    let views = std::iter::once((&w.player, &w.camera))
+                        .chain(w.partner.iter().map(|p| (&p.player, &p.camera)));
+                    for (i, (p, camera)) in views.enumerate() {
+                        if lead_lock ^ (i != 0) {
+                            assert_eq!(p.input.buttons.held, R2);
+                            assert_eq!(camera.yaw, p.model.rotation.y);
+                        } else {
+                            assert_eq!(p.input.buttons.held, L2);
+                            assert!((camera.yaw - p.model.rotation.y - 0.4975).abs() < 0.001);
+                        }
+                    }
+                }
+            }
+            // The following run reads the former eye-to-target direction.
+            let actor = &w.player.actor;
+            assert_eq!((actor.action, actor.motion), (3, 1));
+            let z = if lead_lock { -7722.4 } else { -7712.8 };
+            assert!((actor.position.z - z).abs() < 0.1);
+        }
+    }
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]

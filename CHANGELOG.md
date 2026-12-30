@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- When both Kurenai players reach the same item, player two can take
+  it if player one is full or cannot use it. Both heroes now receive
+  their own version of supplies dropped during an interrupted throw.
+
 - In Kurenai, **Distant scenery** shows sliding doors, revolving
   walls, ships, lanterns and mission markers with F2 and **Always
   load all areas**. Broken objects and collapsed floors stay that way.

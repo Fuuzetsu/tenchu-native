@@ -222,6 +222,7 @@ fn player_contacts(
             }
         }
     }
+    let mut shared_pickup = None;
     for other in targets {
         if other.position.z < low {
             continue;
@@ -229,13 +230,31 @@ fn player_contacts(
         if other.position.z > high {
             break;
         }
-        if other.category != 20000
-            && player.last_hit.is_none()
-            && other.last_hit.is_none()
+        if other.category == 20000 || player.last_hit.is_some() {
+            continue;
+        }
+        if other.last_hit.is_none() {
+            if other.body.intersects(player.body) {
+                player.contact(other);
+            }
+        } else if player.id == crate::coop::PARTNER
+            && other.last_hit == Some(0)
+            && other.hit_confirmed == 0
+            && other.item_flags & 0x24 == 4
+            && other.item_attack() == 1
+            && !other.attacking()
             && other.body.intersects(player.body)
         {
-            player.contact(other);
+            shared_pickup = Some(other.id);
         }
+    }
+    // Preserve every ordinary contact and the item's first claimant.
+    // P1 runs first and takes the lock if the item fits their inventory.
+    if player.last_hit.is_none()
+        && let Some(id) = shared_pickup
+    {
+        player.last_hit = Some(id);
+        player.hit_confirmed = 0;
     }
 }
 
@@ -351,6 +370,37 @@ mod tests {
             },
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn shared_pickup_yields_to_other_contacts_and_attacks() {
+        let mut drop = actor(11, 0.);
+        drop.category = 10085;
+        drop.item_flags = 4;
+        let mut combat = Combat {
+            players: [Some(actor(0, -1.)), Some(actor(1, 1.))],
+            targets: vec![drop, actor(12, 2.)],
+            ..Default::default()
+        };
+        combat.contacts(0);
+        assert_eq!(
+            combat.players.map(|p| p.unwrap().last_hit),
+            [Some(11), Some(12)]
+        );
+        assert_eq!(combat.targets[0].last_hit, Some(0));
+        assert_eq!(combat.targets[1].last_hit, Some(1));
+
+        combat.targets[1].body = Hit::None;
+        combat.targets[1].strike.hits[0] = actor(12, 2.).body;
+        combat.contacts(0);
+        let partner = combat.players[1].unwrap();
+        assert_eq!((partner.last_hit, partner.hit_confirmed), (Some(12), 2));
+        assert_eq!(combat.targets[1].strike.hit_object, Some(1));
+
+        combat.targets.pop();
+        combat.contacts(0);
+        assert_eq!(combat.players.map(|p| p.unwrap().last_hit), [Some(11); 2]);
+        assert_eq!(combat.targets[0].last_hit, Some(0));
     }
 
     #[test]

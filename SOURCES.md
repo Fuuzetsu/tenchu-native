@@ -2147,11 +2147,22 @@ camera, changes aspect and checks repeatability on return.
 ## Kurenai co-op pickups (2026-12-30)
 
 The optional co-op extension uses the hero variants and exclusions in
-`tenchu-kurenai-decomp` 8ba3a03 `src/item/map_remap.c` for the second
-player at reservation and receipt. The single shared item stays in the
-lead hero's form through an interruption. The generic equipment copy
-also adapts the two armor IDs from the disc item menu. Campaign players
-keep separate item choices. In `src/character/{action_tables,damage_hit,
+`tenchu-kurenai-decomp` 8ba3a03 `src/item/map_remap.c` for either
+hero at reservation and receipt. The shared item stays in its original
+form through interruptions. Map placements use the lead's variant and
+unfinished throws can drop either hero's items. The generic equipment
+copy also adapts the two armor IDs from the disc item menu. Campaign
+players keep separate item choices.
+
+The body pass in `src/collision/hit_main.c` records one contact per
+object. If both players touch one pickup, keep the first contact on
+the item and let the second player try it only when no other contact
+has taken priority. The first eligible actor locks the item through
+`src/character/item_acquire.c`. The JP fixtures cover arrow capacity,
+duplicate polearms and the hero restrictions on interrupted throws.
+Solo, outgoing attacks, guard contacts and hit priority are unchanged.
+
+In `src/character/{action_tables,damage_hit,
 pl00_cord_attack,pl00_cord_victim}.c` the rope owner's table supplies
 both handlers. The Japanese executable has 0x46 and 0x47 only for Rin
 among the heroes. Episode 2 layout 2 places a wrapped rope at

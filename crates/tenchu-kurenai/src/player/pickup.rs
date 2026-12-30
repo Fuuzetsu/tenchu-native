@@ -1,6 +1,7 @@
 use super::{Player, Resources};
 use crate::{
     character::Character,
+    combat::Combat,
     coop::PARTNER,
     input::R1,
     items::Item,
@@ -16,7 +17,12 @@ fn scroll(code: i16) -> Option<i16> {
     }
 }
 
-fn pickup_contents(c: &Character, item: &Item, mode: GameMode) -> Option<(i16, u8)> {
+fn pickup_contents(
+    c: &Character,
+    item: &Item,
+    mode: GameMode,
+    combat: &Combat,
+) -> Option<(i16, u8)> {
     let (code, count) = if item.code == 0x2774 {
         (item.stored_code, item.stored_count as u8)
     } else {
@@ -27,9 +33,11 @@ fn pickup_contents(c: &Character, item: &Item, mode: GameMode) -> Option<(i16, u
     if mode == GameMode::Survival && code == 10019 {
         return Some((code, count));
     }
-    // Placements have already been converted for the lead. Keep the
-    // shared package intact in case the partner's pickup is interrupted.
-    if c.control_type == 0 && c.id == PARTNER {
+    // Placements use the lead's variants, but either hero can drop an
+    // interrupted throw. Keep the ground item intact until collection.
+    let shared =
+        c.id == PARTNER || combat.players[1].is_some() || combat.off_list.contains_key(&PARTNER);
+    if c.control_type == 0 && shared {
         let hero = if c.definition == 0 {
             Hero::Rin
         } else {
@@ -84,7 +92,7 @@ impl Player {
                 _ => (),
             }
         }
-        let Some((code, _)) = pickup_contents(c, item, m.mode) else {
+        let Some((code, _)) = pickup_contents(c, item, m.mode, &m.combat) else {
             return false;
         };
         if scroll(item.code).is_none() && !c.inventory.has_room(code) {
@@ -120,8 +128,8 @@ impl Player {
             c.kaiden_points = c.kaiden_points.wrapping_add(level);
             return Ok(());
         }
-        let (code, count) =
-            pickup_contents(c, item, m.mode).ok_or("Invalid Kurenai pickup for this hero")?;
+        let (code, count) = pickup_contents(c, item, m.mode, &m.combat)
+            .ok_or("Invalid Kurenai pickup for this hero")?;
         let category = item.code;
         c.receive_item(code, count, item.temporary, &mut m.selection);
         if !primary {

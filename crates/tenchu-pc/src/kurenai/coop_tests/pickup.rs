@@ -8,7 +8,7 @@ use crate::kurenai::checkpoint_tests::world_state;
 use tenchu_assets::Result;
 use tenchu_kurenai::{checkpoint::WorldSnapshot, save::Save, world::ActorEdit};
 
-fn reserve_weapon(
+fn dropped_weapon(
     ep: u8,
     placement: usize,
     code: i16,
@@ -51,6 +51,16 @@ fn reserve_weapon(
         let z = if i == 0 { 15. } else { -15. };
         w.edit_actor(i, ActorEdit::Move(pos + Vec3::Z * z))?;
     }
+    Ok((w, id, slot))
+}
+
+fn reserve_weapon(
+    ep: u8,
+    placement: usize,
+    code: i16,
+    takers: &[usize],
+) -> Result<(World, usize, usize)> {
+    let (mut w, id, slot) = dropped_weapon(ep, placement, code, takers)?;
     for _ in 0..8 {
         step(&mut w, &Port::default());
         let item = w.mission.items.item(slot).unwrap();
@@ -198,5 +208,142 @@ fn kurenai_disc_coop_pickup_rice_recycled() -> Result<()> {
         }
     }
     assert!(w.roster.get(slot).unwrap().state.ignore_rice);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_weapon_pickup_capacity() -> Result<()> {
+    for (ep, placement, code, full, award) in [(3, 2, 10085, 25, 3), (13, 2, 10087, 1, 1)] {
+        for (blocked, winner) in [
+            ([false, false], Some(0)),
+            ([true, false], Some(1)),
+            ([false, true], Some(0)),
+            ([true, true], None),
+        ] {
+            let (mut w, _, slot) = dropped_weapon(ep, placement, code, &[0, 1])?;
+            for (blocked, p) in blocked
+                .into_iter()
+                .zip([&mut w.player, &mut w.partner.as_mut().unwrap().player])
+            {
+                if blocked {
+                    while p.actor.inventory.count(code) < full {
+                        assert!(p.actor.inventory.add(code, 1));
+                    }
+                }
+            }
+            for _ in 0..40 {
+                step(&mut w, &Port::default());
+            }
+            let partner = w.partner.as_ref().unwrap();
+            for (i, (p, selection)) in [
+                (&w.player, &w.mission.selection),
+                (&partner.player, &partner.selection),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let claimed = winner == Some(i);
+                let count = if blocked[i] {
+                    full
+                } else if claimed {
+                    award
+                } else {
+                    0
+                };
+                assert_eq!(p.actor.inventory.count(code), count);
+                assert_eq!(
+                    selection.acquired.iter().any(|icon| icon.item == code),
+                    claimed
+                );
+            }
+            assert_eq!(w.mission.items.item(slot).is_none(), winner.is_some());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_pickup_variants() -> Result<()> {
+    for source in [0, 1] {
+        for (hero, code, variant) in [
+            (Hero::Rin, 10016, Some(10019)),
+            (Hero::Ayame, 10017, Some(10012)),
+            (Hero::Rin, 10057, None),
+            (Hero::Ayame, 10059, None),
+        ] {
+            let lead = if source == 0 { hero } else { hero.other() };
+            let mut w = layout_hero(0, false, 0, lead);
+            for _ in 0..12 {
+                step(&mut w, &Port::default());
+            }
+            w.mission.game.flags = 0;
+            w.mission.enemy_control = 1;
+            for i in 0..2 {
+                let pos = Vec3::new(3487.5, -1300., -1487.5 + 200. * i as f32);
+                w.edit_actor(i, ActorEdit::Move(pos))?;
+            }
+            for (i, p) in [&mut w.player, &mut w.partner.as_mut().unwrap().player]
+                .into_iter()
+                .enumerate()
+            {
+                let bag = &mut p.actor.inventory;
+                assert!(bag.add(10000, 1));
+                if i == source {
+                    assert!(bag.add(code, 1));
+                    bag.cursor = 1;
+                    bag.selected = 1;
+                }
+            }
+
+            // Interrupt the throw, then collect the item that actually lands.
+            let mut ports = Default::default();
+            let mut drop = None;
+            for t in 0..160 {
+                let mut buttons = [false; 2];
+                buttons[source] = t < 24;
+                use_items(&mut w, &mut ports, buttons)?;
+                if t == 4 {
+                    let pos = [&w.player, &w.partner.as_ref().unwrap().player][source]
+                        .actor
+                        .stage_position;
+                    w.edit_actor(source, ActorEdit::Move(pos))?;
+                }
+                if t == 52 {
+                    let item = w
+                        .mission
+                        .items
+                        .items
+                        .iter()
+                        .find(|i| i.owner == Some(source) && i.code == code)
+                        .unwrap();
+                    assert_eq!(item.body.flags & 0x24, 4);
+                    drop = Some(item.id);
+                    w.edit_actor(1 - source, ActorEdit::Move(item.body.position))?;
+                }
+                if t == 101 && variant.is_none() {
+                    // The ineligible hero is still standing on the item.
+                    let item = w.mission.items.item(drop.unwrap()).unwrap();
+                    assert_eq!((item.code, item.body.flags & 0x24), (code, 4));
+                    w.edit_actor(source, ActorEdit::Move(item.body.position))?;
+                }
+            }
+            assert!(w.mission.items.item(drop.unwrap()).is_none());
+            let taker = if variant.is_some() {
+                1 - source
+            } else {
+                source
+            };
+            for (i, p) in [&w.player, &w.partner.as_ref().unwrap().player]
+                .into_iter()
+                .enumerate()
+            {
+                let bag = &p.actor.inventory;
+                assert_eq!(bag.count(variant.unwrap_or(code)), u8::from(taker == i));
+                assert_eq!(bag.active().len(), 1 + usize::from(taker == i));
+            }
+        }
+    }
     Ok(())
 }

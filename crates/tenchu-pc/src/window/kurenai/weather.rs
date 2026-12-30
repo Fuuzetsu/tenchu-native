@@ -124,7 +124,8 @@ impl Atmosphere {
         let sample = self
             .accumulation
             .sample(fields, climate(world), &options.weather);
-        self.active = sample.wet + sample.puddles + sample.snow > 0.;
+        let lit = options.shading && options.lighting.enabled;
+        self.active = lit || sample.wet + sample.puddles + sample.snow > 0.;
         self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
         if !self.active && !self.haze {
             return;
@@ -132,8 +133,9 @@ impl Atmosphere {
         let surface = self
             .surface
             .get_or_insert_with(|| WeatherSurface::new(gpu, &casters(&world.stage)));
-        // With the light grid disabled, the shelter maps use just the eye
-        // and forward direction. Keep both cameras even on a network peer.
+        // Both camera positions contribute to the shared shelter maps
+        // and both rooms to the light grid, including on a network peer.
+        let lights = options.stage_lights(world);
         let camera = |index| {
             options.projection(world, index).view * Mat4::from_scale(Vec3::splat(1. / UNITS))
         };
@@ -143,6 +145,11 @@ impl Atmosphere {
             options.split(world).then(|| camera(1)),
             sample,
             &options.weather,
+            lit.then_some(crate::renderer::shelter::Points {
+                settings: &options.lighting,
+                lights: &lights,
+                time: super::gpu::water_time(world),
+            }),
         );
     }
 

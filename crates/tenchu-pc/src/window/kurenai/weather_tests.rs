@@ -11,7 +11,7 @@ use tenchu_kurenai::{
     particles::render::{self, Primitive, Texture},
 };
 
-fn step(w: &mut World) -> Result<()> {
+pub(super) fn step(w: &mut World) -> Result<()> {
     w.tick_coop(
         [&Default::default(), &Default::default()],
         [Control::default(); 2],
@@ -19,7 +19,7 @@ fn step(w: &mut World) -> Result<()> {
     )
 }
 
-fn load(assets: &Assets<impl ReadAt>, episode: u8, destination: Vec3) -> Result<World> {
+pub(super) fn load(assets: &Assets<impl ReadAt>, episode: u8, destination: Vec3) -> Result<World> {
     let save = Save::default();
     let mut w = save
         .loadout(Hero::for_episode(episode).unwrap())
@@ -47,7 +47,7 @@ fn load(assets: &Assets<impl ReadAt>, episode: u8, destination: Vec3) -> Result<
     Ok(w)
 }
 
-fn checkpoint(w: &World) -> Result<Snapshot> {
+pub(super) fn checkpoint(w: &World) -> Result<Snapshot> {
     let mut r = Recorder::default();
     w.capture(&mut r)?;
     r.finish()
@@ -587,7 +587,7 @@ fn kurenai_surface_weather_uses_directional_shelter() -> Result<()> {
             quality: 2,
             ..Default::default()
         };
-        surface.prepare(&gpu, Mat4::IDENTITY, None, sample, &weather);
+        surface.prepare(&gpu, Mat4::IDENTITY, None, sample, &weather, None);
         gpu.draw(&target, &view, [0., 0., 128., 32.], true, |gpu, pass| {
             floor.bind(pass);
             gpu.stage_batch(pass, &floor, 0..floor.batches.len(), Some(&surface));
@@ -663,6 +663,7 @@ fn sheltered_mist(gpu: &mut super::gpu::Gpu) -> Result<()> {
                 None,
                 Default::default(),
                 &settings,
+                None,
             );
             gpu.layers(
                 gpu::Frame {

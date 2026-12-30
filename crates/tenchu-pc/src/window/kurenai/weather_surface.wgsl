@@ -24,8 +24,12 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
         if base.a < in.cutoff { discard; }
     }
     let baked = select(in.color.rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
-    let color = weather_surface(base.rgb, normal, surface, world, max(length(dx),length(dy)),
-        false, baked, true, true, lighting.rain.z > 0., false);
+    // GS texture modulation uses display RGB. Convert the additional
+    // linear light before applying it to both the stage and snow.
+    let light = illumination(world, normal, surface, false);
+    let display = pow(max(light, vec3f(0.)), vec3f(1. / 2.2));
+    let color = weather_surface(base.rgb * display, normal, surface, world, max(length(dx),length(dy)),
+        false, baked * display, true, true, lighting.rain.z > 0., false);
     return vec4f(color, base.a);
 }
 

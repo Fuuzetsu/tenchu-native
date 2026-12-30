@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Dynamic lighting** now lights opaque scenery in both views.
+  Adjust lamps, fire and explosions, flicker, ambient brightness, light
+  radius, intensity and the number of lights per region.
+
 - A Kurenai boss can grab only one hero with a single-target strike.
   A successful grab no longer pulls the other player into the same move.
 

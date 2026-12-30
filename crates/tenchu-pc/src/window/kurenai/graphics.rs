@@ -26,6 +26,12 @@ mod gpu;
 #[path = "impacts.rs"]
 mod impacts;
 #[cfg(test)]
+#[path = "lighting_tests.rs"]
+mod lighting_tests;
+#[path = "lights.rs"]
+mod lights;
+pub(super) use lights::room_lights;
+#[cfg(test)]
 #[path = "lettering_tests.rs"]
 mod lettering_tests;
 #[cfg(test)]
@@ -80,6 +86,7 @@ pub(super) struct Options {
     pub fog: Option<f32>,
     pub exposure: f32,
     pub post: crate::settings::Post,
+    pub lighting: crate::settings::Lighting,
     pub weather: crate::settings::Weather,
     pub water: crate::settings::Water,
     pub blood: crate::settings::Blood,
@@ -116,6 +123,7 @@ impl Default for Options {
             fog: Some(1.),
             exposure: 1.,
             post: Default::default(),
+            lighting: Default::default(),
             weather: Default::default(),
             water: Default::default(),
             blood: Default::default(),

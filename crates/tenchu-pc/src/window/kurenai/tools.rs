@@ -933,6 +933,7 @@ impl Session {
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
+            lighting: g.lighting.clone(),
             weather: g.weather.clone(),
             water: g.water.clone(),
             blood: g.blood,
@@ -1211,6 +1212,12 @@ mod tests {
                 .any(|r| r.item == Item::LightRadius && r.value.ends_with(" m"))
         );
         assert!(rows.iter().all(|r| r.item != Item::Shadows));
+        s.apply_edit(Edit::Change(Item::Lighting, 1))?;
+        assert!(s.options().lighting.enabled);
+        s.apply_edit(Edit::Change(Item::LampLights, 1))?;
+        assert!(!s.options().lighting.lamps);
+        s.apply_edit(Edit::Reset(Item::LampLights))?;
+        assert!(s.options().lighting.lamps);
         s.apply_edit(Edit::Change(Item::PlayerLight, 1))?;
         let light = s.options().debug_light.unwrap();
         s.apply_edit(Edit::Change(Item::LightAxis(0), 1))?;
@@ -1241,7 +1248,10 @@ mod tests {
         assert_eq!(projection.eye, w.projection().eye);
         s.settings.retro = true;
         assert!(s.options().debug_light.is_none());
+        assert!(!s.options().lighting.enabled);
         s.settings.retro = false;
+        assert!(s.options().lighting.enabled);
+        s.apply_edit(Edit::Reset(Item::Lighting))?;
         s.apply_edit(Edit::Reset(Item::DebugLight))?;
         s.apply_edit(Edit::Reset(Item::LightMarkers))?;
         assert!(s.options().debug_light.is_none() && !s.debug.light_follow);

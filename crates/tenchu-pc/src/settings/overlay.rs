@@ -447,7 +447,7 @@ fn show_on_screen(
                     }
                     if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
                         let light = &settings.graphics.lighting;
-                        let shadowed = if light.enabled && light.shadows {
+                        let shadowed = if runtime != Runtime::Kurenai && light.enabled && light.shadows {
                             lights.min(light.shadow_count as usize)
                         } else {
                             0

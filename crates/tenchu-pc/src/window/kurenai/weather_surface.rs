@@ -1,4 +1,4 @@
-//! Optional wet and snow-covered variants of the opaque stage pass.
+//! Optional lighting, wetness and snow on the opaque stage pass.
 //! Allocate no pipelines or depth maps on the original path.
 use super::{Gpu, Mode, Vertex, w};
 use crate::{renderer::shelter, settings::Weather, visuals::weather::SurfaceWeather};
@@ -157,13 +157,20 @@ impl WeatherSurface {
         second: Option<Mat4>,
         sample: SurfaceWeather,
         settings: &Weather,
+        points: Option<shelter::Points<'_>>,
     ) {
         if self.samples != gpu.samples() {
             self.pipelines = Self::pipelines(gpu, &self.shelter);
             self.samples = gpu.samples();
         }
-        self.shelter
-            .prepare(&gpu.device, &gpu.queue, first, second, sample, settings);
+        self.shelter.prepare(
+            &gpu.device,
+            &gpu.queue,
+            (first, second),
+            sample,
+            settings,
+            points,
+        );
     }
 
     pub(super) fn bind(&self, pass: &mut w::RenderPass<'_>, detail: bool) {

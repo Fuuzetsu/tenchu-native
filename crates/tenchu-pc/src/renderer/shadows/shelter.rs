@@ -12,6 +12,12 @@ pub(crate) struct Shelter {
     faces: [Layer; 2],
 }
 
+pub(crate) struct Points<'a> {
+    pub settings: &'a crate::settings::Lighting,
+    pub lights: &'a [Light],
+    pub time: f32,
+}
+
 struct Layer {
     matrix: w::Buffer,
     binding: w::BindGroup,
@@ -120,20 +126,33 @@ impl Shelter {
         &mut self,
         device: &w::Device,
         queue: &w::Queue,
-        camera: Mat4,
-        second: Option<Mat4>,
+        (camera, second): (Mat4, Option<Mat4>),
         weather: SurfaceWeather,
         settings: &crate::settings::Weather,
+        points: Option<Points<'_>>,
     ) {
+        // This pass only has the two shelter layers. Point lights
+        // share its grid without allocating any shadow faces.
         let lighting = crate::settings::Lighting {
-            enabled: false,
-            ..Default::default()
+            shadows: false,
+            directional: Default::default(),
+            sky_tint: 0,
+            ..points
+                .as_ref()
+                .map(|p| p.settings.clone())
+                .unwrap_or_default()
         };
-        let frame =
+        let mut frame =
             crate::renderer::sun::Frame::new(&lighting, None).with_weather(weather, settings);
+        let lights = if let Some(points) = points {
+            frame.visual_time = points.time;
+            points.lights
+        } else {
+            &[]
+        };
         let maps = &mut self.maps;
         maps.configure(device, &frame, 0, false);
-        let (views, _) = maps.prepare(queue, &frame, camera, &[], &[], second);
+        let (views, _) = maps.prepare(queue, &frame, camera, lights, &[], second);
         let mut encoder = None;
         for face in views {
             let index = face.index - FACES;
@@ -186,8 +205,8 @@ impl Shelter {
     }
 }
 
-pub(crate) fn shader(gl: bool, lighting: bool, water: &str, receiver: &str) -> String {
-    let depth = if gl && !lighting {
+pub(crate) fn shader(gl: bool, point_shadows: bool, water: &str, receiver: &str) -> String {
+    let depth = if gl && !point_shadows {
         include_str!("shelter_gl.wgsl")
     } else if gl {
         include_str!("../depth_gl.wgsl")
@@ -202,7 +221,7 @@ pub(crate) fn shader(gl: bool, lighting: bool, water: &str, receiver: &str) -> S
     let bounds = include_str!("bounds_query.wgsl");
     format!(
         r#"
-const LIGHTING_ENABLED = {lighting};
+const LIGHTING_ENABLED = true;
 const MAX_SCENE_LIGHTS = {MAX_SCENE_LIGHTS}u;
 const MAX_LIGHTS = {MAX_LIGHTS}u;
 const SHADOW_FACES = {FACES}u;

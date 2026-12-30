@@ -91,6 +91,13 @@ impl Panel {
                         session.actor_catalog();
                     }
                 }
+                let lights = if session.panel.page == settings::menu::Page::Lighting
+                    && let Some(world) = session.campaign.world()
+                {
+                    session.options().stage_lights(world).len()
+                } else {
+                    0
+                };
                 let edits = settings::overlay::show(
                     ctx,
                     &mut session.panel,
@@ -99,7 +106,7 @@ impl Panel {
                         settings: &session.settings,
                         debug: &session.debug,
                         paused: session.paused,
-                        lights: 0,
+                        lights,
                         samples: &session.sample_counts,
                     },
                     Some(&session.presets.library),

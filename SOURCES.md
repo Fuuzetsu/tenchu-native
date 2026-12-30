@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai optional stage lighting (2026-12-30)
+
+Checked SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+src/stage/light_resources.c, light_search.c and light_flicker.c,
+src/lighting/nearest_model.c and setup.c. One capped all-area query
+at the origin in each of 39 stage rows returned 3,202 point candidates.
+The 0x6000 and 0x8400 masks select candle and torch emitters. The
+0x200 andon lanterns and remaining stage lights use the lamp control.
+The fire control includes all 18 transient slots. Take the primary
+colors after the game’s flicker step, add partner-only room candidates
+at their preset colors, and skip effects during a game pause.
+
+The opaque scenery pass is a PC enhancement. Convert cm to mm,
+use the 2.5-radius model search limit as the falloff boundary, and
+reuse the shared regional grid, light selection, flame brightness
+and display-space conversion. The 12 m setting preserves that range
+for lamps. Flames and transient effects keep fixed ranges. Sample
+the optional flicker from the saved stage field. The two cameras
+share the same grid with up to 16 sources per cell, including when
+displaying one peer. These point lights have no shadow maps and can
+shine through walls. The original nearest pair, model shadows,
+darkness checks and random draws are independent of this pass.
+Water retains its own reflection controls. Original and F8 bypass
+the enhancement. Modern High and Ultra already opt into eight
+lights per region. Reviewed the shared lamp, fire and motion demos.
+
 ## Kurenai co-op attack contacts in Boss Practice (2026-12-30)
 
 Checked 8ba3a030 `src/character/{damage_hit,attack}.c` cases 11, 12,

@@ -2,7 +2,7 @@
 //! original place in the draw list, before any framebuffer wave pass.
 use super::{Gpu, Mode, Vertex, w};
 use crate::visuals::water::Kind;
-use crate::window::kurenai::graphics::{Options, World, model_lights, weather::UNITS};
+use crate::window::kurenai::graphics::{Options, World, room_lights, weather::UNITS};
 use glam::Vec3;
 use tenchu_assets::kurenai::scenery::{AlphaTest, Batch, Chunk};
 
@@ -96,34 +96,7 @@ fn uniforms(options: &Options, world: &World, index: usize) -> Uniforms {
     if !options.water.reflective {
         return rows;
     }
-    let mut lights = model_lights(world);
-    if index == 1
-        && let Some(p) = &world.partner
-        && world.mission.game.cutscene_status & 1 == 0
-    {
-        let areas = |position| {
-            world
-                .streaming
-                .layout
-                .visibility(
-                    &world.stage,
-                    position,
-                    world.mission.game.cutscene_status,
-                    world.mission.game.judgment,
-                    0,
-                )
-                .areas
-        };
-        let eye = p.player.actor.position.into();
-        let extra = areas(eye) & !areas(world.player.actor.position.into());
-        if extra != 0 {
-            for lamp in environment.lights(eye, extra) {
-                if !lights.contains(&lamp) {
-                    lights.to_mut().push(lamp);
-                }
-            }
-        }
-    }
+    let (lights, _) = room_lights(world, index == 1);
     let sources = options
         .debug_light
         .iter()

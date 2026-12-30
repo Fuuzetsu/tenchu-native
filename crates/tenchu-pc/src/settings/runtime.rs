@@ -298,14 +298,32 @@ impl Runtime {
                 Item::UseBandage => {
                     "Treat the practice player on the next gameplay tick. Stand, run or crouch on the ground. You can also select a bandage with D-pad left or right and press Triangle, or use the Bandage shortcut."
                 }
+                Item::Lighting => {
+                    "Light opaque scenery with the stage and effect lights in both players’ rooms. Requires shading. Models keep the original two nearest lights. Stealth and shadows are unchanged."
+                }
+                Item::FireLights => {
+                    "Light scenery near tagged candles and torches as well as active effect lights, including explosions. Does not hide the flames."
+                }
+                Item::LampLights => {
+                    "Include lanterns and other stage lamps on opaque scenery. Candles and torches use Fire / explosion lights."
+                }
+                Item::LightCount => {
+                    "Allow up to 16 overlapping lights per region. Zero keeps only ambient light on scenery. These extra lights can shine through walls."
+                }
                 Item::LightRadius => {
-                    "Set the radius of the movable light in metres. Stage lights keep their original range."
+                    "Set the movable light radius. On scenery, 12 m also keeps each lamp’s original model search range. Other values scale that range proportionally. Fire ranges stay fixed."
                 }
                 Item::LightIntensity => {
-                    "Set the strength of the movable light. At zero it leaves both model light slots free."
+                    "Set point light strength on scenery and movable light strength on models. At zero the movable light leaves both model light slots free."
+                }
+                Item::LightAmbient => {
+                    "How much of the stage’s baked lighting remains outside the added lights. 100% preserves the original brightness there."
+                }
+                Item::FlameMotion => {
+                    "Add brightness variation to flames and flickering lamps on scenery. Zero keeps the original flicker. The effect follows the stage clock."
                 }
                 Item::DebugLight => {
-                    "Add a movable light to the two nearest lights considered for each model. It has no effect on stealth, shadows or stage surfaces."
+                    "Let the movable light compete for the two nearest lights on each model. Dynamic lighting also lights the surrounding scenery. Stealth and shadows are unchanged."
                 }
                 Item::PlayerLight => "Place the movable light above and beside player one.",
                 Item::FollowLight => {
@@ -315,7 +333,7 @@ impl Runtime {
                     "Move the light half a metre at a time. Negative Y is up. Moving it stops camera follow."
                 }
                 Item::LightMarkers => {
-                    "Label active stage lights, effect lights and the movable light with their radii."
+                    "Label stage and effect lights in both players’ rooms with their original radii. Also show the movable light."
                 }
                 Item::FocusLight => {
                     "Aim the free camera at the closest active stage or effect light and show source labels."
@@ -1132,6 +1150,7 @@ impl Runtime {
                 | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
                 | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
                 | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
+                | Lighting | FireLights | LampLights | LightCount | LightAmbient | FlameMotion
                 | LightRadius | LightIntensity | LightMarkers | FocusLight | DebugLight
                 | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2) | StateSlot
                 | SaveState | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition

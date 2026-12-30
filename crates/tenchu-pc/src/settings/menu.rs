@@ -3351,8 +3351,9 @@ pub fn rows_for(
         entries.retain(|row| row.0 != Item::Shadows);
         for (item, label, _, _) in &mut entries {
             match item {
-                Item::LightRadius => *label = "Movable light radius",
-                Item::LightIntensity => *label = "Movable light intensity",
+                Item::LightRadius => *label = "Lamp / movable light radius",
+                Item::LampLights => *label = "Lamp / lantern lights",
+                Item::FlameMotion => *label = "Flame flicker",
                 _ => {}
             }
         }

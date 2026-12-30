@@ -1,0 +1,280 @@
+use super::{
+    weather_tests::{checkpoint, load, step},
+    *,
+};
+use crate::{capture, settings::Lighting};
+use glam::Vec3;
+use tenchu_kurenai::player::View;
+
+#[test]
+fn kurenai_stage_lighting_presets() {
+    use crate::settings::{
+        Settings,
+        menu::{Item, Page, rows_for},
+        presets::{MODERN_HIGH, MODERN_ULTRA},
+        runtime::Runtime,
+    };
+    let runtime = Runtime::Kurenai;
+    let mut settings = Settings::default();
+    let rows = rows_for(
+        runtime,
+        Page::Lighting,
+        &settings,
+        &Default::default(),
+        false,
+    );
+    for item in [
+        Item::Lighting,
+        Item::LampLights,
+        Item::FireLights,
+        Item::LightCount,
+        Item::LightRadius,
+        Item::LightIntensity,
+        Item::LightAmbient,
+        Item::FlameMotion,
+    ] {
+        assert!(rows.iter().any(|r| r.item == item));
+        assert_ne!(runtime.help(item, "fallback"), "fallback");
+    }
+    assert!(
+        rows.iter()
+            .all(|r| !matches!(r.item, Item::ShadowCount | Item::ShadowPreview))
+    );
+    for preset in [MODERN_HIGH, MODERN_ULTRA] {
+        settings.graphics.set_preset(preset);
+        let g = &settings.rendering().graphics;
+        assert!(g.shading && g.lighting.enabled && g.lighting.fires && g.lighting.lamps);
+        assert!(g.lighting.count > 0 && g.lighting.flame_motion > 0);
+        settings.retro = true;
+        assert!(!settings.rendering().graphics.lighting.enabled);
+        settings.retro = false;
+    }
+    settings.graphics.set_preset(0);
+    assert!(!settings.rendering().graphics.lighting.enabled);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_lighting_catalog() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut counts = [0; 5];
+    // One capped model search per stage with all area bits set.
+    for episode in (0..=17).chain(19..=39) {
+        let env = assets.environment(&assets.stage(episode)?)?;
+        let lights = env.lights([0.; 3], u32::MAX);
+        assert!(lights.len() * 2 + 18 < crate::lighting::MAX_SCENE_LIGHTS);
+        for l in lights {
+            if !l.is_point() || l.radius <= 0. {
+                continue;
+            }
+            let i = match l.flags {
+                0 => 0,
+                0x100 => 1,
+                0x200 => 2,
+                0x4000 => 3,
+                0x8000 => 4,
+                _ => panic!("unknown {episode} flags {:04x}", l.flags),
+            };
+            counts[i] += 1;
+        }
+    }
+    assert_eq!(counts, [1329, 48, 694, 711, 420]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_lighting_rooms() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut world = load(&assets, 0, Vec3::new(12970., -2200., -2890.))?;
+    for _ in 0..9 {
+        step(&mut world)?;
+    }
+    world.mission.game.fade.alpha = 0.;
+    let before = checkpoint(&world)?;
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    g.options.widescreen = true;
+    g.options.hud = false;
+    // Keep the first player's game camera. Frame a distant torch from
+    // the dock in the partner-only room.
+    g.options.cinematic[1] = Some((
+        View {
+            eye: Vec3::new(12501., -1980., -2620.),
+            target: Vec3::new(12801., -1680., -3018.),
+            ..Default::default()
+        },
+        360.,
+    ));
+    let draw = |g: &mut Graphics, world: &World, name: &str| -> Result<Vec<u8>> {
+        let width = if g.options.network_view.is_some() {
+            512
+        } else {
+            1024
+        };
+        let target = g.gpu.capture_target([width, 288]);
+        g.draw(&assets, world, &target)?;
+        if !name.is_empty()
+            && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+        {
+            capture::read_image(
+                &g.gpu.device,
+                &g.gpu.queue,
+                &target,
+                &Path::new(&dir).join(format!("kurenai-light-{name}.png")),
+            )?;
+        }
+        capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+    };
+    let difference = |a: &[u8], b: &[u8]| {
+        let mut pixels = [0; 2];
+        for (i, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+            pixels[i % 1024 / 512] += usize::from(p[..3] != q[..3]);
+        }
+        pixels
+    };
+    let original = draw(&mut g, &world, "original")?;
+    g.options.lighting = Lighting {
+        enabled: true,
+        count: 8,
+        ..Default::default()
+    };
+    let points = g.options.stage_lights(&world);
+    assert_eq!((world.display.lights.len(), points.len()), (28, 35));
+    let lit = draw(&mut g, &world, "lit")?;
+    g.options.lighting.fires = false;
+    let lamps = draw(&mut g, &world, "lamps")?;
+    g.options.lighting.lamps = false;
+    let ambient = draw(&mut g, &world, "ambient")?;
+    g.options.lighting.fires = true;
+    let fire = draw(&mut g, &world, "fire")?;
+    assert!(difference(&original, &lit).iter().all(|&n| n > 1000));
+    // The lead view has ordinary lamps. The partner sees an additional
+    // torch. Neither group's switch should change the other view.
+    let [left, right] = difference(&ambient, &fire);
+    assert!(left == 0 && right > 1000, "{left} {right}");
+    let [left, right] = difference(&ambient, &lamps);
+    assert!(left > 1000 && right == 0, "{left} {right}");
+    g.options.lighting.lamps = true;
+    assert!(draw(&mut g, &world, "")? == lit);
+    for index in 0..2 {
+        g.options.network_view = Some(index);
+        let peer = draw(&mut g, &world, "")?;
+        let error = peer
+            .chunks_exact(2048)
+            .zip(lit.chunks_exact(4096))
+            .flat_map(|(a, b)| a.iter().zip(&b[index * 2048..][..2048]))
+            .map(|(x, y)| usize::from(x.abs_diff(*y)))
+            .sum::<usize>();
+        assert!(error < peer.len(), "camera {index} error {error}");
+    }
+    g.options.network_view = None;
+    g.options.lighting.count = 0;
+    assert!(ambient == draw(&mut g, &world, "")?);
+    g.options.lighting.ambient = 100;
+    assert!(
+        difference(&ambient, &draw(&mut g, &world, "")?)
+            .iter()
+            .all(|&n| n > 1000)
+    );
+    g.options.lighting.ambient = 60;
+    g.options.lighting.count = 8;
+    g.options.lighting.intensity = 0;
+    assert!(ambient == draw(&mut g, &world, "")?);
+    g.options.lighting.intensity = 150;
+    g.options.lighting.radius = 18;
+    let larger = draw(&mut g, &world, "larger")?;
+    g.options.lighting.radius = 12;
+    g.options.lighting.flame_motion = 100;
+    let flicker = draw(&mut g, &world, "flicker")?;
+    let [left, right] = difference(&lit, &larger);
+    assert!(left > 1000 && right == 0, "{left} {right}");
+    assert!(difference(&lit, &flicker).iter().all(|&n| n > 100));
+    g.options.lighting.enabled = false;
+    assert!(original == draw(&mut g, &world, "")?);
+    assert!(before.bytes()? == checkpoint(&world)?.bytes()?);
+    g.options.lighting.enabled = true;
+    for _ in 0..6 {
+        step(&mut world)?;
+    }
+    assert!(flicker != draw(&mut g, &world, "")?);
+    world.restore(before.decode::<tenchu_kurenai::checkpoint::WorldSnapshot>()?)?;
+    assert!(flicker == draw(&mut g, &world, "")?);
+    g.options.samples = 4;
+    g.options.weather.mode = crate::settings::WeatherMode::Rain;
+    g.options.weather.amount = 100;
+    g.options.weather.wetness = 100;
+    g.options.weather.pooling = 1000;
+    let rain = draw(&mut g, &world, "rain")?;
+    g.options.lighting.count = 0;
+    let wet = draw(&mut g, &world, "")?;
+    assert!(difference(&rain, &wet).iter().all(|&n| n > 1000));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_lighting_effects_and_lanterns() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut world = load(&assets, 3, Vec3::new(16987., -1150., -8291.))?;
+    let mut options = Options {
+        lighting: Lighting {
+            enabled: true,
+            fires: false,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let lantern = world
+        .display
+        .lights
+        .iter()
+        .find(|l| l.flags == 0x200)
+        .unwrap();
+    let lamps = options.stage_lights(&world);
+    assert_eq!(lamps.len(), world.display.lights.len());
+    assert!(lamps.iter().any(|l| l.flame
+        && l.color == lantern.color
+        && l.position == Vec3::from(lantern.position) * 10.
+        && l.radius == 25. * lantern.radius));
+    options.lighting.lamps = false;
+    options.lighting.fires = true;
+    assert!(options.stage_lights(&world).is_empty());
+    // The last effect slot must survive the regional selection input.
+    for i in 0..18 {
+        world.mission.particles.lights.push(Light {
+            position: [16987., -1150., -8291. + i as f32],
+            color: [4., 2.4, 1.5],
+            radius: 100.,
+            flags: 0,
+            mode: 0,
+            enabled: true,
+        });
+    }
+    options.lighting.radius = 18;
+    let effects = options.stage_lights(&world);
+    assert_eq!(effects.len(), 18);
+    assert!(effects.iter().all(|l| l.radius == 2500.));
+    world.mission.game.paused = true;
+    assert!(options.stage_lights(&world).is_empty());
+    options.debug_light = Some(Light {
+        position: [200., -100., 50.],
+        flags: 0,
+        ..Light::FALLBACK
+    });
+    let movable = options.stage_lights(&world);
+    assert_eq!(movable.len(), 1);
+    assert_eq!(movable[0].position, Vec3::new(2000., -1000., 500.));
+    assert_eq!(movable[0].radius, 18000.);
+    options.shading = false;
+    assert!(options.stage_lights(&world).is_empty());
+    Ok(())
+}

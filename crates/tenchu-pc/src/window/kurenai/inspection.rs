@@ -327,7 +327,7 @@ fn actors(b: &mut Builder, w: &World, d: &Debug) {
 }
 
 fn light_markers(b: &mut Builder, w: &World, options: &graphics::Options) {
-    let sources = graphics::model_lights(w);
+    let (sources, effects) = graphics::room_lights(w, options.split(w));
     for (i, light) in sources.iter().chain(&options.debug_light).enumerate() {
         if !light.is_point() {
             continue;
@@ -340,10 +340,12 @@ fn light_markers(b: &mut Builder, w: &World, options: &graphics::Options) {
         if let Some(xy) = b.project(p) {
             let name = if i == sources.len() {
                 "Movable".to_owned()
-            } else if i < w.display.lights.len() {
+            } else if i < effects.start {
                 format!("Stage {}", i + 1)
+            } else if i < effects.end {
+                format!("Effect {}", i + 1 - effects.start)
             } else {
-                format!("Effect {}", i + 1 - w.display.lights.len())
+                format!("Partner {}", i + 1 - effects.end)
             };
             b.labels.push(Label(
                 Anchor::SmallProjected(xy),
@@ -419,7 +421,8 @@ impl Session {
             .world()
             .ok_or("Start a mission before inspecting lights.")?;
         let eye = self.debug.inspection_eye(w)?;
-        let nearest = graphics::model_lights(w)
+        let nearest = graphics::room_lights(w, self.options().split(w))
+            .0
             .iter()
             .filter(|light| light.is_point())
             .map(|light| Vec3::from_array(light.position))

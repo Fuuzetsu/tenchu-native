@@ -2,7 +2,11 @@ use super::{EXPLAIN, SELECTOR, Tutorial};
 use crate::{input::Controls, menu::Guide};
 
 impl Tutorial {
-    pub(crate) fn guide(&self, pad: Controls) -> Option<Guide> {
+    pub(crate) fn guide(
+        &self,
+        pad: Controls,
+        key: impl Fn(&str) -> Option<String>,
+    ) -> Option<Guide> {
         let name = [
             "Basic controls",
             "Special movement",
@@ -47,7 +51,7 @@ impl Tutorial {
                 &["Circle  Next page", "Cross  Back", "Start  Practice"]
             };
             let mut guide = Guide::new(format!("{name}   /   Page {current} of {pages}"), controls);
-            guide.objective = instruction(self.lesson + 1, current, pad);
+            guide.objective = instruction(self.lesson + 1, current, pad, key);
             return Some(guide);
         }
         None
@@ -57,12 +61,31 @@ impl Tutorial {
 // One-based numbers match the labels printed on the EXTRA.BIN pages.
 // The lesson menus always use physical buttons. The descriptions refer
 // to the assignments the player will use on entering the practice area.
-fn instruction(lesson: usize, page: usize, pad: Controls) -> Option<String> {
-    let [attack, guard, item, jump, crouch, lock, look, cycle] =
-        pad.mapping.buttons_by_action().map(|i| Guide::BUTTONS[i]);
+fn instruction(
+    lesson: usize,
+    page: usize,
+    pad: Controls,
+    key: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let label = |name: &str| key(name).map_or_else(|| name.to_owned(), |k| format!("{k} ({name})"));
+    let [attack, guard, item, jump, crouch, lock, look, cycle] = pad
+        .mapping
+        .buttons_by_action()
+        .map(|i| label(Guide::BUTTONS[i]));
+    let select = label("Select");
     let engage = if pad.toggle_lock { "Press" } else { "Hold" };
     Some(match (lesson, page) {
-        (1, 1) => format!("Left stick to move, {crouch} to crouch, {jump} to jump."),
+        (1, 1) => format!(
+            "{} to move, {crouch} to crouch, {jump} to jump.",
+            label("Left stick")
+        ),
+        (1, 2) | (7, 2) if let Some(walk) = key("Walk") => {
+            if lesson == 1 {
+                format!("Hold {walk} while moving to walk. Release it to run.")
+            } else {
+                format!("Hold {walk} while swimming to slow down. Release it to swim faster.")
+            }
+        }
         (1, 2) => "Tilt the left stick slightly to walk or farther to run.".into(),
         (1, 3) => "Walk through shallow water to avoid splashing and alerting guards.".into(),
         (1, 4) => {
@@ -156,7 +179,10 @@ fn instruction(lesson: usize, page: usize, pad: Controls) -> Option<String> {
         }
         (6, 1) => format!("Use {look} for first person or the right stick to turn the camera."),
         (6, 2) => format!("Hold {look} and use the left stick to look around in first person."),
-        (6, 3) => "Move the right stick to turn the camera around your ninja.".into(),
+        (6, 3) => match key("Right stick") {
+            Some(keys) => format!("Turn the camera with {keys} (up, left, down, right)."),
+            None => "Move the right stick to turn the camera around your ninja.".into(),
+        },
         (6, 4) => {
             "Turn the camera while crouching or focused to look around without moving.".into()
         }
@@ -174,11 +200,14 @@ fn instruction(lesson: usize, page: usize, pad: Controls) -> Option<String> {
         }
         (7, 8) => "You can use the hook while swimming. Most other tools are unavailable.".into(),
         (8, 1) => {
-            format!("Use Select for the map. Hold {guard} while crouched by a body to pick it up.")
+            format!(
+                "Use {select} for the map. Hold {guard} while crouched by a body to pick it up."
+            )
         }
         (8, 2) => {
-            "Press Select to open or close the map. Boss fights and other lessons disable it."
-                .into()
+            format!(
+                "Press {select} to open or close the map. Boss fights and other lessons disable it."
+            )
         }
         (8, 3) => format!(
             "Carry with the left stick. Press {crouch} or release {guard} to put the body down."

@@ -171,6 +171,7 @@ impl Guide {
         disconnected: bool,
         online: bool,
         mut controls: crate::input::Controls,
+        key: impl Fn(&str) -> Option<String>,
     ) -> Option<Self> {
         use crate::{
             game::Screen,
@@ -239,7 +240,7 @@ impl Guide {
             Screen::Playing => {
                 let tutorial = world.tutorial.as_ref()?;
                 controls.mapping.practice(mission.practice.actions);
-                tutorial.guide(controls)
+                tutorial.guide(controls, key)
             }
             _ => None,
         }

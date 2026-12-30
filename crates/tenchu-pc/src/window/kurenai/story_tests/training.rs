@@ -125,6 +125,35 @@ fn kurenai_disc_tutorial_card_return() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tutorial_keyboard() -> Result<()> {
+    let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, false)?;
+    c.launch_with_costumes(Request::quick(32, 0, None)?, false, [None; 2])?;
+    advance(&mut c, 0, 48)?;
+    advance(&mut c, CIRCLE, 65)?;
+    let keyboard = crate::controls::Controls::default();
+    let tip = |c: &Campaign| {
+        c.guide_with_keys(false, Some(&keyboard))
+            .unwrap()
+            .objective
+            .unwrap()
+    };
+    assert!(tip(&c).contains("Space (Cross) to jump"));
+    assert!(c.save.settings.remap(0, 3));
+    let page = tip(&c);
+    assert!(
+        page.contains("W / A / S / D") && page.contains("J (Square) to jump"),
+        "{page}"
+    );
+    let controller = c.menu_guide(false).unwrap();
+    assert!(controller.objective.unwrap().contains("Square to jump"));
+    assert!(controller.controls.contains(&"Cross  Back"));
+    advance(&mut c, CIRCLE, 1)?;
+    assert!(tip(&c).contains("Left Alt"));
+    Ok(())
+}
+
 fn complete_basic(c: &mut Campaign, lesson: usize) -> Result<()> {
     advance(c, 0, 48)?;
     for _ in 0..lesson {

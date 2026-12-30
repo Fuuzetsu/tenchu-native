@@ -116,6 +116,7 @@ fn areas_and_progress(coop: bool) {
                 false,
                 false,
                 settings.controls(),
+                |_| None,
             )
             .unwrap()
         };

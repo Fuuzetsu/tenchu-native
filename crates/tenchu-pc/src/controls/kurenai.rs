@@ -96,45 +96,59 @@ impl Controls {
         if keys.contains(&Some(KeyCode::ShiftLeft)) && keys.contains(&Some(KeyCode::ShiftRight)) {
             return Some("Shift".into());
         }
-        let key = keys.into_iter().flatten().next()?;
-        Some(format!("{key:?}").trim_start_matches("Key").to_owned())
+        let bits = target.description().1;
+        let code = keys
+            .into_iter()
+            .flatten()
+            .find(|&code| key(code, bits) == bits)?;
+        Some(match code {
+            KeyCode::AltLeft => "Left Alt".to_owned(),
+            KeyCode::AltRight => "Right Alt".to_owned(),
+            _ => format!("{code:?}").trim_start_matches("Key").to_owned(),
+        })
     }
 
-    pub(crate) fn kurenai_guide_label(&self, prompt: &str) -> String {
+    pub(crate) fn kurenai_guide_key(&self, button: &str) -> Option<String> {
         use Target::*;
         if self
             .xbox
             .as_ref()
             .is_some_and(|ports| ports.pads[0].active.is_some())
         {
-            return prompt.to_owned();
+            return None;
         }
+        let stick = |targets: [Target; 4]| {
+            let [up, left, down, right] = targets.map(|t| self.guide_key(t));
+            Some(format!("{} / {} / {} / {}", up?, left?, down?, right?))
+        };
+        match button {
+            "Left stick" => stick([Up, Left, Down, Right]),
+            "Right stick" => stick([LookUp, LookLeft, LookDown, LookRight]),
+            "L1 / R1" => Some(format!("{} / {}", self.guide_key(L1)?, self.guide_key(R1)?)),
+            "Start or Cross" => Some(format!(
+                "{} or {}",
+                self.guide_key(Start)?,
+                self.guide_key(Cross)?
+            )),
+            _ => self.guide_key(
+                Target::ALL
+                    .into_iter()
+                    .find(|&t| label(t, true) == Some(button))?,
+            ),
+        }
+    }
+
+    pub(crate) fn kurenai_guide_label(&self, prompt: &str) -> String {
         if prompt == "Press Start" {
             return self
-                .guide_key(Start)
+                .kurenai_guide_key("Start")
                 .map_or_else(|| prompt.to_owned(), |key| format!("Press {key} (Start)"));
         }
         // The action may itself be called Select. Only annotate the button.
         let Some((button, action)) = prompt.split_once("  ") else {
             return prompt.to_owned();
         };
-        let pair = |a, b, join| {
-            self.guide_key(a)
-                .zip(self.guide_key(b))
-                .map(|(a, b)| format!("{a}{join}{b}"))
-        };
-        let binding = match button {
-            "Circle" => self.guide_key(Circle),
-            "Cross" => self.guide_key(Cross),
-            "Triangle" => self.guide_key(Triangle),
-            "Square" => self.guide_key(Square),
-            "Start" => self.guide_key(Start),
-            "Select" => self.guide_key(Select),
-            "L1 / R1" => pair(L1, R1, " / "),
-            "Start or Cross" => pair(Start, Cross, " or "),
-            _ => None,
-        };
-        match binding {
+        match self.kurenai_guide_key(button) {
             Some(key) => format!("{key} ({button})  {action}"),
             None => prompt.to_owned(),
         }
@@ -275,6 +289,26 @@ mod tests {
         assert_eq!(c.kurenai_guide_label("Cross  Back"), "Space (Cross)  Back");
         c.xbox.as_mut().unwrap().pads[0].active = Some(3);
         assert_eq!(c.kurenai_guide_label(select), select);
+    }
+
+    #[test]
+    fn kurenai_lesson_keys_exclude_inventory_arrows_and_follow_both_sticks() {
+        use KeyCode::*;
+        let mut c = controls();
+        let keys = |c: &Controls, name| c.kurenai_guide_key(name);
+        assert_eq!(keys(&c, "Left stick").as_deref(), Some("W / A / S / D"));
+        assert_eq!(keys(&c, "Walk").as_deref(), Some("Left Alt"));
+        c.bindings.bind_key(Target::LookRight, 0, KeyU).unwrap();
+        assert_eq!(
+            keys(&c, "Right stick").as_deref(),
+            Some("Home / Delete / End / U")
+        );
+        c.bindings.bind_key(Target::R1, 0, KeyW).unwrap();
+        assert_eq!(keys(&c, "R1").as_deref(), Some("W"));
+        assert_eq!(keys(&c, "Left stick"), None);
+        c.xbox.as_mut().unwrap().pads[0].active = Some(1);
+        assert_eq!(keys(&c, "R1"), None);
+        assert_eq!(keys(&c, "Right stick"), None);
     }
 
     #[test]

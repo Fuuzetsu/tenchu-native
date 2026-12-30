@@ -347,7 +347,16 @@ impl Campaign {
         self.audio.advance_paused_music(&self.assets)
     }
 
-    pub(super) fn menu_guide(&self, online: bool) -> Option<menu::Guide> {
+    #[cfg(test)]
+    fn menu_guide(&self, online: bool) -> Option<menu::Guide> {
+        self.guide_with_keys(online, None)
+    }
+
+    pub(super) fn guide_with_keys(
+        &self,
+        online: bool,
+        keyboard: Option<&crate::controls::Controls>,
+    ) -> Option<menu::Guide> {
         if self.playing_movie() || (online && self.world().is_none()) {
             return None;
         }
@@ -361,6 +370,7 @@ impl Campaign {
                 self.disconnected,
                 online,
                 self.save.settings.controls(),
+                |button| keyboard?.kurenai_guide_key(button),
             ),
             _ => None,
         }

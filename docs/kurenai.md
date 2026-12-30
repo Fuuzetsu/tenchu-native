@@ -138,10 +138,14 @@ players see the same progress in co-op.
 In missions, the guide appears for pause and confirmation menus,
 Continue, Game Over and results. It also follows the eight training
 lessons. Each of the 61 instruction pages has a short English tip.
-The PS2 button names in the tip follow action changes in Options and
-F1. The original diagram shows the defaults. Circle, Cross and Start
-keep their menu functions. Press Start on any instruction page to enter
-practice. The guide hides during play, movies, cutscenes and photo mode.
+The guide follows action changes in Options and F1. When using a
+keyboard, look for the bound keys beside the PS2 buttons. The first
+two pages of Basic controls show the movement keys and walk modifier.
+Camera page 3 lists the right stick keys in order of up, left, down
+and right. The original diagram shows the defaults. Circle, Cross and
+Start keep their menu functions. Press Start on any instruction page
+to enter practice. The guide hides during play, movies, cutscenes and
+photo mode.
 
 ## Continuing Story
 

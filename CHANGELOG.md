@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s English training tips now show your keyboard bindings for both
+  sticks, walking, swimming, the map and combat. Menu controls keep their
+  usual buttons after you remap an action.
+
 - Keep flames, mist and foot splashes in the correct room when Kurenai
   co-op partners are separated.
 

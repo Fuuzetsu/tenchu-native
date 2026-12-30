@@ -81,7 +81,7 @@ impl Panel {
                     ctx,
                     hint,
                     session.settings.show_fps && !session.multiplayer.active(),
-                    (!session.touch.visible(session.settings.touch)).then_some(&session.controls),
+                    session.guide_keyboard(),
                 );
             }
             if session.multiplayer.active() {
@@ -286,6 +286,10 @@ impl Panel {
 }
 
 impl Session {
+    fn guide_keyboard(&self) -> Option<&crate::controls::Controls> {
+        (!self.touch.visible(self.settings.touch)).then_some(&self.controls)
+    }
+
     pub(super) fn selection_guide(&self) -> Option<tenchu_kurenai::menu::Guide> {
         if !self.settings.kurenai_menu_guide || self.debug.photo_mode || self.rewind.preview {
             return None;
@@ -294,7 +298,7 @@ impl Session {
             return None;
         }
         if let Some(slot) = self.network_view() {
-            let mut hint = self.campaign.menu_guide(true)?;
+            let mut hint = self.campaign.guide_with_keys(true, self.guide_keyboard())?;
             if slot != 0 {
                 hint.controls = &["Player one chooses"];
             }
@@ -303,7 +307,7 @@ impl Session {
         if self.menu_active() {
             return None;
         }
-        self.campaign.menu_guide(false)
+        self.campaign.guide_with_keys(false, self.guide_keyboard())
     }
 
     fn show_touch(&mut self, ctx: &egui::Context) {

@@ -262,3 +262,80 @@ fn kurenai_disc_coop_throw_across_blocks() -> Result<()> {
     }
     Ok(())
 }
+
+// EP14's slot 18 stands in block 14. Block 15 has an unobstructed
+// camera ray to its last pose, but omits the guard's room from the SMP.
+const INSIDE: Vec3 = Vec3::new(5730., -3200., -10750.);
+const OUTSIDE: Vec3 = Vec3::new(5296., -3200., -10974.);
+
+pub(crate) fn leave_guard_room(coop: bool, moved: usize) -> Result<World> {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = party(14, false, 0, Hero::for_episode(14).unwrap(), coop);
+    let pads = Default::default();
+    for _ in 0..6 {
+        tick(&mut w, &pads, 7)?;
+    }
+    w.mission.game.flags = 0;
+    w.mission.game.requests.clear();
+    w.mission.hit_events.clear();
+    let position = w.roster.get(18).unwrap().unit.actor.stage_position;
+    assert!(w.stage.object_visible(INSIDE.into(), position.into()));
+    assert!(!w.stage.object_visible(OUTSIDE.into(), position.into()));
+    for point in [INSIDE, OUTSIDE] {
+        let player = if moved == 0 {
+            &mut w.player
+        } else {
+            &mut w.partner.as_mut().unwrap().player
+        };
+        let offset = point - position;
+        player.actor.rotation.y = offset.x.atan2(offset.z) + 0.31;
+        player.model.set_direction(player.actor.rotation);
+        w.edit_actor(moved, ActorEdit::Move(point))?;
+        if point == INSIDE {
+            for _ in 0..3 {
+                tick(&mut w, &pads, 7)?;
+            }
+        }
+    }
+    Ok(w)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_hold() -> Result<()> {
+    use crate::kurenai::checkpoint_tests::compare;
+    use tenchu_kurenai::world::{ActorEdit, SkinActor};
+
+    let pads = Default::default();
+    let submitted = |w: &World| w.skin_order().any(|actor| actor == SkinActor::Enemy(18));
+    for (coop, moved) in [(false, 0), (true, 0), (true, 1)] {
+        let mut w = leave_guard_room(coop, moved)?;
+        for field in 1..=10 {
+            tick(&mut w, &pads, 7)?;
+            assert_eq!(w.roster.get(18).unwrap().state.active_hold, 10 - field);
+            assert!(submitted(&w));
+        }
+        let held = world_state(&w)?;
+        let camera = w.roster.get(18).unwrap().unit.model.camera_distance_squared;
+        for _ in 0..5 {
+            tick(&mut w, &pads, 7)?;
+            let unit = &w.roster.get(18).unwrap().unit;
+            assert_ne!(unit.actor.flags & 0x4000, 0);
+            assert!(!submitted(&w));
+            assert_eq!(unit.model.camera_distance_squared, camera);
+        }
+        let inactive = world_state(&w)?;
+        w.restore(held.decode()?)?;
+        for _ in 0..5 {
+            tick(&mut w, &pads, 7)?;
+        }
+        compare(&w, &inactive, 14, 15)?;
+        w.edit_actor(if coop { 1 - moved } else { 0 }, ActorEdit::Move(INSIDE))?;
+        tick(&mut w, &pads, 7)?;
+        assert!(submitted(&w));
+        assert_eq!(w.roster.get(18).unwrap().state.active_hold, 10);
+        w.restore(inactive.decode()?)?;
+        assert!(!submitted(&w));
+    }
+    Ok(())
+}

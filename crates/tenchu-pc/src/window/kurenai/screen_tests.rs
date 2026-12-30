@@ -1878,3 +1878,45 @@ fn kurenai_disc_partner_room_lighting() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_visibility() -> Result<()> {
+    use crate::kurenai::coop_tests::areas::leave_guard_room;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    for moved in 0..2 {
+        let mut w = leave_guard_room(true, moved)?;
+        for _ in 0..15 {
+            w.tick_coop([&Default::default(); 2], Default::default(), &mut || 7)?;
+        }
+        // The isolated state has no opening director to clear the curtain.
+        w.mission.game.hidden = false;
+        w.mission.game.fade.alpha = 0.;
+        let state = super::weather_tests::checkpoint(&w)?;
+        let _ = draw(&mut g, &assets, &w, &target, "")?;
+        let scene = draw(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            &format!("inactive-14-18-{moved}-after"),
+        )?;
+        check_views(&mut g, &assets, &w, &Default::default(), &scene)?;
+
+        // Re-submit the last pose to distinguish the inactive-room gate
+        // from occlusion by the foreground or a model beyond the frustum.
+        let unit = &mut w.roster.get_mut(18).unwrap().unit;
+        assert_ne!(unit.actor.flags & 0x4000, 0);
+        unit.actor.flags &= !0x4000;
+        let stale = draw(&mut g, &assets, &w, &target, "")?;
+        let diff = changed(&scene, &stale);
+        assert!(diff[moved] > 3000, "{diff:?}");
+        assert_eq!(diff[1 - moved], 0);
+        w.restore(state.decode()?)?;
+        assert!(scene == draw(&mut g, &assets, &w, &target, "")?);
+    }
+    Ok(())
+}

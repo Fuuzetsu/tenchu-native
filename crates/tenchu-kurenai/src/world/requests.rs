@@ -116,8 +116,17 @@ impl World {
 
     pub fn visit_skins(&self, mut add: impl FnMut(SkinActor, u16, &Model)) {
         let scene = self.mission.game.cutscene_status & 1 != 0;
+        // enemy_main and semimaru_main return before the skin and shadow
+        // requests when enemyIsActive unlinks the body. The last pose can
+        // still serve an attached item or a grab after the ten-field hold.
+        let active = |e: &crate::enemy::Enemy| {
+            !e.state.sleep && e.state.retire_step.is_none() && e.unit.actor.flags & 0x4000 == 0
+        };
         // Created from player_init at the same priority as its owner.
-        if !scene && let Some(e) = self.roster.semimaru.as_deref().filter(|e| !e.state.sleep) {
+        if !scene
+            && let Some(e) = self.roster.semimaru.as_deref()
+            && active(e)
+        {
             add(
                 SkinActor::Semimaru,
                 e.unit.actor.model_resource,
@@ -154,10 +163,8 @@ impl World {
         }
         if !scene {
             for slot in self.roster.display_slots() {
-                if let Some(e) = self
-                    .roster
-                    .get(slot)
-                    .filter(|e| !e.state.sleep && e.state.retire_step.is_none())
+                if let Some(e) = self.roster.get(slot)
+                    && active(e)
                 {
                     add(
                         SkinActor::Enemy(slot),

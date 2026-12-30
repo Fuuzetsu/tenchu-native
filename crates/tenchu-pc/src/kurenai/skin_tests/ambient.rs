@@ -41,9 +41,11 @@ fn kurenai_disc_skin_requests() {
         assert_eq!(model.render_flags & 0x100 != 0, split);
         assert_eq!(model.camera_distance_squared < 300_000., split);
         let order: Vec<_> = w.skin_order().collect();
-        // Resource 26 sorts before 27, and equal keys preserve priority
-        // 9100's reverse task order. Camouflage moves a request to group 7.
-        assert_eq!(&order[..7], &[10, 8, 7, 6, 4, 2, 13].map(SkinActor::Enemy));
+        // Among the four active guards, resource 26 sorts before 27,
+        // and equal keys preserve priority 9100's reverse task order.
+        assert_eq!(&order[..4], &[4, 2, 3, 1].map(SkinActor::Enemy));
+        assert!(!order.contains(&SkinActor::Enemy(10)));
+        // Camouflage moves a request to group 7.
         assert_eq!(order.last(), Some(&SkinActor::Player));
         w.roster.get_mut(2).unwrap().unit.model.render_flags |= 0x20000;
         assert_eq!(w.skin_order().last(), Some(SkinActor::Enemy(2)));

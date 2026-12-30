@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai stops drawing guards and their shadows after their room becomes inactive. In episode 14 this fixes guards appearing in open air when both players leave a room.
+
 - Kurenai has an optional **English menu guide** under **F1 → General**.
   It follows the current choice, including first-time setup, save prompts,
   mission branches, co-op bags and gallery pages. It shows the PS2 buttons

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai guard request lifetime (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query}.c`,
+`src/character/{enemy_activity,enemy_main,semimaru_main}.c` and
+`src/model/{skin_request,shadow_request}.c`. Both tasks return before
+submitting the body and shadow when enemyIsActive returns false. The
+stage object mask grants ten more active fields after leaving a room.
+The following field sets 0x4000 and unlinks the body. Filter the
+request list by that flag, leaving retained attachment and grab poses
+alone. An actor who becomes active again can submit immediately.
+
+On the Japanese disc, episode 14 slot 18 stands in block 14. A camera
+in block 15 can see the old pose over missing terrain even though the
+guard is already inactive. Isolated state checks move each hero across
+that boundary, restore and replay the last held field and resume from
+the inactive checkpoint. Split and single-camera GPU readbacks check
+that suppressing the stale request leaves the other view unchanged.
+
 ## Kurenai English menu guide (2026-12-30)
 
 The wording is original English help for the native host. It reads the

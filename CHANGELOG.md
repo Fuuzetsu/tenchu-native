@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai controllers with slight stick drift can regain control after
+  closing settings or returning to the Android app.
+
 - Kurenai co-op now lights player two and nearby guards with the lamps
   in their room when the players separate. Shared flames flicker together.
 

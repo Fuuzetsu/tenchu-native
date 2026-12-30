@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai gamepad release after suspension (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/update.c` and
+`src/camera/{player_main,player_presets}.c`. Checked all 256 packet
+values against the portable reader and the camera presets for both
+heroes on SLPS-25384. Movement is neutral at 87–167, analog direction
+bits at 48–207, and all six camera curves at 80–175.
+
+For the host release check, unsigned bytes 112–143 give the exact
+center level 4. Both signs of a physical axis up to 15.5 / 128 in
+magnitude round into this band, including reversed bindings. Use this
+conservative limit only to rearm Kurenai gameplay sticks or to release
+its Android focus block. A stick resting at 0.10 had prevented the next
+full tilt after closing settings and blocked Android Start after focus
+returned. The shared menu and other games retain their prior release
+threshold. Gameplay samples still use the original byte conversion.
+
 ## Kurenai co-op room lamps (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,light_search,

@@ -119,6 +119,7 @@ struct State {
     devices: BTreeMap<usize, Controller>,
     events: VecDeque<Event>,
     focused: bool,
+    ps2: bool,
 }
 
 impl State {
@@ -268,7 +269,7 @@ impl State {
         let after = controller.sample();
         if !self.focused {
             controller.wait_for_neutral = true;
-        } else if after.buttons == 0 && after.axes.iter().all(|v| v.abs() <= 0.05) {
+        } else if after.buttons == 0 && !super::axes_active(&after.axes, self.ps2) {
             controller.wait_for_neutral = false;
         }
         if !self.focused || controller.wait_for_neutral {
@@ -300,7 +301,7 @@ impl State {
         for id in self.devices.keys().copied().collect::<Vec<_>>() {
             let controller = self.devices.get_mut(&id).unwrap();
             controller.wait_for_neutral = controller.reading.buttons != 0
-                || controller.reading.axes.iter().any(|v| v.abs() > 0.05);
+                || super::axes_active(&controller.reading.axes, self.ps2);
             self.event(id, Change::Suppressed);
         }
     }
@@ -326,10 +327,10 @@ pub(super) struct Backend {
 
 impl Backend {
     #[cfg(target_os = "android")]
-    pub fn new() -> Self {
-        Self {
-            state: shared().clone(),
-        }
+    pub fn new(ps2: bool) -> Self {
+        let state = shared().clone();
+        state.lock().unwrap().ps2 = ps2;
+        Self { state }
     }
 
     pub fn next_event(&mut self) -> Option<Event> {

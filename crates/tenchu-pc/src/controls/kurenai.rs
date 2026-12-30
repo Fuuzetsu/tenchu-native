@@ -461,6 +461,47 @@ mod tests {
     }
 
     #[test]
+    fn kurenai_sticks_rearm_at_a_neutral_packet_on_return_from_settings() {
+        use super::super::backend::{Change, Event, Reading};
+        let mut c = controls();
+        let sample = |c: &mut Controls, axes| {
+            c.xbox.as_mut().unwrap().event(
+                &Event {
+                    id: 4,
+                    reading: Reading {
+                        axes,
+                        ..Default::default()
+                    },
+                    raw_reading: None,
+                    description: String::new(),
+                    change: Change::Axis(0),
+                },
+                &c.bindings,
+                None,
+                true,
+            );
+            c.kurenai_pads()[0].unwrap()
+        };
+        let tilted = [1., 0., 0., 1.];
+        let centered = [-15.5 / 128., 0., 0., -15.5 / 128.];
+        let packet = sample(&mut c, tilted);
+        assert_eq!((packet.left, packet.right), ([255, 127], [127, 0]));
+        c.clear();
+        assert_eq!(sample(&mut c, [0.5, 0., 0., 0.5]), Pad::default());
+
+        // A small rest bias still quantizes to level 4 on both sticks.
+        let mut port = Port::default();
+        let rest = sample(&mut c, centered);
+        assert_eq!((rest.left, rest.right), ([112, 127], [127, 143]));
+        port.update(rest);
+        assert_eq!((port.level, port.axes, port.analog.held), (0, [4; 4], 0));
+        assert_eq!(sample(&mut c, tilted), packet);
+        sample(&mut c, centered);
+        c.clear();
+        assert_eq!(sample(&mut c, tilted), packet);
+    }
+
+    #[test]
     fn keyboard_reserved_and_two_controller_packets() {
         let mut c = controls();
         let p = &mut c.xbox.as_mut().unwrap().pads[0];

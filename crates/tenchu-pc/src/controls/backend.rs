@@ -207,7 +207,8 @@ impl Controls {
         let result = if kind == Kind::Android {
             #[cfg(target_os = "android")]
             {
-                self.android = Some(super::android::Backend::new());
+                let ps2 = self.xbox.as_ref().is_some_and(|ports| ports.ps2);
+                self.android = Some(super::android::Backend::new(ps2));
                 Ok(())
             }
             #[cfg(not(target_os = "android"))]

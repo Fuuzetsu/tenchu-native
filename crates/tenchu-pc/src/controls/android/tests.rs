@@ -382,6 +382,50 @@ fn android_controller_respects_motion_ranges_and_rejects_other_sources() {
     assert_eq!(state.devices[&9].info.name, "Late metadata");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn kurenai_android_focus_rearms_with_centered_sticks_and_no_buttons() {
+    for ps2 in [false, true] {
+        let (mut controls, state) = pad();
+        controls.xbox.get_or_insert_default().ps2 = ps2;
+        state.lock().unwrap().ps2 = ps2;
+        let mut axes = [0.; 12];
+        axes[0] = 0.10;
+        axes[3] = -0.10;
+        motion(&state, axes);
+        key(&state, 108, true);
+        key(&state, 108, false);
+        controls.poll(true);
+        if ps2 {
+            controls.kurenai_pads();
+        }
+        state.lock().unwrap().focus(false);
+        controls.poll(false);
+        state.lock().unwrap().focus(true);
+        controls.poll(true);
+
+        key(&state, 108, true);
+        if !ps2 {
+            // Shared Android input keeps its tighter release threshold.
+            assert_eq!(controls.poll(true).pressed, 0);
+            key(&state, 108, false);
+            motion(&state, [0.; 12]);
+            controls.poll(true);
+            key(&state, 108, true);
+            assert_eq!(controls.poll(true).pressed, input::START);
+            continue;
+        }
+        assert_eq!(controls.poll(true).pressed, input::START);
+        assert_eq!(controls.kurenai_pads()[0].unwrap().buttons, input::START);
+        axes[0] = 1.;
+        axes[3] = -1.;
+        motion(&state, axes);
+        controls.poll(true);
+        let p = controls.kurenai_pads()[0].unwrap();
+        assert_eq!((p.left, p.right), ([255, 127], [127, 0]));
+    }
+}
+
 #[test]
 fn android_controller_focus_disconnect_reconnect_and_touch_do_not_stick() {
     let (mut controls, state) = pad();

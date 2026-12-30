@@ -77,6 +77,9 @@ impl Ports {
     pub(super) fn suppress(&mut self) {
         for pad in &mut self.pads {
             pad.suppress();
+            if self.ps2 {
+                pad.release_axes(true);
+            }
         }
     }
 
@@ -158,9 +161,6 @@ impl Ports {
         let pad = &mut self.pads[index];
         pad.active = Some(id);
         pad.axes = reading.axes;
-        for (blocked, axes) in pad.axes_blocked.iter_mut().zip(pad.axes.chunks_exact(2)) {
-            *blocked &= axes.iter().any(|v| v.abs() > 0.05);
-        }
         pad.stick = std::array::from_fn(|i| direction(pad.axes[i], pad.stick[i]));
         let directions = u32::from(input::UP | input::DOWN | input::LEFT | input::RIGHT);
         let held = bindings.controller(|b| reading.pressed(b), pad.stick) & !directions
@@ -185,6 +185,7 @@ impl Ports {
             }
             pad.sample(id, u32::from(bits) | (held & bindings::BANDAGE), focused);
         }
+        pad.release_axes(self.ps2);
     }
 }
 

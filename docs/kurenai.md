@@ -1048,6 +1048,12 @@ Resuming at an earlier tick replaces the later history. Imported clips
 resume in practice mode. Recordings contain game data and should be kept
 private.
 
+The viewer restores each recorded frame. Once you resume play, the current
+build runs the game. For example, a shared boss camera in co-op now picks
+its shot once for both players. Later random choices can differ if you
+resume an older state before that shot. A projectile already underwater
+when you saved keeps its recorded speed and remaining lifetime.
+
 **Recorded graphics and camera** starts enabled when you open a clip.
 It includes split layout, the partner map marker, free camera scenery,
 text sharpness, widescreen, HUD size and character and weapon models.

@@ -138,6 +138,21 @@ fn kurenai_disc_coop_actor_edit() {
     );
     assert_eq!(w.partner.as_ref().unwrap().player.actor.position, target);
     assert!(w.edit_actor(1, ActorEdit::Remove).is_err());
+    let stamp = (w.mission.total_count, w.mission.random);
+    w.edit_actor(0, ActorEdit::Move(host - Vec3::Z * 90.))
+        .unwrap();
+    let mut mounts = 0;
+    for hero in [&w.player, &w.partner.as_ref().unwrap().player] {
+        let pose = &w.mission.combat.poses[&hero.actor.id];
+        for mount in std::iter::once(&hero.weapons.primary).chain(&hero.weapons.secondary) {
+            mounts += 1;
+            assert_eq!(mount.matrix.w_axis, pose.bones[mount.bone].w_axis);
+            assert_eq!(mount.current.start, mount.previous.start);
+            assert_eq!(mount.current.end, mount.previous.end);
+        }
+    }
+    assert_eq!(mounts, 3);
+    assert_eq!((w.mission.total_count, w.mission.random), stamp);
     step(&mut w, &Port::default());
     assert_eq!(w.mission.combat.players.map(|p| p.unwrap().id), [0, 1]);
 }

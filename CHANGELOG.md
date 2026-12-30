@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Moving either hero or a guard with F1 now moves weapons, hair and cloth
+  immediately in Kurenai, even while paused. Old blade trails disappear.
+
 - Kurenai Survival now scores a smoke bomb correctly when Rin recovers
   it after a hit interrupts either player’s throw.
 

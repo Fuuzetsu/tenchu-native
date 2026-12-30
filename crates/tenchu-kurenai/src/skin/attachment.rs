@@ -245,6 +245,22 @@ impl Attachments {
         }
     }
 
+    pub(crate) fn reposition(character: &Character, model: &mut Model) {
+        let Some(level) = character.level(0) else {
+            return;
+        };
+        // Preserve which chains were already running. Their next active
+        // task still consumes the usual wind draws.
+        for (i, data) in character.attachments.iter().enumerate() {
+            if let Some(data) = data
+                && model.attachments.chains[i].is_some()
+            {
+                let parent = root(model, &level.rig, data);
+                model.attachments.chains[i] = Some(Box::new(Chain::new(&data.level.rig, parent)));
+            }
+        }
+    }
+
     pub(crate) fn initialize(&mut self) {
         self.reset.fill(2);
     }

@@ -142,7 +142,14 @@ impl World {
         if self.player.actor.id == id {
             let point = destination(&self.player.actor, edit)?;
             self.streaming.teleport(&self.stage, point.position)?;
-            move_player(&mut self.player, &self.data, &mut self.camera, m, point)?;
+            move_player(
+                &mut self.player,
+                &self.data,
+                &mut self.camera,
+                m,
+                point,
+                &self.display,
+            )?;
             self.moved_hero(false);
             return Ok(());
         }
@@ -153,7 +160,14 @@ impl World {
         {
             p.selected(m, |p, m| {
                 let point = destination(&p.player.actor, edit)?;
-                move_player(&mut p.player, &p.data, &mut p.camera, m, point)
+                move_player(
+                    &mut p.player,
+                    &p.data,
+                    &mut p.camera,
+                    m,
+                    point,
+                    &self.display,
+                )
             })?;
             self.moved_hero(true);
             return Ok(());
@@ -196,7 +210,7 @@ impl World {
             ActorEdit::Move(_) => {
                 let point = destination(actor, edit)?;
                 enemy.warp(&self.data, m, point)?;
-                enemy.unit.store_pose(&self.data, m);
+                moved_pose(&mut enemy.unit, &self.data, m, &self.display);
             }
             ActorEdit::Defeat => {
                 check_live(actor)?;
@@ -236,15 +250,35 @@ fn destination(actor: &Character, edit: ActorEdit) -> Result<Start> {
     })
 }
 
+fn moved_pose(
+    unit: &mut Player,
+    data: &Resources,
+    m: &mut Mission,
+    display: &super::display::Display,
+) {
+    use tenchu_assets::kurenai::skin::Geometry;
+    unit.model.finish_pose(true);
+    unit.model.cloth = Default::default();
+    if let Some(skin) = display.skins.get(&unit.actor.model_resource)
+        && let Geometry::Character(character) = &skin.geometry
+    {
+        crate::skin::Attachments::reposition(character, &mut unit.model);
+    }
+    unit.weapons.reposition(&unit.model, &data.weapons);
+    unit.weapons.finish_action(&mut unit.actor, &mut unit.model);
+    unit.store_pose(data, m);
+}
+
 fn move_player(
     player: &mut Player,
     data: &Resources,
     camera: &mut Camera,
     m: &mut Mission,
     point: Start,
+    display: &super::display::Display,
 ) -> Result<()> {
     player.warp(data, m, point, Warp::Neutral)?;
-    player.store_pose(data, m);
+    moved_pose(player, data, m, display);
     *camera = Camera::new(player, &data.camera);
     Ok(())
 }

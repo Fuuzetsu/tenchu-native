@@ -84,16 +84,20 @@ impl Mount {
         !matches!(self.kind, 0 | 16 | 37)
     }
 
-    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16, total_count: u32) {
-        self.previous = self.current;
+    fn place(&mut self, model: &Model, definition: &Weapon) {
         self.radius = definition.radius;
-        let modelled = self.modelled();
         self.matrix = self.matrix_for(model);
         let point = |v: [f32; 3]| transform(self.matrix, Vec3::from(v).extend(1.0)).truncate();
         self.current = Segment {
             start: point(definition.start),
             end: point(definition.end),
         };
+    }
+
+    fn update(&mut self, model: &Model, definition: &Weapon, flags: u16, total_count: u32) {
+        self.previous = self.current;
+        self.place(model, definition);
+        let modelled = self.modelled();
         self.visible = modelled
             && (flags & 1 != 0 || flags & 8 == 0 && definition.flags & 0x80000000 != 0)
             && !(flags & 0x10 != 0 && self.hand == 2);
@@ -233,6 +237,16 @@ impl Weapons {
                 product(model.mount_matrix(7), orientation(Vec3::Y * PI, Vec3::ZERO)),
             ]
         })
+    }
+
+    // An editor move happens between weapon tasks. Never sweep a
+    // weapon or its trail from the old position across the level.
+    pub(crate) fn reposition(&mut self, model: &Model, definitions: &[Weapon; 38]) {
+        for mount in std::iter::once(&mut self.primary).chain(&mut self.secondary) {
+            mount.place(model, &definitions[mount.kind as usize]);
+            mount.previous = mount.current;
+            mount.trail = None;
+        }
     }
 
     pub fn update(&mut self, model: &Model, definitions: &[Weapon; 38], total_count: u32) {

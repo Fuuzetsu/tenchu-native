@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai editor move and mounted parts (2026-12-30)
+
+Checked `src/character/{weapon_modelled,weapon_pause,weapon_trail,
+weapon_trail_pause}.c` in 8ba3a03 and SLPS-25384 episodes 0, 1 and 12.
+The normal post-actor task owns the hand matrices and two generations
+of attack segments. A paused draw can retain those matrices indefinitely.
+For the PC editor only, rebuild the pose and mounted parts at the new
+position, keep the existing attachment slots, restart cloth at its
+bind points and discard obsolete trail samples. Start both generations
+of each weapon at the destination. No tick or wind draw. The game’s own
+warp, continuation and scene callbacks keep their usual update order.
+
 ## Kurenai optional weapon reflections (2026-12-30)
 
 Checked SLPS-25384 WeaponTable (0x34ff80), slot 77 TgKP geometry

@@ -195,6 +195,12 @@ fn kurenai_disc_actor_edits() {
     let moved = w.roster.get(id - 0x100).unwrap();
     assert_eq!(moved.unit.actor.stage_position, location);
     assert_eq!(moved.state.patrol.command, path);
+    let weapon = &moved.unit.weapons.primary;
+    assert_eq!(
+        weapon.matrix.w_axis,
+        moved.unit.model.bone(weapon.bone).w_axis
+    );
+    assert_eq!(weapon.current.end, weapon.previous.end);
     let before = w.mission.enemies.dead;
     w.edit_actor(id, ActorEdit::Defeat).unwrap();
     assert!(w.edit_actor(id, ActorEdit::Defeat).is_err());

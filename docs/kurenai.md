@@ -185,6 +185,14 @@ Japanese game. Use **F6 → Retry current session** to restart the mission.
 In co-op, the return to the title or item selection waits for both
 cameras to finish.
 
+On Easy in solo play, dying just before a boss victory scene can leave
+the mission stuck after Continue. Two places to watch are the rear
+corner after the second boss in episodes 7 and 8, and the doorway after
+the first boss in episodes 16 and 17. If the exit stops working or the
+next boss never appears, press **Start → Down once → Circle → Circle**
+to restart the mission from the beginning. On the default keyboard,
+press **P**, **↓**, then **Shift** twice.
+
 At the end of the results screens, press Circle to continue, Start to
 choose items for another try, or Triangle for Mission Select. After
 the final mission, the credits play before results. Press Cross at the
@@ -233,6 +241,12 @@ After unlocking the corresponding skill, crouch with R1 and tap L3
 (**K** and **G** on the default keyboard). Rin can hide while stationary
 and Ayame can use Hide and Run. Left Alt stays bound to walking. If you
 already use G for another action, assign L3 in **F1 → General → Controls**.
+
+With the returning spike skill unlocked, roll the left stick through
+**Up → Right → Down → Left**, release it and press **Square** for a
+turning attack. When the strike connects, quickly press **Triangle**
+to throw the spikes. Waiting for the swing to finish misses the input
+window. This follow-up keeps the no-item bonus.
 
 Open **F1 → Vibration** to adjust the overall strength and ten types
 of feedback. Set a level to 0% to mute that effect or 100% to keep its
@@ -1107,7 +1121,10 @@ texture and comparing it to the original with F8.
 
 Disc fixtures exercise stage loading, combat, both protagonists, story
 and gallery scenes, training, extra modes, progression and co-op.
-These checks do not establish a complete ordinary playthrough. Visual
+The mission tests exercise exits in all 18 story episodes, with and
+without skipping scenes. They use controlled setups. A complete run
+with ordinary inputs still needs comparison against a PS2 recording.
+The existing BizHawk capture tools here target PlayStation 1. Visual
 effects, event timing and audio can still differ from the PS2. Host
 timer samples cannot reproduce the exact hardware RNG sequence.
 The native core also builds for WebAssembly. Desktop and Android have native frontends.

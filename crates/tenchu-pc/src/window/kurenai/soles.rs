@@ -1,8 +1,12 @@
-use super::{Mesh, Settings, Tracks, UNITS};
+use super::{Mesh, Projection, Settings, Tracks, UNITS};
 use crate::{
     render_mesh::Vertex,
     renderer::Frustum,
-    visuals::surfaces::{Stamp, Surfaces},
+    settings::Effects,
+    visuals::{
+        contact::Contact,
+        surfaces::{Hit, Stamp, Surfaces},
+    },
     window::kurenai::tracks::Print,
 };
 use glam::{Mat4, Vec3};
@@ -14,16 +18,28 @@ pub(super) struct Soles {
     shapes: HashMap<[u32; 4], Vec<Vertex>>,
 }
 
-fn clip(floor: &Surfaces, print: Print) -> Vec<Vertex> {
-    let point = print.position * UNITS;
+fn contact(floor: &Surfaces, point: Vec3) -> Option<Hit> {
     // Motion 12 refers to the ankle. Rin's running contact can still be
     // 18 cm above the supporting triangle on this field.
-    let Some(hit) = floor.cast(point - Vec3::Y * 80., point + Vec3::Y * 240.) else {
+    floor
+        .cast(point - Vec3::Y * 80., point + Vec3::Y * 240.)
+        .filter(|hit| hit.normal.y <= -0.55)
+}
+
+pub(super) fn exposed(
+    probe: Vec3,
+    direction: Vec3,
+    shelter: &Surfaces,
+    ground: &Ground<'_>,
+) -> bool {
+    shelter.exposed(probe, direction)
+        && super::rain_height(ground, probe).is_none_or(|y| y >= probe.y - 100.)
+}
+
+fn clip(floor: &Surfaces, print: Print) -> Vec<Vertex> {
+    let Some(hit) = contact(floor, print.position * UNITS) else {
         return Vec::new();
     };
-    if hit.normal.y > -0.55 {
-        return Vec::new();
-    }
     let (sin, cos) = print.heading.sin_cos();
     let mut vertices = floor.project(&Stamp {
         center: hit.position,
@@ -71,9 +87,7 @@ impl Soles {
                 .or_insert_with(|| clip(floor, mark));
             let Some(v) = shape.first() else { continue };
             let probe = Vec3::from_array(v.position) - Vec3::Y * 50.;
-            if !shelter.exposed(probe, direction)
-                || super::rain_height(ground, probe).is_some_and(|y| y < probe.y - 100.)
-            {
+            if !exposed(probe, direction, shelter, ground) {
                 continue;
             }
             if vertices.len() + shape.len() > 65_536 {
@@ -89,4 +103,41 @@ impl Soles {
             mesh.weather(&vertices);
         }
     }
+}
+
+pub(super) fn scatter(
+    mesh: &mut Mesh,
+    tracks: &Tracks,
+    settings: &Settings,
+    effects: &Effects,
+    (camera, view): (Mat4, Projection),
+    (floor, shelter, ground): (&Surfaces, &Surfaces, &Ground<'_>),
+) {
+    let frustum = Frustum::new(camera);
+    let direction = settings.direction();
+    let heading = f32::from(settings.heading).to_radians();
+    let wind = Vec3::new(heading.sin(), 0., heading.cos()) * f32::from(settings.wind) * 0.5;
+    let mut particles = Contact::default();
+    for (step, age) in tracks.steps() {
+        let point = step.position * UNITS;
+        if age >= 78 || !frustum.contains([point; 2], 2400.) {
+            continue;
+        }
+        let Some(hit) = contact(floor, point) else {
+            continue;
+        };
+        if !exposed(hit.position - Vec3::Y * 50., direction, shelter, ground) {
+            continue;
+        }
+        particles.sample_scatter(floor, hit.position, age, step.strength, step.snow, wind);
+    }
+    let axes = (
+        view.eye * UNITS,
+        glam::Mat3::from_mat4(view.view.transpose()),
+    );
+    mesh.weather(
+        &particles
+            .geometry_in_view(camera, axes, 1., effects)
+            .vertices,
+    );
 }

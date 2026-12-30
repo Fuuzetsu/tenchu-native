@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai snow and puddle contacts (2026-12-30)
+
+Read the JP SLPS-25384 motion command 12 dispatch and
+tenchu-kurenai-decomp 8ba3a03 src/particle/ground_effect.c.
+Both heroes in episode 0 report 30 on the jump field and 3 at
+landing on bone 0, with ankle steps on bones 2 or 3. The optional
+scatter uses the existing Tenchu Native snow and puddle bursts and
+stage weather clock. It stores at most 128 recent contacts, checks
+the BOH rain grid and wind exposure, and clips to visible stage
+surfaces per camera. The strengths and wind response are presentation
+choices. Real water uses its own splash request.
+
 ## Kurenai water contacts (2026-12-30)
 
 Checked tenchu-kurenai-decomp 8ba3a03 src/particle/ground_effect.c,

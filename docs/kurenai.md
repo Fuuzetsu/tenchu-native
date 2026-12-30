@@ -337,7 +337,10 @@ shading is on, nearby characters catch the flash too.
 
 **Water contact splashes** adds droplets and expanding rings to the
 game’s water effects. In split-screen, both cameras see the same spray
-on the same field. Modern High and Ultra enable this option. **F8**
+on the same field. **Footstep / landing scatter** kicks up snow and
+rain puddles under exposed steps, jumps and landings. Snow cover and
+puddles need time to build up. You can turn footprints off and still
+see the spray. Modern High and Ultra enable both settings. **F8**
 restores the original effects.
 
 Open **F1 → Image effects** to adjust bloom, contact shading, filmic

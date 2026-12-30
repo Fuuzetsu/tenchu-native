@@ -879,7 +879,7 @@ impl Graphics {
                     world,
                     view,
                     aspect,
-                    &self.options.weather,
+                    &self.options,
                     (index, &map, ui.tracks),
                 );
             }

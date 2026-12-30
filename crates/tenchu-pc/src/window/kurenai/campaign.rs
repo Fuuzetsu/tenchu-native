@@ -961,7 +961,8 @@ impl Campaign {
 
     pub fn advance_tracks(&mut self, settings: &crate::settings::Graphics) {
         if let Process::Game(run) = &mut self.process {
-            run.tracks.advance(&run.world, &settings.weather);
+            run.tracks
+                .advance(&run.world, &settings.weather, settings.effects.scatter);
             run.tracks.stains.advance(&run.world, &settings.blood);
         }
     }

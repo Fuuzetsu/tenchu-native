@@ -189,14 +189,16 @@ impl Atmosphere {
         world: &World,
         view: Projection,
         aspect: Aspect,
-        settings: &Settings,
+        options: &Options,
         (index, stage, tracks): (usize, &StageDraw<'_>, Option<&Tracks>),
     ) {
         let fields = world.mission.particles.stage.weather_fields();
         let climate = climate(world);
+        let settings = &options.weather;
         let settings = settings.resolved(settings.conditions(u64::from(fields / 2), climate));
+        let steps = tracks.filter(|t| options.effects.scatter && t.scattering());
         let tracks = tracks.filter(|t| settings.footprints && self.snow > 0.01 && !t.empty());
-        if !settings.mode.precipitates() && tracks.is_none() {
+        if !settings.mode.precipitates() && tracks.is_none() && steps.is_none() {
             return;
         }
         let surfaces = self.shelter.get_or_insert_with(|| shelter(&world.stage));
@@ -210,7 +212,7 @@ impl Atmosphere {
             && settings.runoff
             && settings.runoff_amount > 0
             && settings.amount > 0;
-        if (drips || tracks.is_some())
+        if (drips || tracks.is_some() || steps.is_some())
             && roofs
                 .as_ref()
                 .is_none_or(|r| r.visible != stage.visible || r.preview != stage.preview)
@@ -229,6 +231,16 @@ impl Atmosphere {
                 &settings,
                 self.snow,
                 camera,
+                (room.runoff.surfaces(), surfaces, &ground),
+            );
+        }
+        if let (Some(steps), Some(room)) = (steps, roofs.as_ref()) {
+            soles::scatter(
+                mesh,
+                steps,
+                &settings,
+                &options.effects,
+                (camera, view),
                 (room.runoff.surfaces(), surfaces, &ground),
             );
         }
@@ -272,6 +284,14 @@ fn kurenai_disc_weather_shelter() -> tenchu_assets::Result<()> {
             ..Default::default()
         };
         assert!(!cover.exposed(position, blizzard.direction()));
+        assert!(!soles::exposed(roof * UNITS, Vec3::Y, &cover, &ground));
+        assert!(soles::exposed(position, Vec3::Y, &cover, &ground));
+        assert!(!soles::exposed(
+            position,
+            blizzard.direction(),
+            &cover,
+            &ground
+        ));
     }
     Ok(())
 }

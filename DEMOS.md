@@ -8,6 +8,12 @@ between the stone lanterns. Once the snow settles, use **F3** to pause and
 footprints** to keep the snow and remove the tracks. You can also try this
 with both players. Each camera shows the same tracks from its own angle.
 
+In the same courtyard, enable **F1 → Contact effects → Footstep / landing
+scatter**. Jump under the roof and then outside. Only the exposed landing
+kicks up snow. To try it with rain, choose **Rain** in **Weather**, let
+puddles form and jump again. Use **F3** and **F4** to look at individual
+droplets and the rings spreading from your feet.
+
 For [Return from Darkness](docs/rfd.md), use **F1 → General → Benchmarks**
 to compare four scenes from your Xbox disc. For an interactive comparison,
 start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle

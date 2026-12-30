@@ -8,7 +8,7 @@ use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
 const SIGNATURE: &str = "kurenai-jp-19";
 
 // The original jp-19 JSON array ends after the HUD size. Append the
-// optional snow contacts only for recordings that actually need them.
+// optional surface history only for recordings that actually need them.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Visuals<G, T>(
     G,
@@ -98,6 +98,7 @@ impl Campaign {
         out.value(&run.story_after_tutorial)?;
         out.value(pads)?;
         let tracks = (Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
+            || settings.graphics.effects.scatter && run.tracks.scattering()
             || !run.tracks.stains.empty())
         .then_some(&run.tracks);
         let visuals = serde_json::to_string(&Visuals(
@@ -110,7 +111,7 @@ impl Campaign {
         ))
         .map_err(|e| e.to_string())?;
         if tracks.is_some() {
-            // The snow clock changes every field. Keep those changes in
+            // The weather clock changes every field. Keep those changes in
             // rewind deltas instead of retaining an entire new shared block.
             out.value(&visuals)?;
         } else {
@@ -221,6 +222,7 @@ fn kurenai_disc_snow_recording() -> Result<()> {
     snow.graphics.weather.mode = WeatherMode::Snow;
     snow.graphics.weather.amount = 200;
     snow.graphics.weather.footprint_seconds = 10;
+    snow.graphics.effects.scatter = true;
     let mut pads = Pads::default();
     let tick = |c: &mut Campaign, pads: &mut Pads| -> Result<()> {
         c.read(
@@ -244,7 +246,7 @@ fn kurenai_disc_snow_recording() -> Result<()> {
     let point = snapshot(&c, &pads, &snow)?;
     let normal = snapshot(&c, &pads, &Settings::default())?;
     let saved = c.decode_checkpoint(&point.bytes()?)?;
-    assert!(saved.graphics.5.is_some());
+    assert!(saved.graphics.5.as_ref().unwrap().scattering());
     let plain = c.decode_checkpoint(&normal.bytes()?)?;
     assert!(plain.graphics.5.is_none());
     c.clear_tracks();

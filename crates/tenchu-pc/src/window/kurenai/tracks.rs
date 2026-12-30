@@ -1,4 +1,4 @@
-//! Nominal-field snow contacts. Keep only world-space anchors in recordings.
+//! Nominal-field weather contacts. Keep only world-space anchors in recordings.
 //! Each view clips the soles to the opaque strips in its own loaded rooms.
 use super::stains::Stains;
 use crate::{
@@ -21,10 +21,21 @@ pub(super) struct Print {
     pub heading: f32,
 }
 
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub(super) struct Step {
+    pub owner: usize,
+    field: u32,
+    pub position: Vec3,
+    pub strength: f32,
+    pub snow: bool,
+}
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tracks {
     #[serde(default)]
     pub stains: Stains,
+    #[serde(default)]
+    steps: VecDeque<Step>,
     prints: VecDeque<Print>,
     field: u32,
     snow: u32,
@@ -55,9 +66,30 @@ impl Tracks {
         self.prints.is_empty()
     }
 
-    pub fn advance(&mut self, world: &World, settings: &Weather) {
-        if !Self::active(settings) {
+    pub fn scattering(&self) -> bool {
+        !self.steps.is_empty()
+    }
+
+    pub fn steps(&self) -> impl Iterator<Item = (Step, u32)> + '_ {
+        self.steps
+            .iter()
+            .rev()
+            .take(128)
+            .map(|s| (*s, self.field.wrapping_sub(s.field)))
+    }
+
+    pub fn advance(&mut self, world: &World, settings: &Weather, scatter: bool) {
+        let prints = Self::active(settings);
+        let scatter = scatter
+            && settings.amount != 0
+            && (settings.mode.precipitates() || settings.mode == WeatherMode::Random);
+        if !prints {
             self.clear();
+        }
+        if !scatter {
+            self.steps.clear();
+        }
+        if !prints && !scatter {
             self.field = 0;
             self.snow = 0;
             self.accumulation = None;
@@ -72,11 +104,16 @@ impl Tracks {
             .accumulation
             .get_or_insert_with(Default::default)
             .sample(field, climate(world), settings);
-        if sample.snow <= 0.01 {
+        let prints = prints && sample.snow > 0.01;
+        if !prints {
             self.clear();
+        }
+        self.steps.retain(|s| self.field.wrapping_sub(s.field) < 78);
+        let scatter = scatter && (sample.snow > 0.03 || sample.puddles > 0.04 && sample.wet > 0.2);
+        if !prints && !scatter {
             return;
         }
-        if sample.conditions.mode.snow() {
+        if prints && sample.conditions.mode.snow() {
             let amount = settings.resolved(sample.conditions).amount;
             self.snow = self.snow.wrapping_add(u32::from(amount));
         }
@@ -90,36 +127,69 @@ impl Tracks {
         if !world.playing() || world.mission.game.hidden {
             return;
         }
-        self.actor(&world.player);
+        let mut contact = |unit: &Actor| {
+            let attr = world.stage.attributes[usize::from(unit.actor.ground_type)];
+            let water = matches!(attr, 13 | 15)
+                || attr == 12 && matches!(world.stage.episode, 13 | 14 | 28 | 37);
+            self.actor(unit, prints, scatter && !water, sample.snow > 0.03);
+        };
+        contact(&world.player);
         if let Some(p) = &world.partner
             && p.visible
         {
-            self.actor(&p.player);
+            contact(&p.player);
         }
         for slot in 0..world.roster.slot_count() {
             if let Some(enemy) = world.roster.get(slot)
                 && !enemy.state.sleep
             {
-                self.actor(&enemy.unit);
+                contact(&enemy.unit);
             }
         }
     }
 
-    fn actor(&mut self, unit: &Actor) {
+    fn actor(&mut self, unit: &Actor, prints: bool, scatter: bool, snow: bool) {
         let c = &unit.actor;
         if c.life < 1. || c.definition == 49 {
             return;
         }
         for &event in &unit.events {
-            let Event::Foot {
-                kind: 0 | 1 | 10 | 11 | 20 | 21,
-                bone: bone @ (2 | 3),
-            } = event
-            else {
+            let Event::Foot { kind, bone } = event else {
                 continue;
             };
+            // Command 12 uses the ankle for steps and the root for a
+            // jump or landing. Running against a wall repeats the clip.
+            let strength = match (kind, bone) {
+                (0 | 10 | 20, 2 | 3) => 0.75,
+                (1 | 11 | 21, 2 | 3) => 1.3,
+                (3..=5 | 13..=15 | 23..=25, 0) => 2.25,
+                (30..=32, 0) => 1.5,
+                _ => continue,
+            };
             let position = unit.model.bone_position(bone as usize);
-            // A running loop continues to fire against a wall.
+            if scatter
+                && (bone == 0
+                    || !self
+                        .steps
+                        .iter()
+                        .rev()
+                        .find(|s| s.owner == c.id)
+                        .is_some_and(|s| s.position.distance_squared(position) < 16. * 16.))
+            {
+                while self.steps.len() >= 128 {
+                    self.steps.pop_front();
+                }
+                self.steps.push_back(Step {
+                    owner: c.id,
+                    field: self.field,
+                    position,
+                    strength,
+                    snow,
+                });
+            }
+            if !prints || bone == 0 {
+                continue;
+            }
             if self
                 .prints
                 .iter()

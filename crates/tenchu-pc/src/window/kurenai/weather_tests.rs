@@ -883,7 +883,7 @@ fn kurenai_disc_snow_footprints() -> Result<()> {
             });
         }
         w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 4)?;
-        tracks.advance(&w, &settings);
+        tracks.advance(&w, &settings, false);
     }
     let saved = checkpoint(&w)?.bytes()?;
     assert!(!tracks.empty());
@@ -972,7 +972,7 @@ fn kurenai_disc_snow_footprints() -> Result<()> {
     // At double snowfall a fresh step disappears within five seconds.
     for _ in 0..300 {
         step(&mut w)?;
-        burial.advance(&w, &snowfall);
+        burial.advance(&w, &snowfall, false);
     }
     assert!(burial.marks(&snowfall).all(|(mark, _)| mark.owner > 1));
     Ok(())

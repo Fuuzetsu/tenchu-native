@@ -472,6 +472,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         Item::GrappleDetail,
         Item::ContactSparks,
         Item::ContactSplashes,
+        Item::ContactScatter,
         Item::SparkDensity,
         Item::Gunfire,
     ] {
@@ -507,6 +508,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         );
         assert!(settings.rendering().graphics.models.grapple);
         let effects = &settings.rendering().graphics.effects;
+        assert!(effects.scatter);
         assert!(effects.splashes && effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
@@ -515,6 +517,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         settings.retro = true;
         assert!(!settings.rendering().graphics.effects.sparks);
         assert!(!settings.rendering().graphics.effects.splashes);
+        assert!(!settings.rendering().graphics.effects.scatter);
         assert!(!settings.rendering().graphics.effects.gunfire);
         assert!(!settings.rendering().graphics.models.heroes);
         assert_eq!(settings.rendering().graphics.models.characters, 0);
@@ -1119,6 +1122,125 @@ fn kurenai_disc_water_contacts() -> Result<()> {
     assert!(modern == draw(&mut g, &assets, &w, &target, "")?);
     g.options.effects.splashes = false;
     assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_contact_scatter() -> Result<()> {
+    use crate::{
+        settings::{Weather, WeatherMode},
+        window::kurenai::tracks::Tracks,
+    };
+    use glam::Vec3;
+    use tenchu_kurenai::{
+        input::{CROSS, Pad, Port},
+        player::View,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = super::weather_tests::load(&assets, 0, Vec3::new(2350., -5000., -8650.))?;
+    w.mission.practice.stealth = true;
+    let weather = [WeatherMode::Snow, WeatherMode::Rain].map(|mode| Weather {
+        mode,
+        wind: 0,
+        amount: 200,
+        snow: 100,
+        puddles: 100,
+        wetness: 100,
+        pooling: 200,
+        footprints: false,
+        ..Default::default()
+    });
+    let mut tracks = [Tracks::default(), Tracks::default()];
+    let mut port = Port::default();
+    for field in 0..560 {
+        port.update(Pad {
+            buttons: if field == 465 { CROSS } else { 0 },
+            ..Default::default()
+        });
+        w.tick_coop(
+            [&Port::default(), &port],
+            [Control::default(); 2],
+            &mut || 4,
+        )?;
+        for (track, s) in tracks.iter_mut().zip(&weather) {
+            track.advance(&w, s, true);
+        }
+        if tracks[0]
+            .steps()
+            .any(|(p, age)| p.owner == 1 && p.strength > 2. && age == 10)
+        {
+            break;
+        }
+    }
+    let before = super::weather_tests::checkpoint(&w)?.bytes()?;
+    let mut g = graphics()?;
+    g.options.hud = false;
+    let target = g.gpu.capture_target([1024, 384]);
+    for ((track, s), name) in tracks.iter().zip(weather).zip(["snow", "puddle"]) {
+        assert!(track.empty());
+        let (step, age) = track
+            .steps()
+            .find(|(p, age)| p.owner == 1 && p.strength > 2. && *age == 10)
+            .unwrap_or_else(|| {
+                panic!(
+                    "{name} {:?}",
+                    track
+                        .steps()
+                        .map(|(p, age)| (p.owner, p.position, p.strength, age))
+                        .collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(age, 10);
+        assert_eq!(step.snow, s.mode.snow());
+        g.options.weather = s;
+        g.options.cinematic = [-1., 1.].map(|side| {
+            Some((
+                View {
+                    eye: step.position + Vec3::new(side * 92., -128., -120.),
+                    target: step.position,
+                    ..Default::default()
+                },
+                450.,
+            ))
+        });
+        g.options.effects.scatter = false;
+        let plain = draw_tracks(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            &format!("{name}-plain"),
+            Some(track),
+        )?;
+        g.options.effects.scatter = true;
+        let kicked = draw_tracks(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            &format!("{name}-scatter"),
+            Some(track),
+        )?;
+        let mut changed = [0; 2];
+        for (i, (p, q)) in plain
+            .chunks_exact(4)
+            .zip(kicked.chunks_exact(4))
+            .enumerate()
+        {
+            changed[(i % 1024) / 512] += usize::from(p[..3] != q[..3]);
+        }
+        assert!(
+            changed.into_iter().all(|n| n > 20 && n < 20_000),
+            "{name} {changed:?}"
+        );
+        assert!(plain == draw(&mut g, &assets, &w, &target, "")?);
+        let recovered = serde_json::from_str(&serde_json::to_string(track).unwrap()).unwrap();
+        assert!(kicked == draw_tracks(&mut g, &assets, &w, &target, "", Some(&recovered))?);
+    }
     assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
     Ok(())
 }

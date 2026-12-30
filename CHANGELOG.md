@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, heroes and guards can kick up settled snow and splash
+  through rain puddles. Use **F1 → Contact effects → Footstep / landing
+  scatter** or choose Modern High or Ultra.
+
 - Kurenai’s **F1 → Contact effects** now adds droplets and ripples
   where a character hits water. Modern High and Ultra enable them.
 

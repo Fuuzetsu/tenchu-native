@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai local split-screen arrangement (2026-12-30)
+
+This is a native presentation option. It reuses the two co-op camera
+projections, Japanese GS framing and HUD mapping already in
+`crates/tenchu-pc/src/window/kurenai/{graphics,aspect}.rs`. Auto fit halves
+the axis with more room at the selected aspect ratio. Labels, pointer
+rays and clipping all use the same player rectangles. Prior-frame blur
+resets when switching layouts. The camera logic and network view are
+unchanged. Local display arrangement stays independent of visual presets.
+
 ## Kurenai reciprocal land gates in co-op (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

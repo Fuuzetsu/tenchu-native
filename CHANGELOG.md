@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Graphics → Local split screen** in Kurenai can stack the two
+  co-op views or automatically choose the larger fit. Side by side remains
+  the default. Mouse picking and actor labels follow each camera.
+
 - Either Kurenai co-op player can lead the party through two-way gates in
   episodes 15–17. Both heroes wait for active grabs or hooks to finish.
   Returning through a narrow gate now gives them room to stand apart.

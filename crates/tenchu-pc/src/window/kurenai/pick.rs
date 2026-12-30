@@ -15,14 +15,14 @@ fn ray(
     pointer: [f32; 2],
 ) -> Option<(Vec3, Vec3)> {
     let count = if options.split(world) { 2 } else { 1 };
-    let index = usize::from(count == 2 && pointer[0] >= size[0] * 0.5);
     let aspect = options.aspect(world);
-    let [left, top, width, height] = aspect.viewport(size, index, count);
-    let x = (pointer[0] - left) / width;
-    let y = (pointer[1] - top) / height;
-    if !(0.0..1.).contains(&x) || !(0.0..1.).contains(&y) {
-        return None;
-    }
+    let split = (count == 2).then_some(options.split_layout);
+    let (index, x, y) = (0..count).find_map(|index| {
+        let [left, top, width, height] = aspect.viewport(size, index, split);
+        let x = (pointer[0] - left) / width;
+        let y = (pointer[1] - top) / height;
+        ((0.0..1.).contains(&x) && (0.0..1.).contains(&y)).then_some((index, x, y))
+    })?;
     let lens = options.projection(world, index);
     // Intersect the pointer's horizontal and vertical clip planes. This
     // keeps roll and off-centre lenses without inverting the GS depth.
@@ -212,6 +212,13 @@ pub(super) fn check_split(w: &World, options: Options) {
             assert!((p.y - 2048.).abs() < 1. / 16.);
         }
         assert!(ray(w, &wide, size, [600. * i as f32 + 300., 279.]).is_none());
+        let mut stacked = wide.clone();
+        stacked.split_layout = crate::settings::KurenaiSplit::Stacked;
+        let panel_y = 450. * i as f32 + 225.;
+        assert!(ray(w, &stacked, size, [199., panel_y]).is_none());
+        assert!(ray(w, &stacked, size, [1000., panel_y]).is_none());
+        let expected = ray(w, &wide, [1024., 288.], [512. * i as f32 + 384., 144.]);
+        assert_eq!(ray(w, &stacked, size, [800., panel_y]), expected);
     }
 }
 

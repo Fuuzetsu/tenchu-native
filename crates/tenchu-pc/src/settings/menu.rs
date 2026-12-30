@@ -382,6 +382,7 @@ pub enum Item {
     Haze,
     KurenaiCharacterShadows,
     KurenaiWidescreen,
+    KurenaiSplit,
     KurenaiAllAreas,
     KurenaiHudSize,
     KurenaiPlayer,
@@ -3464,6 +3465,12 @@ pub fn rows_for(
             "Aspect ratio",
             if s.kurenai_widescreen { "16:9" } else { "4:3" }.into(),
             "16:9 reveals more scenery on each side of the player. Menus, movies, story scenes and the F8 comparison retain 4:3 framing.",
+        ));
+        entries.push((
+            Item::KurenaiSplit,
+            "Local split screen",
+            s.kurenai_split.label().into(),
+            "Place player one on the left or on top. Auto fit chooses the layout with the larger picture for each player. Shared scenes and online play use one view.",
         ));
         entries.push((
             Item::SharpText,

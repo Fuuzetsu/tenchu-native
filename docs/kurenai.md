@@ -145,6 +145,13 @@ You can also set the players at startup.
 | `--two-pads` | First controller | Second controller |
 
 Rin and Ayame play the same mission with separate cameras and HUDs.
+In **F1 → Graphics → Local split screen**, choose **Side by side** (the
+default) or **Stacked**. Player one is on the left or on top. **Auto fit**
+chooses the larger picture for each player as you resize the window.
+A tie keeps the two views side by side. Each view keeps the selected
+aspect ratio. The layout is a local preference and stays selected across
+graphic presets and F8. Shared scenes and online games use one view.
+
 Player one handles story progression. In Story and All Missions, choose
 supplies for the lead and press Start, then use either controller to pack
 the other hero’s bag. Triangle on the second page goes back to the

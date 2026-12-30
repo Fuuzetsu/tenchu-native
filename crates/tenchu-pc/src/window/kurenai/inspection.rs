@@ -619,7 +619,11 @@ impl Session {
             if markers {
                 light_markers(&mut b, w, &opts);
             }
-            let [left, top, width, height] = aspect.viewport([size.x, size.y], index, count);
+            let [left, top, width, height] = aspect.viewport(
+                [size.x, size.y],
+                index,
+                (count == 2).then_some(opts.split_layout),
+            );
             if d.sound_triggers {
                 self.sounds.draw(
                     ctx,
@@ -658,13 +662,21 @@ mod tests {
         w: &mut World,
         g: &mut Graphics,
     ) -> tenchu_assets::Result<()> {
+        use crate::settings::KurenaiSplit;
         use graphics::Aspect;
-        let target = g.gpu.capture_target([1024, 288]);
         let mut debug = Debug::default();
         debug.hitboxes = true;
         debug.labels = true;
         debug.xray = true;
-        let render = |g: &mut Graphics, wide, hud, name| {
+        let render = |g: &mut Graphics, wide, hud, stacked, name| {
+            let [width, height] = if stacked { [512, 576] } else { [1024, 288] };
+            let target = g.gpu.capture_target([width, height]);
+            let [width, height] = [width, height].map(|v| v as f32);
+            g.options.split_layout = if stacked {
+                KurenaiSplit::Stacked
+            } else {
+                KurenaiSplit::SideBySide
+            };
             g.options.widescreen = wide;
             g.options.hud = hud;
             let aspect = g.options.aspect(w);
@@ -676,8 +688,8 @@ mod tests {
                 let mut labels = build(w, &debug, index, camera, aspect, wires);
                 fit_labels(
                     &mut labels,
-                    aspect.viewport([1024., 288.], index, 2),
-                    egui::vec2(1024., 288.),
+                    aspect.viewport([width, height], index, Some(g.options.split_layout)),
+                    egui::vec2(width, height),
                 );
                 let mut checked = 0;
                 for actor in w.actors() {
@@ -690,9 +702,13 @@ mod tests {
                     let p = camera
                         .project(actor.position - Vec3::Y * (actor.height + 24.))
                         .unwrap();
-                    let center = 256. + index as f32 * 512.;
-                    assert!((1024. * x - center - (p.x - 2048.) * 0.75).abs() < 0.125);
-                    assert!((288. * y - 144. - (p.y - 2048.) * (288. / 224.)).abs() < 0.125);
+                    let (cx, cy) = if stacked {
+                        (256., 144. + index as f32 * 288.)
+                    } else {
+                        (256. + index as f32 * 512., 144.)
+                    };
+                    assert!((width * x - cx - (p.x - 2048.) * 0.75).abs() < 0.125);
+                    assert!((height * y - cy - (p.y - 2048.) * (288. / 224.)).abs() < 0.125);
                     checked += 1;
                 }
                 assert!(checked > 0);
@@ -708,12 +724,14 @@ mod tests {
             }
             crate::capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
         };
-        let ordinary = render(g, false, false, "split-4x3")?;
-        let expanded = render(g, true, false, "split-16x9")?;
-        let cockpit = render(g, true, true, "split-hud")?;
+        let ordinary = render(g, false, false, false, "split-4x3")?;
+        let expanded = render(g, true, false, false, "split-16x9")?;
+        let cockpit = render(g, true, true, false, "split-hud")?;
+        let stacked = render(g, true, true, true, "stacked-hud")?;
         g.options.hud_scale = 1.25;
-        let large = render(g, true, true, "split-hud125")?;
+        let large = render(g, true, true, false, "split-hud125")?;
         for index in 0..2 {
+            let mut moved = 0;
             let mut different = 0;
             let mut edges = 0;
             let mut hud_changes = 0;
@@ -729,11 +747,22 @@ mod tests {
                         assert_eq!(a, &[0, 0, 0]);
                         edges += usize::from(b != [0, 0, 0]);
                     }
+                    let other = 4 * (512 * (288 * index + y) + x);
+                    moved += usize::from(
+                        cockpit[rgb.clone()]
+                            .iter()
+                            .zip(&stacked[other..other + 3])
+                            .any(|(a, b)| a.abs_diff(*b) > 8),
+                    );
                     hud_changes += usize::from(cockpit[rgb.clone()] != large[rgb]);
                 }
             }
             // The original 384-pixel center should remain aligned, including
             // the projected wire overlays, except for raster edge rounding.
+            assert!(
+                moved < 1475,
+                "player {index} differs in {moved} pixels after stacking"
+            );
             assert!(different < 1106, "center changed by {different} pixels");
             assert!(edges > 3600, "only {edges} side pixels");
             assert!(hud_changes > 50, "only {hud_changes} HUD pixels changed");

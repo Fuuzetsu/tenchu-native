@@ -995,6 +995,7 @@ fn widget(
             "Botanical",
             "Botanical dense",
         ]),
+        Item::KurenaiSplit => strings(&super::KurenaiSplit::ALL.map(super::KurenaiSplit::label)),
         Item::WeatherQuality => strings(&["Low", "Medium", "High"]),
         Item::SurfaceDetail => strings(&["Off", "Bump", "Parallax"]),
         Item::Magnification => strings(&["Smooth", "Crisp", "Cubic", "Pixel"]),

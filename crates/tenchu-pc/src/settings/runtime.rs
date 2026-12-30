@@ -1342,7 +1342,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                KurenaiCharacterShadows => None,
+                KurenaiCharacterShadows | KurenaiSplit => None,
                 DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
                 BloodRunoff | BloodModels | BloodWeapons | WeaponBloodMetalOnly
@@ -1433,6 +1433,7 @@ impl Runtime {
                 | KurenaiHealth
                 | KurenaiSkills
                 | KurenaiWidescreen
+                | KurenaiSplit
                 | KurenaiCharacterShadows
                 | KurenaiHudSize
                 | KurenaiAllAreas

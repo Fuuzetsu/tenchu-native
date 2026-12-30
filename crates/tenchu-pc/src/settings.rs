@@ -55,6 +55,26 @@ pub(crate) fn rfd_movesets() -> impl Iterator<Item = &'static str> {
     std::iter::once("Original").chain(FIGHTERS.iter().map(|f| f.name))
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KurenaiSplit {
+    #[default]
+    SideBySide,
+    Stacked,
+    Auto,
+}
+
+impl KurenaiSplit {
+    const ALL: [Self; 3] = [Self::SideBySide, Self::Stacked, Self::Auto];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::SideBySide => "Side by side",
+            Self::Stacked => "Stacked",
+            Self::Auto => "Auto fit",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -160,6 +180,7 @@ pub struct Settings {
     pub rfd_widescreen: bool,
     pub kurenai_mouse_camera: bool,
     pub kurenai_widescreen: bool,
+    pub kurenai_split: KurenaiSplit,
     pub kurenai_all_areas: bool,
     pub kurenai_multi_target_attacks: bool,
     pub kurenai_independent_attacks: bool,
@@ -297,6 +318,7 @@ impl Default for Settings {
             rfd_widescreen: false,
             kurenai_mouse_camera: false,
             kurenai_widescreen: false,
+            kurenai_split: KurenaiSplit::default(),
             kurenai_all_areas: false,
             kurenai_multi_target_attacks: false,
             kurenai_independent_attacks: false,

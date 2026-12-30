@@ -1,5 +1,6 @@
 //! Map the original GS coordinates into one player's viewport. The wider
 //! camera keeps vertical framing and only changes presentation.
+use crate::settings::KurenaiSplit;
 use glam::{Mat4, Vec4};
 use tenchu_kurenai::{game::Screen, mission::GameMode, world::World};
 
@@ -69,13 +70,31 @@ impl Aspect {
         clip
     }
 
-    pub fn viewport(self, [w, height]: [f32; 2], index: usize, count: usize) -> [f32; 4] {
-        let width = w / count as f32;
+    pub fn viewport(
+        self,
+        [width, height]: [f32; 2],
+        index: usize,
+        split: Option<KurenaiSplit>,
+    ) -> [f32; 4] {
         let (x, y) = self.dimensions();
+        let [left, top, width, height] = match split {
+            None => [0., 0., width, height],
+            Some(layout) => {
+                // Each arrangement halves one side. Halve the side with
+                // more room in units of the selected picture size.
+                if layout == KurenaiSplit::Stacked
+                    || layout == KurenaiSplit::Auto && width * y < height * x
+                {
+                    [0., height * 0.5 * index as f32, width, height * 0.5]
+                } else {
+                    [width * 0.5 * index as f32, 0., width * 0.5, height]
+                }
+            }
+        };
         let scale = (width / x).min(height / y);
         [
-            width * index as f32 + (width - scale * x) * 0.5,
-            (height - scale * y) * 0.5,
+            left + (width - scale * x) * 0.5,
+            top + (height - scale * y) * 0.5,
             scale * x,
             scale * y,
         ]
@@ -90,6 +109,33 @@ mod tests {
         menu::{Item, Page, rows_for},
         runtime::Runtime,
     };
+
+    #[test]
+    fn kurenai_split_keeps_the_larger_view_without_moving_a_single_camera() {
+        use KurenaiSplit::*;
+        let portrait = [720., 1080.];
+        let wide = [1920., 1080.];
+        for (aspect, size, layout) in [
+            (Aspect::Original, portrait, Stacked),
+            (Aspect::Wide, [1024., 768.], Stacked),
+            (Aspect::Original, wide, SideBySide),
+            (Aspect::Wide, wide, SideBySide),
+        ] {
+            for index in 0..2 {
+                let auto = aspect.viewport(size, index, Some(Auto));
+                assert_eq!(auto, aspect.viewport(size, index, Some(layout)));
+                for candidate in [SideBySide, Stacked] {
+                    let other = aspect.viewport(size, index, Some(candidate));
+                    assert!(auto[2] >= other[2] && auto[3] >= other[3]);
+                }
+            }
+        }
+        assert_eq!(
+            Aspect::Original.viewport(portrait, 1, Some(Stacked)),
+            [0., 540., 720., 540.]
+        );
+        assert_eq!(Aspect::Wide.viewport(wide, 1, None), [0., 0., 1920., 1080.]);
+    }
 
     #[test]
     fn kurenai_layout_is_local_and_retro_restores_the_source_frame() {
@@ -109,20 +155,30 @@ mod tests {
             assert!(item.change_setting(&mut s, 8));
         }
         assert!(s.kurenai_widescreen && !s.rfd_widescreen);
+        assert!(
+            rows.iter()
+                .any(|r| r.item == Item::KurenaiSplit && r.value == "Side by side")
+        );
+        assert!(Runtime::Darkness.unavailable(Item::KurenaiSplit).is_some());
+        assert!(Item::KurenaiSplit.change_setting(&mut s, 1));
+        assert_eq!(s.kurenai_split, KurenaiSplit::Stacked);
         assert_eq!(s.kurenai_hud_size, 125);
         s = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
         s.retro = true;
         let source = s.rendering();
         assert_eq!(source.kurenai_hud_size, 100);
         assert!(!source.kurenai_widescreen);
+        assert_eq!(source.kurenai_split, KurenaiSplit::Stacked);
+        assert!(Item::KurenaiSplit.reset_setting(&mut s));
+        assert_eq!(s.kurenai_split, KurenaiSplit::SideBySide);
         assert_eq!(s.kurenai_hud_size, 125);
         assert!(s.kurenai_widescreen);
         assert_eq!(
-            Aspect::Wide.viewport([1920., 1200.], 0, 1),
+            Aspect::Wide.viewport([1920., 1200.], 0, None),
             [0., 60., 1920., 1080.]
         );
         assert_eq!(
-            Aspect::Original.viewport([1920., 1080.], 0, 1),
+            Aspect::Original.viewport([1920., 1080.], 0, None),
             [240., 0., 1440., 1080.]
         );
     }

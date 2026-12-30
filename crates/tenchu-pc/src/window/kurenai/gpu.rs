@@ -250,10 +250,16 @@ pub(super) struct ImageTarget {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum FrameLayout {
+    Single(usize),
+    Split(crate::settings::KurenaiSplit),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct FrameTime {
     pub aspect: super::Aspect,
     pub episode: i16,
-    pub layout: usize,
+    pub layout: FrameLayout,
     pub tick: u32,
 }
 

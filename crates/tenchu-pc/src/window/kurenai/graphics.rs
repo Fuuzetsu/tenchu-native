@@ -101,6 +101,7 @@ pub(super) use weather::UNITS;
 pub(super) struct Options {
     pub network_view: Option<usize>,
     pub widescreen: bool,
+    pub split_layout: crate::settings::KurenaiSplit,
     pub sharp_text: bool,
     pub hud_scale: f32,
     pub bleeding_details: bool,
@@ -144,6 +145,7 @@ impl Default for Options {
         Self {
             network_view: None,
             widescreen: false,
+            split_layout: Default::default(),
             sharp_text: false,
             hud_scale: 1.,
             bleeding_details: false,
@@ -351,7 +353,7 @@ impl Graphics {
         self.gpu.draw(
             target,
             &gpu::SCREEN,
-            Aspect::Original.viewport([target.width() as f32, target.height() as f32], 0, 1),
+            Aspect::Original.viewport([target.width() as f32, target.height() as f32], 0, None),
             true,
             |gpu, pass| {
                 if !self.frame.batches.is_empty() {
@@ -506,7 +508,7 @@ impl Graphics {
                 rect: Aspect::Original.viewport(
                     [target.width() as f32, target.height() as f32],
                     0,
-                    1,
+                    None,
                 ),
                 clear: true,
             },
@@ -1138,7 +1140,11 @@ impl Graphics {
                     gpu::FrameTime {
                         aspect,
                         episode: world.mission.episode,
-                        layout: if count == 1 { index } else { 2 },
+                        layout: if count == 1 {
+                            gpu::FrameLayout::Single(index)
+                        } else {
+                            gpu::FrameLayout::Split(self.options.split_layout)
+                        },
                         tick: world.mission.total_count,
                     },
                 ),
@@ -1203,8 +1209,8 @@ impl Graphics {
                 view: &uniforms,
                 rect: aspect.viewport(
                     [target.width() as f32, target.height() as f32],
-                    if count == 1 { 0 } else { index },
-                    count,
+                    index,
+                    (count == 2).then_some(self.options.split_layout),
                 ),
                 clear: count == 1 || index == 0,
             },
@@ -1484,7 +1490,11 @@ mod tests {
                             time: Some(gpu::FrameTime {
                                 aspect: Aspect::Original,
                                 episode: 3,
-                                layout: 2,
+                                layout: gpu::FrameLayout::Split(if tick == 14 {
+                                    crate::settings::KurenaiSplit::Stacked
+                                } else {
+                                    crate::settings::KurenaiSplit::SideBySide
+                                }),
                                 tick,
                             }),
                             effects,
@@ -1523,6 +1533,8 @@ mod tests {
         assert_eq!(trail(11, 1, 0, false), [[0; 3]; 2]);
         assert_eq!(trail(12, 3, 0, true), [[191, 0, 0], [0, 255, 0]]);
         assert_eq!(trail(13, 5, 0, true), [[255, 0, 0], [0, 255, 0]]);
+        // A new arrangement must not blend either camera's old picture.
+        assert_eq!(trail(14, 1, 0, false), [[0; 3]; 2]);
     }
 
     #[test]

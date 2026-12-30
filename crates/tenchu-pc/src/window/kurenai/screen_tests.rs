@@ -394,7 +394,7 @@ fn kurenai_post_cameras_keep_bloom_out_of_the_other_view() -> Result<()> {
                             time: live.then_some(gpu::FrameTime {
                                 aspect: Aspect::Original,
                                 episode: 3,
-                                layout: 2,
+                                layout: gpu::FrameLayout::Split(Default::default()),
                                 tick: 10,
                             }),
                             ..Default::default()

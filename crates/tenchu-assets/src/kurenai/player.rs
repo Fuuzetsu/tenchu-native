@@ -28,6 +28,15 @@ impl Hero {
     }
 }
 
+/// _sceneModelSetDirectCh_ID keeps the base slot while loading this archive.
+/// Active costume 2 is armor, so the last two Ayame outfits use 3 and 4.
+pub fn costume_archive(slot: u16, costume: u8) -> u16 {
+    match (slot, costume) {
+        (0, 0..=2) | (5, 0..=4) => slot + u16::from(costume),
+        _ => slot,
+    }
+}
+
 #[derive(Debug)]
 pub struct PlayerDefinition {
     pub hero: Hero,

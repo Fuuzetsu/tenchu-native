@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s character selector and results screens now show the active
+  outfit for Rin and Ayame, including after you load a campaign.
+
 - In Kurenai, moving a hero with F1 and immediately aiming again no longer
   leaves a second grapple or a set of throwing blades in their hand.
 

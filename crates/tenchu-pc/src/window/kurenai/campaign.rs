@@ -216,7 +216,12 @@ impl Campaign {
             self.configure_audio();
         }
         if page != self.art.as_ref().map(|a| a.screen) {
-            self.art = page.map(|page| self.assets.menu_art(page)).transpose()?;
+            self.art = page
+                .map(|page| {
+                    self.assets
+                        .menu_art_with_costumes(page, self.save.game.costumes())
+                })
+                .transpose()?;
         }
         Ok(())
     }
@@ -706,7 +711,7 @@ impl Campaign {
                 }))
             }
             Exit::Results => {
-                let costume = run.loadout.costume(run.request.mode, &self.save);
+                let costume = run.world.mission.selection.current_costume;
                 let results = Results::new(
                     &mut run.world,
                     run.request.layout,

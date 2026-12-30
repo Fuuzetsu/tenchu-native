@@ -134,6 +134,12 @@ impl<S: ReadAt> Assets<S> {
     }
 
     pub fn menu_art(&self, screen: Screen) -> Result<Art> {
+        self.menu_art_with_costumes(screen, [0; 2])
+    }
+
+    /// Player Select uses each saved outfit converted to its player type.
+    /// Results retain the active costume supplied in Screen::Results.
+    pub fn menu_art_with_costumes(&self, screen: Screen, costumes: [u8; 2]) -> Result<Art> {
         let mut scroll = [0.; 14];
         let row = self.table(0x2c3670, 56)?;
         for (i, value) in scroll.iter_mut().enumerate() {
@@ -266,7 +272,7 @@ impl<S: ReadAt> Assets<S> {
             Screen::Abilities { .. } => return Err("Invalid Kurenai ability scene".into()),
         }
         self.menu_effects(&mut art)?;
-        self.menu_models(&mut art)?;
+        self.menu_models(&mut art, costumes)?;
         Ok(art)
     }
 }

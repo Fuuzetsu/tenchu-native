@@ -89,7 +89,7 @@ impl Actor {
             model.hold(true);
             model.select(clip, Vec3::ZERO, Vec3::ZERO, 0);
         }
-        model.parts |= match data.skin.resource {
+        model.parts |= match data.slot {
             0 => 0x81,
             5 => 0x80,
             _ => 0,

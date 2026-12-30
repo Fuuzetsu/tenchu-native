@@ -8,6 +8,8 @@ mod inventory;
 mod objectives;
 #[path = "story_tests/racks.rs"]
 mod racks;
+#[path = "story_tests/unlocks.rs"]
+mod unlocks;
 use super::*;
 use std::fs;
 use tenchu_kurenai::{
@@ -55,7 +57,7 @@ pub(super) fn skip_movie(c: &mut Campaign, expected: Part) -> Result<()> {
     panic!("No pictures for {expected:?}");
 }
 
-fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
+fn open_title(c: &mut Campaign, row: u8) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
     for _ in 0..200 {
         if c.at_title() {
@@ -64,12 +66,20 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
         c.tick(&mut ports, &mut || 7)?;
     }
     assert!(c.at_title());
-    if episode == 0 {
-        // First-run options and the initial mission selector have their own fixture.
+    if row == 0 && c.save.game.missions[0].available == 0 {
+        // First-run options and mission select have their own fixture.
         c.save.settings.show_initial_options = false;
         c.save.settings.show_initial_mission_select = false;
     }
     ports[0].menu_repeat = START;
+    for _ in 0..30 {
+        c.tick(&mut ports, &mut || 7)?;
+    }
+    ports[0].menu_repeat = DOWN;
+    for _ in 0..row {
+        c.tick(&mut ports, &mut || 7)?;
+    }
+    ports[0].menu_repeat = 0;
     ports[0].digital.pressed = CIRCLE;
     for _ in 0..60 {
         c.tick(&mut ports, &mut || 7)?;
@@ -77,8 +87,14 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
             break;
         }
     }
+    assert!(!c.at_title());
+    Ok(())
+}
+
+fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
+    open_title(c, 0)?;
     assert_eq!(c.process.page(), Some(Page::Missions));
-    ports[0] = Port::default();
+    let mut ports = [Port::default(), Port::default()];
     for _ in 0..30 {
         c.tick(&mut ports, &mut || 7)?;
     }
@@ -194,7 +210,6 @@ fn record(c: &mut Campaign, next: u8) -> Result<()> {
             break;
         }
     }
-    ports[0].digital.held = 0;
     let Process::Results(result, _) = &c.process else {
         panic!("Expected results")
     };
@@ -211,12 +226,17 @@ fn record(c: &mut Campaign, next: u8) -> Result<()> {
         assert_eq!(c.save.game.movies[30], 0);
     }
     assert!(!c.playing_movie());
+    choose_destination(c, if next == 100 { CROSS } else { CIRCLE })
+}
+
+fn choose_destination(c: &mut Campaign, button: u16) -> Result<()> {
+    let mut ports = [Port::default(), Port::default()];
     for _ in 0..1500 {
         let Process::Results(result, _) = &c.process else {
             break;
         };
-        ports[0].digital.pressed = if next == 100 && result.phase() == Phase::Destination {
-            CROSS
+        ports[0].digital.pressed = if result.phase() == Phase::Destination {
+            button
         } else {
             CIRCLE
         };
@@ -335,7 +355,7 @@ fn route(path: [u8; 12], difficulty: i16, coop: bool) -> Result<()> {
             .all(|s| s.status == if difficulty > 0 { 0 } else { -1 })
     );
     if difficulty > 0 {
-        gallery_credits(&mut c)?;
+        gallery_movie(&mut c, 30)?;
     }
     fs::remove_dir_all(root).unwrap();
     Ok(())
@@ -359,10 +379,10 @@ fn kurenai_disc_story_hard_coop_ending() -> Result<()> {
     route([0, 1, 3, 5, 6, 7, 10, 11, 12, 14, 15, 16], 2, true)
 }
 
-fn gallery_credits(c: &mut Campaign) -> Result<()> {
+fn gallery_movie(c: &mut Campaign, film: usize) -> Result<()> {
     use tenchu_assets::kurenai::menu::GalleryPage;
-    c.action(Action::Gallery, 0)?;
-    c.load_art()?;
+    open_title(c, 4)?;
+    assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
     let mut ports = [Port::default(), Port::default()];
     for _ in 0..70 {
         c.tick(&mut ports, &mut || 7)?;
@@ -379,7 +399,7 @@ fn gallery_credits(c: &mut Campaign) -> Result<()> {
     for _ in 0..70 {
         c.tick(&mut ports, &mut || 7)?;
     }
-    for page in [31, 30] {
+    for page in (film..=31).rev() {
         ports[0].menu_repeat = LEFT;
         c.tick(&mut ports, &mut || 7)?;
         ports[0] = Port::default();
@@ -389,14 +409,18 @@ fn gallery_credits(c: &mut Campaign) -> Result<()> {
         ports[0].digital.pressed = CIRCLE;
         c.tick(&mut ports, &mut || 7)?;
         ports[0].digital.pressed = 0;
-        if page == 31 {
+        if page != film {
             assert_eq!(c.events, [menu::Event::Sound(24, 2)]);
         }
     }
-    assert_eq!(&c.save.game.movies[30..], &[1, -1]);
-    assert_eq!(c.storage.load()?.unwrap().game.movies[30], 0);
-    input::return_from_gallery_movie(c)?;
-    commit_save(c)?;
+    assert_eq!(c.save.game.movies[film], 1);
+    let previous = c.storage.load()?.unwrap().game.movies[film];
+    input::return_from_gallery_movie(c, if film == 30 { 55 } else { 56 })?;
+    if previous == 0 {
+        commit_save(c)?;
+    } else {
+        assert_eq!(previous, 1);
+    }
     assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
     Ok(())
 }

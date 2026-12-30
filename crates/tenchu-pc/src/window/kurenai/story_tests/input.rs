@@ -261,7 +261,7 @@ fn kurenai_disc_partner_inventory_disconnect() -> Result<()> {
     Ok(())
 }
 
-pub(super) fn return_from_gallery_movie(c: &mut Campaign) -> Result<()> {
+pub(super) fn return_from_gallery_movie(c: &mut Campaign, code: u8) -> Result<()> {
     let mut pads = Pads::default();
     let key = |buttons| {
         Some(Pad {
@@ -277,7 +277,7 @@ pub(super) fn return_from_gallery_movie(c: &mut Campaign) -> Result<()> {
             break;
         }
     }
-    assert_eq!(c.movie.as_ref().unwrap().part, Part::Gallery(55));
+    assert_eq!(c.movie.as_ref().unwrap().part, Part::Gallery(code));
 
     // Early P1 Start remains held past picture 10. A fresh P2 Start
     // cannot skip the movie. No ordinary PadRead runs in this interval.

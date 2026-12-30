@@ -21,7 +21,9 @@ use tenchu_assets::{
         input::InputTables,
         motion::{Bank, Clip, Rig},
         patrol::Layout,
-        player::{ComboMotion, EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon},
+        player::{
+            ComboMotion, EnemyRates, Hero, Jump, Motion, PlayerDefinition, Weapon, costume_archive,
+        },
         sequence::Event,
     },
 };
@@ -114,10 +116,7 @@ impl Resources {
         }
         // _sceneModelSetDirectCh_ID loads the costume into the original
         // resource slot. Each hero's costumes share one motion and sequence bank.
-        let player_archive = match (definition.model, costume) {
-            (0, 0..=2) | (5, 0..=4) => definition.model + u16::from(costume),
-            _ => definition.model,
-        };
+        let player_archive = costume_archive(definition.model, costume);
         let mut rigs = BTreeMap::from([(definition.model, Self::rig(assets, player_archive)?)]);
         for id in disguises
             .into_iter()

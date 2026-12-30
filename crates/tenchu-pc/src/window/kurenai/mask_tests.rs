@@ -207,3 +207,81 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_selector_saved_costumes() -> Result<()> {
+    use tenchu_kurenai::{
+        input::RIGHT,
+        menu::{Menu, Tick},
+    };
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let tables = assets.save_tables()?;
+    let mut graphics = graphics()?;
+    let target = graphics.gpu.capture_target([1024, 768]);
+    let mut capture = |outfits: [i32; 2]| -> Result<Vec<Vec<u8>>> {
+        let mut save = Save::default();
+        for (character, outfit) in save.game.characters.iter_mut().zip(outfits) {
+            character.selected_costume = outfit;
+        }
+        let mut menu = Menu::players(Default::default());
+        let art = assets.menu_art_with_costumes(menu.screen(), save.game.costumes())?;
+        let mut random = Default::default();
+        let mut frames = Vec::new();
+        for field in 1..=180 {
+            let mut port = Port::default();
+            if field == 61 {
+                port.menu_repeat = RIGHT;
+            }
+            menu.tick(&mut Tick {
+                save: &mut save,
+                tables: &tables,
+                art: &art,
+                port: &port,
+                music: tenchu_kurenai::audio::Status::Playing,
+                flags: &mut 0,
+                random: &mut random,
+                timer: &mut || 7,
+                events: &mut Vec::new(),
+            })?;
+            if matches!(field, 60 | 180) {
+                let preview = menu.preview().unwrap();
+                let archive = preview.actors[0].slot;
+                graphics.menu(
+                    &art,
+                    &menu.draw(&save, &art),
+                    menu.fade(),
+                    Some(preview),
+                    &target,
+                )?;
+                let gpu = &graphics.gpu;
+                if let Some(root) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+                    capture::read_image(
+                        &gpu.device,
+                        &gpu.queue,
+                        &target,
+                        &Path::new(&root).join(format!("kurenai-selector-outfit-{archive}.png")),
+                    )?;
+                }
+                frames.push(capture::read_pixels(&gpu.device, &gpu.queue, &target)?);
+            }
+        }
+        Ok(frames)
+    };
+    // Keep the same screen and texture cache across the two costume changes.
+    let original = capture([0, 0])?;
+    let unlocked = capture([1, 3])?;
+    assert!(capture([0, 0])? == original);
+    for (before, after) in original.iter().zip(&unlocked) {
+        assert!(
+            before
+                .chunks_exact(4)
+                .zip(after.chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count()
+                > 200
+        );
+    }
+    Ok(())
+}

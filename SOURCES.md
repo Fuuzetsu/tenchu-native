@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai selector and result costumes (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03, src/scene/{character_list,
+character_menus}.c, src/game/{costume,direct}.c, src/model/load_request.c
+and src/menu/{player_select,result_monzen,result_kaiden}.c map saved
+outfits to model archives without changing the two character slots.
+Player Select skips armor. The results exit in direct.c step 203 retains
+scene 2 and the loaded active outfit. Subsequent model requests reuse
+that slot, including armor. Keep the motions and part masks tied to the
+original slot and the texture cache tied to its archive.
+
+The JP disc fixtures set up one missing record from movieCheck in
+src/menu/extras_unlock.c, then visit Player Select, the third layout,
+item select, Kaiden results, a card reload and the gallery film twice.
+A separate temporary armor launch exercises Monzen after restoring a
+checkpoint across costume changes. Both isolate the final battle exit.
+The selector rendering comparison changes both saved outfits while
+retaining the same GPU menu pages.
+
 ## Kurenai practice warps during item use (2026-12-30)
 
 F1-only behavior. Move uses Warp::Neutral, then invalidates the current

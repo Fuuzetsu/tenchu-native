@@ -240,6 +240,13 @@ not overwrite campaign saves.
 | F11, F12 | Save or load the selected state slot |
 | Ctrl+F12 | Start or stop rewind preview |
 
+Offline, **Cutscene speed** multiplies the simulation speed during story
+scenes, movies and Playhouse performances. Hold **Backspace** during
+playback for **Max**. **Unlimited** and **Max** run as many whole game ticks
+as the host can fit between displays. F4 still advances exactly one tick.
+Playback is silent away from normal speed. The main menus and online
+rooms keep their usual timing.
+
 To explore beyond the rooms loaded around the player, enable **F1 →
 Camera → Always load all areas** and release the first camera with **F2**.
 Animations and effects beyond both players’ areas stay frozen. Enemies, moving

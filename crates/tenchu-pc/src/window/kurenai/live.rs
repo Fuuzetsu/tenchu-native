@@ -240,10 +240,12 @@ impl Session {
             if self.controls.held(KeyCode::Backspace) {
                 0
             } else {
-                self.settings.cutscene_speed * 100
+                self.settings.cutscene_speed * self.debug.speed
             }
-        } else {
+        } else if self.campaign.world().is_some() {
             self.debug.speed
+        } else {
+            100
         }
     }
 
@@ -373,28 +375,27 @@ impl Session {
             return Ok(());
         }
         time.gameplay = !step && !waiting && self.in_play();
-        let rate = if speed == 0 {
-            60
-        } else {
-            u32::from(speed) * 60 / 100
-        };
-        if step || speed == 0 {
+        let rate = u32::from(speed) * 60 / 100;
+        let unpaced = step || speed == 0;
+        if unpaced {
             self.clock.discard_host_backlog();
-            self.clock.elapse(Duration::from_nanos(if step {
-                1_000_000_000 / u64::from(rate) + 1
-            } else {
-                133_333_334
-            }));
         } else {
             self.clock.elapse(elapsed.min(Duration::from_millis(250)));
         }
-        while self.clock.step_at_rate(rate).is_some() {
-            if self.holding_death() {
-                self.observe_death(!silent)?;
-                if step {
-                    self.clock.discard_host_backlog();
+        // Give Max a time slice between presentations. Stop at the first
+        // field of a different playback rate, even during a long redraw.
+        let deadline = Instant::now() + Duration::from_millis(12);
+        for field in 0..2048 {
+            if unpaced {
+                if field != 0 && (step || Instant::now() >= deadline) {
                     break;
                 }
+                self.clock.step_unpaced();
+            } else if self.clock.step_at_rate(rate).is_none() {
+                break;
+            }
+            if self.holding_death() {
+                self.observe_death(!silent)?;
                 continue;
             }
             self.restore_death()?;
@@ -482,7 +483,7 @@ impl Session {
                 break;
             }
         }
-        if step || speed == 0 || self.speed() != speed || self.paused || self.holding_death() {
+        if unpaced || self.speed() != speed || self.paused || self.holding_death() {
             self.motion = Default::default();
         } else {
             self.motion.advance(self.clock.interpolation_at_rate(rate));

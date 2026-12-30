@@ -30,9 +30,14 @@ impl GameClock {
             return None;
         }
         self.phase -= interval;
+        Some(self.step_unpaced())
+    }
+
+    /// Count one requested game tick without consuming host time.
+    pub fn step_unpaced(&mut self) -> u64 {
         let tick = self.ticks;
         self.ticks += 1;
-        Some(tick)
+        tick
     }
 
     pub fn interpolation(&self) -> f32 {
@@ -82,6 +87,19 @@ mod tests {
             run([1, 999_999_999, 4_000_000_000, 5_000_000_000]),
             expected
         );
+    }
+
+    #[test]
+    fn unpaced_ticks_keep_the_fraction_of_a_timed_tick() {
+        let mut clock = GameClock::default();
+        clock.elapse(Duration::from_millis(9));
+        for _ in 0..20 {
+            clock.step_unpaced();
+        }
+        assert_eq!(clock.step_at_rate(60), None);
+        clock.elapse(Duration::from_millis(8));
+        assert_eq!(clock.step_at_rate(60), Some(20));
+        assert_eq!(clock.step_at_rate(60), None);
     }
 
     #[test]

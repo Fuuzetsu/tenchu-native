@@ -2,13 +2,11 @@
 use super::*;
 use tenchu_kurenai::input::{SQUARE, START, UP};
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
+fn session(label: &str) -> Result<Session> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
-    let root = std::env::temp_dir().join(format!("tenchu-krn-resume-{}", std::process::id()));
-    let mut s = Session::with_campaign(
+    let root = std::env::temp_dir().join(format!("tenchu-krn-{label}-{}", std::process::id()));
+    Ok(Session::with_campaign(
         Campaign::open(disc, Storage::volatile(), Some((0, 0)), true)?,
         Settings::default(),
         Store {
@@ -17,7 +15,13 @@ fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
         Players::Keyboard,
         None,
         crate::settings::library::Manager::new(root.join("presets.json")),
-    );
+    ))
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
+    let mut s = session("resume")?;
     for _ in 0..90 {
         s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
     }
@@ -78,5 +82,46 @@ fn kurenai_disc_fresh_start_after_host_menu() -> Result<()> {
     s.read_local([Some(Pad::default()), second]);
     s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
     assert_eq!(s.campaign.diagnostic()["movie"], 1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_offline_playback_rate() -> Result<()> {
+    let mut s = session("speed")?;
+    s.sync_practice(false);
+    for _ in 0..90 {
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+    }
+    s.debug.speed = 50;
+    s.settings.cutscene_speed = 4;
+    assert_eq!(s.speed(), 50);
+    s.campaign.world_mut().unwrap().mission.in_cutscene = true;
+    assert_eq!(s.speed(), 200);
+    s.debug.speed = 0;
+    assert_eq!(s.speed(), 0);
+    s.debug.speed = 50;
+    s.campaign.main_menu()?;
+    assert_eq!(s.speed(), 100);
+    s.campaign.intro();
+    assert_eq!(s.speed(), 200);
+    s.last -= Duration::from_secs(1);
+    s.advance()?;
+    assert_eq!(s.clock.ticks(), 30);
+
+    s.key(KeyCode::Backspace, true);
+    assert_eq!(s.speed(), 0);
+    s.key(KeyCode::F4, true);
+    s.advance()?;
+    assert_eq!(s.clock.ticks(), 31);
+    s.advance()?;
+    assert_eq!(s.clock.ticks(), 31);
+    s.key(KeyCode::Backspace, false);
+    assert_eq!(s.speed(), 200);
+    s.settings.cutscene_speed = 0;
+    s.key(KeyCode::F3, true);
+    s.advance()?;
+    assert!(s.clock.ticks() > 31);
+    assert_eq!(s.clock.interpolation_at_rate(60), 0.);
     Ok(())
 }

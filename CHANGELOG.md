@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now combines the offline simulation and cutscene speeds. Max and
+  Unlimited can advance more than eight ticks per redraw. F4 steps one
+  tick at every speed. Main menus and online games retain normal timing.
+
 - Kurenai Training keeps completed lessons and the final reward through
   **F6 → Retry**. A fresh quick launch during Story Training returns to
   the title without writing practice progress to the campaign.

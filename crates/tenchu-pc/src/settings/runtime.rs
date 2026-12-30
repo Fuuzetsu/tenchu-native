@@ -61,6 +61,12 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::CutsceneSpeed => {
+                    "Multiply the simulation rate during story scenes, gallery playback and movies. Hold Backspace for Max. Playback outside normal speed is silent. Game menus and network rooms keep their usual timing."
+                }
+                Item::Speed => {
+                    "Set the offline game rate. Unlimited runs as many complete ticks as possible between displays. F4 still advances one tick. Game menus and network rooms stay at normal speed."
+                }
                 Item::DistantDoors => {
                     "Show doors, breakable objects and other scenery beyond both players’ rooms with Always load all areas and the F2 free camera. Moving objects stay where they stopped. Triggers, sound and collision follow the players."
                 }

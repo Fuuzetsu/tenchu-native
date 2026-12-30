@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai offline rate and frame stepping (2026-12-30)
+
+Uses the native playback clock and 2,048 tick ceiling in
+`crates/tenchu-pc/src/window/playback.rs` with the twelve millisecond
+budget from `window/darkness.rs`. The scene multiplier and menu
+distinction follow `tenchu2/native/transport.rs`.
+Kurenai advances complete 60 Hz fields. Online input stays on the room
+clock. These are host features independent of the Japanese executable.
+
 ## Kurenai Training progress during a visit (2026-12-30)
 
 Checked the Japanese SLPS-25384 campaign against tenchu-kurenai-decomp

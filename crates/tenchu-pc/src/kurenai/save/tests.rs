@@ -1630,6 +1630,16 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
+    round_restarts(false);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_round_restarts_after_partner_defeat() {
+    round_restarts(true);
+}
+
+fn round_restarts(coop: bool) {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{
         input::{Port, START},
@@ -1650,6 +1660,16 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
             .loadout(Hero::Ayame)
             .load_world(&assets, 0, mission, &save)
             .unwrap();
+        if coop {
+            world.enable_coop(&assets, 0).unwrap();
+        }
+        fn subject(w: &mut tenchu_kurenai::world::World) -> &mut tenchu_kurenai::player::Player {
+            if let Some(p) = &mut w.partner {
+                &mut p.player
+            } else {
+                &mut w.player
+            }
+        }
         let tick = |world: &mut tenchu_kurenai::world::World| {
             world
                 .tick(&Port::default(), Control::default(), &mut || 7)
@@ -1667,32 +1687,34 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
         let layout = world.roster.layout.placements.as_ptr();
         for paused in [true, false] {
             if paused {
-                world.player.actor.life = 30.;
-                world.player.actor.action_flags2 |= 0x1000000000;
-                world.player.input.lock_on = true;
+                subject(&mut world).actor.life = 30.;
+                subject(&mut world).actor.action_flags2 |= 0x1000000000;
+                subject(&mut world).input.lock_on = true;
                 world.round.as_mut().unwrap().score = 999;
                 world.mission.game.mode_timer.start(65);
-                world
-                    .player
+                subject(&mut world)
                     .actor
                     .inventory
-                    .preset(&world.data.items.boss_practice);
+                    .preset(&Default::default());
             } else {
                 // Time expiration is a loss in boss survival, and an ordinary stage
                 // starts its loss title without waiting for the player death action.
-                if episode == 33 {
+                if episode == 33 && !coop {
                     world.mission.game.mode_timer.start(1);
                 } else {
-                    world.player.actor.life = 0.;
+                    subject(&mut world).actor.life = 0.;
                 }
                 let mut port = Port::default();
                 port.digital.pressed = START;
                 let mut choice = None;
                 for i in 0..400 {
-                    if episode == 27 && i == 12 {
+                    if (episode == 27 || episode == 33 && coop) && i == 12 {
                         // Signal the end of the death animation after a delay.
-                        assert_eq!(world.mission.game.episode_step, 100);
-                        let actor = &mut world.player.actor;
+                        assert_eq!(
+                            world.mission.game.episode_step,
+                            if episode == 27 { 100 } else { 200 }
+                        );
+                        let actor = &mut subject(&mut world).actor;
                         actor.change_action(0x20);
                         actor.step = 4;
                         actor.time = 7;
@@ -1703,7 +1725,7 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
                     if i == 8 {
                         assert_eq!(
                             round.status,
-                            if episode == 33 {
+                            if episode == 33 && !coop {
                                 RoundStatus::Timeout
                             } else {
                                 RoundStatus::Defeated
@@ -1739,8 +1761,8 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
                 }
                 if paused && i == 0 {
                     assert!(world.mission.lock_gauge.disabled);
-                    assert_eq!(world.player.actor.action_flags2 & 0x1000000000, 0);
-                    assert!(!world.player.input.lock_on);
+                    assert_eq!(subject(&mut world).actor.action_flags2 & 0x1000000000, 0);
+                    assert!(!subject(&mut world).input.lock_on);
                 }
                 deleted |= world.mission.items.delete_timer == 9;
                 camera |= world.camera.scripted();
@@ -1748,6 +1770,12 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
                 if world.round.as_ref().unwrap().status == RoundStatus::Fighting {
                     break;
                 }
+            }
+            if let Some(p) = &world.partner {
+                assert!(!p.lock_gauge.disabled);
+                assert_eq!(p.player.actor.inventory.active(), preset);
+                assert_eq!(p.player.actor.life, p.player.actor.maximum_life);
+                assert_eq!(p.player.actor.can_carry, episode == 27);
             }
             let round = world.round.as_ref().unwrap();
             assert_eq!(
@@ -1777,6 +1805,16 @@ fn kurenai_disc_live_round_restarts_keep_world_and_rebuild_slots() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
+    boss_survival(false);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_survival_keeps_health_and_awards_costumes() {
+    boss_survival(true);
+}
+
+fn boss_survival(coop: bool) {
     use tenchu_assets::kurenai::player::Hero;
     use tenchu_kurenai::{
         audio,
@@ -1794,15 +1832,26 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
         .loadout(Hero::Rin)
         .load_world(&assets, 0, mission, &save)
         .unwrap();
-    let mut timer = || 7;
+    if coop {
+        world.enable_coop(&assets, 0).unwrap();
+    }
+
+    let tick = |w: &mut tenchu_kurenai::world::World| {
+        let port = Port::default();
+        let timer = &mut || 7;
+        if coop {
+            w.tick_coop([&port; 2], [Control::default(); 2], timer)
+                .unwrap();
+        } else {
+            w.tick(&port, Control::default(), timer).unwrap();
+        }
+    };
     let mut banks = Vec::new();
     let mut music = Vec::new();
     for group in 0..12 {
         let mut bank_polls = 0;
         for _ in 0..1200 {
-            world
-                .tick(&Port::default(), Control::default(), &mut timer)
-                .unwrap();
+            tick(&mut world);
             for &request in &world.mission.game.requests {
                 match request {
                     Request::Audio(audio::Event::Stage {
@@ -1826,6 +1875,21 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
         assert_eq!(bank_polls, if matches!(group, 4 | 7 | 11) { 4 } else { 0 });
         let r = world.round.as_ref().unwrap();
         assert_eq!((r.status, r.boss_index), (RoundStatus::Fighting, group));
+        if let Some(p) = world.partner.as_mut() {
+            assert!(!p.player.actor.can_carry);
+            assert!(
+                p.player
+                    .actor
+                    .position
+                    .distance(world.player.actor.position)
+                    >= 99.
+            );
+            if group == 0 {
+                p.player.actor.life = 71.;
+            } else {
+                assert_eq!(p.player.actor.life, 71.);
+            }
+        }
         let count = usize::from(r.tables.groups[group][1]);
         assert_eq!(world.roster.active_count(), count);
         assert_eq!(
@@ -1843,20 +1907,17 @@ fn kurenai_disc_live_boss_survival_advances_to_the_bonus_encounter() {
                     e.unit.actor.action_flags |= 0x20;
                 }
             }
-            world
-                .tick(&Port::default(), Control::default(), &mut timer)
-                .unwrap();
+            tick(&mut world);
         }
     }
     assert_eq!(banks, [1, 2, 0]);
     assert_eq!(music, [22, 24, 25, 22]);
-    world
-        .tick(&Port::default(), Control::default(), &mut timer)
-        .unwrap();
+    tick(&mut world);
     let r = world.round.as_ref().unwrap();
     assert_eq!((r.status, r.boss_index), (RoundStatus::Clear, 12));
     assert!(r.record_ready());
-    RoundResult::new(r, &world, &mut save).unwrap();
+    let result = RoundResult::new(r, &world, &mut save).unwrap();
+    assert_eq!(result.rank, (!coop).then_some(0));
     assert_eq!(&save.game.characters[1].costumes[2..], &[0, 0]);
 }
 

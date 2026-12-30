@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports local co-op in Boss Practice, Survival and Boss
+  Survival. Both heroes keep their own supplies and share a round timer.
+  Co-op clears count toward unlocks. Solo times and scores stay separate.
+
 - Kurenai’s camera now follows ledge contact immediately after a grapple.
   A previous ceiling or corner throw no longer pulls the camera off target
   when aiming the hook from deep water.

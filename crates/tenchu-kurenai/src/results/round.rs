@@ -6,7 +6,6 @@ use crate::{
     items::Inventory,
     menu::Request,
     mission::{HitEvent, Mission},
-    player::Player,
     score::Score,
 };
 use glam::Vec3;
@@ -286,7 +285,7 @@ impl Round {
         true
     }
 
-    fn practice(&mut self, m: &mut Mission, player: &Player, roster: &Roster) {
+    fn practice(&mut self, m: &mut Mission, defeated: bool, roster: &Roster) {
         let timer = &mut m.game.mode_timer;
         if self.status == RoundStatus::Waiting {
             if !self.ready(roster) {
@@ -298,7 +297,7 @@ impl Round {
             if timer.tenths < 359994 {
                 timer.tick(1);
             }
-            if player.actor.life <= 0. {
+            if defeated {
                 self.status = RoundStatus::Defeated;
                 return;
             }
@@ -349,13 +348,18 @@ impl Round {
         world: &mut World,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<RoundStatus> {
-        self.tick_parts(&mut world.mission, &world.player, &mut world.roster, timer)
+        let defeated = world.player.actor.life <= 0.
+            || world
+                .partner
+                .as_ref()
+                .is_some_and(|p| p.player.actor.life <= 0.);
+        self.advance(&mut world.mission, defeated, &mut world.roster, timer)
     }
 
-    pub fn tick_parts(
+    fn advance(
         &mut self,
         m: &mut Mission,
-        player: &Player,
+        defeated: bool,
         roster: &mut Roster,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<RoundStatus> {
@@ -363,7 +367,7 @@ impl Round {
             return Ok(self.status);
         }
         if self.request.mode == GameMode::BossPractice {
-            self.practice(m, player, roster);
+            self.practice(m, defeated, roster);
             return Ok(self.status);
         }
 
@@ -383,7 +387,7 @@ impl Round {
                 m.game.mode_timer.tick(-1);
             }
             self.hits(&mut m.score);
-            if player.actor.life <= 0. {
+            if defeated {
                 self.status = RoundStatus::Defeated;
                 return Ok(self.status);
             }
@@ -470,8 +474,8 @@ fn item_points(inventory: &Inventory, t: &RoundTables) -> Result<i32> {
 }
 
 impl RoundResult {
-    /// Commit the ranking on the opening result tick. A populated rank
-    /// requests a save on return to the corresponding selector.
+    /// Only solo runs compete for the per-character records. A team can
+    /// still clear a survival stage or unlock the boss reward.
     pub fn new(round: &Round, world: &World, save: &mut Save) -> Result<Self> {
         let request = round.request;
         if round.status != RoundStatus::Clear
@@ -484,10 +488,16 @@ impl RoundResult {
         let practice = request.mode == GameMode::BossPractice;
         let tenths = world.mission.game.mode_timer.tenths;
         let score = round.score;
+        let partner = world.partner.as_deref();
         let items = if practice {
             0
         } else {
-            item_points(&world.player.actor.inventory, &round.tables)?
+            let lead = item_points(&world.player.actor.inventory, &round.tables)?;
+            if let Some(p) = partner {
+                lead + item_points(&p.player.actor.inventory, &round.tables)?
+            } else {
+                lead
+            }
         };
         let unused = !practice && world.mission.score.no_items;
         let mut total = score + items;
@@ -496,9 +506,7 @@ impl RoundResult {
         }
         total = total.min(MAX);
         let record = &mut save.game;
-        let rank = if practice {
-            record.record_practice(request.episode, request.hero, request.difficulty, tenths)?
-        } else {
+        if !practice {
             if request.episode != 33 {
                 record.survival[(request.episode - 33) as usize].status = 1;
             } else if round.boss_index == 12 {
@@ -508,6 +516,12 @@ impl RoundResult {
                     }
                 }
             }
+        }
+        let rank = if partner.is_some() {
+            None
+        } else if practice {
+            record.record_practice(request.episode, request.hero, request.difficulty, tenths)?
+        } else {
             record.record_survival(request.episode, request.hero, total)?
         };
         Ok(Self {

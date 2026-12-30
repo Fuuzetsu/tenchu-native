@@ -157,7 +157,18 @@ to proceed. **Keep world running after death** lets you watch guards
 and effects while you wait. Saving a state or resuming the game
 returns to the moment the wait began, preserving your retry.
 
-Training, Survival and Boss Practice are single-player.
+In **Boss Practice** and **Survival**, select the lead hero as usual.
+The other player joins with their own copy of the round’s supplies.
+Both players share a clock, combo and result. Defeat for either hero
+ends the round. Player one can press Start to retry or Circle to return
+to the selector. A retry restores both heroes. During Boss Survival,
+you keep your remaining health and supplies between encounters.
+
+Survival counts unused supplies from both bags. Co-op clears can unlock
+Boss Survival and costumes. The game keeps best times and high scores
+for solo play. The co-op window title shows **Unranked**.
+
+Training is single-player.
 
 ## Network co-op
 

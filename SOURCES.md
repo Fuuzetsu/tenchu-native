@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai local co-op in timed rounds (2026-12-30)
+
+Reference the supplied SLPS-25384 decompilation at 8ba3a03,
+src/boss_practice/control.c and src/survival/{stage_control,boss_control,
+result,score,items}.c. The Japanese game uses one player task and records
+times and points by hero. Tenchu Native runs that setup, lock release,
+recovery and warp for each hero, using the same round clock, enemy
+tasks, music switches and rewards. Defeat of either player ends the
+round. Co-op adds the item values of both bags and skips the solo ranking
+write. The host saves changed stage or costume flags even without a
+ranking. Keep the saved cast separate from the lobby option when loading
+an older solo round from a two-player campaign.
+
 ## Kurenai camera registration on ledge and item transitions (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

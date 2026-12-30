@@ -1,13 +1,12 @@
 //! The priority-150 callbacks in boss_practice/control and survival/*_control.
 //! Stage archives are resident. Enemy creation and retirement still use the
 //! roster's ordered tasks, including the wait for active actors.
-use super::{
-    GameMode, Mission, Player, Result, Roster, Round, RoundStatus, Score, World, banner::Step,
-};
+use super::{GameMode, Mission, Result, Roster, Round, RoundStatus, Score, World, banner::Step};
 use crate::{
     Stage, audio,
+    coop::Partner,
     game::{Exit, GameControl, Request, Screen},
-    player::{Resources, Warp},
+    player::{Player, Resources, Warp},
 };
 use tenchu_assets::kurenai::Start;
 
@@ -62,10 +61,56 @@ impl World {
     }
 }
 
-fn release_lock(m: &mut Mission, p: &mut Player) {
-    m.lock_gauge.disabled = true;
-    p.release_lock_button();
-    m.map_control(true);
+struct Team<'a> {
+    lead: &'a mut Player,
+    data: &'a Resources,
+    partner: Option<&'a mut Partner>,
+}
+
+impl Team<'_> {
+    fn each(
+        &mut self,
+        m: &mut Mission,
+        mut run: impl FnMut(&mut Mission, &mut Player, &Resources),
+    ) {
+        run(m, self.lead, self.data);
+        if let Some(other) = &mut self.partner {
+            other.selected(m, |p, m| run(m, &mut p.player, &p.data));
+        }
+    }
+
+    fn all(&self, check: impl Fn(&Player) -> bool) -> bool {
+        check(self.lead) && self.partner.as_ref().is_none_or(|p| check(&p.player))
+    }
+
+    fn defeated(&self) -> bool {
+        !self.all(|p| p.actor.life > 0.)
+    }
+
+    fn defeat_finished(&self) -> bool {
+        self.all(|p| p.actor.life > 0. || p.actor.action_flags & 0x20 != 0)
+    }
+
+    fn release_lock(&mut self, m: &mut Mission) {
+        self.each(m, |m, p, _| {
+            m.lock_gauge.disabled = true;
+            p.release_lock_button();
+        });
+        m.map_control(true);
+    }
+
+    fn end_poison(&mut self, m: &mut Mission) {
+        self.each(m, |m, p, _| m.end_poison(&mut p.actor));
+    }
+
+    // The lead can already be standing on the start when a retry is selected.
+    fn warp(&mut self, m: &mut Mission, stage: &Stage) -> Result<()> {
+        self.lead.warp(self.data, m, stage.start, Warp::Direct)?;
+        if let Some(p) = &mut self.partner {
+            p.sync(m, stage, self.lead, false, Some(Warp::Direct))?;
+        }
+        Ok(())
+    }
 }
 
 fn recover(m: &mut Mission, p: &mut Player) {
@@ -105,8 +150,7 @@ fn save_target(m: &mut Mission, roster: &Roster, index: usize, slot: usize) {
 }
 
 impl Round {
-    fn start_survival(&mut self, m: &mut Mission, p: &mut Player, data: &Resources) {
-        p.actor.can_carry = false;
+    fn start_survival(&mut self, m: &mut Mission, team: &mut Team<'_>) {
         m.game.cutscene_status = 4;
         m.map_control(true);
         self.kills = 0;
@@ -115,16 +159,19 @@ impl Round {
         self.score = 0;
         self.boss_index = 0;
         m.game.requests.push(Request::ClearBattleEffects);
-        m.lock_gauge.disabled = false;
         m.items.delete_timer = 10;
         m.particles.kill_practice_blood();
         m.score = Score::default();
-        recover(m, p);
-        m.player_life.status = 0;
-        m.end_poison(&mut p.actor);
-        p.actor
-            .inventory
-            .preset(&data.items.survival[(self.request.episode - 33) as usize]);
+        team.each(m, |m, p, data| {
+            p.actor.can_carry = false;
+            m.lock_gauge.disabled = false;
+            recover(m, p);
+            m.player_life.status = 0;
+            m.end_poison(&mut p.actor);
+            p.actor
+                .inventory
+                .preset(&data.items.survival[(self.request.episode - 33) as usize]);
+        });
     }
 
     fn begin(&mut self, m: &mut Mission) {
@@ -147,18 +194,19 @@ impl Round {
     fn practice_control(
         &mut self,
         m: &mut Mission,
-        p: &mut Player,
+        team: &mut Team<'_>,
         roster: &mut Roster,
-        data: &Resources,
         stage: &Stage,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         if m.game.episode_step == 0 {
             m.particles.kill_practice_blood();
             m.items.delete_timer = 10;
-            m.lock_gauge.disabled = false;
-            recover(m, p);
-            m.player_life.status = 0;
+            team.each(m, |m, p, _| {
+                m.lock_gauge.disabled = false;
+                recover(m, p);
+                m.player_life.status = 0;
+            });
             m.game.cutscene_status = 4;
             m.map_control(true);
             self.targets.fill(None);
@@ -200,13 +248,13 @@ impl Round {
             }
             50 | 51 => {
                 let fighting = self.status == RoundStatus::Fighting;
-                self.practice(m, p, roster);
+                self.practice(m, team.defeated(), roster);
                 if self.status == RoundStatus::Defeated {
                     m.game.timer_stopped = true;
                     m.game.episode_step = 100;
                 } else if matches!(self.status, RoundStatus::Finishing | RoundStatus::Clear) {
                     if fighting {
-                        m.end_poison(&mut p.actor);
+                        team.end_poison(m);
                         m.map_control(true);
                         m.game.timer_stopped = true;
                     }
@@ -217,9 +265,9 @@ impl Round {
                     };
                 }
             }
-            100 if p.actor.action_flags & 0x20 != 0 => m.game.episode_step = 300,
+            100 if team.defeat_finished() => m.game.episode_step = 300,
             200 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.requests.push(Request::FadeMusic);
                 self.banner.set(Step::TimeUp);
                 m.game.episode_step = 201;
@@ -229,7 +277,7 @@ impl Round {
                 m.game.episode_step = 500;
             }
             300 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.requests.push(Request::FadeMusic);
                 self.defeat(m);
             }
@@ -244,18 +292,20 @@ impl Round {
                         roster.add(i, m, timer)?;
                     }
                 }
-                p.warp(data, m, stage.start, Warp::Direct)?;
+                team.warp(m, stage)?;
                 m.game.requests.push(Request::ClearBattleEffects);
-                p.actor.inventory.preset(&data.items.boss_practice);
+                team.each(m, |m, p, data| {
+                    p.actor.inventory.preset(&data.items.boss_practice);
+                    m.lock_gauge.disabled = false;
+                    recover(m, p);
+                    m.end_poison(&mut p.actor);
+                });
                 m.particles.kill_practice_blood();
                 m.items.delete_timer = 10;
-                m.lock_gauge.disabled = false;
-                recover(m, p);
-                m.end_poison(&mut p.actor);
                 m.game.episode_step = 1;
             }
             600 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.episode_step = 502;
             }
             _ => (),
@@ -266,9 +316,8 @@ impl Round {
     fn stage_control(
         &mut self,
         m: &mut Mission,
-        p: &mut Player,
+        team: &mut Team<'_>,
         roster: &mut Roster,
-        data: &Resources,
         stage: &Stage,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -278,28 +327,28 @@ impl Round {
             m.game.episode_step = 14;
         }
         if m.game.episode_step == 14 {
-            self.tick_parts(m, p, roster, timer)?;
+            self.advance(m, team.defeated(), roster, timer)?;
             match self.status {
                 RoundStatus::Defeated => {
                     m.game.episode_step = 200;
                     return Ok(());
                 }
                 RoundStatus::Clear => {
-                    m.end_poison(&mut p.actor);
+                    team.end_poison(m);
                     m.game.episode_step = 100;
                 }
                 _ => return Ok(()),
             }
         }
         if m.game.episode_step == 501 && m.game.fade.finished() {
-            p.warp(data, m, stage.start, Warp::Direct)?;
+            team.warp(m, stage)?;
             m.game.episode_step = 502;
         }
         match m.game.episode_step {
             0 => {
                 m.game.fade.start(60, 0x20000001, 0);
-                self.start_survival(m, p, data);
-                if p.actor.life > 0. {
+                self.start_survival(m, team);
+                if !team.defeated() {
                     m.game.episode_step = 10;
                 }
             }
@@ -316,8 +365,8 @@ impl Round {
             }
             11 | 13 => m.map_control(true),
             100 => {
-                release_lock(m, p);
-                if m.game.cutscene_shift(&p.actor) == 1 {
+                team.release_lock(m);
+                if team.all(|p| m.game.cutscene_shift(&p.actor) == 1) {
                     self.banner.set(Step::TimeUp);
                     m.game.episode_step = 101;
                 }
@@ -327,7 +376,7 @@ impl Round {
                 m.game.episode_step = 400;
             }
             200 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.requests.push(Request::FadeMusic);
                 self.defeat(m);
             }
@@ -347,7 +396,7 @@ impl Round {
             }
             504 if !m.game.music_busy => m.game.episode_step = 0,
             600 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.requests.push(Request::StopMusic);
                 m.game.episode_step = 500;
             }
@@ -421,9 +470,8 @@ impl Round {
     fn boss_control(
         &mut self,
         m: &mut Mission,
-        p: &mut Player,
+        team: &mut Team<'_>,
         roster: &mut Roster,
-        data: &Resources,
         stage: &Stage,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -446,7 +494,7 @@ impl Round {
             m.game.episode_step = 10;
         }
         if m.game.episode_step == 10 {
-            m.lock_gauge.disabled = false;
+            team.each(m, |m, _, _| m.lock_gauge.disabled = false);
             m.game.episode_step = 11;
         }
         if m.game.episode_step == 13 && self.banner.complete {
@@ -457,7 +505,7 @@ impl Round {
             m.game.episode_step = 16;
         }
         if m.game.episode_step == 20 && !retiring(roster) {
-            p.warp(data, m, stage.start, Warp::Direct)?;
+            team.warp(m, stage)?;
             m.particles.kill_practice_blood();
             if !self.change_bank(m, 22) {
                 return Ok(());
@@ -469,7 +517,7 @@ impl Round {
         match m.game.episode_step {
             0 => {
                 m.game.hidden = true;
-                self.start_survival(m, p, data);
+                self.start_survival(m, team);
                 self.status = RoundStatus::LoadingBoss;
                 m.game.episode_step = 1;
             }
@@ -493,12 +541,12 @@ impl Round {
                 m.game.episode_step = 15;
             }
             16 => {
-                self.tick_parts(m, p, roster, timer)?;
+                self.advance(m, team.defeated(), roster, timer)?;
                 match self.status {
                     RoundStatus::Defeated => m.game.episode_step = 200,
                     RoundStatus::Timeout => m.game.episode_step = 100,
                     RoundStatus::Finishing => {
-                        m.end_poison(&mut p.actor);
+                        team.end_poison(m);
                         m.map_control(true);
                         m.game.timer_stopped = true;
                         m.game.episode_step = 17;
@@ -507,10 +555,10 @@ impl Round {
                 }
             }
             17 => {
-                m.end_poison(&mut p.actor);
-                self.tick_parts(m, p, roster, timer)?;
+                team.end_poison(m);
+                self.advance(m, team.defeated(), roster, timer)?;
                 if self.status != RoundStatus::Finishing {
-                    m.lock_gauge.disabled = true;
+                    team.each(m, |m, _, _| m.lock_gauge.disabled = true);
                     if self.status == RoundStatus::Clear {
                         m.game.episode_step = 300;
                     } else {
@@ -532,18 +580,18 @@ impl Round {
                 m.game.episode_step = 10;
             }
             100 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 self.defeat(m);
             }
             200 => {
-                release_lock(m, p);
-                if p.actor.action_flags & 0x20 != 0 {
+                team.release_lock(m);
+                if team.defeat_finished() {
                     m.game.requests.push(Request::FadeMusic);
                     self.defeat(m);
                 }
             }
             300 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.requests.push(Request::FadeMusic);
                 self.results(m);
             }
@@ -551,16 +599,16 @@ impl Round {
                 m.game.episode_step = 504
             }
             504 if m.game.end == Some(Exit::SurvivalSelect) => {
-                p.actor.can_carry = true;
+                team.each(m, |_, p, _| p.actor.can_carry = true);
                 m.game.screen = Screen::Leaving(Exit::SurvivalSelect);
                 m.game.episode_step = 505;
             }
             504 => {
-                p.warp(data, m, stage.start, Warp::Direct)?;
+                team.warp(m, stage)?;
                 m.game.episode_step = 0;
             }
             600 => {
-                release_lock(m, p);
+                team.release_lock(m);
                 m.game.requests.push(Request::StopMusic);
                 m.game.fade.start(15, 0x40000001, 0);
                 m.game.episode_step = 500;
@@ -573,7 +621,7 @@ impl Round {
     pub(crate) fn tick_game(
         &mut self,
         m: &mut Mission,
-        p: &mut Player,
+        players: (&mut Player, Option<&mut Partner>),
         roster: &mut Roster,
         data: &Resources,
         stage: &Stage,
@@ -594,14 +642,19 @@ impl Round {
                 }
                 return Ok(());
             }
+            let mut team = Team {
+                lead: players.0,
+                data,
+                partner: players.1,
+            };
             match self.request.mode {
                 GameMode::BossPractice => {
-                    self.practice_control(m, p, roster, data, stage, timer)?
+                    self.practice_control(m, &mut team, roster, stage, timer)?
                 }
                 _ if self.request.episode == 33 => {
-                    self.boss_control(m, p, roster, data, stage, timer)?
+                    self.boss_control(m, &mut team, roster, stage, timer)?
                 }
-                _ => self.stage_control(m, p, roster, data, stage, timer)?,
+                _ => self.stage_control(m, &mut team, roster, stage, timer)?,
             }
         }
         let step = m.game.episode_step;

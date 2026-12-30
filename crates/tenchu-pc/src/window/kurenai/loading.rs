@@ -16,7 +16,12 @@ pub(super) fn world(
     m.mode = request.mode;
     m.random = random;
     let mut world = Box::new(loadout.load_world(assets, request.layout, m, save)?);
-    if coop && matches!(request.mode, GameMode::Story | GameMode::AllMissions) {
+    if coop
+        && matches!(
+            request.mode,
+            GameMode::Story | GameMode::AllMissions | GameMode::BossPractice | GameMode::Survival
+        )
+    {
         loadout.enable_partner(assets, &mut world, save)?;
     }
     Ok(world)

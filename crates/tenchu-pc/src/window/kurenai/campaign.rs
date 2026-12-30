@@ -527,6 +527,9 @@ impl Campaign {
                     } else {
                         "Survival"
                     };
+                    if run.world.partner.is_some() {
+                        return format!("{title} · {mode} · Co-op · Unranked");
+                    }
                     return format!("{title} · {mode} · {:?}", round.request.hero);
                 }
                 let state = match run.world.mission.game.screen {
@@ -894,8 +897,10 @@ impl Campaign {
                     && let Some(round) = run.world.round.as_deref()
                 {
                     if round.record_ready() && run.result.is_none() {
+                        let before = run.world.partner.is_some().then(|| self.save.game.clone());
                         let result = RoundResult::new(round, &run.world, &mut self.save)?;
-                        self.round_dirty |= result.rank.is_some();
+                        self.round_dirty |= result.rank.is_some()
+                            || before.is_some_and(|game| game != self.save.game);
                         run.result = Some(result);
                     }
                     let mut choice = round.loss_choice(m);
@@ -1296,18 +1301,42 @@ mod tests {
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_round_pause_and_save() -> Result<()> {
+        round_pause_and_save(false)
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_coop_round_pause_and_save() -> Result<()> {
+        round_pause_and_save(true)
+    }
+
+    fn round_pause_and_save(coop: bool) -> Result<()> {
         use tenchu_kurenai::results::RoundStatus;
         let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
-        let root = std::env::temp_dir().join(format!("tenchu-krn-round-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("tenchu-krn-round-{coop}-{}", std::process::id()));
         std::fs::create_dir(&root).map_err(|e| e.to_string())?;
         let file = root.join(CARD_FILE);
         let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
-        let mut c = Campaign::open(assets, Storage::at(file.clone()), None, false)?;
+        let mut c = Campaign::open(assets, Storage::at(file.clone()), None, coop)?;
         c.action(Action::Practice, 0)?;
         c.load_art()?;
         assert_eq!(c.process.page(), Some(Page::Practice));
 
         let r = Menu::survival().request;
+        if coop {
+            c.coop = false;
+            c.start(r, c.save.loadout(r.hero))?;
+            c.coop = true;
+            let old = c.checkpoint(
+                &Pads::default(),
+                &Default::default(),
+                &mut Default::default(),
+            )?;
+            c.restore(old.decode()?, false, false)?;
+            assert!(c.coop && c.world().unwrap().partner.is_none());
+        }
+        let initial = c.save.game.survival[1].scores;
         c.start(r, c.save.loadout(r.hero))?;
         let mut pads = [Port::default(), Port::default()];
         let mut timer = || 7;
@@ -1320,6 +1349,19 @@ mod tests {
         let w = c.world().unwrap();
         assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
         let time = w.mission.game.mode_timer.tenths;
+        if coop {
+            assert!(c.caption().contains("Unranked"));
+            let p = c.world_mut().unwrap().partner.as_mut().unwrap();
+            assert!(p.player.actor.inventory.scatter(10001));
+            let state = c.checkpoint(
+                &Pads::default(),
+                &Default::default(),
+                &mut Default::default(),
+            )?;
+            c.restore(state.decode()?, false, false)?;
+            let p = c.world().unwrap().partner.as_ref().unwrap();
+            assert_eq!(p.player.actor.inventory.count(10001), 4);
+        }
         pads[0].digital.pressed = START;
         c.tick(&mut pads, &mut timer)?;
         pads[0].digital.pressed = 0;
@@ -1347,6 +1389,10 @@ mod tests {
             unreachable!()
         };
         assert!(!run.world.mission.game.paused);
+        if coop {
+            let p = run.world.partner.as_ref().unwrap();
+            assert_eq!(p.player.actor.inventory.count(10001), 5);
+        }
         run.world.mission.game.mode_timer.start(1);
         run.world.round.as_mut().unwrap().score = 15000;
         for _ in 0..205 {
@@ -1357,7 +1403,13 @@ mod tests {
         };
         let results = run.result.as_ref().unwrap();
         assert!(!c.has_mission_music());
-        assert_eq!(results.rank, Some(0));
+        if coop {
+            assert_eq!(results.rank, None);
+            assert_eq!(results.items, 6200);
+        } else {
+            assert_eq!(results.rank, Some(0));
+            assert_eq!(results.items, 3100);
+        }
         assert!(results.total >= 15000 && !file.exists());
         pads[0].digital.pressed = CIRCLE;
         let mut prompted = false;
@@ -1381,6 +1433,10 @@ mod tests {
         assert_eq!(c.process.page(), Some(Page::Survival));
         let record = Save::decode(&std::fs::read(&file).map_err(|e| e.to_string())?)?;
         assert_eq!(record.game.survival[1], c.save.game.survival[1]);
+        assert_eq!(record.game.survival[1].status, 1);
+        if coop {
+            assert_eq!(record.game.survival[1].scores, initial);
+        }
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }
 }

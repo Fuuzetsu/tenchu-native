@@ -47,6 +47,10 @@ fn door(group: &Group) -> bool {
 }
 
 impl WorldSnapshot {
+    pub fn has_partner(&self) -> bool {
+        self.partner.is_some()
+    }
+
     /// Existing in-memory resources can be reused across time, even
     /// across task creation and partially installed background loads.
     pub fn compatible(&self, world: &World) -> bool {

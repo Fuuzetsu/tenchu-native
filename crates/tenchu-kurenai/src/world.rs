@@ -523,7 +523,14 @@ impl World {
         } else if *phase == Phase::Running
             && let Some(round) = round
         {
-            round.tick_game(m, player, roster, data, stage, timer)?;
+            round.tick_game(
+                m,
+                (player, partner.as_deref_mut()),
+                roster,
+                data,
+                stage,
+                timer,
+            )?;
         }
         if m.game
             .requests
@@ -576,7 +583,7 @@ impl World {
             let resumed = continues != m.score.continues;
             if let Some(p) = partner.as_deref_mut()
                 && !paused
-                && (resumed || before_story != player.actor.position)
+                && (resumed || round.is_none() && before_story != player.actor.position)
             {
                 let warp = if resumed {
                     p.selected(m, |p, m| m.prepare_continue(&mut p.player))

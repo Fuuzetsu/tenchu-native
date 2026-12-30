@@ -18,6 +18,8 @@ mod gates;
 mod items;
 #[path = "coop_tests/lamps.rs"]
 pub(crate) mod lamps;
+#[path = "coop_tests/maps.rs"]
+pub(crate) mod maps;
 #[path = "coop_tests/markers.rs"]
 mod markers;
 #[path = "coop_tests/objects.rs"]

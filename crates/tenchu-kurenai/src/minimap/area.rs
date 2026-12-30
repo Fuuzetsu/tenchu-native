@@ -83,7 +83,9 @@ pub(super) fn background(
 ) -> Background {
     use Goal::{Exit, Point};
     let easy = m.difficulty == 0;
-    let step = m.game.episode_step;
+    // minimapSetBGAlpha reads glbGameJudgStep. The episode task can
+    // advance several states while the same objective is still active.
+    let step = m.game.judgment;
     let half = alpha / 2;
     let mut pieces = [half; 9];
     let goal = match m.episode {
@@ -187,12 +189,40 @@ mod tests {
             origin: [0.; 2],
             scale: [1.; 2],
         };
+        m.game.episode_step = 2;
+        m.game.judgment = 1;
         let a = background(t, &m, 1, false, 128);
         assert_eq!(&a.alpha[..5], &[64, 16, 16, 64, 16]);
         assert!(matches!(a.goal, Some(Goal::Point(_))));
-        m.game.episode_step = 2;
+        m.game.judgment = 2;
         let b = background(t, &m, 3, false, 128);
         assert_eq!(&b.alpha[..5], &[16, 64, 64, 0, 0]);
         assert!(matches!(b.goal, Some(Goal::Exit(_))));
+    }
+
+    #[test]
+    fn exits_wait_for_the_mission_objective() {
+        for (episode, step) in [(7, 5), (8, 5), (16, 2)] {
+            let mut m = Mission::new(episode, 1);
+            let t = Transform {
+                offset: [0.; 2],
+                origin: [0.; 2],
+                scale: [1.; 2],
+            };
+            m.game.episode_step = step;
+            m.game.judgment = step as i16 - 1;
+            let before = background(t, &m, 8, false, 128);
+            if episode == 16 {
+                assert!(before.goal.is_none());
+            } else {
+                assert!(matches!(before.goal, Some(Goal::Point(_))));
+            }
+            m.game.episode_step += 1;
+            m.game.judgment += 1;
+            assert!(matches!(
+                background(t, &m, 8, false, 128).goal,
+                Some(Goal::Exit(_))
+            ));
+        }
     }
 }

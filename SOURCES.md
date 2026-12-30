@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai minimap goals and scene handoffs (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/minimap/{task,area_alpha,goal,position}.c`,
+`src/stage/{minimap_callbacks,episode_gates,event_callbacks}.c`
+and `src/game/{episode_events,episode_control}.c`. minimapSetBGAlpha
+reads glbGameJudgStep. The episode task can pass through multiple
+states while the objective stays the same. In episode 3, the pursuit
+camera finishes at objective 2 with episodeStep already beyond 6.
+Episode 10's episodeStep stays at 2 across the scene in H. Only after
+that scene does the map replace the red point, remove two annex pieces
+and mark the exit. The same objective selector governs the last floor
+in episodes 7/8 and the episode 16 exit.
+
+Co-op runs one Select toggle per player. Apply the source map close
+condition even when the scene has already hidden P2. Keep the hidden
+pad, cursor and radar inactive. The episode 10 fixture checks the
+separate floor alphas, pause, both Select toggles and restoring the
+H approach. H stays a lead-only story trigger.
+
 ## Kurenai substitution after the attacker dies (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/item_use_substitution.c`,

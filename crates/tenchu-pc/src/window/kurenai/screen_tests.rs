@@ -2075,3 +2075,39 @@ fn kurenai_disc_partner_room_occlusion() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_route_maps() -> Result<()> {
+    use crate::kurenai::coop_tests::maps::route_map;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    for episode in [10, 3] {
+        for coop in [true, false] {
+            let mut w = route_map(episode, coop)?;
+            let target = g.gpu.capture_target([if coop { 1280 } else { 640 }, 480]);
+            let name = format!(
+                "mission-map-{episode}-{}",
+                if coop { "pair" } else { "solo" }
+            );
+            let scene = draw(&mut g, &assets, &w, &target, &name)?;
+            if coop {
+                check_views(&mut g, &assets, &w, &Default::default(), &scene)?;
+            }
+            assert!(scene == draw(&mut g, &assets, &w, &target, "")?);
+            w.mission.game.judgment = if episode == 3 { 1 } else { 2 };
+            let other = draw(&mut g, &assets, &w, &target, "")?;
+            if coop {
+                let counts = changed(&scene, &other);
+                assert!(
+                    counts.into_iter().all(|n| n > 20),
+                    "EP{episode}: {counts:?}"
+                );
+            } else {
+                assert!(scene != other);
+            }
+        }
+    }
+    Ok(())
+}

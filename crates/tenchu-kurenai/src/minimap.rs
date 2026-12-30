@@ -157,11 +157,11 @@ impl Map {
         }
     }
 
-    fn tick(&mut self, player: &Player, m: &Mission, roster: &Roster) {
+    fn tick(&mut self, player: &Player, m: &Mission, roster: &Roster, present: bool) {
         let paused = m.game.paused;
         self.visible = false;
         let search = player.searching_map();
-        if !paused {
+        if present && !paused {
             self.toggle(player.input.buttons.pressed & SELECT != 0, search);
         }
         if self.phase == Phase::Closed
@@ -169,11 +169,16 @@ impl Map {
         {
             return;
         }
+        // A shared scene may hide P2 before the map task runs. Its close
+        // command still applies, even when this pad and cursor are inactive.
         if m.game.cutscene_status & 0xb7 != 0 {
             if !paused {
                 self.close();
                 self.radius = 0.;
             }
+            return;
+        }
+        if !present {
             return;
         }
         self.visible = true;
@@ -212,10 +217,13 @@ impl World {
             return;
         };
         for (index, map) in self.display.maps.iter_mut().enumerate() {
-            let (player, hud) = if index == 0 {
-                (&self.player, &mut self.display.hud)
-            } else if let Some(partner) = self.partner.as_deref_mut().filter(|p| p.visible) {
-                (&partner.player, &mut partner.hud)
+            let (player, hud, present) = if index == 0 {
+                (&self.player, &mut self.display.hud, true)
+            } else if let Some(partner) = self.partner.as_deref_mut() {
+                if !partner.visible && map.is_none() {
+                    continue;
+                }
+                (&partner.player, &mut partner.hud, partner.visible)
             } else {
                 if let Some(map) = map {
                     map.visible = false;
@@ -223,8 +231,8 @@ impl World {
                 continue;
             };
             let map = map.get_or_insert_with(|| Box::new(Map::new(layout.transform)));
-            map.tick(player, &self.mission, &self.roster);
-            if map.visible || self.mission.game.paused {
+            map.tick(player, &self.mission, &self.roster, present);
+            if map.visible || (present && self.mission.game.paused) {
                 let part = area::part(&self.stage, &self.mission, player.actor.stage_position);
                 let background = area::background(
                     layout.transform,

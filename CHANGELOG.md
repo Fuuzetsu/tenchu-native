@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai maps follow the current objective in episodes 3, 7, 8, 10
+  and 16. Shared scenes close both players’ maps.
+
 - Kurenai substitution now uses the attacker’s last position when the
   attacker dies during the technique. A replacement guard in the same
   slot no longer redirects it.

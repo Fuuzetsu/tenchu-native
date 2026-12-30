@@ -302,8 +302,12 @@ mod tests {
             for ayame in 0..=4 {
                 let mut equipment = config.kurenai_equipment()?;
                 equipment.outfits = [rin, ayame];
-                equipment.bags[0][3] = 5;
-                equipment.bags[1][8] = 5;
+                use tenchu_assets::kurenai::player::Hero;
+                equipment.bags = Default::default();
+                for _ in 0..5 {
+                    equipment.bags[0].add(Hero::Rin, 3)?;
+                    equipment.bags[1].add(Hero::Ayame, 8)?;
+                }
                 config.set_kurenai_equipment(equipment);
                 Title::Kurenai.validate(&config)?;
                 let encoded = crate::netplay::protocol::encode(&config)?;

@@ -97,6 +97,14 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
     if !seeded {
         let mut equipment = config.kurenai_equipment()?;
         equipment.outfits = [2, 4];
+        if extra.is_none() {
+            for _ in 0..3 {
+                equipment.bags[0].remove(3);
+                equipment.bags[0].add(Hero::Rin, 56)?;
+                equipment.bags[1].remove(8);
+                equipment.bags[1].add(Hero::Ayame, 61)?;
+            }
+        }
         config.set_kurenai_equipment(equipment);
     }
     let (_relay, clients) = pair(
@@ -212,11 +220,11 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
                         let p = w.partner.as_deref().unwrap();
                         assert_eq!(p.data.definition.hero, Hero::Ayame);
                         for (bag, ids) in [
-                            (&w.mission.selection.chosen, [10000, 10001, 10003]),
-                            (&p.selection.chosen, [10000, 10004, 10008]),
+                            (&w.mission.selection.chosen, [10000, 10001, 10003, 10056]),
+                            (&p.selection.chosen, [10000, 10004, 10008, 10061]),
                         ] {
-                            assert_eq!(bag.map(|item| item.item)[..3], ids);
-                            assert_eq!(bag.map(|item| item.count), [1, 2, 5, 0, 0, 0]);
+                            assert_eq!(bag.map(|item| item.item)[..4], ids);
+                            assert_eq!(bag.map(|item| item.count), [1, 2, 2, 3, 0, 0]);
                         }
                     }
                 }

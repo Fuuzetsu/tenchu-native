@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai network mission supplies (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/menu/{item_select_carry,
+item_select_data}.c and SLPS-25384 item_max_tbl at 0x3e1050. Reused
+the Japanese item cells, the practice supply list and Loadout::take.
+The hook occupies slot zero. The normal menu allows seven units in
+the remaining five stacks. Network rooms provide a private rack and
+validate each hero's choices before starting. The ten-byte room
+fields accept the previous per-player counts and a marked sequence of
+up to seven items per hero. Existing items stay grouped in selection
+order. This is a host extension, separate from the user's inventory.
+
 ## Kurenai co-op gate locks and two-floor passage (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

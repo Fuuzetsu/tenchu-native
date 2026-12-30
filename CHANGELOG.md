@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai network missions offer 31 starting supplies across the two
+  heroes. Bags follow the hero when switching the lead. Rooms honor each
+  item’s carry limit and leave the offline campaign’s stock alone.
+
 - Kurenai co-op players can lead two-way gate travel in episodes 2,
   5 and 6 and through a second pair of gates in episodes 7 and 8.
   The original story locks and boss transitions still apply.

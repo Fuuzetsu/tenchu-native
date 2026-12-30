@@ -140,14 +140,18 @@ impl Campaign {
         let mut lead = room.save.loadout(request.hero);
         lead.practice_costumes = outfits;
         let mut other = room.save.loadout(request.hero.other());
-        for (bag, counts) in [&mut lead, &mut other].into_iter().zip(equipment.bags) {
-            for (id, count) in counts.into_iter().enumerate() {
+        for loadout in [&mut lead, &mut other] {
+            for (id, count) in equipment.bags[loadout.hero as usize].stacks() {
+                let item = tenchu_assets::kurenai::items::BASE + i16::from(id);
+                // Only the private room rack supplies the chosen items.
+                let stock = loadout.rack.get(item).unwrap_or(0).max(0);
+                if stock < i16::from(count) {
+                    loadout.rack.add(item, i16::from(count) - stock)?;
+                }
                 for _ in 0..count {
-                    bag.take(
-                        &room.tables.item_menu,
-                        tenchu_assets::kurenai::items::BASE + id as i16,
-                    )
-                    .map_err(|e| format!("Cannot equip {:?} with item {id} ({e:?})", bag.hero))?;
+                    loadout.take(&room.tables.item_menu, item).map_err(|e| {
+                        format!("Cannot equip {:?} with item {id} ({e:?})", loadout.hero)
+                    })?;
                 }
             }
         }

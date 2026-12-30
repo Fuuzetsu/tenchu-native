@@ -240,45 +240,53 @@ fn kurenai_bags(
     ui: &mut egui::Ui,
     lead: tenchu_assets::kurenai::player::Hero,
     episode: u8,
-    bags: &mut [[u8; 9]; 2],
+    bags: &mut [crate::netplay::protocol::KurenaiBag; 2],
 ) {
-    use crate::{netplay::protocol::KURENAI_SUPPLIES, randomizer::Source};
+    use crate::randomizer::Source;
     use tenchu_assets::kurenai::player::Hero;
+    use tenchu_kurenai::practice::SUPPLIES;
     if Hero::for_episode(episode) != Some(lead) {
         ui.weak("The other hero uses All Missions scene skips.");
     }
-    let used = bags.each_ref().map(|bag| bag.iter().sum::<u8>());
+    let heroes = [lead, lead.other()];
+    let used = heroes.map(|hero| bags[hero as usize].items().len());
+    let names = Source::Kurenai.item_names();
     egui::CollapsingHeader::new(format!(
         "Starting items · P1 {}/7 · P2 {}/7",
         used[0], used[1]
     ))
     .id_salt("kurenai-supplies")
     .show(ui, |ui| {
-        ui.weak("Both players also carry a grappling hook.");
-        egui::Grid::new("kurenai-bags").show(ui, |ui| {
-            ui.label("");
-            ui.strong(format!("P1 {lead:?}"));
-            ui.strong(format!("P2 {:?}", lead.other()));
-            ui.end_row();
-            for (id, max) in KURENAI_SUPPLIES {
-                ui.label(Source::Kurenai.item_names()[id]);
-                for bag in bags.iter_mut() {
-                    let free = 7 - bag.iter().sum::<u8>();
-                    let limit = max.min(bag[id] + free);
-                    ui.horizontal(|ui| {
-                        let n = &mut bag[id];
-                        if ui.add_enabled(*n != 0, egui::Button::new("−")).clicked() {
-                            *n -= 1;
-                        }
-                        ui.monospace(n.to_string());
-                        if ui.add_enabled(*n < limit, egui::Button::new("+")).clicked() {
-                            *n += 1;
-                        }
-                    });
+        ui.weak("Each hero can bring five types of supplies plus a grappling hook. Items stay with the hero when you change the lead.");
+        for (i, hero) in heroes.into_iter().enumerate() {
+            let bag = &mut bags[hero as usize];
+            ui.horizontal_wrapped(|ui| {
+                ui.strong(format!("P{} {hero:?} · {}/7", i+1, used[i]));
+                ui.add_enabled_ui(used[i] < 7,|ui| {
+                    egui::ComboBox::from_id_salt(("kurenai-pack",hero as u8))
+                        .selected_text("Add supply")
+                        .show_ui(ui, |ui|{
+                            for id in SUPPLIES {
+                                if bag.can_add(hero,id) && ui.selectable_label(false,names[usize::from(id)]).clicked() {
+                                    bag.add(hero,id).unwrap();
+                                }
+                            }
+                        });
+                });
+            });
+            let before = *bag;
+            egui::Grid::new(("kurenai-bag",hero as u8)).show(ui,|ui|{
+                for (id, n) in before.stacks(){
+                    ui.label(names[usize::from(id)]);
+                    if ui.button("−").clicked(){bag.remove(id);}
+                    ui.monospace(n.to_string());
+                    if ui.add_enabled(bag.can_add(hero,id),egui::Button::new("+")).clicked(){
+                        bag.add(hero,id).unwrap();
+                    }
+                    ui.end_row();
                 }
-                ui.end_row();
-            }
-        });
+            });
+        }
         if ui.button("Clear both bags").clicked() {
             *bags = Default::default();
         }

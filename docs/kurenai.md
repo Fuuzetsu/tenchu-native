@@ -229,8 +229,12 @@ or Training and select a lead hero. Choose an outfit for Rin and Ayame
 in the room. Armor reduces damage, just as it does in F6. Extra modes
 use the stage’s starting supplies. Player one controls the lesson selector and results.
 
-For a mission, choose a layout and difficulty. Expand **Starting items** to pack each bag, up to seven supplies
-plus a grappling hook per player. Retry restores those choices.
+For a mission, choose a layout and difficulty. Expand **Starting items**
+and use **Add supply** to pack each hero’s bag. Each hero can carry seven
+items of up to five types plus a grappling hook. The room offers 31
+supplies across both heroes, with the same restrictions on items and
+quantities as the Japanese item menu. Changing the lead keeps each bag
+with its hero. Retry restores both bags.
 Each player gets a full-screen camera and uses the local player-one bindings.
 To share an F7 roll, [start the roll before hosting](network-multiplayer.md#randomized-co-op).
 

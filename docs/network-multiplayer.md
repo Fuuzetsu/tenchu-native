@@ -110,10 +110,12 @@ with your F6 selections if you host from a quick launch. Changing the lead
 keeps each hero’s outfit. Armor reduces damage. F7 rooms use the outfits
 from the roll.
 
-For missions, either player can expand **Starting items** and adjust both bags. Each
-hero has a grappling hook and room for up to seven healing potions,
-shuriken, caltrops and colored rice in total. Starting stock is separate
-for each hero. Retry restores both bags.
+For missions, either player can expand **Starting items** and use **Add
+supply** to fill both bags. Each hero carries a grappling hook and up to
+seven items of five types. The list shows supplies that fit in that hero’s
+bag, including the rope snare for Rin and fire arrows for Ayame. Use **−**
+and **+** to adjust counts. Changing the lead keeps each hero’s choices.
+Retry restores both bags. Room stock is separate from your campaign.
 
 The extra modes follow the [same stage numbers as F6](kurenai.md).
 Pick Rin or Ayame for player one. Boss Practice lets you set the difficulty.

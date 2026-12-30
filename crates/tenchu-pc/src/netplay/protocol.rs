@@ -95,14 +95,11 @@ const GAISEN_INVENTORY: [u8; 20] = [
     255, 10, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 ];
 
-/// Fresh stock intersected with the JP item screen and its normal carry limits.
-pub(crate) const KURENAI_SUPPLIES: [(usize, u8); 4] = [(1, 2), (3, 5), (4, 5), (8, 5)];
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct KurenaiEquipment {
-    pub bags: [[u8; 9]; 2],
-    pub outfits: [u8; 2],
-}
+#[path = "kurenai_bag.rs"]
+mod kurenai_bag;
+pub(crate) use kurenai_bag::KurenaiBag;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use kurenai_bag::KurenaiEquipment;
 
 impl Default for Configuration {
     fn default() -> Self {
@@ -153,48 +150,6 @@ impl Configuration {
             return Err("Kurenai Survival and Training use Normal difficulty.".into());
         }
         Ok(request)
-    }
-
-    /// Slots 0 to 8 in each half keep their player’s item IDs. Slot 9
-    /// was unused in both halves. Outfits follow Rin and Ayame, in that
-    /// order, even when player one switches heroes.
-    pub(crate) fn kurenai_equipment(&self) -> Result<KurenaiEquipment> {
-        let mut equipment = KurenaiEquipment::default();
-        if self.inventory == GAISEN_INVENTORY {
-            return Ok(equipment);
-        }
-        for (i, slot) in self.inventory.chunks_exact(10).enumerate() {
-            let (items, outfit) = slot.split_at(9);
-            equipment.outfits[i] = outfit[0];
-            let bag = &mut equipment.bags[i];
-            bag.copy_from_slice(items);
-            for (id, &count) in bag.iter().enumerate() {
-                if count > 0
-                    && !KURENAI_SUPPLIES
-                        .iter()
-                        .any(|&(item, max)| id == item && count <= max)
-                {
-                    return Err("Unavailable Kurenai starting item or quantity.".into());
-                }
-            }
-            if bag.iter().sum::<u8>() > 7 {
-                return Err("Each Kurenai player can bring up to seven items.".into());
-            }
-        }
-        if !matches!(equipment.outfits, [0..=2, 0..=4]) {
-            return Err("Invalid Kurenai outfit for this hero.".into());
-        }
-        if self.randomizer.is_some() && equipment.outfits != [0; 2] {
-            return Err("Kurenai randomizer rooms use the roll’s outfits.".into());
-        }
-        Ok(equipment)
-    }
-
-    pub(crate) fn set_kurenai_equipment(&mut self, equipment: KurenaiEquipment) {
-        for (i, slot) in self.inventory.chunks_exact_mut(10).enumerate() {
-            slot[..9].copy_from_slice(&equipment.bags[i]);
-            slot[9] = equipment.outfits[i];
-        }
     }
 
     /// RFD uses the shared mission field for a disc co-op stage ID. The

@@ -137,6 +137,11 @@ impl Character {
                 self.hanging_move(stage, model.map_or(self.position, |m| m.translation));
                 false
             } else if self.action_flags & 0x44 == 4 && self.category != 0x13ec {
+                // Player_WallHit_SkyMove seeds the ceiling probe only on a
+                // sweep. Motionless jump startup can reuse the last landing.
+                if let Some(model) = model {
+                    self.ceiling_height = model.world_bounds[0].y;
+                }
                 self.sky_move(groups, self.previous_stage_position)
             } else {
                 self.ground_move(groups, self.previous_stage_position);

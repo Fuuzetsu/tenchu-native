@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai ceiling grip on stationary takeoff (2026-12-30)
+
+Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03
+`src/character/{movement_main,collision_normal,ground_wall_dispatch,collision_sky_wall,collision_floor_dispatch,collision_head,collision_ceiling_attach,player_ceiling_action}.c`.
+Player_WallHit_SkyMove seeds cachedCeilingHeight from the model bounds
+and updates it on upper contact. Player_NormalMoveCheck skips that sweep
+on stationary fields, but the head check can still cast 30 units to either
+side of the previous height. The EP6 fixture preserves this JP quirk with
+Ayame's unlocked ceiling grip, a landing and downhill run on disc terrain,
+and a checkpoint before the last stationary takeoff field.
+
 ## Kurenai EP2 poison after a shared gate (2026-12-30)
 
 Checked `tenchu-kurenai-decomp` 8ba3a03

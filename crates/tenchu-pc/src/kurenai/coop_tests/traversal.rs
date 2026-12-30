@@ -373,3 +373,72 @@ fn kurenai_disc_coop_hook_rechecks_sliding_door_at_launch() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_ceiling_grab_after_landing_uphill() -> Result<()> {
+    use super::traps::advance;
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::{camera::Camera, input::CROSS, player::unlocked_abilities};
+
+    let mut w = setup(6, false)?;
+    w.mission.enemy_control = 1;
+    face(&mut w, 0, 0.);
+    w.edit_actor(0, ActorEdit::Move(Vec3::new(10708.3, -2152.8, -1841.7)))?;
+    w.camera = Camera::new(&w.player, &w.data.camera);
+    w.player.actor.abilities = unlocked_abilities(super::Hero::Ayame, 4);
+
+    // Land on the slope, run under the lower part of the overhead face,
+    // and start a standing jump. No warp or cached height edits in between.
+    let mut pad = Port::default();
+    for field in 0..205 {
+        pad.update(Pad {
+            buttons: if matches!(field, 12 | 202) { CROSS } else { 0 },
+            left: if (86..186).contains(&field) {
+                [127, 0]
+            } else {
+                [127; 2]
+            },
+            ..Default::default()
+        });
+        advance(&mut w, 0, &pad)?;
+    }
+    let c = &w.player.actor;
+    assert_eq!((c.action, c.step), (0x13, 1));
+    assert!(
+        c.position
+            .abs_diff_eq(Vec3::new(10708.3, -1940.4, -2478.7), 0.1)
+    );
+    assert!((c.ceiling_height + 2299.7).abs() < 0.1);
+    let point = world_state(&w)?;
+
+    // R1 on the last stationary field still reaches the ceiling. The
+    // first new sweep one field later puts that face outside the cast.
+    for grip in [208, 209] {
+        w.restore(point.decode()?)?;
+        let mut pad = pad.clone();
+        for field in 205..=276 {
+            pad.update(Pad {
+                buttons: if field >= grip { R1 } else { 0 },
+                ..Default::default()
+            });
+            advance(&mut w, 0, &pad)?;
+            let c = &w.player.actor;
+            match (grip, field) {
+                (208, 208) => {
+                    assert_eq!((c.action, c.step), (0x66, 0));
+                    assert!((c.ledge.anchor.y + 2314.).abs() < 0.1);
+                }
+                (208, 209) => assert_eq!(w.camera.mode, 15),
+                (208, 276) => assert_eq!((c.action, c.step, w.camera.mode), (0x66, 2, 16)),
+                (209, 209) => {
+                    assert_eq!((c.action, w.camera.mode), (0x13, 4));
+                    assert!((c.ceiling_height + 2062.7).abs() < 0.1);
+                }
+                (209, 276) => assert_eq!((c.action, w.camera.mode), (8, 3)),
+                _ => (),
+            }
+        }
+    }
+    Ok(())
+}

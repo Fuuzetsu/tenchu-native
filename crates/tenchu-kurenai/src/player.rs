@@ -1150,9 +1150,6 @@ impl Player {
             // Player_FloorHitCheck dispatches once. Losing footing on the
             // ground starts the airborne probes on the following field.
             let floor_mode = self.actor.action_flags & 0x80000044;
-            if floor_mode == 4 {
-                self.actor.ceiling_height = self.model.world_bounds[0].y;
-            }
             self.actor.move_to_floor(
                 stage,
                 mission.total_count.wrapping_add(placement as u32),

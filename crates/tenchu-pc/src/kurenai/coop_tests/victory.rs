@@ -1,7 +1,152 @@
-use super::{Control, Hero, Pad, Port, RoundStatus, SQUARE, Vec3, World, arena, face_opponent};
+use super::super::{
+    gates::scene_tick,
+    mission_party,
+    scoring::equip,
+    traps::{actor, advance},
+    traversal::equip_hook,
+};
+use super::{
+    Control, Hero, Mission, Pad, Port, RoundStatus, SQUARE, Vec3, World, arena, face_opponent,
+    place_hero,
+};
 use crate::kurenai::checkpoint_tests::world_state;
+use std::f32::consts::PI;
 use tenchu_assets::Result;
+use tenchu_kurenai::input::{CIRCLE, TRIANGLE};
 use tenchu_kurenai::{checkpoint::WorldSnapshot, mission::HitEvent, world::ActorEdit};
+
+fn mouse_at_boss(ep: u8, coop: bool, owner: usize) -> Result<World> {
+    let hero = Hero::for_episode(ep).unwrap();
+    let mut w = mission_party(Mission::new(ep.into(), 0), true, 0, hero, coop);
+    let mut port = Port::default();
+    for field in 0..44 {
+        scene_tick(&mut w, &mut port, field)?;
+    }
+    equip_hook(&mut w, 0);
+    if coop {
+        equip_hook(&mut w, 1);
+    }
+    if ep == 4 {
+        // Approach the boss through route 92 and play the opening of the fight.
+        place_hero(&mut w, 0, Vec3::new(4410., -1150., -6340.), PI);
+        advance(&mut w, 0, &Port::default())?;
+        for field in 0..140 {
+            if w.mission.game.episode_step == 3 {
+                break;
+            }
+            scene_tick(&mut w, &mut port, field)?;
+        }
+    }
+    assert_eq!(w.mission.game.episode_step, 3);
+    assert!(w.mission.game.slots[1].active);
+    let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
+    let target = boss.position;
+    boss.life = 5.;
+    w.player.actor.life = 1.;
+    place_hero(&mut w, owner, target - Vec3::Z * 78., PI);
+    if let Some(p) = w.partner.as_mut() {
+        p.player.actor.life = 1.;
+        place_hero(&mut w, 1 - owner, target + Vec3::X * 68., PI);
+    }
+    equip(&mut w, owner, 0x2736);
+    Ok(w)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_and_player_defeat() -> Result<()> {
+    for (ep, coop, owner) in [(4, false, 0), (4, true, 0), (4, true, 1), (6, false, 0)] {
+        let mut w = mouse_at_boss(ep, coop, owner)?;
+        let mut port = Port::default();
+        let mut poses = Vec::new();
+        let mut returns = Vec::new();
+        for t in 0..800 {
+            port.update(Pad {
+                buttons: if t == 10 {
+                    TRIANGLE
+                } else if w.mission.game.step == 2 && w.mission.game.prompt_alpha >= 128. {
+                    CIRCLE
+                } else {
+                    0
+                },
+                ..Pad::default()
+            });
+            advance(&mut w, if t == 10 { owner } else { 0 }, &port)?;
+            poses.extend(shots(&w, 42).into_iter().map(|id| (t, id)));
+            returns.extend(shots(&w, 41).into_iter().map(|id| (t, id)));
+            if t == 45 {
+                assert_eq!(w.roster.get(0).unwrap().unit.actor.life, 0.);
+                assert_eq!(w.player.actor.life, 0.);
+                if let Some(p) = &w.partner {
+                    assert_eq!(p.player.actor.life, 0.);
+                }
+            }
+            if ep == 4 && t == 320 {
+                // The attack list no longer includes BS07. Its action and
+                // the heroes' wait for it survive a save during the pose.
+                assert!(w.mission.combat.object(Some(0x100)).is_none());
+                assert_eq!(w.roster.get(0).unwrap().unit.actor.action, 0x59);
+                assert_eq!(w.mission.enemies.win_pose, Some(0x100));
+                let state = world_state(&w)?;
+                w.restore(state.decode::<WorldSnapshot>()?)?;
+            }
+            if w.mission.score.continues == 1 {
+                break;
+            }
+        }
+        assert_eq!(w.mission.score.continues, 1);
+        for _ in 0..38 {
+            port.update(Pad::default());
+            advance(&mut w, 0, &port)?;
+        }
+        let boss = &w.roster.get(0).unwrap().unit.actor;
+        if ep == 4 {
+            if coop {
+                assert_eq!(poses, [(242, 0x100)]);
+                assert_eq!(returns, [(478, 0), (478, 1)]);
+            } else {
+                assert_eq!(poses, [(288, 0x100)]);
+                assert_eq!(returns, [(524, 0)]);
+            }
+            // The restored boss can be captured alive by either hero.
+            assert_eq!(boss.life, 20.);
+            assert!(w.mission.game.slots[1].active);
+            face_opponent(&mut w, owner, 0, 64.);
+            let (hero, camera) = actor(&w, owner);
+            let (x, y) = (camera.view().yaw - hero.actor.rotation.y).sin_cos();
+            port.update(Pad {
+                buttons: CIRCLE,
+                left: [(127. + 127. * x) as u8, (127. + 127. * y) as u8],
+                ..Pad::default()
+            });
+            advance(&mut w, owner, &port)?;
+            assert_eq!(actor(&w, owner).0.actor.action, 0x44);
+        } else {
+            // EP6 released the battle checkpoint while the player was dying.
+            assert!(poses.is_empty());
+            assert_eq!(returns, [(287, 0)]);
+            assert_eq!(boss.life, 0.);
+            assert!(!w.mission.game.slots[1].active);
+            place_hero(&mut w, 0, Vec3::new(600., -500., -7800.), 0.);
+        }
+        for field in 0..350 {
+            scene_tick(&mut w, &mut port, field)?;
+            if w.mission.game.next_episode.is_some() {
+                break;
+            }
+        }
+        if ep == 4 {
+            assert_eq!(w.story.as_ref().unwrap().director.scene, 2);
+        }
+        assert_eq!(
+            w.mission.game.next_episode,
+            Some(if ep == 4 { 5 } else { 8 })
+        );
+        assert_eq!(w.mission.score.boss_kills, 1);
+        assert_eq!(w.mission.evaluation.combat_kills, 1);
+    }
+    Ok(())
+}
 
 pub(super) fn shots(w: &World, mode: u8) -> Vec<usize> {
     w.mission

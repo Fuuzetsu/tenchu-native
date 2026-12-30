@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Let the Episode 4 boss finish his victory pose if he and a player
+  die together in Kurenai. Continue and the story camera now follow
+  the original timing.
+
 - Correct the direction of a quick bow shot after a melee combo in
   Kurenai. The first swing resets how far the archer has turned.
 

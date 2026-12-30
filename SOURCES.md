@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai simultaneous EP4 boss and hero defeats (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_master_win,enemy_death_loop,action_tables,bs07_charge,boss_offset_start,life,warp}.c`,
+`src/game/{starting_settings,episode_control,episode_events,continue}.c`
+and `src/item/mechanical_mouse.c`. Enemy_WinCutCheck permits a boss
+at zero HP to play action 0x59. EneMst_WinPoseEndCheck follows the
+character even after removal from the hit list. Keep waiting while
+its retained pose reports 0x59 so camera 41 follows BS07's three
+motion segments and hold.
+
+Isolated SLPS-25384 Easy fixtures use item 0x2736 at close range.
+The solo EP4 fixture now runs camera 42 at field 288 and camera 41
+at 524, including a restore during the pose. The co-op cases cover
+either user of the mouse and both heroes dying. Continue restores
+BS07 for the live capture ending in scene 2. The first kill stays
+recorded. In EP6 the boss death flag arrives before the player death
+flag, so Epidode07CtrlProc has already released the boss checkpoint
+by Continue. The unalerted exit still selects episode 8.
+
 ## Kurenai combo before a quick bow shot (2026-12-30)
 
 In the supplied tenchu-kurenai-decomp 8ba3a03, see

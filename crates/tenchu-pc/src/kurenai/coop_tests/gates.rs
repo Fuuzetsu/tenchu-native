@@ -378,7 +378,7 @@ fn kurenai_disc_coop_gate_before_pursuit() -> Result<()> {
     Ok(())
 }
 
-fn scene_tick(w: &mut World, port: &mut Port, field: usize) -> Result<()> {
+pub(super) fn scene_tick(w: &mut World, port: &mut Port, field: usize) -> Result<()> {
     port.update(Pad {
         buttons: if field % 4 == 1 { START } else { 0 },
         ..Pad::default()

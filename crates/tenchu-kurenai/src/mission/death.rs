@@ -65,9 +65,12 @@ impl Mission {
     }
 
     pub(crate) fn win_pose_done(&mut self) -> bool {
+        // EneMst_WinPoseEndCheck follows the character through removal
+        // from the hit list. A defeated boss can still play action 0x59.
         if self
-            .combat
-            .object(self.enemies.win_pose)
+            .enemies
+            .win_pose
+            .and_then(|id| self.combat.partner(id))
             .is_some_and(|o| o.action == 0x59)
         {
             return false;

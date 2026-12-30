@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai body pickup in separate rooms (2026-12-30)
+
+Read the supplied tenchu-kurenai-decomp 8ba3a03,
+`src/character/{enemy_activity,carry_entry,player_carry_carrier,
+player_carry_corpse}.c` and `src/item/object_registry.c`.
+In solo, enemyIsActive removes the body from the search list after
+ten fields outside the room. Player_SitaiKakaeCheck only sees the
+remaining entries, even when another body's radius reaches across
+a boundary. Two-player mode keeps one shared list. Search that list
+in order using the requesting player's room hold, as for live guards.
+Keep a pair once the carry starts.
+
+Episode 0 slot 7 and episode 17 slot 12 on layout 2 finish their
+death motion close enough to pick up from the next room. Crouching
+and pressing Circle there must leave the hero in place, including
+after restore. The episode 0 route walks through, lifts the guard
+from inside the room and carries him back across the boundary.
+
 ## Kurenai ceiling grip on stationary takeoff (2026-12-30)
 
 Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03

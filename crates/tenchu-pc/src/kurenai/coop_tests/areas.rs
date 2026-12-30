@@ -782,16 +782,8 @@ fn kurenai_disc_arcana_room_targets() -> Result<()> {
     Ok(())
 }
 
-fn across_boundary(
-    ep: u8,
-    slot: usize,
-    outside: Vec3,
-    seat: usize,
-    coop: bool,
-    overlap: bool,
-) -> Result<(World, f32)> {
-    use super::traps::{advance, face};
-    use tenchu_kurenai::world::{ActorEdit, SkinActor};
+fn boundary_party(ep: u8, seat: usize, coop: bool) -> Result<World> {
+    use super::traps::advance;
     let hero = Hero::for_episode(ep).unwrap();
     let mut w = party(
         ep,
@@ -808,6 +800,21 @@ fn across_boundary(
     w.mission.enemy_control |= 1;
     w.mission.game.requests.clear();
     w.mission.hit_events.clear();
+    Ok(w)
+}
+
+fn across_boundary(
+    ep: u8,
+    slot: usize,
+    outside: Vec3,
+    seat: usize,
+    coop: bool,
+    overlap: bool,
+) -> Result<(World, f32)> {
+    use super::traps::{advance, face};
+    use tenchu_kurenai::world::{ActorEdit, SkinActor};
+    let mut w = boundary_party(ep, seat, coop)?;
+    let pad = Port::default();
     let guard = w.roster.get(slot).unwrap().unit.actor.stage_position;
     let delta = outside - guard;
     w.edit_actor(seat, ActorEdit::Move(outside))?;
@@ -918,6 +925,88 @@ fn kurenai_disc_guard_room_body_contact() -> Result<()> {
                 assert_eq!(state, solo[field], "seat {seat} field {field}");
             } else {
                 solo.push(state);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_carry() -> Result<()> {
+    use super::traps::{actor, advance};
+    use tenchu_kurenai::{
+        input::R1,
+        world::{ActorEdit, SkinActor},
+    };
+
+    for (ep, slot, x, z) in [(0, 7, 5900., -11370.), (17, 12, 2580., -4800.)] {
+        let id = slot + 0x100;
+        for (seat, coop) in [(0, false), (0, true), (1, true)] {
+            let mut w = boundary_party(ep, seat, coop)?;
+            let guard = w.roster.get(slot).unwrap().unit.actor.stage_position;
+            let outside = Vec3::new(x, guard.y, z);
+            let direction = (guard - outside).normalize();
+            let inside = guard + direction * 185.;
+            if coop {
+                w.edit_actor(1 - seat, ActorEdit::Move(inside))?;
+            }
+            w.edit_actor(id, ActorEdit::Move(outside + direction * 35.))?;
+            w.edit_actor(seat, ActorEdit::Move(inside + Vec3::Z * 75.))?;
+            let idle = Port::default();
+            for _ in 0..8 {
+                advance(&mut w, seat, &idle)?;
+            }
+            w.edit_actor(id, ActorEdit::Defeat)?;
+            for _ in 0..360 {
+                advance(&mut w, seat, &idle)?;
+                if w.roster.get(slot).unwrap().unit.actor.action_flags2 & 0x40000000 != 0 {
+                    break;
+                }
+            }
+            assert!(w.mission.combat.corpses.ids().any(|i| i == id));
+            w.edit_actor(seat, ActorEdit::Move(outside))?;
+            let mut pad = Port::default();
+            for field in 0..=230 {
+                let yaw = actor(&w, seat).1.view().yaw;
+                let buttons = match field {
+                    20 | 68.. => R1 | CIRCLE,
+                    30..48 => 0,
+                    _ => R1,
+                };
+                pad.update(match field {
+                    32..46 => east(yaw - std::f32::consts::PI, buttons),
+                    155.. => east(yaw, buttons),
+                    _ => Pad {
+                        buttons,
+                        ..Pad::default()
+                    },
+                });
+                advance(&mut w, seat, &pad)?;
+                let p = &actor(&w, seat).0.actor;
+                if field == 19 {
+                    let body = &w.roster.get(slot).unwrap().unit.actor;
+                    assert!(p.position.distance(body.position) < p.radius + body.radius);
+                    assert_eq!(w.mission.combat.corpses.ids().any(|i| i == id), coop);
+                    if coop {
+                        assert!(!w.skin_in_room(SkinActor::Enemy(slot), seat));
+                        assert!(w.skin_in_room(SkinActor::Enemy(slot), 1 - seat));
+                        w.restore(world_state(&w)?.decode()?)?;
+                    }
+                } else if field == 26 {
+                    assert_eq!(p.action, 8);
+                    assert_eq!(p.position.x, x);
+                    if ep == 17 {
+                        break;
+                    }
+                } else if field == 68 {
+                    assert!(p.position.x < x);
+                    assert_eq!((p.action, p.damage.target), (0x40, Some(id)));
+                } else if field == 230 {
+                    assert!(p.position.x > x);
+                    assert_eq!((p.action, p.step), (0x40, 5));
+                    assert_eq!(w.roster.get(slot).unwrap().unit.actor.position, p.position);
+                }
             }
         }
     }

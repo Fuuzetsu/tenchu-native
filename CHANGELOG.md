@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Prevent a Kurenai co-op player from picking up a body visible only
+  in the other player’s room. A player already carrying a body can
+  still cross the boundary.
+
 - Restore the original ceiling grab timing for a standing jump in
   Kurenai. Ayame can catch the low beam after running down the
   Episode 6 slope.

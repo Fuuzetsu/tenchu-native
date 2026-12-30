@@ -14,6 +14,9 @@ impl Player {
             return false;
         }
         let corpse = m.combat.corpses.ids().find(|id| {
+            if !m.combat.rooms.can_target(c.id, *id) {
+                return false;
+            }
             let (Some(body), Some(pose)) = (m.combat.corpse(*id), m.combat.poses.get(id)) else {
                 return false;
             };

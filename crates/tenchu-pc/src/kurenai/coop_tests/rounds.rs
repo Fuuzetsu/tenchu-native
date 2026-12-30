@@ -92,6 +92,48 @@ fn kurenai_disc_coop_boss_grab_contacts() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_kunai_during_death() -> tenchu_assets::Result<()> {
+    for (duo, target) in [(false, 0), (true, 0), (true, 1)] {
+        let mut w = arena_players(28, Hero::Ayame, duo);
+        face_opponent(&mut w, target, 0, 350.);
+        if duo {
+            face_opponent(&mut w, 1 - target, 0, 950.);
+        }
+        let victim = if target == 0 {
+            &mut w.player.actor
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor
+        };
+        victim.life = 0.;
+        victim.change_action(0x20);
+        for t in 0..=80 {
+            if t == 47 {
+                assert!(w.mission.combat.players[target].is_some());
+                let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
+                boss.target = Some(target);
+                boss.change_action(0x35);
+            }
+            w.tick(&Port::default(), Control::default(), &mut || 7)?;
+            if t == 71 || t == 80 {
+                assert!(w.mission.combat.players[target].is_none());
+            }
+            if t >= 79 {
+                let blades = w
+                    .mission
+                    .combat
+                    .targets
+                    .iter()
+                    .filter(|o| o.category == 0x276a);
+                assert_eq!(blades.count(), if t == 79 { 0 } else { 5 });
+            }
+        }
+        assert_eq!(w.roster.get(0).unwrap().unit.actor.target, Some(target));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_bowgun_support() {
     let mut w = arena(28);
     face_opponent(&mut w, 1, 0, 64.);

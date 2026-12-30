@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s explosive kunai attack now finishes if its target dies
+  mid-jump. The fight no longer stops when the boss releases the blades.
+
 - Survival retries in Kurenai now return control to a player who was
   using substitution. A full item list or cleanup during substitution
   no longer interrupts the return or hides someone else’s item.

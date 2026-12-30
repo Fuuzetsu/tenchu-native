@@ -20,11 +20,24 @@ impl Item {
                 o.strike.id = self.blade.shared_id;
                 o.collision_flags |= 4;
                 let owner = &ctx.owner.actor;
+                // BakuretuKunaiMove reads attackTarget's model directly.
+                // The death action can unlink its collision pose mid-jump.
                 let target = owner
                     .target
-                    .and_then(|id| ctx.combat.poses.get(&id))
+                    .ok_or("Missing Kurenai explosive kunai target")?;
+                let hip = ctx
+                    .hero_hips
+                    .iter()
+                    .flatten()
+                    .find_map(|&(id, hip)| (id == target).then_some(hip))
+                    .or_else(|| {
+                        ctx.combat
+                            .poses
+                            .get(&target)
+                            .map(|p| p.bones[1].w_axis.truncate())
+                    })
                     .ok_or("Missing Kurenai explosive kunai target pose")?;
-                let aim = target.bones[1].w_axis.truncate() - self.body.position;
+                let aim = hip - self.body.position;
                 let pitch = wrap(aim.y.atan2((aim.x * aim.x + aim.z * aim.z).sqrt()))
                     .clamp(0.698_131_7, FRAC_PI_3);
                 let rotation = product(

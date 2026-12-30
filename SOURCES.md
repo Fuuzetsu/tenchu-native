@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai explosive kunai after target death (2026-12-30)
+
+SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/item/{spread_manager,
+explosive_kunai_flight}.c and src/character/bs04_jump.c. BakuretuKunaiMove
+gets bone 1 from the target model directly. Read both hero models for
+the item pass, even when the character has left the hit list. The
+target remains absent from collisions and keeps its normal death
+sequence. Check the five individual throws at field 80 of the episode
+28 fixture after losing the collision pose on field 71. The living
+target case still checks spread, blast fields and attack identity.
+
 ## Kurenai substitutions under item pressure and retry (2026-12-30)
 
 Compare SLPS-25384 and tenchu-kurenai-decomp 8ba3a03,

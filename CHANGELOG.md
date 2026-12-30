@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now restarts Survival and Boss Practice on the correct
+  frame after choosing Retry on the defeat screen.
+
 - Fixed a Kurenai crash when a guard moves out of the active area
   during a grab. Throws can still deal damage as the guard leaves
   the room.

@@ -8,6 +8,8 @@ mod inventory;
 mod objectives;
 #[path = "story_tests/racks.rs"]
 mod racks;
+#[path = "story_tests/rounds.rs"]
+mod rounds;
 #[path = "story_tests/training.rs"]
 mod training;
 #[path = "story_tests/unlocks.rs"]
@@ -57,6 +59,16 @@ pub(super) fn skip_movie(c: &mut Campaign, expected: Part) -> Result<()> {
         c.tick(&mut ports, &mut || 7)?;
     }
     panic!("No pictures for {expected:?}");
+}
+
+fn advance(c: &mut Campaign, buttons: u16, fields: usize) -> Result<()> {
+    let mut pads = [Port::default(), Port::default()];
+    for field in 0..fields {
+        pads[0].digital.pressed = if field == 0 { buttons } else { 0 };
+        pads[0].menu_repeat = pads[0].digital.pressed;
+        c.tick(&mut pads, &mut || 7)?;
+    }
+    Ok(())
 }
 
 fn open_title(c: &mut Campaign, row: u8) -> Result<()> {

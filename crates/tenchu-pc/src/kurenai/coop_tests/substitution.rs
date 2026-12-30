@@ -124,7 +124,7 @@ fn kurenai_disc_coop_substitution_retry() -> Result<()> {
             c.life = 0.;
             c.change_action(0x20);
             let mut ports = [Port::default(), Port::default()];
-            for t in 0..786 {
+            for t in 0..787 {
                 if t == 342 {
                     assert_eq!(
                         w.round.as_ref().unwrap().loss_choice(&w.mission),
@@ -135,6 +135,9 @@ fn kurenai_disc_coop_substitution_retry() -> Result<()> {
                     w.restart_round(false)?;
                 }
                 if t == 781 {
+                    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Waiting);
+                }
+                if t == 782 {
                     assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
                 }
                 // P1 accepts the loss prompt. The revived hero attacks in
@@ -143,7 +146,7 @@ fn kurenai_disc_coop_substitution_retry() -> Result<()> {
                     port.update(Pad {
                         buttons: match t {
                             220 if i == 0 => START,
-                            781 if i == owner => SQUARE,
+                            782 if i == owner => SQUARE,
                             _ => 0,
                         },
                         ..Default::default()

@@ -1,16 +1,6 @@
 //! ProcessTutorial keeps a single dirty flag for the whole training visit.
 use super::*;
 
-fn advance(c: &mut Campaign, buttons: u16, fields: usize) -> Result<()> {
-    let mut pads = [Port::default(), Port::default()];
-    for field in 0..fields {
-        pads[0].digital.pressed = if field == 0 { buttons } else { 0 };
-        pads[0].menu_repeat = pads[0].digital.pressed;
-        c.tick(&mut pads, &mut || 7)?;
-    }
-    Ok(())
-}
-
 fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
     let mut pads = [Port::default(), Port::default()];
     advance(c, 0, 48)?;

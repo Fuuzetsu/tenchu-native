@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai Survival and Boss Practice retries (2026-12-30)
+
+Checked SLPS-25384 and read-only tenchu-kurenai-decomp 8ba3a03
+`src/game/control_task.c`, `src/boss_practice/control.c`,
+`src/survival/{product_task,product_title,result,boss_control,stage_control}.c`.
+SurvProductTaskDisp at priority 7000 reports Retry after the priority
+150 game callback. Leave step 700 pending for the next field before
+entering Boss Practice 503, Boss Survival 500 or timed stage 501.
+The pause restart flag takes the separate step 600 path.
+
+The EP39 campaign fixture starts with five stage marks. Check the
+locked boss selection, set the last clock tenth, restore the pending
+retry, and set a loss on the next attempt. The record stays pending
+until returning to selection. The reopened temporary card has the boss
+route unlocked, with a new score in solo only. See
+`src/process/{survival,save}.c`, `src/survival/{menu,score}.c` and
+`src/menu/extras_unlock.c`.
+
 ## Kurenai grabs crossing the active area (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_activity,pl00_offset_attack,pl01_offset_attack,offset_life}.c`.

@@ -47,17 +47,16 @@ impl World {
         round.banner.set(Step::Inactive);
         round.status = RoundStatus::Waiting;
         m.stances = Default::default();
-        m.game.end = None;
-        m.game.episode_step = if from_pause {
-            600
+        if from_pause {
+            m.game.end = None;
+            m.game.episode_step = 600;
         } else {
             m.game.finish_product();
-            match round.request.mode {
-                GameMode::BossPractice => 503,
-                _ if round.request.episode == 33 => 500,
-                _ => 501,
-            }
-        };
+            // The product runs after this field's episode callback, as
+            // it does for the selector choice in leave_round.
+            m.game.end = Some(Exit::Restart);
+            m.game.episode_step = 700;
+        }
         Ok(())
     }
 }
@@ -642,7 +641,14 @@ impl Round {
             if m.game.episode_step == 700
                 && let Some(exit) = m.game.end
             {
-                if self.request.episode == 33 {
+                if exit == Exit::Restart {
+                    m.game.end = None;
+                    m.game.episode_step = match self.request.mode {
+                        GameMode::BossPractice => 503,
+                        _ if self.request.episode == 33 => 500,
+                        _ => 501,
+                    };
+                } else if self.request.episode == 33 {
                     m.game.episode_step = 500;
                 } else {
                     m.game.screen = Screen::Leaving(exit);

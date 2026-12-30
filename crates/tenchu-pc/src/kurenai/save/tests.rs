@@ -1748,12 +1748,24 @@ fn round_restarts(coop: bool) {
                 assert!(!world.round.as_ref().unwrap().record_ready());
             }
             world.restart_round(paused).unwrap();
+            assert_eq!(
+                world.mission.game.episode_step,
+                if paused { 600 } else { 700 }
+            );
             world.mission.game.music_busy = paused && episode != 27;
             let mut deleted = false;
             let mut camera = false;
             let mut empty = false;
             for i in 0..1500 {
                 tick(&mut world);
+                if !paused && i == 0 {
+                    let step = match episode {
+                        27 => 503,
+                        33 => 500,
+                        _ => 501,
+                    };
+                    assert_eq!(world.mission.game.episode_step, step);
+                }
                 if world.mission.game.music_busy && i == 40 {
                     let held = if episode == 33 { 500 } else { 504 };
                     assert_eq!(world.mission.game.episode_step, held);

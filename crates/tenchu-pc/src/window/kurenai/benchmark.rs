@@ -16,6 +16,7 @@ struct Scene {
     game: Campaign,
     motion: super::super::interpolation::History,
     springs: super::super::pack_motion::Springs,
+    wardrobe: super::super::wardrobe::Wardrobe,
     pads: Pads,
     start: Camera,
     pivot: f32,
@@ -37,6 +38,7 @@ impl Scene {
             game,
             motion: Default::default(),
             springs: Default::default(),
+            wardrobe: Default::default(),
             pads,
             start,
             pivot,
@@ -191,10 +193,12 @@ impl Benchmarks {
         scene.motion.capture(&scene.game, &run.settings);
         tick(&mut scene.game, &mut scene.pads)?;
         scene.motion.advance(0.5);
+        scene.wardrobe.update(&scene.game, &run.settings)?;
         scene.springs.advance(
             &scene.game,
             &run.settings,
             self.graphics.as_ref().unwrap().artwork.as_ref(),
+            &scene.wardrobe,
         );
         if !scene
             .game
@@ -217,6 +221,7 @@ impl Benchmarks {
         let alpha = scene
             .motion
             .poses(&scene.game, &run.settings, &mut graphics.poses);
+        graphics.poses.dress(&scene.wardrobe, alpha);
         graphics.poses.springs =
             scene
                 .springs

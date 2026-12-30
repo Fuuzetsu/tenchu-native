@@ -473,11 +473,13 @@ impl Session {
             self.death_tick();
             self.cinematic.advance(&self.campaign, &self.settings);
             self.wardrobe.update(&self.campaign, &self.settings)?;
-            self.campaign.advance_tracks(&self.settings.graphics);
+            self.campaign
+                .advance_tracks(&self.settings.graphics, &self.wardrobe);
             self.springs.advance(
                 &self.campaign,
                 &self.settings,
                 self.artwork.active(&self.settings).as_ref(),
+                &self.wardrobe,
             );
             let rewind = Instant::now();
             self.record_state();

@@ -347,7 +347,7 @@ fn kurenai_disc_network_local_effects() -> Result<()> {
                 victim.change_action(0x20);
             }
             c.tick(&mut pads.ports, &mut || 7)?;
-            c.advance_tracks(&local.graphics);
+            c.advance_tracks(&local.graphics, &Default::default());
         }
         if field % 30 == 0 {
             let [a, b] = digest(&peers, &inputs)?;
@@ -362,7 +362,7 @@ fn kurenai_disc_network_local_effects() -> Result<()> {
     assert!(stains != snapshot(&peers[1])?);
     // Disabling retention drops the local paint and the source identities
     // used to avoid duplicating a mark after Clear blood.
-    peers[0].advance_tracks(&settings[1].graphics);
+    peers[0].advance_tracks(&settings[1].graphics, &Default::default());
     assert!(snapshot(&peers[0])? == snapshot(&peers[1])?);
     peers[0].world_mut().unwrap().player.actor.life -= 1.;
     let [a, b] = digest(&peers, &inputs)?;

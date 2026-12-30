@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai wound marks, motion rules from local artwork packs and
+  benchmark scenes use the player models selected in F1.
+
 - Kurenai Mission Select, Boss Practice and Survival now fade in from
   black without a flash of the full menu.
 

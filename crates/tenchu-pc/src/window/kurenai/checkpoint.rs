@@ -254,7 +254,7 @@ fn kurenai_disc_snow_recording() -> Result<()> {
             }),
         );
         c.tick(&mut pads.ports, &mut || 7)?;
-        c.advance_tracks(&snow.graphics);
+        c.advance_tracks(&snow.graphics, &Default::default());
         Ok(())
     };
     for _ in 0..100 {
@@ -325,7 +325,7 @@ fn kurenai_disc_retained_floor_marks() -> Result<()> {
             [Control::default(); 2],
             &mut || 7,
         )?;
-        c.advance_tracks(&settings.graphics);
+        c.advance_tracks(&settings.graphics, &Default::default());
         Ok(())
     };
     let snapshot = |c: &Campaign| c.checkpoint(&Pads::default(), &s, &mut Recorder::default());
@@ -460,7 +460,7 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
             [Control::default(); 2],
             &mut || 7,
         )?;
-        c.advance_tracks(&s.graphics);
+        c.advance_tracks(&s.graphics, &Default::default());
         Ok(())
     };
     let snapshot = |c: &Campaign| c.checkpoint(&Pads::default(), &s, &mut Recorder::default());

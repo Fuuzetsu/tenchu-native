@@ -69,7 +69,12 @@ impl Spray {
         self.bodies.clear();
     }
 
-    pub fn advance(&mut self, w: &World, s: &Settings) {
+    pub fn advance(
+        &mut self,
+        w: &World,
+        s: &Settings,
+        wardrobe: &super::super::wardrobe::Wardrobe,
+    ) {
         let field = w.mission.particles.stage.weather_fields();
         if !weapons(s) {
             self.blades.clear();
@@ -114,7 +119,7 @@ impl Spray {
             };
             if let Some(yaw) = yaw {
                 if s.model_stains && s.amount != 0 {
-                    self.bodies.hit(w, s, actor, point, yaw);
+                    self.bodies.hit(w, s, wardrobe, actor, point, yaw);
                 }
                 if weapons(s) {
                     self.blades.hit(w, &actors, actor, u64::from(field / 2));
@@ -146,7 +151,7 @@ impl Spray {
         }
         // The shared visual effects run at 30 Hz. Retain contacts from
         // both intervening JP fields, even when only one view is rendered.
-        self.bodies.retain(w, &actors, s);
+        self.bodies.retain(w, &actors, s, wardrobe);
         self.blades.advance(w, &actors, blood, field);
         if field.is_multiple_of(2) {
             let transforms = blood

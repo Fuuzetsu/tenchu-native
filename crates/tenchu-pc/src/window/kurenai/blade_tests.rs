@@ -324,7 +324,7 @@ fn kurenai_disc_weapon_blood() -> Result<()> {
     blood.weapon_metal_only = true;
     blood.weapon_coverage = 130;
     blood.weapon_flow = 150;
-    tracks.spray.advance(&w, &blood);
+    tracks.spray.advance(&w, &blood, &Default::default());
     let before = checkpoint(&w)?.bytes()?;
     let saved = postcard::to_allocvec(&tracks).unwrap();
     let restored: Tracks = postcard::from_bytes(&saved).unwrap();
@@ -362,7 +362,7 @@ fn kurenai_disc_weapon_blood() -> Result<()> {
     assert_eq!(saved, postcard::to_allocvec(&tracks).unwrap());
     // A paused display must neither age a streak nor consume a spray twice.
     w.mission.game.paused = true;
-    tracks.spray.advance(&w, &blood);
+    tracks.spray.advance(&w, &blood, &Default::default());
     assert_eq!(saved, postcard::to_allocvec(&tracks).unwrap());
     w.mission.game.paused = false;
     for unit in [

@@ -224,11 +224,13 @@ impl Session {
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
             self.cinematic.advance(&self.campaign, &self.settings);
             self.wardrobe.update(&self.campaign, &self.settings)?;
-            self.campaign.advance_tracks(&self.settings.graphics);
+            self.campaign
+                .advance_tracks(&self.settings.graphics, &self.wardrobe);
             self.springs.advance(
                 &self.campaign,
                 &self.settings,
                 self.artwork.active(&self.settings).as_ref(),
+                &self.wardrobe,
             );
             let done = self.campaign.world().is_none();
             let digest = (check && !done)

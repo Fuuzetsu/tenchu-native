@@ -369,7 +369,7 @@ fn kurenai_disc_pack_motion() -> Result<()> {
         c.world_mut()
             .unwrap()
             .tick_coop([&port; 2], [Control::default(); 2], &mut || 7)?;
-        springs.advance(&c, &settings, Some(&pack));
+        springs.advance(&c, &settings, Some(&pack), &Default::default());
     }
     c.world_mut().unwrap().mission.game.fade.alpha = 0.;
     let world = c.world().unwrap();
@@ -421,7 +421,7 @@ fn kurenai_disc_pack_motion() -> Result<()> {
             changed.iter().all(|n| *n > 20),
             "heroes {heroes}, changed {changed:?}"
         );
-        springs.advance(&c, &settings, Some(&pack));
+        springs.advance(&c, &settings, Some(&pack), &Default::default());
         g.poses.springs = springs.sample(&c, &settings, Some(&pack), 1.);
         assert!(draw(&mut g, "")? == moved);
         settings.retro = true;

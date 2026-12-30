@@ -42,6 +42,13 @@ fn selected<'a>(world: &'a World, index: usize, settings: &Settings) -> Option<(
 }
 
 impl Wardrobe {
+    pub fn skin(&self, owner: usize) -> Option<&Skin> {
+        self.heroes
+            .get(owner)?
+            .as_ref()
+            .map(|look| look.skin.as_ref())
+    }
+
     pub fn update(&mut self, campaign: &Campaign, settings: &Settings) -> Result<()> {
         if self.generation != campaign.generation {
             self.heroes = Default::default();

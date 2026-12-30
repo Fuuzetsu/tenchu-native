@@ -73,7 +73,7 @@ fn kurenai_disc_body_stains() -> Result<()> {
     let mut active = g.options.blood;
     active.model_stains = true;
     let before = checkpoint(&w)?.bytes()?;
-    tracks.spray.advance(&w, &active);
+    tracks.spray.advance(&w, &active, &Default::default());
     assert!(!tracks.spray.bodies.empty());
     assert!(tracks.spray.blades.empty());
     let saved = postcard::to_allocvec(&tracks).unwrap();
@@ -90,12 +90,26 @@ fn kurenai_disc_body_stains() -> Result<()> {
     assert!(original == show(&mut g, &w, Some(&tracks), "")?);
     g.options.blood = active;
     check_views(&mut g, &assets, &w, &tracks, &wounded)?;
+    let mut costume = super::super::wardrobe::Wardrobe::default();
+    let looks = crate::settings::Settings {
+        kurenai_bodies: [Some(1), Some(7)],
+        ..Default::default()
+    };
+    costume.fit(&assets, &w, &looks)?;
+    g.poses.dress(&costume, 1.);
+    let base = show(&mut g, &w, Some(&tracks), "")?;
+    let mut alternate = Tracks::default();
+    alternate.spray.advance(&w, &active, &costume);
+    let stained = show(&mut g, &w, Some(&alternate), "body-stains-outfits")?;
+    let diff = changed(&base, &stained);
+    assert!(diff.iter().all(|&d| d > 100), "{diff:?}");
+    g.poses.dress(&Default::default(), 1.);
     // Limit to the newest contact. Both cameras see guard 6, with
     // independent levels of detail for the same injury.
     let mut limited = Tracks::default();
     let mut s = active;
     s.marks = 1;
-    limited.spray.advance(&w, &s);
+    limited.spray.advance(&w, &s, &Default::default());
     assert!(original == show(&mut g, &w, Some(&limited), "")?);
     let unit = &w.roster.get(6).unwrap().unit;
     g.options.cinematic = [190., 620.].map(|d| focus(unit, d));
@@ -128,12 +142,12 @@ fn kurenai_disc_body_stains() -> Result<()> {
     assert!(diff[0] > 500 && diff[1] > 30, "{diff:?}");
     assert!(before == checkpoint(&w)?.bytes()?);
     w.mission.game.paused = true;
-    tracks.spray.advance(&w, &active);
+    tracks.spray.advance(&w, &active, &Default::default());
     assert_eq!(saved, postcard::to_allocvec(&tracks).unwrap());
     w.mission.game.paused = false;
     for _ in 0..16 {
         step(&mut w)?;
-        tracks.spray.advance(&w, &active);
+        tracks.spray.advance(&w, &active, &Default::default());
     }
     // Reuse the bind point with a new pose, MSAA and refined surfaces.
     g.options.detail.heroes = true;
@@ -145,7 +159,7 @@ fn kurenai_disc_body_stains() -> Result<()> {
     let diff = changed(&clean, &marked);
     assert!(diff.iter().all(|&d| d > 200), "{diff:?}");
     w.mission.particles.kill_practice_blood();
-    limited.spray.advance(&w, &active);
+    limited.spray.advance(&w, &active, &Default::default());
     assert!(limited.spray.empty());
     tracks.spray.clear();
     assert!(tracks.spray.empty());

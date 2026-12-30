@@ -110,6 +110,7 @@ impl Springs {
         campaign: &Campaign,
         settings: &Settings,
         pack: Option<&Arc<Images>>,
+        wardrobe: &super::wardrobe::Wardrobe,
     ) {
         let options = &settings.graphics.motion;
         let active = pack.filter(|p| {
@@ -139,11 +140,9 @@ impl Springs {
             return;
         }
         let mut inputs = Vec::new();
-        graphics::visit_bodies(world, |owner, id, model| {
+        graphics::visit_bodies(world, wardrobe, |owner, skin, model| {
+            let id = skin.resource;
             let Some(groups) = pack.rules.0.get(&id) else {
-                return;
-            };
-            let Some(skin) = world.display.skins.get(&id) else {
                 return;
             };
             for (&joint, bindings) in groups {

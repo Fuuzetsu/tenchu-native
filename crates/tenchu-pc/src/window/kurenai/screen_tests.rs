@@ -1617,12 +1617,16 @@ fn kurenai_disc_wound_spray() -> Result<()> {
             triggers[usize::from(yaw.is_none())] += 1;
             center = origin;
         }
-        tracks.spray.advance(&w, &g.options.blood);
+        tracks
+            .spray
+            .advance(&w, &g.options.blood, &Default::default());
         if t == 4 {
             assert!(!tracks.spray.empty());
             replay = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
         } else if t > 4 {
-            replay.spray.advance(&w, &g.options.blood);
+            replay
+                .spray
+                .advance(&w, &g.options.blood, &Default::default());
         }
         if !matches!(t, 9 | 143) {
             continue;
@@ -1631,7 +1635,9 @@ fn kurenai_disc_wound_spray() -> Result<()> {
         let bytes = postcard::to_allocvec(&tracks).unwrap();
         assert_eq!(bytes, postcard::to_allocvec(&replay).unwrap());
         let restored = postcard::from_bytes(&bytes).unwrap();
-        tracks.spray.advance(&w, &g.options.blood);
+        tracks
+            .spray
+            .advance(&w, &g.options.blood, &Default::default());
         assert_eq!(bytes, postcard::to_allocvec(&tracks).unwrap());
         let death = t > 100;
         let point = center - Vec3::Y * if death { 40. } else { 0. };
@@ -1673,7 +1679,9 @@ fn kurenai_disc_wound_spray() -> Result<()> {
     }
     assert_eq!(triggers, [1, 1]);
     w.mission.particles.kill_practice_blood();
-    tracks.spray.advance(&w, &g.options.blood);
+    tracks
+        .spray
+        .advance(&w, &g.options.blood, &Default::default());
     assert!(tracks.spray.empty());
     Ok(())
 }

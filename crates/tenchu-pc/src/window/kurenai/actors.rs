@@ -409,14 +409,15 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
 
 pub(in crate::window::kurenai) fn visit_bodies(
     world: &World,
-    mut submit: impl FnMut(usize, u16, &Model),
+    wardrobe: &super::super::wardrobe::Wardrobe,
+    mut submit: impl FnMut(usize, &Skin, &Model),
 ) {
     let poses = Default::default();
     world.visit_skins(|actor, _, model| {
         if !model.skipped_request && model.render_flags & 0x3000 == 0 {
             let character = Character::request(world, &poses, actor);
             if let (Some(owner), Some(skin)) = (character.owner, character.skin) {
-                submit(owner, skin.resource, model);
+                submit(owner, wardrobe.skin(owner).unwrap_or(skin), model);
             }
         }
     });

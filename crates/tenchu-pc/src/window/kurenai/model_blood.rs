@@ -5,7 +5,7 @@ use super::{
     super::geometry::{Mesh, Vertex},
     Settings, UNITS, World,
 };
-use crate::{settings::blood_palette, visuals::surfaces};
+use crate::{settings::blood_palette, visuals::surfaces, window::kurenai::wardrobe::Wardrobe};
 use glam::{Mat3, Vec3};
 use std::collections::{BTreeMap, VecDeque};
 use tenchu_assets::kurenai::{scenery::ModelLighting, skin::Skin};
@@ -102,9 +102,19 @@ impl Marks {
         self.0.is_empty()
     }
 
-    pub fn hit(&mut self, w: &World, s: &Settings, victim: &Actor, point: Vec3, yaw: f32) {
-        let archive = archive(w, victim);
-        let Some(skin) = w.display.skins.get(&archive) else {
+    pub fn hit(
+        &mut self,
+        w: &World,
+        s: &Settings,
+        wardrobe: &Wardrobe,
+        victim: &Actor,
+        point: Vec3,
+        yaw: f32,
+    ) {
+        let Some(skin) = wardrobe
+            .skin(victim.actor.id)
+            .or_else(|| w.display.skins.get(&archive(w, victim)))
+        else {
             return;
         };
         let (sin, cos) = yaw.sin_cos();
@@ -121,7 +131,7 @@ impl Marks {
         self.0.push_back(Mark {
             owner,
             definition: victim.actor.definition,
-            archive,
+            archive: skin.resource,
             center,
             normal,
             radius,
@@ -129,10 +139,20 @@ impl Marks {
         });
     }
 
-    pub fn retain(&mut self, w: &World, actors: &BTreeMap<usize, &Actor>, s: &Settings) {
+    pub fn retain(
+        &mut self,
+        w: &World,
+        actors: &BTreeMap<usize, &Actor>,
+        s: &Settings,
+        wardrobe: &Wardrobe,
+    ) {
         self.0.retain(|m| {
             actors.get(&m.owner).is_some_and(|unit| {
-                unit.actor.definition == m.definition && archive(w, unit) == m.archive
+                unit.actor.definition == m.definition
+                    && wardrobe
+                        .skin(m.owner)
+                        .map_or_else(|| archive(w, unit), |skin| skin.resource)
+                        == m.archive
             })
         });
         let limit = s.mark_limit().min(if s.memory_mib == 0 {

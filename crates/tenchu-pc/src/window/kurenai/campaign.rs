@@ -1006,12 +1006,18 @@ impl Campaign {
         Some(Tracks::weather_fields(&run.world, Some(&run.tracks)))
     }
 
-    pub fn advance_tracks(&mut self, settings: &crate::settings::Graphics) {
+    pub fn advance_tracks(
+        &mut self,
+        settings: &crate::settings::Graphics,
+        wardrobe: &super::wardrobe::Wardrobe,
+    ) {
         if let Process::Game(run) = &mut self.process {
             run.tracks
                 .advance(&run.world, &settings.weather, settings.effects.scatter);
             run.tracks.stains.advance(&run.world, &settings.blood);
-            run.tracks.spray.advance(&run.world, &settings.blood);
+            run.tracks
+                .spray
+                .advance(&run.world, &settings.blood, wardrobe);
         }
     }
 

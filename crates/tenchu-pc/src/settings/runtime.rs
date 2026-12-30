@@ -77,6 +77,9 @@ impl Runtime {
                 Item::Gunfire => {
                     "Add directional flashes and smoke to the bamboo gun and cannon, with impact flashes for the bamboo gun. Nearby characters catch the flash when shading is enabled."
                 }
+                Item::ContactSplashes => {
+                    "Add droplets and spreading ripples to water contacts. Both cameras follow the original splash timing and water level."
+                }
                 Item::ContactSparks => {
                     "Add a flash and moving sparks at weapon blocks, deflections and clashes. The original strike effects still play."
                 }
@@ -1207,7 +1210,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
-                GrappleDetail | ContactSparks | SparkDensity | Gunfire => None,
+                GrappleDetail | ContactSparks | SparkDensity | Gunfire | ContactSplashes => None,
                 HairMotion | ClothMotion | EquipmentMotion | MotionStrength | MotionResponse
                 | MotionWind => None,
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow

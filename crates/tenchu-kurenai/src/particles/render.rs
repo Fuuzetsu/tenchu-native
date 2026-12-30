@@ -164,6 +164,21 @@ impl super::Animation {
     }
 }
 
+/// First water layer from ground requests 139–143 and 150. The shorter
+/// spray and ring layers are companions, not additional contacts.
+pub fn splashes(world: &World) -> impl Iterator<Item = (Vec3, u32, u16)> + '_ {
+    world.mission.particles.tasks.iter().filter_map(|task| {
+        let super::Task::Animation(a) = task else {
+            return None;
+        };
+        if !matches!(a.kind, 38..=40 | 201 | 279) {
+            return None;
+        }
+        let (position, age) = a.draw_age(world)?;
+        Some((position, age, a.kind))
+    })
+}
+
 /// CreateHitEffect 61/62 starts both 18 (flash) and 19 (trails).
 /// Sample the longer task once per contact, in fields since its first draw.
 pub fn weapon_impacts(world: &World) -> impl Iterator<Item = (Vec3, u32)> + '_ {

@@ -333,8 +333,12 @@ trails to weapon blocks, deflections and clashes. **Spark amount** adjusts
 the number of extra sparks. Zero keeps the PS2 effects alone. Modern
 High and Ultra enable the extra sparks and **Modern gunfire**. The latter
 adds directional flashes and smoke to the bamboo gun and cannon. When
-shading is on, nearby characters catch the flash too. **F8** restores
-the originals.
+shading is on, nearby characters catch the flash too.
+
+**Water contact splashes** adds droplets and expanding rings to the
+game’s water effects. In split-screen, both cameras see the same spray
+on the same field. Modern High and Ultra enable this option. **F8**
+restores the original effects.
 
 Open **F1 → Image effects** to adjust bloom, contact shading, filmic
 tone mapping, contrast, saturation, temperature, gamma, vignette and

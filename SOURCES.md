@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai water contacts (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 src/particle/ground_effect.c,
+requests 139 through 143 and 150, and the SLPS-25384 SSP durations.
+Use the rendered world origin and age of 279, 38, 40, 201 or 39 once
+per splash. Layer 280 and the original expanding rings can accompany
+the same foot command. The optional droplets and rings use Tenchu
+Native’s Contact geometry with field sampling and a local visual seed.
+Episode 0 co-op at BOH attribute 13 checks the second player’s run
+through the original -1580 water plane in both views.
+
 ## Kurenai movie controller ownership (2026-12-30)
 
 Compared `tenchu-kurenai-decomp` 8ba3a030 `src/system/frame.c`,

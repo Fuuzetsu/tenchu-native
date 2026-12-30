@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Contact effects** now adds droplets and ripples
+  where a character hits water. Modern High and Ultra enable them.
+
 - Kurenai movies preserve both players’ button history and repeat
   timing. Releasing and pressing Start again after using F1 skips the
   movie without leaking the press into gameplay.

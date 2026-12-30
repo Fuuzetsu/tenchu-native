@@ -223,22 +223,40 @@ impl Contact {
     ) {
         let first = self.particles.len();
         let flashes = self.flashes.len();
-        self.seed = position
-            .to_array()
-            .into_iter()
-            .fold(0_u32, |hash, v| hash.rotate_left(9) ^ v.to_bits());
+        self.seed_at(position);
         self.spark(position, Vec3::NEG_Y, density, [1., 0.64, 0.2]);
         let age = fields as f32 / 60.;
         for flash in &mut self.flashes[flashes..] {
             flash.age = age;
         }
+        self.flashes.retain(|flash| flash.age < 0.35);
+        self.sample_flight(first, fields, Vec3::Y * 7., blocked);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn seed_at(&mut self, position: Vec3) {
+        self.seed = position
+            .to_array()
+            .into_iter()
+            .fold(0_u32, |hash, v| hash.rotate_left(9) ^ v.to_bits());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn sample_flight(
+        &mut self,
+        first: usize,
+        fields: u32,
+        acceleration: Vec3,
+        blocked: impl Fn(Vec3, Vec3) -> bool,
+    ) {
+        let age = fields as f32 / 60.;
         for p in &mut self.particles[first..] {
             p.age = age;
             if age >= p.life {
                 continue;
             }
             for tick in 0..fields.div_ceil(2) {
-                p.velocity.y += 7.;
+                p.velocity += acceleration;
                 let fraction = if 2 * tick + 1 == fields { 0.5 } else { 1. };
                 let next = p.position + p.velocity * fraction;
                 if blocked(p.position, next) {
@@ -250,7 +268,18 @@ impl Contact {
             }
         }
         self.particles.retain(|p| p.age < p.life);
-        self.flashes.retain(|flash| flash.age < 0.35);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn sample_splash(&mut self, position: Vec3, fields: u32, strength: f32) {
+        let first = self.particles.len();
+        let ring = self.rings.len();
+        self.seed_at(position);
+        self.splash(position, strength);
+        if let Some(r) = self.rings.get_mut(ring) {
+            r.age = fields as f32 / 60.;
+        }
+        self.sample_flight(first, fields, Vec3::Y * 7., |_, to| to.y >= position.y);
     }
 
     pub fn splash(&mut self, position: Vec3, strength: f32) {

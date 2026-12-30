@@ -3,7 +3,7 @@ use crate::{settings::Effects, visuals::contact::Contact};
 use glam::{Mat4, Vec3};
 use tenchu_kurenai::{
     camera::surface,
-    particles::render::{gunfire, weapon_impacts},
+    particles::render::{gunfire, splashes, weapon_impacts},
 };
 
 pub(super) fn draw(
@@ -16,7 +16,32 @@ pub(super) fn draw(
     if settings.gunfire {
         shots(mesh, world, view);
     }
-    if !settings.sparks || settings.spark_density == 0 {
+    let sparks = settings.sparks && settings.spark_density > 0;
+    if !settings.splashes && !sparks {
+        return;
+    }
+    // Inverse depth at Kurenai's far plane loses the direction to
+    // rounding. The game already has the camera axes, including roll.
+    let axes = (
+        view.eye * UNITS,
+        glam::Mat3::from_mat4(view.view.transpose()),
+    );
+    let camera = Mat4::from_cols_array_2d(&aspect.clip(view.matrix))
+        * Mat4::from_scale(Vec3::splat(1. / UNITS));
+    if settings.splashes {
+        let mut water = Contact::default();
+        for (origin, age, kind) in splashes(world) {
+            let strength = match kind {
+                279 => 0.55,
+                38 => 0.85,
+                39 => 1.,
+                _ => 1.35,
+            };
+            water.sample_splash(origin * UNITS, age, strength);
+        }
+        mesh.weather(&water.geometry_in_view(camera, axes, 1., settings).vertices);
+    }
+    if !sparks {
         return;
     }
     let mut impacts = weapon_impacts(world).peekable();
@@ -29,14 +54,6 @@ pub(super) fn draw(
             surface(&world.stage, from / UNITS, to / UNITS).is_some()
         });
     }
-    // Inverse depth at Kurenai's far plane loses the direction to
-    // rounding. The game already has the camera axes, including roll.
-    let axes = (
-        view.eye * UNITS,
-        glam::Mat3::from_mat4(view.view.transpose()),
-    );
-    let camera = Mat4::from_cols_array_2d(&aspect.clip(view.matrix))
-        * Mat4::from_scale(Vec3::splat(1. / UNITS));
     mesh.sparks(
         &particles
             .geometry_in_view(camera, axes, 1., settings)

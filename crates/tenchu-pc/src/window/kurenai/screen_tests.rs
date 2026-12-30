@@ -471,6 +471,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
     for item in [
         Item::GrappleDetail,
         Item::ContactSparks,
+        Item::ContactSplashes,
         Item::SparkDensity,
         Item::Gunfire,
     ] {
@@ -506,13 +507,14 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         );
         assert!(settings.rendering().graphics.models.grapple);
         let effects = &settings.rendering().graphics.effects;
-        assert!(effects.gunfire && effects.sparks && effects.spark_density > 0);
+        assert!(effects.splashes && effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
         assert!(Item::BloodHit.change_setting(&mut settings, 1));
         assert_eq!(settings.graphics.blood.hit, BloodStyle::Off);
         settings.retro = true;
         assert!(!settings.rendering().graphics.effects.sparks);
+        assert!(!settings.rendering().graphics.effects.splashes);
         assert!(!settings.rendering().graphics.effects.gunfire);
         assert!(!settings.rendering().graphics.models.heroes);
         assert_eq!(settings.rendering().graphics.models.characters, 0);
@@ -1042,5 +1044,81 @@ fn kurenai_disc_stow_split_views() -> Result<()> {
             assert!(changed > 15, "view {side} changed {changed} pixels");
         }
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_water_contacts() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::{
+        input::{Pad, Port},
+        particles::render::splashes,
+        player::View,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = super::weather_tests::load(&assets, 0, Vec3::new(12637., -5000., -3637.))?;
+    // Put both players in the same streaming room before looking at the spray.
+    for _ in 0..9 {
+        super::weather_tests::step(&mut w)?;
+    }
+    let nearby = w.floor_below(Vec3::new(12502., -5000., -3670.)).unwrap();
+    w.edit_actor(0, tenchu_kurenai::world::ActorEdit::Move(nearby))?;
+    let mut port = Port::default();
+    for _ in 0..35 {
+        port.update(Pad {
+            left: [127, 254],
+            ..Default::default()
+        });
+        w.tick_coop(
+            [&Port::default(), &port],
+            [Control::default(); 2],
+            &mut || 4,
+        )?;
+        if splashes(&w).any(|(_, age, _)| age == 10) {
+            break;
+        }
+    }
+    // Running through BOH attribute 13 creates layers 38 and 41.
+    // Only one modern burst should accompany the pair.
+    let contacts = splashes(&w).collect::<Vec<_>>();
+    assert_eq!(contacts.len(), 1);
+    let (origin, age, layer) = contacts[0];
+    assert_eq!((origin.y, age, layer), (-1580., 10, 38));
+    let before = super::weather_tests::checkpoint(&w)?.bytes()?;
+    let mut g = graphics()?;
+    g.options.cinematic = [-1., 1.].map(|side| {
+        Some((
+            View {
+                eye: origin + Vec3::new(side * 158., -90., 98.),
+                target: origin,
+                ..Default::default()
+            },
+            450.,
+        ))
+    });
+    g.options.hud = false;
+    let target = g.gpu.capture_target([1024, 384]);
+    let original = draw(&mut g, &assets, &w, &target, "splashes-original")?;
+    g.options.effects.splashes = true;
+    let modern = draw(&mut g, &assets, &w, &target, "splashes-modern")?;
+    let mut changed = [0; 2];
+    for (i, (p, q)) in original
+        .chunks_exact(4)
+        .zip(modern.chunks_exact(4))
+        .enumerate()
+    {
+        changed[(i % 1024) / 512] += usize::from(p[..3] != q[..3]);
+    }
+    assert!(
+        changed.into_iter().all(|n| n > 60 && n < 512 * 384 / 4),
+        "{changed:?}"
+    );
+    assert!(modern == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.effects.splashes = false;
+    assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
     Ok(())
 }

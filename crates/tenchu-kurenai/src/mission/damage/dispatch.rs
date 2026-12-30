@@ -56,6 +56,17 @@ impl Mission {
                 0x3c
             }
             9 => {
+                // BS03 and BS08 retain their frontal guard during 0x46.
+                // Block the other hero's strike without giving the same
+                // counter a second receiver or replacing its damage target.
+                if c.action == 0x46
+                    && let [Some(a), Some(b)] = &self.combat.players
+                    && (c.damage.target == Some(a.id) && source.id == b.id
+                        || c.damage.target == Some(b.id) && source.id == a.id)
+                {
+                    c.damage.remember(source.strike.id);
+                    return true;
+                }
                 self.actor_response(
                     source.id,
                     ActorResponse::Caught {

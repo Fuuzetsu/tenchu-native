@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai co-op counters and mask grabs (2026-12-30)
+
+Checked 8ba3a030 `src/character/{boss_counter,boss_offsets,guard,
+damage_hit,enemy_offset_start,em05_mask,enemy_think_kill}.c` and
+`src/item/omen.c`. SLPS-25384 definitions 5 and 10 enter the BS08
+counter and use a single damage target for action 0x46. The frontal
+guard flag persists while the counter runs. In co-op, keep the attack
+ID of a second frontal hit but leave the existing receiver in 0x47.
+The episode 25 and 29 fixtures overlap both heroes' swings. Episode
+36 checks EM05 moving the mask to the captive's bone 11, then a
+rescue during the hold or a defeat when the partner takes no action.
+
 ## Kurenai primary controller disconnects (2026-12-30)
 
 `tenchu-kurenai-decomp` 8ba3a030 `src/pad/update.c` clears the disconnected

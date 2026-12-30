@@ -338,3 +338,128 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_counter() {
+    for (episode, caught, intercept, release, timer) in [
+        (25, 0, 103, 180, 0),
+        (25, 1, 102, 182, 0),
+        (29, 1, 70, 163, 13),
+    ] {
+        let mut w = arena(episode);
+        let enemy = &w.roster.get(0).unwrap().unit;
+        let yaw = wrap(enemy.model.angles.y + std::f32::consts::PI);
+        let (x, z) = yaw.sin_cos();
+        let center = enemy.actor.position + Vec3::new(x, 0., z) * 88.;
+        let side = Vec3::new(z, 0., -x) * 16.;
+        place_hero(&mut w, 0, center + side, yaw);
+        place_hero(&mut w, 1, center - side, yaw);
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..=release {
+            // Both strikes land while the guard is active. The second
+            // reaches the boss after the first counter has begun.
+            for (i, port) in ports.iter_mut().enumerate() {
+                let swing = if i == caught { 52 } else { 55 };
+                port.update(Pad {
+                    buttons: if t == swing { SQUARE } else { 0 },
+                    ..Pad::default()
+                });
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || {
+                timer
+            })
+            .unwrap();
+            let boss = &w.roster.get(0).unwrap().unit.actor;
+            let heroes = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor];
+            let (victim, free) = (heroes[caught], heroes[1 - caught]);
+            if t == 51 {
+                assert_eq!(boss.action, 0x36);
+            }
+            if t == intercept {
+                let hit = w.mission.combat.target(Some(boss.id)).unwrap();
+                assert_eq!((hit.hit_confirmed, hit.last_hit), (1, Some(free.id)));
+                assert_eq!((boss.action, victim.action), (0x46, 0x47));
+                assert_eq!(boss.damage.target, Some(victim.id));
+                assert_eq!(boss.offset_partner, Some(victim.id));
+                assert_eq!(victim.offset_partner, Some(boss.id));
+            }
+            assert_ne!(free.action, 0x47);
+            if t == release {
+                assert_eq!((boss.offset_partner, victim.offset_partner), (None, None));
+                assert!(victim.life < 100.);
+                assert_eq!(free.life, 100.);
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_survival_mask() {
+    // EM05 selects the mask grab only in range of a weakened target.
+    for rescue in [false, true] {
+        let mut w = arena(36);
+        face_opponent(&mut w, 1, 0, 122.);
+        face_opponent(&mut w, 0, 1, 122.);
+        w.partner.as_mut().unwrap().player.actor.life = 24.;
+        w.roster.get_mut(0).unwrap().unit.actor.life = 20.;
+        let mut port = Port::default();
+        for t in 0..=458 {
+            if rescue && t == 224 {
+                let position = w.roster.get(0).unwrap().unit.actor.position + Vec3::Z * 76.;
+                place_hero(&mut w, 0, position, 0.);
+            }
+            port.update(Pad {
+                buttons: if rescue && t == 224 { SQUARE } else { 0 },
+                ..Pad::default()
+            });
+            w.tick_coop(
+                [&port, &Port::default()],
+                [Control::default(); 2],
+                &mut || 12,
+            )
+            .unwrap();
+            let c = &w.roster.get(0).unwrap().unit.actor;
+            let p = &w.partner.as_ref().unwrap().player.actor;
+            let mask = w.mission.items.items.iter().find(|i| i.code == 0x2769);
+            match t {
+                70 => assert_eq!((c.action, c.target), (0x41, Some(p.id))),
+                169 => {
+                    assert_eq!((c.action, p.action), (0x44, 0x45));
+                    assert_eq!(
+                        (c.offset_partner, p.offset_partner),
+                        (Some(p.id), Some(c.id))
+                    );
+                }
+                221 => assert_eq!(mask.unwrap().hit_target, None),
+                222 => {
+                    let mask = mask.unwrap();
+                    assert_eq!(mask.hit_target, Some(p.id));
+                    assert_eq!((mask.attached_bone, mask.user_action), (11, 0x45));
+                }
+                238 if rescue => {
+                    assert!(c.life < 20.);
+                    assert_eq!(c.offset_partner, None);
+                }
+                239 if rescue => {
+                    assert_eq!(c.target, Some(w.player.actor.id));
+                    assert_eq!((p.action, p.offset_partner), (0x2c, None));
+                    assert_ne!(mask.unwrap().body.flags & 8, 0);
+                }
+                241 if rescue => {
+                    assert!(mask.is_none());
+                    assert_eq!(p.life, 24.);
+                    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+                    break;
+                }
+                458 => {
+                    assert_eq!(p.life, 0.);
+                    assert!(w.player.actor.life > 1.);
+                    assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Defeated);
+                }
+                _ => (),
+            }
+        }
+    }
+}

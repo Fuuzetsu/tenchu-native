@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- A boss counter in Kurenai co-op now catches only the first attacker
+  when both players strike in quick succession.
+
 - Kurenai now pauses when player one’s controller disconnects,
   including when the game has to wait for a scene change to finish.
 

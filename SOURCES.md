@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai co-op environmental sound (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+`src/sound/{events_data,events_measure,events_update,events_lifecycle,
+spatial_initialize,spatial_update,game_voice}.c`,
+`src/stage/{door_motion,rotating_wall,break_object,pitfall,warp_complete}.c`
+and `src/iop/voice.c`. The JP game has one listener. The co-op extension
+takes the nearer active hero for each SeEvent candidate and uses that
+hero's incoming camera for the winning source. Exact distance ties stay
+with the lead. Both screens share the four channels, measurement delays
+and pan limits. Capture the lead at ResumeSeEvent before the cast can
+move it, then account for the partner after the shared warp. Shared
+story and gallery cameras have no partner listener.
+
+The JP placement tables for episodes 0–17 and 21–39 use fixed sources
+47/48 for breakables, 3153/3154 for sliding doors, 3156 for pitfalls and
+3159/3160 for rotating walls. Limit the same listener choice to these
+fixed point requests. Creature and item tasks retain the original
+listener. Only the two breakable IDs take a pitch draw on playback.
+Both peers use the same choice independently of the selected display.
+JP fixtures exercise EP7's first door from each screen, EP11's emitter
+at a matching torch light, voice restore, a paused field, room resume
+and the handoff to a shared camera.
+
 ## Kurenai stowed unarmed single kills (2026-12-30)
 
 Optional F1 rule, disabled by default. Checked 8ba3a03

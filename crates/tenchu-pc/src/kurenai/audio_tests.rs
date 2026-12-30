@@ -1,3 +1,5 @@
+#[path = "audio_tests/stage.rs"]
+mod stage;
 use super::Assets;
 use tenchu_assets::kurenai::audio::{Bank, HALF_FRAMES};
 

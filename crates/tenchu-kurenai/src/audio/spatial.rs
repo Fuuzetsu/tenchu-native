@@ -39,6 +39,27 @@ impl super::Audio {
     }
 }
 
+// Both screens share the same EE voice pool and task list. A stage
+// source uses one listener for distance and the corresponding camera
+// for pan, including when the screens face opposite directions.
+pub(super) struct Listeners {
+    pub lead: Listener,
+    pub partner: Option<Listener>,
+}
+
+impl Listeners {
+    pub fn closest(&self, point: Vec3) -> (&Listener, f32) {
+        let first = distance(self.lead.position, point);
+        if let Some(other) = &self.partner {
+            let second = distance(other.position, point);
+            if second < first {
+                return (other, second);
+            }
+        }
+        (&self.lead, first)
+    }
+}
+
 pub(super) struct Listener {
     pub position: Vec3,
     pub view: Mat4,
@@ -236,7 +257,7 @@ impl Spatial {
 
     pub fn tick(
         &mut self,
-        listener: &Listener,
+        listeners: &Listeners,
         positions: &impl Fn(usize) -> Option<Vec3>,
         effects: &mut Effects,
         random: &mut Random,
@@ -269,9 +290,23 @@ impl Spatial {
                     }
                 }
             }
+            // JP breakables, sliding doors, pitfalls and rotating walls.
+            // Detached actors and lesson or survival cues can also have
+            // no object, so restrict the second camera to stage effects.
+            let (listener, range) = if task.object.is_none()
+                && task.looping.is_none()
+                && matches!(task.sound, 47 | 48 | 3153 | 3154 | 3156 | 3159 | 3160)
+            {
+                listeners.closest(task.point)
+            } else {
+                (
+                    &listeners.lead,
+                    distance(listeners.lead.position, task.point),
+                )
+            };
             let angle = listener.angle(task.point, task.angle);
             task.angle = Some(angle);
-            let distance = (distance(listener.position, task.point) - 150.).max(0.);
+            let distance = (range - 150.).max(0.);
             let volume = 16383. - 8. * distance;
             // ProLogicLoopInit/Main retain the original signed falloff even
             // when a non-looping object would have gone out of range.

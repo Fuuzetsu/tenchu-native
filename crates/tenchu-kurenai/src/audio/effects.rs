@@ -789,7 +789,7 @@ mod tests {
 
     #[test]
     fn spatial_init_uses_request_poses_and_reverses_same_priority_pitch_draws() {
-        use crate::audio::spatial::{Listener, Spatial};
+        use crate::audio::spatial::{Listener, Listeners, Spatial};
         use glam::{Mat4, Vec3};
         let mut effects = effects();
         effects.parameters[1].pitch_variation = 100;
@@ -798,10 +798,17 @@ mod tests {
         spatial.request(&mut effects, 1, Vec3::NEG_X, Some(17), false);
         spatial.request(&mut effects, 2, Vec3::X, Some(18), true);
         spatial.stop_loop(18, 2);
-        let listener = Listener {
-            position: Vec3::ZERO,
-            view: Mat4::IDENTITY,
-            surround: false,
+        let listeners = Listeners {
+            lead: Listener {
+                position: Vec3::ZERO,
+                view: Mat4::IDENTITY,
+                surround: false,
+            },
+            partner: Some(Listener {
+                position: Vec3::Z * 3000.,
+                view: Mat4::IDENTITY,
+                surround: false,
+            }),
         };
         let mut random = Random::default();
         let mut expected = random;
@@ -809,7 +816,7 @@ mod tests {
         let first = 941 + expected.integer(200, 83) - 100;
         let mut timers = [12, 83].into_iter();
         let moved = |_| Some(Vec3::Z * 3000.);
-        spatial.tick(&listener, &moved, &mut effects, &mut random, &mut || {
+        spatial.tick(&listeners, &moved, &mut effects, &mut random, &mut || {
             timers.next().unwrap()
         });
         assert_eq!(random, expected);
@@ -824,10 +831,11 @@ mod tests {
         assert_eq!(effects.ee.pop(), None);
 
         // ProLogicLoopInit ignores a stop posted before the task ran. Main
-        // acts on it, then the moved single-shot goes out of audible range.
+        // acts on it. The moved actor leaves the primary listener's range
+        // even though it arrives beside the partner.
         effects.poll();
         spatial.tick(
-            &listener,
+            &listeners,
             &moved,
             &mut effects,
             &mut random,
@@ -835,6 +843,46 @@ mod tests {
         );
         assert_eq!(effects.ee.pop(), Some(Command::Stop(2)));
         assert_eq!(effects.ee.pop(), Some(Command::Stop(1)));
+        assert_eq!(effects.ee.pop(), None);
+    }
+
+    #[test]
+    fn partner_only_breakable_draws_pitch_once_for_the_shared_voice() {
+        use crate::audio::spatial::{Listener, Listeners, Spatial};
+        use glam::{Mat4, Vec3};
+        let mut effects = effects();
+        effects.parameters[47].pitch_variation = 40;
+        let point = Vec3::X * 5000.;
+        let listeners = Listeners {
+            lead: Listener {
+                position: Vec3::ZERO,
+                view: Mat4::IDENTITY,
+                surround: false,
+            },
+            partner: Some(Listener {
+                position: point,
+                view: Mat4::from_translation(-point - Vec3::X),
+                surround: false,
+            }),
+        };
+        let mut spatial = Spatial::default();
+        spatial.request(&mut effects, 47, point, None, false);
+        spatial.request(&mut effects, 62, point, None, false);
+        let mut random = Random::default();
+        let mut expected = random;
+        let pitch = 941 + expected.integer(80, 123) - 40;
+        spatial.tick(
+            &listeners,
+            &|_| None,
+            &mut effects,
+            &mut random,
+            &mut || 123,
+        );
+        assert_eq!(random, expected);
+        assert_eq!(
+            effects.ee.pop(),
+            Some(Command::Play(1, 47, [4000, 0], pitch as u16))
+        );
         assert_eq!(effects.ee.pop(), None);
     }
 

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, doors, fires and other stage sounds follow the
+  nearer player’s camera. Story scenes keep a single listener.
+
 - In Kurenai episode 28, a boss added with F1 can no longer take
   over the original boss’s attack camera.
 

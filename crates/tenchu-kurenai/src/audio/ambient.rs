@@ -1,10 +1,9 @@
 //! SeEvent task at priority 31000. Delays skip entire distance tests.
 use super::{
     effects::Effects,
-    spatial::{Listener, distance},
+    spatial::{Listener, Listeners},
 };
 use crate::random::Random;
-use glam::Vec3;
 use tenchu_assets::kurenai::audio::{Ambience, Emitter};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -35,23 +34,24 @@ fn delay(margin: f32) -> i16 {
 }
 
 impl Channel {
-    fn init(&mut self, row: &[Emitter], origin: Vec3) {
+    fn init(&mut self, row: &[Emitter], listeners: &Listeners) {
         self.selected = None;
         self.angle = 0.;
         self.volume = 0.;
         for (count, source) in self.delay.iter_mut().zip(row) {
-            *count = delay(distance(origin, source.position.into()) - source.audible_radius);
+            *count = delay(listeners.closest(source.position.into()).1 - source.audible_radius);
         }
     }
 
-    fn measure(&mut self, row: &[Emitter], listener: &Listener) -> f32 {
+    fn measure<'a>(&mut self, row: &[Emitter], listeners: &'a Listeners) -> (f32, &'a Listener) {
         let mut volume = 0.;
+        let mut listener = &listeners.lead;
         for (index, (count, source)) in self.delay.iter_mut().zip(row).enumerate() {
             if *count != 0 {
                 *count = count.wrapping_sub(1);
                 continue;
             }
-            let distance = distance(listener.position, source.position.into());
+            let (nearest, distance) = listeners.closest(source.position.into());
             let margin = distance - source.audible_radius;
             if margin > 0. {
                 *count = delay(margin);
@@ -60,11 +60,12 @@ impl Channel {
                 let gain = 16383. - margin * source.attenuation;
                 if gain > 1. && gain > volume {
                     volume = gain;
+                    listener = nearest;
                     self.selected = Some(index);
                 }
             }
         }
-        volume
+        (volume, listener)
     }
 }
 
@@ -115,22 +116,22 @@ impl Ambient {
         }
     }
 
-    pub(super) fn initialize(&mut self, origin: Vec3) {
+    pub(super) fn initialize(&mut self, listeners: &Listeners) {
         for (channel, row) in self.channels.iter_mut().zip(&self.sources) {
-            channel.init(row, origin);
+            channel.init(row, listeners);
         }
         self.reset = false;
     }
 
     pub fn tick(
         &mut self,
-        listener: &Listener,
+        listeners: &Listeners,
         effects: &mut Effects,
         random: &mut Random,
         timer: &mut dyn FnMut() -> u16,
     ) {
         if !self.active || self.reset {
-            self.initialize(listener.position);
+            self.initialize(listeners);
         }
         if !self.active {
             for voice in 20..=23 {
@@ -144,7 +145,7 @@ impl Ambient {
         }
         for (voice, (channel, row)) in (20..=23).zip(self.channels.iter_mut().zip(&self.sources)) {
             let previous = channel.selected;
-            let mut volume = channel.measure(row, listener);
+            let (mut volume, listener) = channel.measure(row, listeners);
             if volume > 1. {
                 let source = &row[channel.selected.unwrap()];
                 let same = previous == channel.selected && channel.volume > 1.;
@@ -185,11 +186,42 @@ mod tests {
     use glam::{Mat4, Vec3};
 
     #[test]
-    fn delays_skip_candidates_even_when_the_listener_moves_inside_the_radius() {
-        let mut listener = Listener {
-            position: Vec3::X * 155.,
+    fn shared_row_chooses_gain_then_uses_the_nearest_camera() {
+        let listener = |x| Listener {
+            position: Vec3::X * x,
             view: Mat4::IDENTITY,
             surround: false,
+        };
+        let listeners = Listeners {
+            lead: listener(-150.),
+            partner: Some(listener(150.)),
+        };
+        let source = |x| Emitter {
+            position: [x, 0., 0.],
+            audible_radius: 200.,
+            attenuation: 8.,
+            ..Default::default()
+        };
+        let mut channel = Channel::default();
+        let row = [source(-50.), source(75.)];
+        channel.init(&row, &listeners);
+        let (gain, selected) = channel.measure(&row, &listeners);
+        assert_eq!((channel.selected, gain), (Some(1), 15783.));
+        assert_eq!(selected.position.x, 150.);
+        let tie = [source(0.)];
+        let (_, selected) = channel.measure(&tie, &listeners);
+        assert_eq!(selected.position.x, -150.);
+    }
+
+    #[test]
+    fn delays_skip_candidates_even_when_the_listener_moves_inside_the_radius() {
+        let mut listeners = Listeners {
+            lead: Listener {
+                position: Vec3::X * 155.,
+                view: Mat4::IDENTITY,
+                surround: false,
+            },
+            partner: None,
         };
         let source = Emitter {
             audible_radius: 100.,
@@ -198,11 +230,11 @@ mod tests {
             ..Default::default()
         };
         let mut channel = Channel::default();
-        channel.init(&[source], listener.position);
-        listener.position = Vec3::X * 30.;
-        assert_eq!(channel.measure(&[source], &listener), 0.);
-        assert_eq!(channel.measure(&[source], &listener), 0.);
-        assert_eq!(channel.measure(&[source, source], &listener), 16353.);
+        channel.init(&[source], &listeners);
+        listeners.lead.position = Vec3::X * 30.;
+        assert_eq!(channel.measure(&[source], &listeners).0, 0.);
+        assert_eq!(channel.measure(&[source], &listeners).0, 0.);
+        assert_eq!(channel.measure(&[source, source], &listeners).0, 16353.);
         assert_eq!(channel.selected, Some(0));
     }
 }

@@ -1,6 +1,10 @@
 //! Game-task event delivery. World clears requests and hit events at the
 //! start of the next tick, so other consumers can still observe them.
-use super::{Audio, Event, Music, PauseState, ambient::Ambient, spatial::Listener};
+use super::{
+    Audio, Event, Music, PauseState,
+    ambient::Ambient,
+    spatial::{Listener, Listeners},
+};
 use crate::{
     Assets,
     character::Character,
@@ -11,7 +15,7 @@ use crate::{
     results,
     world::{Phase, World},
 };
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use tenchu_assets::{
     ReadAt, Result,
     kurenai::{audio::Bank, stage_number},
@@ -237,6 +241,8 @@ struct Dispatch<'a, S> {
     requests: usize,
     hits: usize,
     loops_ran: bool,
+    partner_view: Option<Mat4>,
+    resume_origin: Option<Vec3>,
 }
 
 impl<'a, S> Dispatch<'a, S> {
@@ -250,6 +256,8 @@ impl<'a, S> Dispatch<'a, S> {
             requests: 0,
             hits: 0,
             loops_ran: false,
+            partner_view: world.split_camera(1).map(|_| world.projection_for(1).view),
+            resume_origin: None,
         }
     }
 }
@@ -287,9 +295,11 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
             timer,
         )?;
         self.requests = mission.game.requests.len();
-        // ResumeSeEvent measures immediately, even when SeEventMain is paused.
+        // ResumeSeEvent samples the lead before the cast can move the
+        // actor. The other hero rejoins on the far side of a party warp.
         if self.audio.ambient.active && self.audio.ambient.reset {
-            self.audio.ambient.initialize(Listener::origin(player));
+            self.resume_origin = Some(Listener::origin(player));
+            self.audio.ambient.reset = false;
         }
         if mission.game.players_removed() {
             return Ok(());
@@ -399,23 +409,40 @@ impl<S: ReadAt> SoundTasks for Dispatch<'_, S> {
             }
             item_position(items, combat, id)
         };
+        let mut listeners = Listeners {
+            lead: Listener {
+                position: Listener::origin(&player.actor),
+                view,
+                surround: audio.surround,
+            },
+            partner: self.partner_view.and_then(|view| {
+                let p = partner.as_deref().filter(|p| p.separate_view(mission))?;
+                Some(Listener {
+                    position: Listener::origin(&p.player.actor),
+                    view,
+                    surround: audio.surround,
+                })
+            }),
+        };
+        // The resume callback also resets distance delays while group 3
+        // sleeps. Only the following channel test uses the updated lead.
+        if let Some(origin) = self.resume_origin {
+            listeners.lead.position = origin;
+            audio.ambient.initialize(&listeners);
+            listeners.lead.position = Listener::origin(&player.actor);
+        }
         // SeEvent and ProLogic belong to task group 3.
         if mission.game.event_active {
             return Ok(());
         }
         if !self.pause.paused {
-            let listener = Listener {
-                position: Listener::origin(&player.actor),
-                view,
-                surround: audio.surround,
-            };
             if running {
                 audio
                     .ambient
-                    .tick(&listener, &mut audio.effects, &mut mission.random, timer);
+                    .tick(&listeners, &mut audio.effects, &mut mission.random, timer);
             }
             audio.spatial.tick(
-                &listener,
+                &listeners,
                 &position,
                 &mut audio.effects,
                 &mut mission.random,

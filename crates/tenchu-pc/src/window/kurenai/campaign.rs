@@ -263,11 +263,15 @@ impl Campaign {
     ) -> Result<()> {
         let mut story_after_tutorial = false;
         if let Some(tutorial) = &mut world.tutorial {
-            tutorial.configure(&self.save.game);
-            story_after_tutorial = match &self.process {
-                Process::Game(run) => run.story_after_tutorial,
-                _ => self.process.page() == Some(Page::Missions),
-            };
+            if let Process::Game(run) = &self.process
+                && let Some(previous) = &run.world.tutorial
+            {
+                tutorial.retry_from(previous);
+                story_after_tutorial = run.story_after_tutorial;
+            } else {
+                tutorial.configure(&self.save.game);
+                story_after_tutorial = self.process.page() == Some(Page::Missions);
+            }
         }
         self.audio.begin_world(&self.assets, &world)?;
         self.generation = self.generation.wrapping_add(1);
@@ -395,6 +399,14 @@ impl Campaign {
         if let Err(e) = self.start(request, loadout) {
             self.coop = old;
             return Err(e);
+        }
+        // A fresh quick launch can replace Story's Training visit.
+        // It always returns to Title and owns no pending card request.
+        if let Process::Game(run) = &mut self.process
+            && let Some(tutorial) = &mut run.world.tutorial
+        {
+            run.story_after_tutorial = false;
+            tutorial.configure(&self.save.game);
         }
         if self.backup.is_none() {
             self.backup = Some(Box::new(self.save.clone()));
@@ -918,6 +930,11 @@ impl Campaign {
                     run.loading = None;
                 } else if let Some(loading) = &mut run.loading {
                     loading.tick(true);
+                }
+                // TutorialGame records each completed lesson immediately.
+                // ProcessTutorial defers only the card prompt until exit.
+                if let Some(tutorial) = &run.world.tutorial {
+                    tutorial.apply(&mut self.save.game);
                 }
                 let m = &run.world.mission;
                 m.actuate([port, second], self.save.settings.vibration);

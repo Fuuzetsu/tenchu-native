@@ -102,3 +102,75 @@ fn kurenai_disc_tutorial_card_return() -> Result<()> {
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }
+
+fn complete_basic(c: &mut Campaign, lesson: usize) -> Result<()> {
+    advance(c, 0, 48)?;
+    for _ in 0..lesson {
+        advance(c, DOWN, 1)?;
+    }
+    advance(c, CIRCLE, 45)?;
+    advance(c, START, 48)?;
+    let tutorial = c.world().unwrap().tutorial.as_ref().unwrap();
+    assert_eq!(tutorial.lesson(), lesson);
+    assert!(tutorial.playing());
+    advance(c, START, 48)?;
+    assert!(!c.world().unwrap().show_hud);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tutorial_retry_before_card() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("tenchu-krn-lesson-retry-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let card = root.join(CARD_FILE);
+    let mut original = Save::default();
+    original.game.tutorial[1..].fill(1);
+    fs::write(&card, original.encode()).unwrap();
+    let mut c = Campaign::with_disc(assets()?, Storage::at(card.clone()), None, true)?;
+    c.process = Process::Menu(Box::new(Menu::missions(Request::default())));
+    c.action(Action::Tutorial, L1)?;
+    complete_basic(&mut c, 0)?;
+    // Retry current session before acknowledging the reward. The
+    // course controller restarts, but the visit still owes a save.
+    c.retry()?;
+    advance(&mut c, 0, 48)?;
+    let w = c.world().unwrap();
+    assert_eq!(w.data.definition.hero, Hero::Ayame);
+    assert_eq!(w.partner.as_ref().unwrap().data.definition.hero, Hero::Rin);
+    let mut progress = original.game.clone();
+    assert!(w.tutorial.as_ref().unwrap().apply(&mut progress));
+    assert_eq!(progress.tutorial, [1; 8]);
+    assert!(progress.characters.iter().all(|p| p.stock[36] == 1));
+    assert_eq!(c.save.game.tutorial, progress.tutorial);
+    assert_eq!(fs::read(&card).unwrap(), original.encode());
+    advance(&mut c, CROSS, 70)?;
+    commit_save(&mut c)?;
+    assert_eq!(c.process.page(), Some(Page::Missions));
+    assert_eq!(c.storage.load()?.unwrap().game.tutorial, [1; 8]);
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tutorial_quick_visit_from_story() -> Result<()> {
+    let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, false)?;
+    c.process = Process::Menu(Box::new(Menu::missions(Request::default())));
+    c.action(Action::Tutorial, 0)?;
+    complete_basic(&mut c, 0)?;
+    // A new F6 launch uses a temporary copy, even if the caller was
+    // already in Training with a Story destination.
+    c.launch_with_costumes(Request::quick(32, 0, Some(Hero::Ayame))?, true, [None; 2])?;
+    complete_basic(&mut c, 1)?;
+    advance(&mut c, CROSS, 70)?;
+    assert!(c.at_title());
+    assert_eq!(c.save.game.tutorial, [1, 0, 0, 0, 0, 0, 0, 0]);
+    assert!(c.backup.is_none());
+    c.action(Action::Tutorial, 0)?;
+    complete_basic(&mut c, 1)?;
+    c.main_menu()?;
+    assert_eq!(c.save.game.tutorial, [1, 1, 0, 0, 0, 0, 0, 0]);
+    assert!(c.storage.load()?.is_none());
+    Ok(())
+}

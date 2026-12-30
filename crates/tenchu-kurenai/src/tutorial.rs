@@ -181,6 +181,14 @@ impl Tutorial {
 
     pub fn configure(&mut self, progress: &Progress) {
         self.progress.clone_from(progress);
+        self.save_required = false;
+    }
+
+    /// Keep the course's completion flags and pending card request on a
+    /// retry. Lesson actors, prompts and the selector start over.
+    pub fn retry_from(&mut self, previous: &Self) {
+        self.progress.clone_from(&previous.progress);
+        self.save_required = previous.save_required;
     }
 
     /// Copy only the tutorial completion and reward fields back to the card.

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai Training progress during a visit (2026-12-30)
+
+Checked the Japanese SLPS-25384 campaign against tenchu-kurenai-decomp
+8ba3a03 `src/tutorial/{game,control}.c` and
+`src/process/{title,option,tutorial}.c`. TutorialGame case 3 records
+the lesson in glbSaveDataGame as the fade finishes. Returning to the
+selector can then grant Utusemi. ProcessTutorial defers the card prompt
+until the visit ends and resumes Story only for a chained visit.
+
+For the PC launcher, retain those marks, stock and the pending prompt
+through Retry. A fresh temporary Training visit returns to Title even
+when launched over the initial Story visit. JP campaign fixtures exercise
+both paths and check that only the original visit can write its card.
+
 ## Kurenai rotation matrices (2026-12-30)
 
 SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/math/{rotation,axis_rotation}.c

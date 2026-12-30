@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Training keeps completed lessons and the final reward through
+  **F6 → Retry**. A fresh quick launch during Story Training returns to
+  the title without writing practice progress to the campaign.
+
 - Kurenai cameras, aiming and hit positions now use the same rotation
   calculations as character poses. Thrown weapons keep their aim
   correction separate from the owner’s facing.

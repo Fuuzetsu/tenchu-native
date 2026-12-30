@@ -79,6 +79,11 @@ rank in each mission on Normal or Hard. Either branch counts for
 these rewards. Use the mission’s Story character and first layout
 when earning ranks in All Missions.
 
+In Story Training, **F6 → Retry** keeps completed lessons and the
+reward for finishing all eight. Leave Training through its lesson
+selector to reach the save prompt. Starting a separate Training session
+with **F6 → Mode** uses a temporary copy and returns to the title.
+
 ## Controls
 
 Use **F1 → General → Controls** to change bindings. In the Japanese menus,

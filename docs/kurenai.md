@@ -951,6 +951,15 @@ Resuming at an earlier tick replaces the later history. Imported clips
 resume in practice mode. Recordings contain game data and should be kept
 private.
 
+**Recorded graphics and camera** starts enabled when you open a clip.
+It includes split layout, the partner map marker, free camera scenery,
+text sharpness, widescreen, HUD size and character and weapon models.
+Older clips without the newer choices use side by side, the partner
+marker, ordinary room visibility and the equipped models. Turn the
+option off to return to your own view. You can adjust that view and
+switch back and forth to compare. The English guide, voices and local
+replacement files stay on your device.
+
 ## Local artwork
 
 In **F1 → Player model**, choose a look for Rin and Ayame separately.

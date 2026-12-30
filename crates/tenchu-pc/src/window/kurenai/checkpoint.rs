@@ -1,7 +1,10 @@
 //! Mission checkpoints retain the campaign in memory. A recording borrowed from
 //! another player can never replace the local campaign file.
 use super::*;
-use crate::rewind::{Recorder, Snapshot};
+use crate::{
+    rewind::{Recorder, Snapshot},
+    settings::{Graphics as Options, KurenaiSplit, Settings},
+};
 use tenchu_assets::checkpoint::Capture;
 use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
 
@@ -15,17 +18,109 @@ enum Launch<T> {
 
 const SIGNATURE: &str = "kurenai-jp-19";
 
-// The original jp-19 JSON array ends after the HUD size. Append the
-// optional surface history only for recordings that actually need them.
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Visuals<G, T>(
-    G,
+// Keep jp-19's array length and the optional tracks position. Older readers
+// ignore the new member inside the graphics object. Default views (including
+// room sync) still write the original bytes.
+#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Players {
+    split: KurenaiSplit,
+    hide_partner: bool,
+    bodies: [Option<u16>; 2],
+    weapons: [Option<u16>; 2],
+    all_areas: bool,
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+struct Picture<G> {
+    #[serde(flatten)]
+    graphics: G,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kurenai_view: Option<Players>,
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(in crate::window::kurenai) struct Visuals<G, T>(
+    Picture<G>,
     bool,
     bool,
     bool,
     u16,
     #[serde(default, skip_serializing_if = "Option::is_none")] Option<T>,
 );
+
+impl<G, T> Visuals<G, T> {
+    fn capture(s: &Settings, graphics: G, tracks: Option<T>) -> Self {
+        let players = Players {
+            split: s.kurenai_split,
+            hide_partner: !s.kurenai_partner_marker,
+            bodies: s.kurenai_bodies,
+            weapons: s.kurenai_weapons,
+            all_areas: s.kurenai_all_areas,
+        };
+        Self(
+            Picture {
+                graphics,
+                kurenai_view: (players != Players::default()).then_some(players),
+            },
+            s.retro,
+            s.sharp_text,
+            s.kurenai_widescreen,
+            s.kurenai_hud_size,
+            tracks,
+        )
+    }
+}
+
+pub(in crate::window::kurenai) type View = Visuals<Options, ()>;
+
+impl View {
+    pub(in crate::window::kurenai) fn local(settings: &Settings) -> Self {
+        Self::capture(settings, settings.graphics.clone(), None)
+    }
+
+    pub(in crate::window::kurenai) fn apply(self, s: &mut Settings) {
+        let Visuals(picture, retro, sharp, widescreen, size, _) = self;
+        s.graphics = picture.graphics;
+        s.graphics.validate();
+        s.retro = retro;
+        s.sharp_text = sharp;
+        s.kurenai_widescreen = widescreen;
+        s.kurenai_hud_size = size;
+        let players = picture.kurenai_view.unwrap_or_default();
+        s.kurenai_split = players.split;
+        s.kurenai_partner_marker = !players.hide_partner;
+        s.kurenai_bodies = players.bodies;
+        s.kurenai_weapons = players.weapons;
+        s.kurenai_all_areas = players.all_areas;
+        s.validate_kurenai_view();
+    }
+}
+
+#[test]
+fn jp19_graphics_compatibility() {
+    let s = Settings::default();
+    let old = serde_json::to_string(&(
+        &s.graphics,
+        s.retro,
+        s.sharp_text,
+        s.kurenai_widescreen,
+        s.kurenai_hud_size,
+    ))
+    .unwrap();
+    assert_eq!(serde_json::to_string(&View::local(&s)).unwrap(), old);
+    let mut changed = Settings {
+        kurenai_split: KurenaiSplit::Stacked,
+        kurenai_weapons: [Some(0), Some(21)],
+        ..s.clone()
+    };
+    let new = serde_json::to_string(&View::local(&changed)).unwrap();
+    let (graphics, ..): (Options, bool, bool, bool, u16) = serde_json::from_str(&new).unwrap();
+    assert_eq!(graphics, s.graphics);
+    serde_json::from_str::<View>(&old)
+        .unwrap()
+        .apply(&mut changed);
+    assert_eq!(changed, s);
+}
 
 #[derive(serde::Deserialize)]
 pub(in crate::window::kurenai) struct Checkpoint {
@@ -49,11 +144,16 @@ pub(in crate::window::kurenai) struct Checkpoint {
 }
 
 impl Checkpoint {
-    pub(in crate::window::kurenai) fn take_graphics(
-        &mut self,
-    ) -> (crate::settings::Graphics, bool, bool, bool, u16) {
-        let Visuals(settings, retro, sharp, widescreen, size, _) = &mut self.graphics;
-        (std::mem::take(settings), *retro, *sharp, *widescreen, *size)
+    pub(in crate::window::kurenai) fn take_graphics(&mut self) -> View {
+        let Visuals(picture, retro, sharp, widescreen, size, _) = &mut self.graphics;
+        Visuals(
+            std::mem::take(picture),
+            *retro,
+            *sharp,
+            *widescreen,
+            *size,
+            None,
+        )
     }
 }
 
@@ -139,15 +239,9 @@ impl Campaign {
                 || !run.tracks.stains.empty()
                 || !run.tracks.spray.empty()))
         .then_some(&run.tracks);
-        let visuals = serde_json::to_string(&Visuals(
-            &settings.graphics,
-            settings.retro,
-            settings.sharp_text,
-            settings.kurenai_widescreen,
-            settings.kurenai_hud_size,
-            tracks,
-        ))
-        .map_err(|e| e.to_string())?;
+        let visuals =
+            serde_json::to_string(&Visuals::capture(settings, &settings.graphics, tracks))
+                .map_err(|e| e.to_string())?;
         if tracks.is_some() {
             // The weather clock changes every field. Keep those changes in
             // rewind deltas instead of retaining an entire new shared block.
@@ -444,7 +538,7 @@ fn kurenai_disc_retained_floor_marks() -> Result<()> {
     let count = trails(&c);
     assert!(count > 0);
     let saved = c.decode_checkpoint(&first.bytes()?)?;
-    assert!(saved.graphics.0.blood.runoff);
+    assert!(saved.graphics.0.graphics.blood.runoff);
     for _ in 0..48 {
         step(&mut c, &runoff)?;
     }
@@ -512,8 +606,8 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
     step(&mut c)?;
     let first = snapshot(&c)?;
     let saved = c.decode_checkpoint(&first.bytes()?)?;
-    assert_eq!(saved.graphics.0.weapon_reflections, 65);
-    assert!(saved.graphics.0.blood.model_stains);
+    assert_eq!(saved.graphics.0.graphics.weapon_reflections, 65);
+    assert!(saved.graphics.0.graphics.blood.model_stains);
     assert!(
         saved
             .graphics

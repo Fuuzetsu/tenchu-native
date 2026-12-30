@@ -38,7 +38,7 @@ mod patrols;
 use super::tracks::Tracks;
 #[path = "loading.rs"]
 mod loading;
-pub(super) use checkpoint::Checkpoint;
+pub(super) use checkpoint::{Checkpoint, View};
 
 pub(super) type Disc = Assets<DiscSource>;
 

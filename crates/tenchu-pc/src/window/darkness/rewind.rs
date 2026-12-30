@@ -8,6 +8,14 @@ impl native::Target for Session {
     const EXECUTABLE: &'static str = EXECUTABLE;
     const NAME: &'static str = "RFD";
 
+    type View = (crate::settings::Graphics, bool);
+    fn local_view(&self) -> Self::View {
+        (self.settings.graphics.clone(), self.settings.retro)
+    }
+    fn apply_view(&mut self, (graphics, retro): Self::View) {
+        self.settings.graphics = graphics;
+        self.settings.retro = retro;
+    }
     fn settings(&mut self) -> &mut Settings {
         &mut self.settings
     }

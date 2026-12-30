@@ -5,7 +5,10 @@ use crate::{
     savestate,
     settings::{Settings, menu::Item, overlay::Edit},
     storage,
-    window::{kurenai::campaign::Checkpoint, rewind::native},
+    window::{
+        kurenai::campaign::{Checkpoint, View},
+        rewind::native,
+    },
 };
 use std::path::Path;
 
@@ -13,6 +16,13 @@ impl native::Target for Session {
     const EXECUTABLE: &'static str = tenchu_assets::kurenai::EXECUTABLE;
     const NAME: &'static str = "Kurenai";
 
+    type View = View;
+    fn local_view(&self) -> Self::View {
+        View::local(&self.settings)
+    }
+    fn apply_view(&mut self, view: Self::View) {
+        view.apply(&mut self.settings);
+    }
     fn settings(&mut self) -> &mut Settings {
         &mut self.settings
     }
@@ -115,13 +125,8 @@ impl Session {
         self.springs = Default::default();
         self.debug.clear_trail();
         self.sync_practice(true);
-        if let Some((graphics, retro, sharp_text, widescreen, hud_size)) = visuals {
-            self.settings.graphics = graphics;
-            self.settings.graphics.validate();
-            self.settings.retro = retro;
-            self.settings.sharp_text = sharp_text;
-            self.settings.kurenai_widescreen = widescreen;
-            self.settings.kurenai_hud_size = hud_size.clamp(75, 125);
+        if let Some(view) = visuals {
+            view.apply(&mut self.settings);
         }
         self.pads = pads;
         self.paused = true;
@@ -601,7 +606,12 @@ mod tests {
         assert_eq!(s.pads.ports[1].digital.pressed & L1, 0);
         assert!(bytes(&s)? == next);
 
-        use crate::settings::WeatherMode;
+        use crate::settings::{KurenaiSplit, WeatherMode};
+        s.settings.kurenai_split = KurenaiSplit::Stacked;
+        s.settings.kurenai_partner_marker = false;
+        s.settings.kurenai_bodies = [Some(2), Some(7)];
+        s.settings.kurenai_weapons = [Some(21), None];
+        s.settings.kurenai_all_areas = true;
         s.settings.graphics.weather.mode = WeatherMode::Snowstorm;
         s.settings.graphics.weather.heading = 315;
         s.settings.graphics.water.enabled = true;
@@ -615,6 +625,11 @@ mod tests {
         let snapshot = s
             .campaign
             .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+        s.settings.kurenai_split = KurenaiSplit::Auto;
+        s.settings.kurenai_partner_marker = true;
+        s.settings.kurenai_bodies = [Some(5), None];
+        s.settings.kurenai_weapons = [None, Some(0)];
+        s.settings.kurenai_all_areas = false;
         s.settings.graphics.weather.mode = WeatherMode::Rain;
         s.settings.graphics.weather.heading = 20;
         s.settings.graphics.water.enabled = false;
@@ -629,7 +644,12 @@ mod tests {
         s.settings.graphics.samples = 4;
         s.settings.graphics.set_filtering(5);
         s.settings.graphics.magnification = 2;
+        let local = s.settings.clone();
         s.restore_checkpoint(snapshot.decode()?, Some(false), false)?;
+        assert_eq!(s.options().split_layout, KurenaiSplit::Auto);
+        assert_eq!(s.settings.kurenai_bodies, [Some(5), None]);
+        assert_eq!(s.options().weapon_models, [None, Some(0)]);
+        assert!(s.options().partner_marker && !s.settings.kurenai_all_areas);
         assert_eq!(s.options().samples, 4);
         assert_eq!(s.options().weather.mode, WeatherMode::Rain);
         assert_eq!(s.options().weather.heading, 20);
@@ -643,6 +663,10 @@ mod tests {
         assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 85);
         s.restore_checkpoint(snapshot.decode()?, Some(true), false)?;
+        assert_eq!(s.options().split_layout, KurenaiSplit::Stacked);
+        assert_eq!(s.settings.kurenai_bodies, [Some(2), Some(7)]);
+        assert_eq!(s.options().weapon_models, [Some(21), None]);
+        assert!(!s.options().partner_marker && s.settings.kurenai_all_areas);
         assert!(!s.settings.kurenai_widescreen && !s.settings.sharp_text);
         assert_eq!(s.settings.kurenai_hud_size, 100);
         assert_eq!(s.options().samples, 1);
@@ -678,11 +702,32 @@ mod tests {
         assert_eq!(s.debug.rewind.unwrap().end, 36);
         s.campaign.main_menu()?;
         s.clear_history();
+        s.settings = local.clone();
+        s.settings.kurenai_menu_guide = true;
         let mut incoming = native::Rewind::default();
         incoming.load(&mut s, &recording)?;
         assert!(s.paused && incoming.preview);
         assert!(bytes(&s)? == selected);
+        assert!(s.settings.kurenai_menu_guide);
         assert_eq!(s.campaign.diagnostic()["quick"], true);
+        // Opening a second clip directly should still return to the viewer's
+        // preferences when recorded graphics are turned off.
+        incoming.load(&mut s, &recording)?;
+        incoming.action(&mut s, Edit::RecordedVisuals(false))?;
+        assert_eq!(s.settings.graphics, local.graphics);
+        assert!(s.settings.kurenai_widescreen && s.settings.sharp_text);
+        assert_eq!(s.settings.kurenai_hud_size, 85);
+        assert_eq!(s.options().split_layout, KurenaiSplit::Auto);
+        assert!(s.options().partner_marker && !s.settings.kurenai_all_areas);
+        assert_eq!(s.settings.kurenai_bodies, local.kurenai_bodies);
+        assert_eq!(s.options().weapon_models, local.kurenai_weapons);
+        s.settings.kurenai_hud_size = 120;
+        s.settings.kurenai_bodies = [None, Some(0)];
+        incoming.action(&mut s, Edit::RecordedVisuals(true))?;
+        assert!(bytes(&s)? == selected);
+        incoming.action(&mut s, Edit::RecordedVisuals(false))?;
+        assert_eq!(s.settings.kurenai_hud_size, 120);
+        assert_eq!(s.settings.kurenai_bodies, [None, Some(0)]);
         assert!(!file.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }

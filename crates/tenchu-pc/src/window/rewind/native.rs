@@ -11,6 +11,9 @@ use tenchu_assets::Result;
 pub(in crate::window) trait Target {
     const EXECUTABLE: &'static str;
     const NAME: &'static str;
+    type View: Clone;
+    fn local_view(&self) -> Self::View;
+    fn apply_view(&mut self, view: Self::View);
     fn settings(&mut self) -> &mut settings::Settings;
     fn debug(&mut self) -> &mut Debug;
     fn restore_frame(
@@ -25,8 +28,7 @@ pub(in crate::window) trait Target {
     fn reset_input(&mut self);
 }
 
-pub(in crate::window) struct Rewind<S> {
-    target: std::marker::PhantomData<fn(&mut S)>,
+pub(in crate::window) struct Rewind<S: Target> {
     pub(in crate::window) history: History,
     pub(in crate::window) tick: u64,
     pub(in crate::window) preview: bool,
@@ -36,12 +38,11 @@ pub(in crate::window) struct Rewind<S> {
     selection: Option<[u64; 2]>,
     recorded: Option<bool>,
     report: Option<String>,
-    local_view: Option<(settings::Graphics, bool, Input)>,
+    local_view: Option<(S::View, Input)>,
 }
 impl<S: Target> Default for Rewind<S> {
     fn default() -> Self {
         Self {
-            target: std::marker::PhantomData,
             history: History::for_disc(S::EXECUTABLE),
             tick: 0,
             preview: false,
@@ -212,14 +213,17 @@ impl<S: Target> Rewind<S> {
             Edit::SelectRewind(range) => self.selection = Some(range),
             Edit::RecordedVisuals(use_recorded) => {
                 if self.recorded == Some(!use_recorded) {
+                    let local =
+                        use_recorded.then(|| (session.local_view(), Input::view(session.debug())));
                     self.recorded = Some(use_recorded);
                     if let Err(error) = self.seek(session, self.tick) {
                         self.recorded = Some(!use_recorded);
                         return Err(error);
                     }
-                    if !use_recorded && let Some((graphics, retro, input)) = &self.local_view {
-                        session.settings().graphics = graphics.clone();
-                        session.settings().retro = *retro;
+                    if use_recorded {
+                        self.local_view = local;
+                    } else if let Some((view, input)) = self.local_view.take() {
+                        session.apply_view(view);
                         let d = session.debug();
                         d.camera = input.camera;
                         d.camera_actor = input.camera_actor;
@@ -295,11 +299,10 @@ impl<S: Target> Rewind<S> {
             history,
             report: Some(report),
             recorded: Some(true),
-            local_view: Some((
-                session.settings().graphics.clone(),
-                session.settings().retro,
-                Input::view(session.debug()),
-            )),
+            local_view: self
+                .local_view
+                .clone()
+                .or_else(|| Some((session.local_view(), Input::view(session.debug())))),
             ..Default::default()
         };
         new.seek(session, 0)?;

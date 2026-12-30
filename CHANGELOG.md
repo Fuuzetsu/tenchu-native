@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai rewind recordings now include the split layout, map marker,
+  free camera scenery and player and weapon models. Turning recorded
+  graphics off restores the viewer’s own choices, including text
+  sharpness, widescreen and HUD size.
+
 - In Kurenai co-op, Continue now takes the second player out of the swimming animation when the team returns to dry land. A deep-water return still lets both players swim.
 
 - Shared scenes at the signs in episode 14 and the spy in episode 16

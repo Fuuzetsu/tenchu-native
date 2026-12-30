@@ -517,6 +517,11 @@ impl Settings {
         if ![0, 1, 2, 4, 8, 16].contains(&self.cutscene_speed) {
             self.cutscene_speed = 1;
         }
+        self.validate_kurenai_view();
+        self.graphics.validate();
+    }
+
+    pub(crate) fn validate_kurenai_view(&mut self) {
         self.kurenai_hud_size = self.kurenai_hud_size.clamp(75, 125);
         for (models, choices) in [
             (&mut self.kurenai_bodies, menu::KURENAI_BODIES.as_slice()),
@@ -528,7 +533,6 @@ impl Settings {
                 }
             }
         }
-        self.graphics.validate();
     }
 
     pub(crate) fn rfd_style(&self, slot: usize) -> &str {

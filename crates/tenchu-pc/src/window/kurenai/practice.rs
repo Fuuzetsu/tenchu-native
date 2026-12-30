@@ -47,7 +47,11 @@ fn equipment(world: &mut World, debug: &Debug, item: Item, delta: i32) -> Result
         let protected = bag
             .active()
             .iter()
-            .filter(|slot| !SUPPLIES.iter().any(|&id| BASE + i16::from(id) == slot.item))
+            .filter(|slot| {
+                !SUPPLIES
+                    .iter()
+                    .any(|&id| BASE + i16::from(id) == slot.item && allows(hero, id))
+            })
             .count();
         let kit = [1, 3, 4, 5, 9, if hero == Hero::Rin { 16 } else { 19 }];
         let kit = &kit[..kit.len().min(bag.slots.len() - protected)];

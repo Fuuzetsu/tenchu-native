@@ -531,6 +531,12 @@ write. The host saves changed stage or costume flags even without a
 ranking. Keep the saved cast separate from the lobby option when loading
 an older solo round from a two-player campaign.
 
+`CalcSurvivalPlayerHasItem` skips the grappling hook and expects every
+remaining item in the five-entry JP value table. Native practice kits
+can supply other items. Apply the same displaced counts and subsequent
+pickups as the Story rack when calculating this bonus. Stage A gives
+both heroes 10019, which remains in Rin's bag during a practice edit.
+
 ## Kurenai camera registration on ledge and item transitions (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

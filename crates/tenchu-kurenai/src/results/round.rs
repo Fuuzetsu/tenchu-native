@@ -462,13 +462,13 @@ pub struct RoundResult {
 
 fn item_points(inventory: &Inventory, t: &RoundTables) -> Result<i32> {
     let mut points = 0;
-    for stack in inventory.active().iter().skip(1) {
+    for (id, count) in inventory.remaining_items() {
         let &(_, value) = t
             .item_score
             .iter()
-            .find(|(item, _)| *item == i32::from(stack.item))
+            .find(|(item, _)| *item == i32::from(id))
             .ok_or("Unlisted Kurenai survival item")?;
-        points += i32::from(stack.count) * value;
+        points += i32::from(count) * value;
     }
     Ok(points)
 }

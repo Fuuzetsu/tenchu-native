@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Survival now counts earned supplies when you edit a bag
+  in F1. Adding items no longer inflates the score or blocks results.
+  Protected story items take up their usual inventory slots.
+
 - In Kurenai co-op, starting a story scene releases the other
   player’s grappling hook. The partner can rejoin after the scene
   even when they were aiming as it began.

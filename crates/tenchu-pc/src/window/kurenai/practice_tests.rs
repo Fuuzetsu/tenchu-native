@@ -750,3 +750,107 @@ fn kurenai_disc_stow_and_resume() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_practice_survival_supplies() -> Result<()> {
+    use tenchu_kurenai::{
+        input::Port,
+        mission::Mission,
+        player::Control,
+        results::{RoundResult, RoundStatus},
+        save::Save,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+    for (hero, coop) in [
+        (Hero::Rin, false),
+        (Hero::Ayame, false),
+        (Hero::Ayame, true),
+    ] {
+        let mut save = Save::default();
+        // A Normal Story clear and the other five Survival stages.
+        for ep in [0, 2, 4, 5, 6, 8, 10, 11, 12, 14, 15, 17] {
+            let player = Hero::for_episode(ep).unwrap();
+            save.game.missions[ep as usize].rank[player as usize][0][1] = 0;
+        }
+        for stage in &mut save.game.survival[2..] {
+            stage.status = 1;
+        }
+        assert!(save.game.check_survival());
+        let before = save.game.survival[1].scores;
+        assert_eq!(save.game.survival[0].status, -1);
+
+        let mut m = Mission::new(34, 1);
+        m.mode = GameMode::Survival;
+        let bag = save.loadout(hero);
+        let mut w = bag.load_world(&disc, 0, m, &save)?;
+        if coop {
+            bag.enable_partner(&disc, &mut w, &save)?;
+        }
+        let step = |w: &mut World| w.tick(&Port::default(), Control::default(), &mut || 7);
+        for _ in 0..640 {
+            step(&mut w)?;
+            if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+        }
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+
+        // Spend one medicine before the edit, then pick up two more.
+        assert!(w.player.actor.inventory.scatter(10001));
+        let mut debug = Debug::default();
+        equipment(&mut w, &debug, Item::GiveItems, 1)?;
+        assert!(w.player.actor.inventory.add(10001, 2));
+        if coop {
+            debug.kurenai.player = 1;
+            equipment(&mut w, &debug, Item::GiveItems, 1)?;
+            assert!(
+                w.partner
+                    .as_mut()
+                    .unwrap()
+                    .player
+                    .actor
+                    .inventory
+                    .add(10005, 2)
+            );
+        }
+        for (hero, c) in players(&mut w) {
+            assert_eq!(c.inventory.count(10004), 10);
+            if hero == Hero::Rin {
+                // Stage A supplies an Ayame item outside Rin's edit list.
+                assert_eq!(c.inventory.count(10019), 3);
+            }
+        }
+
+        w.mission.game.mode_timer.start(1);
+        for _ in 0..300 {
+            step(&mut w)?;
+            if w.round.as_ref().unwrap().record_ready() {
+                break;
+            }
+        }
+        let round = w.round.as_ref().unwrap();
+        assert!(round.record_ready());
+        let result = RoundResult::new(round, &w, &mut save)?;
+        assert_eq!(result.items, if coop { 3600 + 3300 } else { 3600 });
+        assert!(result.unused);
+        assert_eq!(result.total, if coop { 10350 } else { 5400 });
+        let scores = save.game.survival[1].scores;
+        if coop {
+            assert_eq!(result.rank, None);
+            assert_eq!(scores, before);
+        } else {
+            assert_eq!(result.rank, Some(0));
+            assert_eq!(scores[hero as usize][0], 5400);
+            assert_eq!(scores[hero.other() as usize], before[hero.other() as usize]);
+        }
+        assert!(save.game.check_survival());
+        let saved = Save::decode(&save.encode())?;
+        assert_eq!(saved.game.survival[1].scores, scores);
+        assert_eq!(saved.game.survival[1].status, 1);
+        assert_eq!(saved.game.survival[0].status, 0);
+    }
+    Ok(())
+}

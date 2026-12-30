@@ -32,6 +32,31 @@ impl PracticeBag {
 }
 
 impl Inventory {
+    /// Return the original supplies and subsequent pickups for the Story
+    /// rack or Survival score. Slot zero is the grappling hook.
+    pub(crate) fn remaining_items(&self) -> impl DoubleEndedIterator<Item = (i16, u8)> + '_ {
+        let carried = self
+            .active()
+            .iter()
+            .skip(1)
+            .filter(|slot| {
+                !self
+                    .practice
+                    .as_ref()
+                    .is_some_and(|bag| bag.edited(slot.item))
+            })
+            .map(|slot| (slot.item, slot.count));
+        let displaced = self.practice.iter().flat_map(|bag| {
+            SUPPLIES
+                .into_iter()
+                .zip(&bag.returns)
+                .filter_map(|(id, &count)| {
+                    count.filter(|&n| n != 0).map(|n| (BASE + i16::from(id), n))
+                })
+        });
+        displaced.chain(carried)
+    }
+
     pub(crate) fn held(&self, item: i16) -> bool {
         self.practice.as_ref().is_some_and(|bag| {
             bag.held != 0 && supply(item).is_some_and(|i| bag.held & (1 << i) != 0)

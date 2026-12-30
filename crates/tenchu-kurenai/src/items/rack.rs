@@ -75,37 +75,22 @@ impl Rack {
         if inventory.count == 0 {
             return Err("Empty Kurenai inventory on rack return".into());
         }
-        inventory.count -= 1;
-        while inventory.count > 0 {
-            let slot = inventory.slots[inventory.count];
-            if slot.item == ROUTE_ITEM {
+        for (item, count) in inventory.remaining_items().rev() {
+            if item == ROUTE_ITEM {
                 // SLPS-25384 stock[110] overlaps the third pickup icon's
                 // blink timers. Inactive icons are initialized on insertion.
                 if let Some(icon) = acquired.get_mut(2) {
                     let stock = i16::from_le_bytes([icon.delay, icon.blinks as u8]);
-                    let [delay, blinks] = add_stock(stock, i16::from(slot.count)).to_le_bytes();
+                    let [delay, blinks] = add_stock(stock, i16::from(count)).to_le_bytes();
                     icon.delay = delay;
                     icon.blinks = blinks as i8;
                 }
-            } else if !matches!(slot.item, 10041 | 10051 | 10062)
-                && !inventory
-                    .practice
-                    .as_ref()
-                    .is_some_and(|bag| bag.edited(slot.item))
-            {
-                self.add(slot.item, i16::from(slot.count))?;
-            }
-            inventory.count -= 1;
-        }
-        if let Some(bag) = inventory.practice.take() {
-            for (id, quantity) in crate::practice::SUPPLIES.into_iter().zip(bag.returns) {
-                if let Some(count) = quantity
-                    && count > 0
-                {
-                    self.add(BASE + i16::from(id), i16::from(count))?;
-                }
+            } else if !matches!(item, 10041 | 10051 | 10062) {
+                self.add(item, i16::from(count))?;
             }
         }
+        inventory.count = 0;
+        inventory.practice = None;
         Ok(())
     }
 }

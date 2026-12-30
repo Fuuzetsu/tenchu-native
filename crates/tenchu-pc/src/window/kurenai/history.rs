@@ -111,6 +111,7 @@ impl Session {
         self.death = Default::default();
         self.cinematic = Default::default();
         self.motion = Default::default();
+        self.wardrobe = Default::default();
         self.springs = Default::default();
         self.debug.clear_trail();
         self.sync_practice(true);

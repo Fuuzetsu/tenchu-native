@@ -72,7 +72,7 @@ impl Process {
 }
 
 pub(super) struct Campaign {
-    assets: Arc<Disc>,
+    pub(super) assets: Arc<Disc>,
     storage: Storage,
     pub(super) challenge: Option<Box<challenge::Challenge>>,
     save: Save,

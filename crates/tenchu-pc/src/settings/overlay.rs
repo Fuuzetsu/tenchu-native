@@ -370,7 +370,7 @@ fn show_on_screen(
                         && let Some(rules) = settings.environment_sight.controls(ui) {
                         edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
                     }
-                    if menu.page == Page::PlayerModel && runtime != Runtime::Darkness {
+                    if menu.page == Page::PlayerModel && matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) {
                         let mut enabled = settings.model_transitions;
                         if ui.add_enabled(!settings.model_moveset, egui::Checkbox::new(&mut enabled, "Use model’s draw and sheathe animations")).changed() {
                             edits.push(Edit::Preference(Preference::ModelTransitions(enabled)));
@@ -399,7 +399,7 @@ fn show_on_screen(
                     if runtime == Runtime::Darkness && menu.page == Page::PlayerModel {
                         cast::show(ui, menu, settings, &mut edits);
                     }
-                    if runtime!=Runtime::Darkness && menu.page == Page::PlayerModel {
+                    if matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) && menu.page == Page::PlayerModel {
                         available_ui(ui, runtime, Item::PlayerModel, |ui| {
                             if let Some(library) = models.as_ref().and_then(|m| m.library)
                                 && ui.button("Mix fighting styles…").clicked()
@@ -995,6 +995,7 @@ fn widget(
             "Botanical",
             "Botanical dense",
         ]),
+        Item::KurenaiBody(_) => strings(&super::menu::KURENAI_BODIES.map(|(_, label)| label)),
         Item::KurenaiSplit => strings(&super::KurenaiSplit::ALL.map(super::KurenaiSplit::label)),
         Item::WeatherQuality => strings(&["Low", "Medium", "High"]),
         Item::SurfaceDetail => strings(&["Off", "Bump", "Parallax"]),

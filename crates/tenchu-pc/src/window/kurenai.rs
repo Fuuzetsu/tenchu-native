@@ -7,6 +7,7 @@ mod live;
 mod pack_motion;
 mod stains;
 mod tracks;
+mod wardrobe;
 pub(super) use live::Application;
 #[cfg(not(target_os = "android"))]
 pub(crate) use live::benchmark_command;

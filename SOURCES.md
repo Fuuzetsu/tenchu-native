@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai local player model selection (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/game/costume.c and
+src/model/{skin_draw,attachment_physics,attachment_matrices}.c.
+The armor choice occupies the third archive for each hero. Verified
+the three playable Rin models and five playable Ayame models against
+the user's SLPS-25384 CHARA.BIN. The eight rigs share the same joint
+hierarchy. Keep the acting hero's live poses and part commands, and
+read the selected skin's bind matrices and attachment and detail flags.
+The host-only switch reuses the Rust attachment update with a copy of
+the game RNG. The original model still advances on the game clock.
+F1 leaves the story cast, equipment, commands and damage rules intact.
+
 ## Kurenai co-op gates and old-room prefetch (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

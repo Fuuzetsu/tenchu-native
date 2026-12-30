@@ -216,7 +216,7 @@ impl Chain {
 }
 
 impl Attachments {
-    pub(crate) fn interpolate_pose(
+    pub fn interpolate_pose(
         &mut self,
         previous: &Self,
         alpha: f32,

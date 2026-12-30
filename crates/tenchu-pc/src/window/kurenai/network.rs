@@ -223,6 +223,7 @@ impl Session {
             self.motion.capture(&self.campaign, &self.settings);
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
             self.cinematic.advance(&self.campaign, &self.settings);
+            self.wardrobe.update(&self.campaign, &self.settings)?;
             self.campaign.advance_tracks(&self.settings.graphics);
             self.springs.advance(
                 &self.campaign,

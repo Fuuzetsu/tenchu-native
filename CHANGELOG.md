@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Player model** in Kurenai lets either hero wear any of the
+  eight player outfits on your disc. Each choice is local and leaves
+  equipment, armor protection and campaign unlocks unchanged.
+
 - Kurenai co-op now lets either hero use two-way gates in episodes 0,
   1, 7 and 8. Crossing a gate while the other hero is near a room boundary
   no longer lets the old room interrupt the trip.

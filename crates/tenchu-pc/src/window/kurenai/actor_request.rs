@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use tenchu_kurenai::combat::weapon::Mount;
 
 pub(super) struct Character<'a> {
-    pub id: u16,
+    pub skin: Option<&'a tenchu_assets::kurenai::skin::Skin>,
     pub model: &'a Model,
     pub stage_position: Option<Vec3>,
     pub drawn: Option<bool>,
@@ -22,14 +22,16 @@ impl<'a> Character<'a> {
         let player = |p: &'a Player, track: Option<&'a Track>, archive: u16| {
             let drawn = world.mission.weapon_override(p).filter(|_| track.is_none());
             Self {
-                id: archive,
+                skin: poses
+                    .replacement(actor)
+                    .or_else(|| world.display.skins.get(&archive)),
                 model: pose.unwrap_or(&p.model),
                 stage_position: Some(p.actor.stage_position),
                 drawn,
                 owner: track.is_none().then_some(p.actor.id),
                 track,
                 weapons: (drawn != Some(false)).then_some(&p.weapons),
-                interpolated: pose.is_some(),
+                interpolated: poses.interpolated(actor),
             }
         };
         let unit =
@@ -52,7 +54,7 @@ impl<'a> Character<'a> {
             SkinActor::Member(index) => {
                 let member = &world.story.as_ref().unwrap().cast.members[index];
                 Self {
-                    id: member.archive,
+                    skin: world.display.skins.get(&member.archive),
                     model: &member.model,
                     stage_position: None,
                     drawn: None,
@@ -72,7 +74,7 @@ impl<'a> Character<'a> {
                     )
                 };
                 Self {
-                    id,
+                    skin: world.display.skins.get(&id),
                     model: pose.unwrap_or(model),
                     stage_position: None,
                     drawn: None,

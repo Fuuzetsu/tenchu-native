@@ -181,6 +181,7 @@ pub struct Settings {
     pub kurenai_mouse_camera: bool,
     pub kurenai_widescreen: bool,
     pub kurenai_split: KurenaiSplit,
+    pub kurenai_bodies: [Option<u16>; 2],
     pub kurenai_all_areas: bool,
     pub kurenai_multi_target_attacks: bool,
     pub kurenai_independent_attacks: bool,
@@ -319,6 +320,7 @@ impl Default for Settings {
             kurenai_mouse_camera: false,
             kurenai_widescreen: false,
             kurenai_split: KurenaiSplit::default(),
+            kurenai_bodies: [None; 2],
             kurenai_all_areas: false,
             kurenai_multi_target_attacks: false,
             kurenai_independent_attacks: false,
@@ -505,6 +507,11 @@ impl Settings {
             self.cutscene_speed = 1;
         }
         self.kurenai_hud_size = self.kurenai_hud_size.clamp(75, 125);
+        for body in &mut self.kurenai_bodies {
+            if !menu::KURENAI_BODIES.iter().any(|(id, _)| id == body) {
+                *body = None;
+            }
+        }
         self.graphics.validate();
     }
 
@@ -532,6 +539,7 @@ impl Settings {
         original.kurenai_widescreen = false;
         original.kurenai_all_areas = false;
         original.kurenai_hud_size = 100;
+        original.kurenai_bodies = [None; 2];
         original.player_model.clear();
         original.rfd_bodies = Default::default();
         original.rfd_weapons = [0; 2];

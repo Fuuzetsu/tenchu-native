@@ -1,9 +1,11 @@
 //! Only the display samples between completed ticks. Keep presentation
 //! copies outside checkpoints, room checksums and animation task updates.
 use super::campaign::Campaign;
+use super::wardrobe::{PLAYERS, Wardrobe};
 use crate::{settings::Settings, visuals::interpolation::blend_affine};
 use glam::{Mat4, Vec3};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
+use tenchu_assets::kurenai::skin::Skin;
 use tenchu_kurenai::{
     items::ItemModel,
     motion::Model,
@@ -27,13 +29,50 @@ pub(super) struct History {
 #[derive(Default)]
 pub(super) struct Poses {
     pub(super) springs: super::pack_motion::Frame,
+    dressed: [Option<(Arc<Skin>, Box<Model>)>; 2],
     models: HashMap<SkinActor, Box<Model>>,
     items: HashMap<Item, Mat4>,
 }
 
 impl Poses {
+    fn outfit(&self, actor: SkinActor) -> Option<&(Arc<Skin>, Box<Model>)> {
+        self.dressed[match actor {
+            SkinActor::Player => 0,
+            SkinActor::Partner => 1,
+            _ => return None,
+        }]
+        .as_ref()
+    }
+
+    pub(super) fn replacement(&self, actor: SkinActor) -> Option<&Skin> {
+        self.outfit(actor).map(|(skin, _)| skin.as_ref())
+    }
+
+    pub(super) fn dress(&mut self, wardrobe: &Wardrobe, alpha: f32) {
+        self.dressed = std::array::from_fn(|i| {
+            let look = wardrobe.heroes[i].as_ref()?;
+            let pose = if let Some(smoothed) = self.models.get(&PLAYERS[i]) {
+                let mut pose = smoothed.clone();
+                pose.parts = look.model.parts;
+                pose.attachments = look.model.attachments.clone();
+                pose.attachments
+                    .interpolate_pose(&look.previous, alpha, blend_affine);
+                pose
+            } else {
+                look.model.clone()
+            };
+            Some((look.skin.clone(), pose))
+        });
+    }
+
+    pub(super) fn interpolated(&self, actor: SkinActor) -> bool {
+        self.models.contains_key(&actor)
+    }
+
     pub(super) fn model(&self, actor: SkinActor) -> Option<&Model> {
-        self.models.get(&actor).map(Box::as_ref)
+        self.outfit(actor)
+            .map(|(_, model)| model.as_ref())
+            .or_else(|| self.models.get(&actor).map(Box::as_ref))
     }
 
     pub(super) fn item(&self, item: ItemModel) -> Mat4 {

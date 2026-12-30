@@ -67,7 +67,7 @@ pub(super) struct Actors {
 
 enum Packet<'a> {
     Skin {
-        id: u16,
+        skin: &'a Skin,
         model: &'a Model,
         drawn: Option<bool>,
         owner: Option<usize>,
@@ -145,12 +145,12 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             }
             match packet {
                 Packet::Skin {
-                    id,
+                    skin,
                     model,
                     drawn,
                     owner,
                     light,
-                } => self.model(id, model, drawn, owner, light),
+                } => self.model(skin, model, drawn, owner, light),
                 Packet::Rigid {
                     key,
                     matrix,
@@ -225,7 +225,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
 
     fn model(
         &mut self,
-        id: u16,
+        skin: &Skin,
         model: &Model,
         drawn: Option<bool>,
         owner: Option<usize>,
@@ -233,7 +233,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
     ) {
         let pose = with_sheath(model, drawn);
         let model = pose.as_ref();
-        let skin = &self.world.display.skins[&id];
+        let id = skin.resource;
         let base = *self
             .actors
             .characters
@@ -294,7 +294,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
     fn character(&mut self, order: (u8, u16), actor: Character<'a>) -> Result<()> {
         let Character {
             model,
-            id,
+            skin,
             track,
             drawn,
             owner,
@@ -319,7 +319,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                 return Ok(());
             }
         }
-        let Some(skin) = self.world.display.skins.get(&id) else {
+        let Some(skin) = skin else {
             return Ok(());
         };
         if self.world.mission.game.fade.models_hidden() {
@@ -376,7 +376,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
         self.queue.push((
             order,
             Packet::Skin {
-                id,
+                skin,
                 model,
                 drawn,
                 owner,
@@ -415,8 +415,8 @@ pub(in crate::window::kurenai) fn visit_bodies(
     world.visit_skins(|actor, _, model| {
         if !model.skipped_request && model.render_flags & 0x3000 == 0 {
             let character = Character::request(world, &poses, actor);
-            if let Some(owner) = character.owner {
-                submit(owner, character.id, model);
+            if let (Some(owner), Some(skin)) = (character.owner, character.skin) {
+                submit(owner, skin.resource, model);
             }
         }
     });
@@ -497,7 +497,7 @@ impl Actors {
         for (_, actor) in world.skin_requests() {
             let request = Character::request(world, poses, actor);
             let model = request.model;
-            let Some(skin) = world.display.skins.get(&request.id) else {
+            let Some(skin) = request.skin else {
                 continue;
             };
             if request.track.is_some_and(|t| !t.visible)
@@ -509,7 +509,7 @@ impl Actors {
             }
             let base = *self
                 .characters
-                .entry(request.id)
+                .entry(skin.resource)
                 .or_insert_with(|| gpu.upload_world(&skin.textures, &[]));
             let pose = with_sheath(model, request.drawn);
             skin::draw_with_motion(
@@ -574,7 +574,7 @@ impl Actors {
         if options.shadows {
             world.draw_shadows_with(
                 view,
-                |actor| poses.model(actor),
+                |actor| (poses.model(actor), poses.replacement(actor)),
                 |operation, triangle| self.shadows.shadow(operation, triangle),
             );
         }

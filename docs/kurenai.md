@@ -830,6 +830,16 @@ private.
 
 ## Local artwork
 
+In **F1 → Player model**, choose a look for Rin and Ayame separately.
+Each can use any of the eight player outfits on the Japanese disc.
+The choice follows the hero if you swap the lead. It applies on this
+device in solo play, local co-op and network rooms. **F8** shows the
+equipped outfit. Story scenes and disguises keep their own models.
+
+These choices change appearance only. The hero keeps their moves,
+weapons, voice and armor protection. To try armor with its damage
+reduction, use **F6** or equip it in the game.
+
 In **F1 → Model refinement**, enable **High-detail heroes** to smooth
 nearby Rin and Ayame outfits. Choose **Character surfaces** for other
 nearby characters. **Refined** subdivides the body once and **Fine** does

@@ -73,6 +73,7 @@ struct Session {
     cinematic: cinematic::Cameras,
     motion: super::interpolation::History,
     springs: super::pack_motion::Springs,
+    wardrobe: super::wardrobe::Wardrobe,
     benchmarks: benchmark::Benchmarks,
     performance: Performance,
     artwork: super::artwork::Library,
@@ -187,6 +188,7 @@ impl Session {
             cinematic: Default::default(),
             motion: Default::default(),
             springs: Default::default(),
+            wardrobe: Default::default(),
             capture: false,
             panel: Default::default(),
             presets,
@@ -470,6 +472,7 @@ impl Session {
             }
             self.death_tick();
             self.cinematic.advance(&self.campaign, &self.settings);
+            self.wardrobe.update(&self.campaign, &self.settings)?;
             self.campaign.advance_tracks(&self.settings.graphics);
             self.springs.advance(
                 &self.campaign,
@@ -664,6 +667,10 @@ impl View {
             &session.settings,
             &mut self.graphics.poses,
         );
+        session
+            .wardrobe
+            .update(&session.campaign, &session.settings)?;
+        self.graphics.poses.dress(&session.wardrobe, alpha);
         self.graphics.artwork = session.artwork.active(&session.settings);
         self.graphics.poses.springs = session.springs.sample(
             &session.campaign,

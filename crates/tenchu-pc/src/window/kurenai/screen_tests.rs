@@ -1677,3 +1677,70 @@ fn kurenai_disc_wound_spray() -> Result<()> {
     assert!(tracks.spray.empty());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_player_models() -> Result<()> {
+    use super::super::wardrobe::{PLAYERS, Wardrobe};
+    use crate::settings::Settings;
+    let (mut g, assets, mut w) = coop()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    g.options.hud = false;
+    let mut costumes = Wardrobe::default();
+    let mut settings = Settings::default();
+    let random = w.mission.random;
+    let original = draw(&mut g, &assets, &w, &target, "looks-equipped")?;
+    let ayame = w.data.definition.hero as usize;
+    assert_eq!(w.data.definition.hero, Hero::Ayame);
+    for (rin_model, ayame_model) in [(1, 6), (2, 7), (5, 0), (8, 2), (9, 1)] {
+        settings.kurenai_bodies = [Some(rin_model), Some(ayame_model)];
+        costumes.fit(&assets, &w, &settings)?;
+        g.poses.dress(&costumes, 1.);
+        for (i, actor) in PLAYERS.into_iter().enumerate() {
+            let hero = if i == 0 { ayame } else { 1 - ayame };
+            assert_eq!(
+                g.poses.replacement(actor).map(|s| s.resource),
+                settings.kurenai_bodies[hero]
+            );
+            let model = if i == 0 {
+                &w.player.model
+            } else {
+                &w.partner.as_ref().unwrap().player.model
+            };
+            assert_eq!(
+                g.poses.model(actor).unwrap().bone_position(7),
+                model.bone_position(7)
+            );
+        }
+        let image = draw(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            &format!("looks-{rin_model}-{ayame_model}"),
+        )?;
+        assert!(
+            changed(&original, &image)
+                .into_iter()
+                .all(|count| count > 800)
+        );
+        costumes.fit(&assets, &w, &settings)?;
+        g.poses.dress(&costumes, 1.);
+        assert!(draw(&mut g, &assets, &w, &target, "")? == image);
+        if rin_model == 5 {
+            check_views(&mut g, &assets, &w, &Default::default(), &image)?;
+        }
+    }
+    assert_eq!(random, w.mission.random);
+    settings.retro = true;
+    costumes.fit(&assets, &w, &settings.rendering())?;
+    g.poses.dress(&costumes, 1.);
+    assert!(draw(&mut g, &assets, &w, &target, "")? == original);
+    settings.retro = false;
+    w.player.actor.model_resource = 26;
+    costumes.fit(&assets, &w, &settings)?;
+    g.poses.dress(&costumes, 1.);
+    assert!(g.poses.replacement(PLAYERS[0]).is_none());
+    assert!(g.poses.replacement(PLAYERS[1]).is_some());
+    Ok(())
+}

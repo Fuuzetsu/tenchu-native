@@ -165,13 +165,13 @@ impl World {
         view: Projection,
         emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
-        self.draw_shadows_with(view, |_| None, emit);
+        self.draw_shadows_with(view, |_| (None, None), emit);
     }
 
     pub fn draw_shadows_with<'a>(
         &self,
         view: Projection,
-        pose: impl Fn(SkinActor) -> Option<&'a Model>,
+        pose: impl Fn(SkinActor) -> (Option<&'a Model>, Option<&'a Skin>),
         mut emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
         if self.mission.game.fade.models_hidden() {
@@ -180,7 +180,8 @@ impl World {
         let mut requests = skin::shadow::Requests::default();
         let scene = self.mission.game.cutscene_status & 1 != 0;
         self.visit_skins(|owner, resource, model| {
-            let model = pose(owner).unwrap_or(model);
+            let (posed, replacement) = pose(owner);
+            let model = posed.unwrap_or(model);
             let archive = match owner {
                 SkinActor::Animal(_) => return,
                 SkinActor::Member(index) => {
@@ -200,7 +201,7 @@ impl World {
                 SkinActor::Enemy(_) | SkinActor::Semimaru => self.display.archive(resource),
                 SkinActor::Spy => resource,
             };
-            if let Some(skin) = self.display.skins.get(&archive)
+            if let Some(skin) = replacement.or_else(|| self.display.skins.get(&archive))
                 && skin::visible(skin, model, view.eye, scene)
             {
                 requests.draw(skin, model, view, scene, &mut emit);

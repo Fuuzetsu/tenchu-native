@@ -785,6 +785,13 @@ impl Item {
                     settings.graphics.weather.thunder_style =
                         styles[(index as i32 + direction).rem_euclid(styles.len() as i32) as usize];
                 }
+                Item::KurenaiBody(hero @ 0..=1) => {
+                    settings.kurenai_bodies[hero] = cycle(
+                        settings.kurenai_bodies[hero],
+                        &super::menu::KURENAI_BODIES.map(|(id, _)| id),
+                        direction,
+                    );
+                }
                 Item::KurenaiSplit => {
                     settings.kurenai_split =
                         cycle(settings.kurenai_split, &super::KurenaiSplit::ALL, direction)
@@ -893,6 +900,7 @@ impl Item {
                 Item::Filtering => settings
                     .graphics
                     .set_filtering(defaults.graphics.filtering()),
+                Item::KurenaiBody(hero @ 0..=1) => settings.kurenai_bodies[hero] = None,
                 Item::KurenaiSplit => settings.kurenai_split = defaults.kurenai_split,
                 Item::CutsceneSpeed => settings.cutscene_speed = defaults.cutscene_speed,
                 Item::Weather => settings.graphics.weather.mode = defaults.graphics.weather.mode,

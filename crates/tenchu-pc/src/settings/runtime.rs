@@ -36,6 +36,7 @@ impl Runtime {
                 Page::Water,
                 Page::Weather,
                 Page::Assets,
+                Page::PlayerModel,
                 Page::ModelRefinement,
                 Page::SecondaryMotion,
                 Page::Lighting,
@@ -1342,7 +1343,10 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                KurenaiCharacterShadows | KurenaiSplit | KurenaiPlayerPools => None,
+                KurenaiCharacterShadows
+                | KurenaiSplit
+                | KurenaiPlayerPools
+                | KurenaiBody(0..=1) => None,
                 DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
                 BloodRunoff | BloodModels | BloodWeapons | WeaponBloodMetalOnly
@@ -1430,6 +1434,7 @@ impl Runtime {
         if matches!(
             item,
             KurenaiPlayer
+                | KurenaiBody(_)
                 | KurenaiHealth
                 | KurenaiSkills
                 | KurenaiWidescreen

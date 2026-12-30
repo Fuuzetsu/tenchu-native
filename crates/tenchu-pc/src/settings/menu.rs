@@ -384,6 +384,7 @@ pub enum Item {
     KurenaiPlayerPools,
     KurenaiWidescreen,
     KurenaiSplit,
+    KurenaiBody(usize),
     KurenaiAllAreas,
     KurenaiHudSize,
     KurenaiPlayer,
@@ -479,6 +480,19 @@ pub struct Menu {
 fn on(value: bool) -> String {
     if value { "On" } else { "Off" }.into()
 }
+
+// Player appearance uses archive slots. F6 selects equipment separately.
+pub(crate) const KURENAI_BODIES: [(Option<u16>, &str); 9] = [
+    (None, "Equipped outfit"),
+    (Some(0), "Rin · Original"),
+    (Some(1), "Rin · Alternate 1"),
+    (Some(2), "Rin · Armor"),
+    (Some(5), "Ayame · Original"),
+    (Some(6), "Ayame · Alternate 1"),
+    (Some(7), "Ayame · Armor"),
+    (Some(8), "Ayame · Alternate 2"),
+    (Some(9), "Ayame · Alternate 3"),
+];
 
 pub(crate) fn kurenai_outfits(
     hero: tenchu_assets::kurenai::player::Hero,
@@ -2069,6 +2083,14 @@ pub fn rows_for(
                 "Remove cosmetic stains and stop current bleeding without changing health.",
             ),
         ],
+        Page::PlayerModel if runtime == super::runtime::Runtime::Kurenai => {
+            ["Rin model", "Ayame model"].into_iter().enumerate().map(|(index, label)| {
+                let body = KURENAI_BODIES.iter().find(|(id, _)| *id == s.kurenai_bodies[index])
+                    .unwrap_or(&KURENAI_BODIES[0]);
+                (Item::KurenaiBody(index), label, body.1.into(),
+                    "Change this hero’s appearance during play on this device. Skills, weapons, armor protection and story scenes still follow the game. F8 shows the equipped outfit.")
+            }).collect()
+        }
         Page::PlayerModel if xbox => {
             let body = "Choose a body from a connected disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";
             let moveset = "Applies on the next mission load. Versus fighters use their own moves and equipment. Some lack hero actions. Imported styles use source poses and melee power with RFD movement, hit windows and combos. F8 keeps the moveset.";

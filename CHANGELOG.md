@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, hide the destination room and its shadows until the
+  fade reveals the stage to both cameras.
+
 - Gaisen’s F6 launcher now offers **Play Tenchu Kurenai…** and recognizes
   the Japanese PS2 ISO under **Connect another disc…**. Connecting the
   disc preserves the current game and the last title played.

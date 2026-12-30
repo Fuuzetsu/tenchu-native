@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai background requests on the co-op fade-in field (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,background_display}.c`,
+`src/model/background_display.c` and `src/graphics/fade_draw.c`.
+BasicStageBackMdlDisp selects the enabled model slots.
+modelDataDispRequestBG rejects each slot while glbFadeAlpha is 128.
+The screen effect writes this register later in the same field.
+Both co-op cameras and optional stage shadow casters must use the
+same gate as the solo camera, independently of residency.
+
+Episode 7, STG03 event 81, lands at (4655, -1300, -9718) in cell 4.
+Both co-op views resolve mask 0x1fc3 on arrival. The first fade-in
+field has a rounded alpha of 119 and still sees the previous 128
+during model requests. Both rooms resume on the following field.
+This affects submission alone. It leaves BOH collision, area loading,
+HUD fades, and the explicit free-camera all-areas preview intact.
+
 ## Kurenai Training hero selection (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

@@ -92,7 +92,7 @@ use tenchu_assets::{
     kurenai::{
         menu::{Art, Screen},
         player::Hero,
-        scenery::{Light, Scenery},
+        scenery::{Light, Residency, Scenery},
         ui::{Quad, SOLID},
     },
 };
@@ -199,6 +199,16 @@ impl Default for Options {
 pub(super) struct WireVertex {
     pub screen: [f32; 3],
     pub color: [f32; 3],
+}
+
+// modelDataDispRequestBG reads the previous glbFadeAlpha. During the
+// first field of a fade-in use the same empty mask as the solo camera.
+fn submitted_rooms(world: &World) -> Option<[(Residency, u32); 2]> {
+    if world.mission.game.fade.models_hidden() {
+        None
+    } else {
+        world.split_rooms()
+    }
 }
 
 pub(super) fn model_lights(world: &World) -> std::borrow::Cow<'_, [Light]> {
@@ -730,7 +740,7 @@ impl Graphics {
         let draw_scene = !game.hidden && !self.options.collision_only;
         let resident = &world.streaming.resident;
         let preview = draw_scene && camera.is_some() && self.options.all_areas;
-        let rooms = world.split_rooms();
+        let rooms = submitted_rooms(world);
         let (batches, chunks, visible) = if preview {
             // The initial upload drains the source batches. On first activation
             // recover only the overlap table, preserving all GPU resources.

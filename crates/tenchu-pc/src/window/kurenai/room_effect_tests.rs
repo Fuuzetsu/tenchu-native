@@ -361,3 +361,69 @@ fn kurenai_disc_coop_stage_effects_lamp() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_partner_gate_fade() -> Result<()> {
+    use super::Hero;
+    use tenchu_kurenai::{input::START, mission::Mission, save::Save, world::ActorEdit};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut w = save.loadout(Hero::for_episode(7).unwrap()).load_world(
+        &assets,
+        0,
+        Mission::new(7, 1),
+        &save,
+    )?;
+    w.enable_coop(&assets, 0)?;
+    let mut pad = Port::default();
+    for field in 0..63 {
+        pad.update(Pad {
+            buttons: if field % 4 == 1 { START } else { 0 },
+            ..Pad::default()
+        });
+        tick(&mut w, 0, &pad)?;
+    }
+    // STG03 gate 81 installs the eastern bank for the two arrivals.
+    w.player.actor.rotation.y = -std::f32::consts::FRAC_PI_2;
+    w.player.model.set_direction(w.player.actor.rotation);
+    w.edit_actor(0, ActorEdit::Move(Vec3::new(4310., -1300., -9770.)))?;
+    for _ in 0..60 {
+        tick(&mut w, 0, &Port::default())?;
+        if w.mission.game.stage_read_status == 0x4000 {
+            break;
+        }
+    }
+    assert_eq!(w.mission.game.stage_read_status, 0x4000);
+    assert_eq!(
+        w.player.actor.position,
+        Vec3::from(w.streaming.plan.routes[1].warp.position)
+    );
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    for first in [true, false] {
+        assert!(w.mission.game.fade.alpha < 128.);
+        assert_eq!(w.mission.game.fade.models_hidden(), first);
+        let name = if first { "gate-first" } else { "gate-next" };
+        let image = draw(&mut g, &assets, &w, &target, name)?;
+        check_views(&mut g, &assets, &w, &Default::default(), &image)?;
+        let super::Scene::Stage(stage) = &g.scene else {
+            unreachable!()
+        };
+        let casters = super::lights::caster_rooms(&g.options, &w, &stage.scene);
+        assert_eq!(casters.is_empty(), first);
+        let active = std::mem::take(&mut w.streaming.resident);
+        let empty = draw(&mut g, &assets, &w, &target, "")?;
+        w.streaming.resident = active;
+        let delta = changed(&image, &empty);
+        if first {
+            assert_eq!(delta, [0, 0]);
+        } else {
+            assert!(delta.into_iter().all(|n| n > 100_000), "{delta:?}");
+        }
+        tick(&mut w, 0, &Port::default())?;
+    }
+    Ok(())
+}

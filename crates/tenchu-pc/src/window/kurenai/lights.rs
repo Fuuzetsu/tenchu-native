@@ -152,7 +152,7 @@ pub(super) fn caster_rooms(options: &Options, world: &World, scene: &super::Scen
     } else {
         Vec::new()
     };
-    if let Some(rooms) = world.split_rooms() {
+    if let Some(rooms) = super::submitted_rooms(world) {
         for (slots, mask) in rooms {
             chunks.extend(scene.visible_mask(&slots, mask));
         }

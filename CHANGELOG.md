@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Shared scenes at the signs in episode 14 and the spy in episode 16
+  now draw the correct room when the second Kurenai player triggers
+  them far from the lead.
+
 - Kurenai’s English guide explains all 61 training pages. It follows
   the current PS2 action assignments and shows which button cycles
   items. The remaining objective counts also fit narrow screens.

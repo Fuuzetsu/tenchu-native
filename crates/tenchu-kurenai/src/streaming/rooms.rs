@@ -47,9 +47,30 @@ impl World {
         let partner = self
             .partner
             .as_deref()
-            .filter(|p| self.stage.episode < 18 && p.separate_view(&self.mission))?;
+            .filter(|_| self.stage.episode < 18)?;
         let g = &self.mission.game;
         let stream = &self.streaming;
+        if !partner.separate_view(&self.mission) {
+            // A remote marker or spy contact can put the shared cut in
+            // the partner's room. Keep the lead's live streaming queue
+            // and use the cast's area for the duration of that view.
+            let d = &self.story.as_ref()?.director;
+            if g.cutscene_status & 1 == 0
+                || g.fade.models_hidden()
+                || !matches!((self.stage.episode, d.scene), (14, 3..=8) | (16, 5..=8))
+            {
+                return None;
+            }
+            let room = stream.layout.visibility(
+                &self.stage,
+                self.player.actor.position.into(),
+                g.cutscene_status,
+                g.judgment,
+                d.playback.actors.0,
+            );
+            let slots = room_slots(&stream.layout, stream.resident, self.stage.episode, room);
+            return (slots != stream.resident).then_some([(slots, room.background); 2]);
+        }
         let rooms = [&self.player, &partner.player].map(|p| {
             stream.layout.visibility(
                 &self.stage,

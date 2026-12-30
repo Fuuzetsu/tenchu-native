@@ -118,3 +118,77 @@ fn kurenai_disc_coop_lead_marker_matches_solo() -> Result<()> {
     }
     Ok(())
 }
+
+fn scene_models(ep: u8, scene: usize, timer: u16, owner: Option<usize>) -> Result<Vec<(u8, u8)>> {
+    let mut w = party(ep, true, 0, Hero::for_episode(ep).unwrap(), owner.is_some());
+    let mut port = Port::default();
+    let idle = Port::default();
+    let tick = |w: &mut World, p: &Port| {
+        if owner.is_some() {
+            w.tick_coop([p, &idle], [super::Control::default(); 2], &mut || timer)
+        } else {
+            w.tick(p, super::Control::default(), &mut || timer)
+        }
+    };
+    port.digital.held = START;
+    for _ in 0..40 {
+        tick(&mut w, &port)?;
+    }
+    let target = if ep == 14 {
+        markers()?[scene - 3].into()
+    } else {
+        w.objects.spy.as_ref().unwrap().model.translation
+    };
+    w.mission.enemy_control = 1;
+    w.edit_actor(owner.unwrap_or(0), ActorEdit::Move(target))?;
+    let before = w.streaming.resident;
+    let mut elapsed = 0;
+    for _ in 0..180 {
+        tick(&mut w, &idle)?;
+        let d = &w.story.as_ref().unwrap().director;
+        if d.phase != Phase::Playing {
+            continue;
+        }
+        assert_eq!(d.scene, scene);
+        elapsed += 1;
+        if elapsed == 80 {
+            let views = w.split_rooms();
+            let mask = w.background_mask(w.player.actor.position.into());
+            let (slots, mask) = if let Some([first, second]) = views {
+                assert_eq!(owner, Some(1));
+                assert_eq!(first, second);
+                assert_eq!(first.1, mask);
+                assert_eq!(before, w.streaming.resident);
+                first
+            } else {
+                (w.streaming.resident, mask)
+            };
+            return Ok(w
+                .streaming
+                .layout
+                .visible_models(&slots, mask)
+                .map(|m| (m.file, m.model))
+                .collect());
+        }
+    }
+    panic!("Missing objective scene {ep}/{scene}");
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_distant_objective_rooms() -> Result<()> {
+    // Two marker placements and both Beniya choices in the far wing.
+    // Place the visitor directly, without taking a shared gate.
+    for (ep, scene, timer) in [(14, 6, 7), (14, 8, 7), (16, 7, 34129), (16, 8, 17435)] {
+        let solo = scene_models(ep, scene, timer, None)?;
+        assert!(!solo.is_empty());
+        for owner in 0..2 {
+            assert_eq!(
+                scene_models(ep, scene, timer, Some(owner))?,
+                solo,
+                "episode {ep} scene {scene} player {owner}"
+            );
+        }
+    }
+    Ok(())
+}

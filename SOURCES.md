@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai remote objective scene rooms (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/stage/{display,episode_marker,beniya_spy,map06,map07}.c`.
+MapManDispTask chooses the stage and cutscene visibility masks from
+the current actor position. In native co-op either hero can activate
+the six markers or the spy. The shared camera can therefore play that
+scene while the lead's model slots still belong to a different area.
+
+Reused the remote room lookup for the shared view of those callbacks
+when the lead's slots are missing the scripted area's models. Leave
+the stage queue and both actors untouched. On SLPS-25384, EP14 scene
+6 previously had no stage geometry with P1 left near the start. EP16
+spy scenes 7 and 8 need files 10 and 11 on the far side of the gate.
+The fixtures compare the ordered model lists with solo and P1-led
+versions of each encounter and use direct placements for both heroes.
+
 ## Kurenai training page guidance (2026-12-30)
 
 Read all 61 JP instruction pages in EXTRA.BIN through the tutorial

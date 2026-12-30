@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Android now uses the complete right-stick axis pair on controllers
+  with an extra Z axis. This restores both directions and lets input
+  resume after switching apps.
+
 - Reconnecting the second Kurenai controller after a pause can no longer
   trigger an old jump or attack after its normal input window has expired.
 

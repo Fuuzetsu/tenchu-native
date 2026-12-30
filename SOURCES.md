@@ -1,5 +1,16 @@
 # Source provenance
 
+## Android controller right-stick pairs (2026-12-30)
+
+Compared the Android controller backend's MotionEvent axis table, range
+normalization and focus checks with the existing controls input fixtures.
+The native host prefers Z/RZ, then RX/RY, when a complete valid pair is
+available. With partial or unavailable metadata it retains the previous
+fallback. A test device with an unsigned orphan Z, no RZ and both RX/RY
+formerly reported a full left tilt at rest and blocked the next Start
+after focus returned. The shared Android backend fixtures use native
+range and event data structures without opening a game window.
+
 ## Kurenai co-op press history across a disconnect (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/pad/{clear,update}.c`,

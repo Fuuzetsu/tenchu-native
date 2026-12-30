@@ -259,6 +259,57 @@ fn android_controller_axes_hats_and_trigger_aliases_share_existing_controls() {
 }
 
 #[test]
+fn android_uses_complete_right_stick_pair_before_a_partial_one() {
+    for (missing, expected) in [
+        (&[][..], [0.5, 0.25]),
+        (&[14], [-0.75, -1.]),
+        (&[11], [-0.75, -1.]),
+        (&[14, 13], [0.5, 0.]),
+        (&[11, 14, 13], [-0.75, 0.]),
+    ] {
+        let (mut controls, state) = pad();
+        state
+            .lock()
+            .unwrap()
+            .devices
+            .get_mut(&7)
+            .unwrap()
+            .info
+            .ranges
+            .retain(|r| !missing.contains(&r.axis));
+        let mut axes = [0.; 12];
+        axes[0] = 1.;
+        axes[2..6].copy_from_slice(&[0.5, -0.25, -0.75, 1.]);
+        motion(&state, axes);
+        controls.poll(true);
+        assert_eq!(
+            controls.sticks()[1].to_array(),
+            expected,
+            "missing {missing:?}"
+        );
+    }
+}
+
+#[test]
+fn android_unpaired_unsigned_z_does_not_block_focus_recovery() {
+    let (mut controls, state) = pad();
+    {
+        let mut state = state.lock().unwrap();
+        let ranges = &mut state.devices.get_mut(&7).unwrap().info.ranges;
+        ranges.retain(|r| r.axis != 14);
+        ranges.iter_mut().find(|r| r.axis == 11).unwrap().min = 0.;
+    }
+    motion(&state, [0.; 12]);
+    controls.poll(true);
+    state.lock().unwrap().focus(false);
+    controls.poll(false);
+    state.lock().unwrap().focus(true);
+    key(&state, 108, true);
+    assert_eq!(controls.poll(true).pressed, input::START);
+    assert_eq!(controls.sticks()[1], glam::Vec2::ZERO);
+}
+
+#[test]
 fn android_controller_respects_motion_ranges_and_rejects_other_sources() {
     let (mut controls, state) = pad();
     {

@@ -1197,7 +1197,10 @@ mod tests {
             c.action(Action::Tutorial, held)?;
             let w = c.world().unwrap();
             assert_eq!(w.data.definition.hero, hero);
-            assert!(w.partner.is_none());
+            assert_eq!(
+                w.partner.as_ref().unwrap().data.definition.hero,
+                hero.other()
+            );
             let mut pads = [Port::default(), Port::default()];
             let mut request = None;
             for step in 0..140 {

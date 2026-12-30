@@ -389,6 +389,9 @@ impl World {
                 player.store_pose(data, m);
                 if let Some(p) = partner.as_deref_mut() {
                     p.register(m);
+                    if tutorial.is_some() {
+                        p.sync(m, stage, player, true, None)?;
+                    }
                 }
                 if stage.episode >= 21 {
                     m.game.flags |= 1;
@@ -465,6 +468,7 @@ impl World {
                     && let Some(p) = partner.as_deref_mut()
                 {
                     let scene = m.game.cutscene_status & 1 != 0
+                        || tutorial.as_ref().is_some_and(|t| !t.in_area())
                         || story.as_ref().is_some_and(|s| s.cast.player.active);
                     p.sync(m, stage, player, scene, None)?;
                     if scene {
@@ -569,11 +573,17 @@ impl World {
                         streaming,
                         port,
                         hud: &mut display.hud,
-                        map: display.maps[0].as_deref_mut(),
+                        maps: &mut display.maps,
+                        partner: partner.as_deref_mut(),
                     },
                     timer,
                 )?;
                 *show_hud = tutorial.show_hud();
+                if let Some(p) = partner.as_deref_mut()
+                    && p.visible != tutorial.in_area()
+                {
+                    p.sync(m, stage, player, !tutorial.in_area(), None)?;
+                }
                 if let Some(sound) = &mut sound {
                     sound.issue(m, &player.actor, timer)?;
                 }
@@ -583,7 +593,10 @@ impl World {
             let resumed = continues != m.score.continues;
             if let Some(p) = partner.as_deref_mut()
                 && !paused
-                && (resumed || round.is_none() && before_story != player.actor.position)
+                && (resumed
+                    || round.is_none()
+                        && tutorial.is_none()
+                        && before_story != player.actor.position)
             {
                 let warp = if resumed {
                     p.selected(m, |p, m| m.prepare_continue(&mut p.player))
@@ -848,7 +861,7 @@ impl World {
             animals.tick(stage, &player.actor, partner.as_deref(), m, timer);
         }
         if let Some(tutorial) = tutorial {
-            tutorial.late(m, player, timer);
+            tutorial.late(m, player, partner.as_deref(), timer);
         }
         display.hud.queue(m, roster);
         if let Some(p) = partner {

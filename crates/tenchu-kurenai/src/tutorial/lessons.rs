@@ -48,11 +48,12 @@ impl Tutorial {
         tick: &mut Tick,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        let c = &mut tick.player.actor;
         if matches!(self.lesson, 2..=4 | 7) {
-            c.life = c.maximum_life;
-            tick.m.player_life.current = c.life;
-            tick.m.player_life.previous = c.life;
+            tick.each(|m, p, _, _| {
+                p.actor.life = p.actor.maximum_life;
+                m.player_life.current = p.actor.life;
+                m.player_life.previous = p.actor.life;
+            });
         }
         if self.status & SETUP != 0 {
             tick.m.map_control(true);
@@ -62,7 +63,9 @@ impl Tutorial {
                         self.texture = 0;
                     }
                     if kill_all(tick.roster) {
-                        c.inventory.preset(&tick.data.items.tutorial_start);
+                        tick.each(|_, p, data, _| {
+                            p.actor.inventory.preset(&data.items.tutorial_start)
+                        });
                         let group = match self.lesson {
                             3 => 0..6,
                             4 => 6..8,
@@ -72,8 +75,10 @@ impl Tutorial {
                             tick.roster.add(placement, tick.m, timer)?;
                         }
                         if self.lesson != 7 {
-                            c.can_carry = false;
-                            tick.m.lock_gauge.disabled = false;
+                            tick.each(|m, p, _, _| {
+                                p.actor.can_carry = false;
+                                m.lock_gauge.disabled = false;
+                            });
                         }
                         self.lesson_state = 1;
                     }
@@ -81,11 +86,12 @@ impl Tutorial {
                     self.status &= !SETUP;
                 }
             } else {
-                let items = &tick.data.items;
-                c.inventory.preset(if self.lesson == 2 {
-                    &items.tutorial_third
-                } else {
-                    &items.tutorial_start
+                tick.each(|_, p, data, _| {
+                    p.actor.inventory.preset(if self.lesson == 2 {
+                        &data.items.tutorial_third
+                    } else {
+                        &data.items.tutorial_start
+                    })
                 });
                 match self.lesson {
                     1 => self.marker_bounce = 12.,
@@ -97,10 +103,10 @@ impl Tutorial {
             }
         } else if self.status & CLEANUP != 0 {
             if matches!(self.lesson, 3 | 4) {
-                tick.m.lock_gauge.disabled = true;
+                tick.each(|m, _, _, _| m.lock_gauge.disabled = true);
             }
             if self.lesson == 4 {
-                c.can_carry = true;
+                tick.each(|_, p, _, _| p.actor.can_carry = true);
             }
             if !kill_all(tick.roster) {
                 return Ok(());
@@ -109,7 +115,7 @@ impl Tutorial {
             match self.lesson {
                 2 => tick.m.combat.breakables.retain(|b| b.id != TARGET),
                 3 => {
-                    c.can_carry = true;
+                    tick.each(|_, p, _, _| p.actor.can_carry = true);
                     return Ok(());
                 }
                 4 => return Ok(()),
@@ -117,7 +123,11 @@ impl Tutorial {
             }
         }
         match self.lesson {
-            1 => self.crawl(tick.projection, c.action_flags & 0x40000 != 0),
+            1 => self.crawl(
+                tick.projection,
+                tick.player.actor.action_flags & 0x40000 != 0,
+                tick.partner.is_some(),
+            ),
             2 => self.projectiles(tick.m),
             3 => self.practice(tick, timer)?,
             4 => self.respawn(tick, timer)?,
@@ -174,7 +184,7 @@ impl Tutorial {
     fn practice(&mut self, tick: &mut Tick, timer: &mut impl FnMut() -> u16) -> Result<()> {
         let m = &mut *tick.m;
         if self.status & REPLACING == 0 {
-            if m.game.cutscene_shift(&tick.player.actor) == 1
+            if super::can_shift(m, tick.player, tick.partner.as_deref())
                 && tick.port.digital.pressed & SELECT != 0
             {
                 self.status |= REPLACING;
@@ -192,6 +202,9 @@ impl Tutorial {
                 return Ok(());
             }
             tick.hud.reset_enemies(m);
+            if let Some(partner) = tick.partner.as_deref_mut() {
+                partner.hud.reset_enemies(m);
+            }
             m.particles.kill_practice_blood();
             self.lesson_state = 2;
         }

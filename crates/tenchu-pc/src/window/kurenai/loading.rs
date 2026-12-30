@@ -19,7 +19,11 @@ pub(super) fn world(
     if coop
         && matches!(
             request.mode,
-            GameMode::Story | GameMode::AllMissions | GameMode::BossPractice | GameMode::Survival
+            GameMode::Story
+                | GameMode::AllMissions
+                | GameMode::BossPractice
+                | GameMode::Survival
+                | GameMode::Tutorial
         )
     {
         loadout.enable_partner(assets, &mut world, save)?;

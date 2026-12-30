@@ -22,6 +22,16 @@ fn step(world: &mut World, buttons: u16) {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_tutorial_areas_and_progress() {
+    areas_and_progress(false);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tutorial_coop_lessons_and_rewards() {
+    areas_and_progress(true);
+}
+
+fn areas_and_progress(coop: bool) {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let messages = assets.messages(32).unwrap();
@@ -51,6 +61,9 @@ fn kurenai_disc_tutorial_areas_and_progress() {
         &Rack::from_save([-1; 100]),
     )
     .unwrap();
+    if coop {
+        world.enable_coop(&assets, 0).unwrap();
+    }
     world.tutorial.as_mut().unwrap().configure(&progress);
     let has_page = |world: &World, page| {
         world
@@ -84,6 +97,7 @@ fn kurenai_disc_tutorial_areas_and_progress() {
             step(&mut world, 0);
         }
         assert!(has_page(&world, lesson.first));
+        assert!(world.partner.as_ref().is_none_or(|p| !p.visible));
         if index == 0 {
             step(&mut world, CIRCLE);
             assert!(has_page(&world, lesson.first + 1));
@@ -113,7 +127,43 @@ fn kurenai_disc_tutorial_areas_and_progress() {
             world.roster.active_count()
         );
         let prompts = messages::prompts(&world, &messages);
-        assert_eq!(prompts, world.tutorial.as_ref().unwrap().quads());
+        if let Some(p) = world.partner.as_ref() {
+            assert!(p.visible && p.separate_view(&world.mission));
+            let separation = p
+                .player
+                .actor
+                .position
+                .distance(world.player.actor.position);
+            assert!(
+                (90.0..=160.0).contains(&separation),
+                "lesson {index} separation {separation}"
+            );
+            assert_eq!(p.player.actor.abilities, 0);
+            assert_eq!(p.player.actor.can_carry, !matches!(index, 3 | 4));
+            assert_eq!(
+                p.player.actor.inventory.active(),
+                world.player.actor.inventory.active()
+            );
+        }
+        if coop && index == 1 {
+            let markers = |w: &World, view| {
+                messages::prompts_for(w, &messages, view)
+                    .into_iter()
+                    .filter(|q| q.uv[0] == [350., 244.])
+                    .map(|q| q.xy[0])
+                    .collect::<Vec<_>>()
+            };
+            let lead = markers(&world, 0);
+            let partner = markers(&world, 1);
+            assert_eq!((lead.len(), partner.len()), (2, 2));
+            assert_ne!(lead, partner);
+            world.partner.as_mut().unwrap().player.actor.action_flags |= 0x40000;
+            assert!(markers(&world, 1).is_empty());
+            assert_eq!(markers(&world, 0), lead);
+            world.partner.as_mut().unwrap().player.actor.action_flags &= !0x40000;
+        } else {
+            assert_eq!(prompts, world.tutorial.as_ref().unwrap().quads());
+        }
         assert_eq!(world.mission.game.judgment, index as i16 + 1);
         assert_eq!(world.mission.game.flags & 9, 0);
         assert_eq!(world.mission.game.stage_read_status, 1);
@@ -141,6 +191,14 @@ fn kurenai_disc_tutorial_areas_and_progress() {
             assert_eq!((lines[0].xy[0], lines[1].xy[0]), ([256., 31.], [512., 31.]));
         }
         if index == 2 {
+            if let Some(p) = &mut world.partner {
+                assert!(p.player.actor.inventory.scatter(10003));
+                p.player.actor.life = 27.;
+                step(&mut world, 0);
+                let p = world.partner.as_ref().unwrap();
+                assert_eq!(p.player.actor.life, p.player.actor.maximum_life);
+                assert_eq!(p.player.actor.inventory.count(10003), 14);
+            }
             assert_eq!(world.player.actor.inventory.count(10003), 15);
             let mut item = Opponent {
                 id: 0x4321,
@@ -183,6 +241,14 @@ fn kurenai_disc_tutorial_areas_and_progress() {
             world.mission.combat.targets.retain(|b| b.id != 0x4321);
         }
         if index == 3 {
+            if let Some(p) = world.partner.as_mut() {
+                // The exit check precedes the lesson's health refill.
+                p.player.actor.life = 0.;
+                step(&mut world, START);
+                assert!(world.tutorial.as_ref().unwrap().playing());
+                assert_eq!(world.mission.game.flags & 1, 0);
+                assert!(world.partner.as_ref().unwrap().player.actor.life > 0.);
+            }
             step(&mut world, SELECT);
             assert_ne!(world.mission.game.flags & 1, 0);
             for _ in 0..300 {
@@ -251,6 +317,9 @@ fn kurenai_disc_tutorial_areas_and_progress() {
         assert!(!world.show_hud, "lesson {index}");
         assert_eq!(world.roster.active_count(), 0);
         assert!(world.player.actor.can_carry);
+        if let Some(p) = &world.partner {
+            assert!(p.player.actor.can_carry && !p.visible);
+        }
         assert!(world.tutorial.as_ref().unwrap().apply(&mut progress));
         assert_eq!(progress.tutorial[index], 1);
     }

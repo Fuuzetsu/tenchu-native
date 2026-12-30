@@ -168,7 +168,13 @@ Survival counts unused supplies from both bags. Co-op clears can unlock
 Boss Survival and costumes. The game keeps best times and high scores
 for solo play. The co-op window title shows **Unranked**.
 
-Training is single-player.
+In **Training**, player one picks the lesson, turns the instruction
+pages and presses Start to finish. Hold L1 on entry to lead with Ayame.
+Both heroes join when the field opens. The crawl markers follow each
+camera and disappear for the hero who crouches to crawl. The throwing
+lesson gives each player a separate supply. In the fourth lesson,
+player one can press Select to reset the opponents. If a hero is in a
+paired move, wait for it to finish before leaving or resetting.
 
 ## Network co-op
 

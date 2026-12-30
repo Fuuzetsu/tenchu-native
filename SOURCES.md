@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai local co-op in Training (2026-12-30)
+
+Traced the supplied 8ba3a03 src/tutorial/{control,game,lesson_basic,
+lesson_combat,lesson_crawl,lesson_projectile,lesson_respawn}.c and
+the Japanese STG50 lesson warps. The original selector, pages, lesson
+clock, enemy tasks and progress still run once. Reuse the story
+partner's suspend and rejoin at the boundaries of the playable area.
+Apply inventory presets, recovery, carrying restrictions and lock resets
+to each hero. Require both players to be available for exit and combat
+reset. Use the saved marker bounce once per field and project the
+arrows per camera in co-op. Solo keeps its original display task.
+
 ## Kurenai optional roof runoff (2026-12-30)
 
 Verified SLPS-25384 episode 3 file 0 and file 5 eaves in the SMP

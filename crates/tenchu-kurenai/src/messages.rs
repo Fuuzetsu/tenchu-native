@@ -161,6 +161,7 @@ pub fn layers_for(world: &World, data: &Messages, index: usize) -> Prompts {
     }
     if let Some(tutorial) = &world.tutorial {
         out.extend_from_slice(tutorial.quads());
+        tutorial.coop_markers(world, index, &mut out);
     } else {
         game_messages(world, data, &mut out);
     }

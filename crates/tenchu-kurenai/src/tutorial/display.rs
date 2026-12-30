@@ -151,17 +151,51 @@ impl Tutorial {
         });
     }
 
-    pub(super) fn crawl(&mut self, projection: Projection, crawling: bool) {
+    pub(super) fn crawl(&mut self, projection: Projection, crawling: bool, coop: bool) {
         self.marker_bounce -= 0.5;
         if self.marker_bounce <= 0. {
             self.marker_bounce = 12.;
         }
-        if crawling {
+        if !crawling && !coop {
+            Self::markers(
+                &self.tables,
+                self.marker_bounce,
+                projection,
+                &mut self.quads,
+            );
+        }
+    }
+
+    pub(crate) fn coop_markers(
+        &self,
+        world: &crate::world::World,
+        index: usize,
+        out: &mut Vec<Quad>,
+    ) {
+        if self.lesson != 1 || !self.in_area() {
             return;
         }
-        for p in self.tables.crawl_markers {
-            let Some(point) = projection.project(Vec3::from(p) + Vec3::Y * self.marker_bounce)
-            else {
+        let Some(p) = world.partner.as_deref().filter(|p| p.visible) else {
+            return;
+        };
+        let actor = if index == 1 {
+            &p.player.actor
+        } else {
+            &world.player.actor
+        };
+        if actor.action_flags & 0x40000 == 0 {
+            Self::markers(
+                &self.tables,
+                self.marker_bounce,
+                world.projection_for(index),
+                out,
+            );
+        }
+    }
+
+    fn markers(tables: &super::Tables, bounce: f32, projection: Projection, out: &mut Vec<Quad>) {
+        for p in tables.crawl_markers {
+            let Some(point) = projection.project(Vec3::from(p) + Vec3::Y * bounce) else {
                 continue;
             };
             let x = (point.x * 16.) as i32 - 0x7000;
@@ -169,7 +203,7 @@ impl Tutorial {
             let w = ((50. * projection.focal_length * point.w * 16.) as i32) >> 1;
             let h = ((60. * projection.focal_length * point.w * 16.) as i32) >> 2;
             let xy = [x - w, y - h, x + w, y + h].map(|n| n as f32 / 16.);
-            self.quads.push(Quad::rect(
+            out.push(Quad::rect(
                 COMMON + 2,
                 xy,
                 [350., 244., 374., 273.],

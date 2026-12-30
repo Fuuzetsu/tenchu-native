@@ -5,6 +5,7 @@ mod leaves;
 mod lessons;
 use crate::{
     audio::Event,
+    coop::Partner,
     enemy::Roster,
     game::{Exit, Request, Screen},
     hud::Hud,
@@ -23,13 +24,28 @@ use tenchu_assets::{
 pub(crate) struct Tick<'a> {
     pub m: &'a mut Mission,
     pub player: &'a mut Player,
+    pub partner: Option<&'a mut Partner>,
     pub roster: &'a mut Roster,
     pub data: &'a Resources,
     pub streaming: &'a mut Streaming,
     pub port: &'a Port,
     pub hud: &'a mut Hud,
-    pub map: Option<&'a mut crate::minimap::Map>,
+    pub maps: &'a mut [Option<Box<crate::minimap::Map>>; 2],
     pub projection: Projection,
+}
+
+impl Tick<'_> {
+    fn each(&mut self, mut run: impl FnMut(&mut Mission, &mut Player, &Resources, &mut Hud)) {
+        run(self.m, self.player, self.data, self.hud);
+        if let Some(other) = &mut self.partner {
+            other.selected(self.m, |p, m| run(m, &mut p.player, &p.data, &mut p.hud));
+        }
+    }
+}
+
+fn can_shift(m: &Mission, p: &Player, partner: Option<&Partner>) -> bool {
+    m.game.cutscene_shift(&p.actor) == 1
+        && partner.is_none_or(|p| !p.visible || m.game.cutscene_shift(&p.player.actor) == 1)
 }
 
 const SELECTOR: u16 = 1;
@@ -189,6 +205,10 @@ impl Tutorial {
         self.status & PLAY != 0 && self.state == 2
     }
 
+    pub(crate) fn in_area(&self) -> bool {
+        self.status & PLAY != 0 && matches!(self.state, 2 | 3)
+    }
+
     pub fn lesson(&self) -> usize {
         self.lesson
     }
@@ -240,11 +260,13 @@ impl Tutorial {
             self.status &= !TRANSITION;
             self.state = 0;
             tick.m.particles.kill_practice_blood();
-            tick.hud.scrolls.kill();
             tick.m.items.delete_timer = 10;
-            tick.m.selection.acquired.clear();
-            tick.hud.reset_enemies(tick.m);
-            tick.player.release_lock_button();
+            tick.each(|m, p, _, hud| {
+                hud.scrolls.kill();
+                m.selection.acquired.clear();
+                hud.reset_enemies(m);
+                p.release_lock_button();
+            });
             self.sensor_status = 1;
             if self.status & SELECTOR != 0 && self.progress.tutorial_reward() {
                 self.status |= REWARD;
@@ -257,9 +279,10 @@ impl Tutorial {
         &mut self,
         m: &mut Mission,
         player: &Player,
+        partner: Option<&Partner>,
         timer: &mut impl FnMut() -> u16,
     ) {
-        self.scroll(m.game.cutscene_shift(&player.actor) == 1, m.game.paused);
+        self.scroll(can_shift(m, player, partner), m.game.paused);
         if let Some(leaves) = &mut self.leaves {
             leaves.tick(&mut m.random, timer, &mut self.quads);
         }
@@ -412,14 +435,14 @@ impl Tutorial {
     }
 
     fn play(&mut self, tick: &mut Tick, timer: &mut impl FnMut() -> u16) -> Result<()> {
-        let m = &mut *tick.m;
-        let p = &mut *tick.player;
         let lesson = self.tables.lessons[self.lesson];
         match self.state {
             0 => {
                 self.status |= LOADING | SETUP;
-                p.actor.abilities = 0;
-                tick.hud.reset_enemies(m);
+                tick.each(|m, p, _, hud| {
+                    p.actor.abilities = 0;
+                    hud.reset_enemies(m);
+                });
                 self.sensor_status = 1;
                 self.show_hud = true;
                 self.page = self.texture;
@@ -427,28 +450,29 @@ impl Tutorial {
                 self.line = 0;
                 self.lesson_state = 0;
                 self.pulse_alpha = 0;
-                m.game.judgment = self.lesson as i16 + 1;
-                tick.streaming.tutorial_area(lesson.area, tick.data, p, m)?;
+                tick.m.game.judgment = self.lesson as i16 + 1;
+                tick.streaming
+                    .tutorial_area(lesson.area, tick.data, tick.player, tick.m)?;
                 self.state = 1;
             }
-            1 if m.game.stage_read_status == 1 && self.status & SETUP == 0 => {
-                m.map_control(false);
-                m.game.fade.start(15, 0x20000000, 0);
+            1 if tick.m.game.stage_read_status == 1 && self.status & SETUP == 0 => {
+                tick.m.map_control(false);
+                tick.m.game.fade.start(15, 0x20000000, 0);
                 self.status = (self.status & !LOADING) | NEXT_LINE;
                 self.pulse_falling = true;
-                m.particles.kill_practice_blood();
+                tick.m.particles.kill_practice_blood();
                 self.state = 2;
             }
             2 => {
-                let shift = m.game.cutscene_shift(&p.actor) == 1;
+                let shift = can_shift(tick.m, tick.player, tick.partner.as_deref());
                 if shift && self.status & REPLACING == 0 && tick.port.digital.pressed & START != 0 {
-                    m.game.sound(Event::Voice(23, 2));
-                    m.game.fade.start(15, 0x40000000, 0);
-                    tick.hud.scrolls.kill();
-                    if let Some(map) = tick.map.as_deref_mut() {
+                    tick.m.game.sound(Event::Voice(23, 2));
+                    tick.m.game.fade.start(15, 0x40000000, 0);
+                    tick.each(|_, _, _, hud| hud.scrolls.kill());
+                    for map in tick.maps.iter_mut().flatten() {
                         map.close();
                     }
-                    m.map_control(true);
+                    tick.m.map_control(true);
                     self.state = 3;
                 } else {
                     if shift {
@@ -462,11 +486,11 @@ impl Tutorial {
                     }
                 }
             }
-            3 if m.game.fade.finished() => {
+            3 if tick.m.game.fade.finished() => {
                 let start = tick.streaming.plan.routes[0].warp;
-                p.warp(tick.data, m, start, Warp::Neutral)?;
-                p.camera_action = 0;
-                m.game.sound(Event::Off(0));
+                tick.player.warp(tick.data, tick.m, start, Warp::Neutral)?;
+                tick.each(|_, p, _, _| p.camera_action = 0);
+                tick.m.game.sound(Event::Off(0));
                 self.save_required |= self.progress.complete_lesson(self.lesson);
                 self.status |= CLEANUP;
                 self.state = 4;

@@ -6,9 +6,10 @@ in individual feature notes refer to **Original**. See
 [quality presets and automatic tuning](performance.md) for current defaults.
 For downloaded builds, see [installation, HD artwork and updates](install.md).
 
-On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md)
-or [Return from Darkness](rfd.md) with just that game's disc. The Gaisen
-instructions below use your PlayStation **SLPS-019.01** disc.
+On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md),
+[Return from Darkness](rfd.md) or [Tenchu Kurenai](kurenai.md) with just
+that game's disc. The Gaisen instructions below use your PlayStation
+**SLPS-019.01** disc.
 
 The target is faithful mechanics, including gameplay glitches, with a modern
 renderer and portable runtime. Gameplay advances at the original nominal rate;
@@ -806,11 +807,12 @@ title arrows cycle through Gaisen, Tenchu 2, Return from Darkness and
 Kurenai. Gaisen and Return from Darkness also have direct buttons for
 each other.
 
-An explicit command uses only the path you supply. The last game is recorded
-in `launch-title` beside settings (override with `TENCHU_LAUNCH_TITLE`).
+An explicit disc path takes priority. The last game is recorded in
+`launch-title` beside settings (override with `TENCHU_LAUNCH_TITLE`).
 Disc registrations are separate. Gaisen uses `last-disc.json` (override
-with `TENCHU_LAST_DISC`). Removing `launch-title` forgets which game to
-open without removing your discs or saves.
+with `TENCHU_LAST_DISC`) and Kurenai uses `kurenai-disc.json` (override
+with `TENCHU_KURENAI_CONFIG`). Removing `launch-title` forgets which
+game to open without removing your discs or saves.
 Windows also accepts dragging a CUE onto the executable. Keep its
 referenced BIN files beside it. Linux uses a desktop file-picker portal or
 Zenity; the Nix package includes Zenity. If neither is available in a portable

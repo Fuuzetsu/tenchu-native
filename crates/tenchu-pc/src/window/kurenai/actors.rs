@@ -243,11 +243,9 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             .entry(id)
             .or_insert_with(|| self.gpu.upload_world(&skin.textures, &[]));
         let start = (model.render_flags & 0x20000 != 0).then(|| self.mesh.screen_boundary());
-        skin::draw_with_body(
+        self.model_view.draw_with_body(
             skin,
             model,
-            self.view.eye,
-            self.view.focal_length,
             self.secondary(model),
             |body, emit| self.actors.bodies.draw(id, body, emit),
             |mat, tri| {

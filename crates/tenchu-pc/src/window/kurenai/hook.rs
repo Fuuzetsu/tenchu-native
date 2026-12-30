@@ -47,6 +47,7 @@ impl Head {
                                 uv: v.uv,
                                 color: [r, g, b, v.opacity],
                                 w: 1.,
+                                screen: None,
                             }
                         }),
                     )

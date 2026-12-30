@@ -126,7 +126,19 @@ fn kurenai_disc_armor_rigs() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_skin_models() {
+    use tenchu_kurenai::{player::View, projection::Projection, skin::ModelView};
+
     let assets = assets();
+    let camera = Projection::player(
+        View {
+            eye: Vec3::Z * 300.,
+            ..Default::default()
+        },
+        450.,
+    );
+    let view = ModelView::new(&camera, 64_000_000.);
+    let mut nonunit = 0;
+    let mut projected = 0;
     let mut counts = [0; 7];
     let mut totals = [0; 3];
     for id in 0..SLOTS {
@@ -165,13 +177,37 @@ fn kurenai_disc_skin_models() {
         for lod in [0, 1, 2, 3] {
             model.lod = 0x80 | lod;
             let mut triangles = 0;
-            draw(&skin, &model, Vec3::Z * 300., 450., |material, tri| {
-                check(&skin, material, tri);
-                triangles += 1;
-            });
+            view.draw_with_body(
+                &skin,
+                &model,
+                Default::default(),
+                |_, _| false,
+                |material, tri| {
+                    check(&skin, material, tri);
+                    triangles += 1;
+                    if let Some(xyzq) = view.packet(material, &tri) {
+                        for (v, p) in tri.iter().zip(xyzq) {
+                            if v.screen.is_none() {
+                                // KCLo points enter the VU in world space.
+                                assert_eq!(material.texture, c.cloth.as_ref().map(|f| f.texture));
+                            }
+                            projected += 1;
+                            assert_eq!((p.truncate() * 16.).fract(), Vec3::ZERO);
+                            // This view looks down -Z and the authored weights
+                            // are allowed to differ from 4096 in total.
+                            assert!((p.w * (300. - v.position.z) * v.w - 1.).abs() < 0.0001);
+                            let weight = (v.w * 4096.).round() as i16;
+                            assert!(matches!(weight, 2123 | 3686 | 4096));
+                            nonunit += usize::from(weight != 4096);
+                        }
+                    }
+                },
+            );
             assert!(triangles > 0, "Empty slot {id} detail {lod}");
         }
     }
+    assert_eq!(nonunit, 64);
+    assert_eq!(projected, 2_268_147);
     assert_eq!(counts, [65, 129, 806, 30, 65, 29, 220]);
     assert_eq!(totals, [806764, 52872, 522403]);
 }
@@ -443,6 +479,11 @@ fn kurenai_disc_stage_prop_clipping() {
             let fan = m.primitive == 0x25d;
             if fan {
                 assert!(m.blend && !m.cull);
+                let packet = model.packet(m, &t).unwrap();
+                for (p, v) in packet.iter().zip(t) {
+                    assert_eq!((p.truncate() * 16.).fract(), Vec3::ZERO);
+                    assert!((p.w * v.position.z - 1.).abs() < 0.0001);
+                }
             }
             counts[usize::from(fan)] += 1;
         });

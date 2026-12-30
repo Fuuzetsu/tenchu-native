@@ -326,11 +326,26 @@ impl Mesh {
         base: usize,
         lighting: &ModelLighting,
         mat: skin::Material,
-        tri: [skin::Vertex; 3],
+        mut tri: [skin::Vertex; 3],
     ) {
-        if view.accepts(mat, &tri) {
-            self.triangle(base, lighting, mat, tri);
+        let Some(packet) = view.packet(mat, &tri) else {
+            return;
+        };
+        // Negative W denotes a GS packet with reciprocal W. The shader
+        // maps both scenery fans and models to the host viewport this way.
+        for (vertex, p) in tri.iter_mut().zip(packet) {
+            vertex.position = glam::Vec3::new(p.x, p.y, p.z * view.depth_scale);
+            vertex.w = -p.w;
         }
+        if mat.cull {
+            // VU legacy culling already accepted the unrounded cross. A
+            // subpixel sliver can change winding during FTOI4 conversion.
+            let [a, b, c] = packet.map(|p| glam::Vec2::new(p.x, p.y));
+            if (b - a).perp_dot(c - b) < 0. {
+                tri.swap(0, 1);
+            }
+        }
+        self.triangle(base, lighting, mat, tri);
     }
 
     pub fn triangle(
@@ -364,8 +379,7 @@ impl Mesh {
             },
             cutoff: (f32::from(mat.alpha_test) - 0.5) / 255.,
         }));
-        // TLGS_LOOP and VCTGS_S_LOOP suppress the negative screen cross.
-        // Our world projection flips Y and the GPU culls clockwise triangles.
+        // GS to host projection flips Y. The GPU culls clockwise triangles.
         self.indices.extend(if mat.cull {
             [offset, offset + 2, offset + 1]
         } else {

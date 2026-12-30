@@ -81,6 +81,7 @@ impl Corner {
             uv: self.uv,
             color: [1.; 4],
             w: 1.,
+            screen: None,
         }
     }
 }

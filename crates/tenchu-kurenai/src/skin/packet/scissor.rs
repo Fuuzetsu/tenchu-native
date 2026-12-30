@@ -26,8 +26,7 @@ impl Point {
         let q = 1. / self.screen.w;
         self.screen *= q;
         self.stq *= q;
-        // Carry position * Q through the same screen-space cuts as STQ so
-        // the host can still submit this fan with the ordinary world mesh.
+        // Preserve world positions for non-rendering packet consumers.
         self.world *= q;
     }
 
@@ -39,6 +38,7 @@ impl Point {
             uv: (self.stq.truncate() * w).to_array(),
             color: (self.color.trunc() / 128.).to_array(),
             normal: Vec3::ZERO,
+            screen: Some(self.screen.truncate().extend(self.stq.z).to_array()),
         }
     }
 }
@@ -93,7 +93,7 @@ impl ModelView {
     pub(in crate::skin) fn fans(
         &self,
         batch: &Batch,
-        world: &[Vertex],
+        world: &mut [Vertex],
         matrix: Mat4,
         mut material: Material,
         emit: &mut impl FnMut(Material, [Vertex; 3]),
@@ -105,7 +105,9 @@ impl ModelView {
         for (i, p) in batch.points.iter().enumerate() {
             let clip = transform(matrix, Vec3::from(p.position).extend(1.));
             clips[i] = clip;
-            let screen = clip.truncate() * (1. / clip.w);
+            let xyzq = Self::divide(clip);
+            world[i].screen = Some(xyzq.to_array());
+            let screen = xyzq.truncate();
             let test = screen * self.inverse - self.scale * self.inverse;
             masks[i] =
                 (test.cmpgt(Vec3::ONE).bitmask() | test.cmplt(-Vec3::ONE).bitmask() << 3) as u8;
@@ -235,6 +237,9 @@ mod tests {
         // linearly by 203/2250 from 130.9 to 5.4 before conversion.
         assert!((edge.uv[0] - 4094. / 4297.).abs() < 0.0001);
         assert_eq!(edge.color[0], 119. / 128.);
+        let xyzq = view().packet(*fan, tri).unwrap()[2];
+        assert_eq!(xyzq.x, 4095.);
+        assert!((xyzq.w - (0.01 + (0.005 - 0.01) * (203. / 2250.))).abs() < 1e-8);
     }
 
     #[test]

@@ -250,6 +250,7 @@ fn draw_panels(
                     color: [1.; 4],
                     uv: pair[side].uv[i].map(|v| f32::from(v) / 4096.),
                     w: 1.,
+                    screen: None,
                 };
             }
         }

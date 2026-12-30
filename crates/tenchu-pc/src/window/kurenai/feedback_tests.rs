@@ -276,6 +276,47 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
     });
     let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
     assert_eq!(&pixels[8..16], [159, 0, 0, 255, 223, 0, 255, 255]);
+
+    // The GS receives 64.5..448.5, not the continuous 64.54..448.54.
+    // Its camera uses 400M depth but must still meet the host surface
+    // between Z=.003 and .004. Exercise both the rigid and skin passes.
+    let projection = Projection::player(
+        tenchu_kurenai::player::View {
+            target: glam::Vec3::Z,
+            ..Default::default()
+        },
+        128.,
+    );
+    let camera = skin::ModelView::new(&projection, 400_000_000.);
+    mesh.clear();
+    pane(&mut mesh, [0., 512.], 0., 0.003, green);
+    pane(&mut mesh, [200., 300.], 0., 0.004, blue);
+    for (y, mat) in [(0., object), (112., skin)] {
+        let plane = [[0., 0.], [384., 0.], [0., 112.], [384., 112.]].map(|[x, dy]| skin::Vertex {
+            position: glam::Vec3::new(x + 64.54 - 256., (y + dy - 112.) / 0.625, 128.),
+            color: [1., 0., 0., 1.],
+            w: 1.,
+            ..Default::default()
+        });
+        for tri in [[0, 1, 2], [2, 1, 3]] {
+            mesh.model_triangle(&camera, 0, &light, mat, tri.map(|i| plane[i]));
+        }
+    }
+    mesh.upload(&gpu);
+    let target = gpu.capture_target([512, 2]);
+    gpu.draw(&target, &view, [0., 0., 512., 2.], true, |gpu, pass| {
+        mesh.bind(pass);
+        gpu.batch(pass, &mesh, 0..mesh.batches.len());
+    });
+    let pixels = crate::capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+    for (i, pixel) in pixels.chunks_exact(4).enumerate() {
+        let expected = match i % 512 {
+            200..300 => blue,
+            64..448 => opaque_red,
+            _ => green,
+        };
+        assert_eq!(pixel, expected, "column {}, row {}", i % 512, i / 512);
+    }
     Ok(())
 }
 

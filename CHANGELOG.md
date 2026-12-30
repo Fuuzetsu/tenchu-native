@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai characters, clothing and props now line up with the PS2
+  subpixel grid. This improves clipped edges and texture alignment.
+
 - Disconnecting the second controller in Kurenai now stops that player’s
   inventory from repeating the last direction.
 

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai screen coordinates for cast, characters and props (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 src/model/{skin_draw,legacy_draw}.c
+and src/cloth/display.c establish the projection inputs for each VU
+program. Apply the camera to the bone × bind matrix before the two-bone
+blend in src/vu/skin.vsm. Preserve its reciprocal W even for the
+SLPS-25384 vertices whose two weights do not sum to 4096. Cloth uses
+the camera directly with its solved world positions.
+
+src/vu/legacy.vsm tests the screen cross and CLIP before FTOI4. Preserve
+the interpolated screen XYZ and Q of the mode 9 replacement fans after
+SCISSOR. All these paths now reach the host with XYZ truncated to the
+GS grid. src/camera/{view,projection}.c takes the depth range from the
+current fog. Normalize Z after truncation to match the existing scene
+depth buffer on both views. Keep world-space positions available to
+geometry consumers. The port uses host f32 arithmetic and the host
+rasterizer for sample coverage.
+
 ## Kurenai co-op item selection after disconnect (2026-12-30)
 
 Compared `tenchu-kurenai-decomp` 8ba3a030 `src/pad/clear.c`,

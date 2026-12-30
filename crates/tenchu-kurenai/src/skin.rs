@@ -33,6 +33,9 @@ pub struct Vertex {
     pub color: [f32; 4],
     /// Homogeneous weight for STQ interpolation. Most vertices have W = 1.
     pub w: f32,
+    /// Absolute GS XYZ before FTOI4 and unrounded reciprocal W when
+    /// the VU transforms this point with a precomposed camera matrix.
+    pub screen: Option<[f32; 4]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,22 +103,27 @@ fn matrices(model: &Model, rig: &Rig) -> Matrices {
     })
 }
 
-fn deform(p: &Point, bones: &[Mat4]) -> Vertex {
-    let a = bones[usize::from(p.bones[0])];
+fn deform(p: &Point, bones: &[Mat4], projection: Option<&[Mat4]>) -> Vertex {
+    let [a, b] = p.bones.map(usize::from);
     let position = Vec3::from(p.position).extend(1.);
-    let mut world = transform(a, position);
-    if p.weights != [4096, 0] {
-        let b = bones[usize::from(p.bones[1])];
-        let [wa, wb] = p.weights.map(|v| f32::from(v) / 4096.);
-        world = world * wa + transform(b, position) * wb;
-    }
+    let pose = |matrices: &[Mat4]| {
+        let first = transform(matrices[a], position);
+        if p.weights == [4096, 0] {
+            first
+        } else {
+            let [wa, wb] = p.weights.map(|v| f32::from(v) / 4096.);
+            first * wa + transform(matrices[b], position) * wb
+        }
+    };
+    let world = pose(bones);
     // The VU uses the first matrix alone for a two-bone normal.
     Vertex {
         position: world.truncate() / world.w,
-        normal: transform(a, Vec3::from(p.normal).extend(0.)).truncate(),
+        normal: transform(bones[a], Vec3::from(p.normal).extend(0.)).truncate(),
         uv: [0.; 2],
         color: [1.; 4],
         w: world.w,
+        screen: projection.map(|m| ModelView::divide(pose(m)).to_array()),
     }
 }
 
@@ -125,12 +133,14 @@ fn emit_mesh(
     palette: usize,
     flags: u32,
     blend: Option<(&Mesh, f32)>,
-    view: Option<(&ModelView, Mat4)>,
+    view: Option<(&ModelView, &[Mat4])>,
     emit: &mut impl FnMut(Material, [Vertex; 3]),
 ) {
     let mut vertices = [Vertex::default(); 72];
     for (index, batch) in mesh.iter().enumerate() {
         let material = Material::batch(batch, palette, flags, bones.len() == 1);
+        // Scissored batches retain the undivided position for Z cuts.
+        let projection = view.filter(|_| !material.scissor).map(|(_, m)| m);
         if let Some((target, amount)) = blend {
             let mix = |a: [f32; 3], b: [f32; 3]| {
                 (Vec3::from(a) * (1. - amount) + Vec3::from(b) * amount).to_array()
@@ -146,11 +156,12 @@ fn emit_mesh(
                         ..*b
                     },
                     bones,
+                    projection,
                 );
             }
         } else {
             for (dst, p) in vertices.iter_mut().zip(&batch.points) {
-                *dst = deform(p, bones);
+                *dst = deform(p, bones, projection);
             }
         }
         if let Some(colors) = &batch.colors {
@@ -162,7 +173,7 @@ fn emit_mesh(
         let suppressed = if material.scissor
             && let Some((view, projection)) = view
         {
-            view.fans(batch, &vertices, projection, material, emit)
+            view.fans(batch, &mut vertices, projection[0], material, emit)
         } else {
             [false; 72]
         };
@@ -337,6 +348,40 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
     focal_length: f32,
     motion: SecondaryMotion,
     body: impl FnOnce(Body<'_>, &mut F) -> bool,
+    emit: F,
+) {
+    draw_character(skin, model, (eye, focal_length), None, motion, body, emit)
+}
+
+impl ModelView {
+    /// As for draw_with_body, with precomposed VU matrices on native meshes.
+    pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
+        &self,
+        skin: &Skin,
+        model: &Model,
+        motion: SecondaryMotion,
+        body: impl FnOnce(Body<'_>, &mut F) -> bool,
+        emit: F,
+    ) {
+        draw_character(
+            skin,
+            model,
+            (self.eye, self.focal_length),
+            Some(self),
+            motion,
+            body,
+            emit,
+        )
+    }
+}
+
+fn draw_character<F: FnMut(Material, [Vertex; 3])>(
+    skin: &Skin,
+    model: &Model,
+    (eye, focal_length): (Vec3, f32),
+    view: Option<&ModelView>,
+    motion: SecondaryMotion,
+    body: impl FnOnce(Body<'_>, &mut F) -> bool,
     mut emit: F,
 ) {
     let Geometry::Character(character) = &skin.geometry else {
@@ -366,19 +411,23 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
         },
         &mut emit,
     );
-    let mut submit = |mesh: &Mesh, bones: &Matrices, blend: Option<(&Mesh, f32)>| {
+    // skin_draw.c installs camera × (bone × bind) once per palette.
+    // The VU blends the resulting homogeneous positions before DIV.
+    let compose = |bones: &Matrices| view.map(|v| bones.map(|b| product(v.matrix, b)));
+    let clip = compose(&bones);
+    let mut submit = |mesh: &Mesh, blend: Option<(&Mesh, f32)>| {
         emit_mesh(
             mesh,
-            bones,
+            &bones,
             palette,
             model.render_flags,
             blend,
-            None,
+            view.zip(clip.as_ref().map(Matrices::as_slice)),
             &mut emit,
         )
     };
     if !replaced {
-        submit(&level.mesh, &bones, None);
+        submit(&level.mesh, None);
     }
     if lod < 2 && model.render_flags & 0x10 == 0 {
         for (channel, shape) in model.shapes.iter().enumerate() {
@@ -387,16 +436,12 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
                 && let Some(target) = character.shape(lod, channel, shape.target as usize)
             {
                 if lod != 0 {
-                    submit(
-                        if shape.blend > 0.5 { target } else { source },
-                        &bones,
-                        None,
-                    );
+                    submit(if shape.blend > 0.5 { target } else { source }, None);
                 } else if shape.blend >= 1. {
-                    submit(target, &bones, None);
+                    submit(target, None);
                 } else {
                     let mix = shape.blend > 0. && !std::ptr::eq(source, target);
-                    submit(source, &bones, mix.then_some((target, shape.blend)));
+                    submit(source, mix.then_some((target, shape.blend)));
                 }
             }
         }
@@ -405,7 +450,7 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
         if model.parts & (1 << i) != 0
             && let Some(mesh) = mesh
         {
-            submit(mesh, &bones, None);
+            submit(mesh, None);
         }
     }
     if model.parts & 0x2000 != 0
@@ -414,23 +459,29 @@ pub fn draw_with_body<F: FnMut(Material, [Vertex; 3])>(
             .as_ref()
             .or(character.detail[0].as_ref())
     {
-        submit(mesh, &bones, None);
+        submit(mesh, None);
     }
     if model.parts & 0x1000 != 0
         && let Some(base) = character.level(0)
     {
         for (i, data) in character.attachments.iter().enumerate() {
             if let Some(data) = data {
-                submit(
+                let local = model.attachments.matrices(
+                    model,
+                    &base.rig,
+                    i,
+                    data,
+                    motion.attachment(skin.resource, data.parent),
+                );
+                let clip = compose(&local);
+                emit_mesh(
                     &data.level.mesh,
-                    &model.attachments.matrices(
-                        model,
-                        &base.rig,
-                        i,
-                        data,
-                        motion.attachment(skin.resource, data.parent),
-                    ),
+                    &local,
+                    palette,
+                    model.render_flags,
                     None,
+                    view.zip(clip.as_ref().map(Matrices::as_slice)),
+                    &mut emit,
                 );
             }
         }
@@ -457,7 +508,7 @@ pub fn draw_weapon(skin: &Skin, matrix: Mat4, emit: impl FnMut(Material, [Vertex
 fn draw_object(
     skin: &Skin,
     matrix: Mat4,
-    view: Option<(&ModelView, Mat4)>,
+    view: Option<(&ModelView, &[Mat4])>,
     mut emit: impl FnMut(Material, [Vertex; 3]),
 ) {
     if let Geometry::Object { mesh, flags, .. } = &skin.geometry {
@@ -479,7 +530,20 @@ mod tests {
         };
         let mut second = Mat4::from_rotation_z(std::f32::consts::PI);
         second.w_axis = glam::Vec4::new(8., 0., 0., 1.);
-        let v = deform(&p, &[Mat4::IDENTITY, second]);
+        let bones = [Mat4::IDENTITY, second];
+        let camera = crate::projection::Projection::player(
+            crate::player::View {
+                eye: Vec3::NEG_Z * 128.,
+                ..Default::default()
+            },
+            450.,
+        );
+        let combined = bones.map(|m| product(camera.matrix, m));
+        let v = deform(&p, &bones, Some(&combined));
+        // W before DIV is 128 * (2048 + 1024) / 4096.
+        let screen = v.screen.unwrap();
+        assert_eq!(screen[3], 1. / 96.);
+        assert_eq!(screen[0], 2048. + 4. * 450. / 128.);
         assert_eq!(v.position.x, 4.);
         assert_eq!(v.w, 0.75);
         assert_eq!(v.normal, Vec3::X);

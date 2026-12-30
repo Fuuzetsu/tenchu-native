@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The desktop startup chooser offers **Connect Tenchu Kurenai…**
+  and other missing games below your connected discs. A failed switch
+  from the Gaisen title now leaves you on that title screen.
+
 - Kurenai co-op now hides a distant player’s aura, ropes and weapon
   trails with the player in blocked rooms. Open passages still show
   the effects from both cameras.

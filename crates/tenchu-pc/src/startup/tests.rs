@@ -205,8 +205,10 @@ fn failed_disc_keeps_the_other_title_available_and_reports_both_failures() {
         Some(Darkness),
         |_, _| Err::<(), _>("Unsupported DEFAULT.XBE".into()),
         |_| panic!("No game works"),
-        |problems| {
-            let problems = problems.unwrap();
+        |request| {
+            let DiscRequest::Any(Some(problems)) = request else {
+                panic!("Both errors expected")
+            };
             assert!(problems.contains("DEFAULT.XBE") && problems.contains("working.cue"));
             Ok(None)
         },
@@ -289,6 +291,38 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
             )?;
             assert_eq!(game.map(|(_, title)| title), response);
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_new_disc_can_be_connected_or_cancelled_with_multiple_other_games() -> Result<()> {
+    let dir = Fixture::new();
+    let iso = dir.0.join("Kurenai.iso");
+    let cue = dir.0.join("Gaisen.cue");
+    let xbox = dir.0.join("xbox.iso");
+    fs::write(&cue, []).unwrap();
+    fs::write(&xbox, []).unwrap();
+    for response in [None, Some((iso.clone(), Kurenai))] {
+        let actual = previous_or_choose(
+            [
+                (Gaisen, cue.clone()),
+                (Darkness, xbox.clone()),
+                (Kurenai, iso.clone()),
+            ],
+            None,
+            |title, _| Ok(title),
+            |titles| {
+                assert_eq!(titles, [Gaisen, Darkness]);
+                Ok(Some(Kurenai))
+            },
+            |request| {
+                assert!(matches!(request, DiscRequest::Connect(Kurenai)));
+                Ok(response.clone())
+            },
+            |_, _| unreachable!(),
+        )?;
+        assert_eq!(actual, response);
     }
     Ok(())
 }

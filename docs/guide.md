@@ -796,7 +796,9 @@ last game played. Switching games at the title screen updates this choice.
 With multiple playable games, the chooser appears when that game is unavailable
 or you have no saved choice. Set **F1 → General → Game at startup** to
 **Ask every time** to always choose between them. With one playable game,
-startup opens it directly. With none, the disc picker opens.
+startup opens it directly. With none, the disc picker opens. In the desktop
+chooser, the games you’ve connected appear first. Select **Connect Tenchu
+Kurenai…** or another **Connect** entry to add a game and play it.
 
 To connect [Tenchu Kurenai](kurenai.md), select its button on any of
 the other desktop title screens and choose the Japanese PS2 ISO. The

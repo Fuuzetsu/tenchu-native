@@ -15,9 +15,10 @@ Return from Darkness title screen. The first time, select the Japanese
 PS2 ISO. From Return from Darkness you can also press **Right**.
 From Shinobi Gaisen press **Left**. Cancelling leaves the current game open.
 
-The startup chooser lists games whose discs have already been opened.
-To see it on every launch, open **F1 → General → Game at startup** and
-choose **Ask every time**. The default is **Last played**.
+If two or more games are available, **F1 → General → Game at startup →
+Ask every time** opens a chooser on launch. Choose **Connect Tenchu
+Kurenai…** to select the ISO, or **Tenchu Kurenai** if it’s already
+connected. The default startup setting is **Last played**.
 
 You can also drop the ISO onto Tenchu Native or launch directly.
 

@@ -53,15 +53,7 @@ impl Destination {
             return Ok(Some(path));
         }
         #[cfg(not(target_os = "android"))]
-        return Ok(rfd::FileDialog::new()
-            .set_title(match self {
-                Self::Kurenai => "Select Tenchu Kurenai · Japanese PS2 SLPS-25384",
-                Self::Darkness => "Select Return from Darkness · Xbox ISO or XISO",
-                Self::Tenchu2 => "Select Tenchu 2 · Japanese SLPS-030.40",
-                Self::Gaisen => "Select Shinobi Gaisen · SLPS-019.01",
-            })
-            .add_filter("Game disc or archive", crate::source::DISC_EXTENSIONS)
-            .pick_file());
+        return Ok(self.pick_disc());
         #[cfg(target_os = "android")]
         Err("Import this game's disc in the Android launcher first.".into())
     }
@@ -161,11 +153,17 @@ impl Current {
                     native.menu.notice(error);
                     return;
                 }
-                app.tenchu2_action(crate::tenchu2::menu::Event::Open);
                 if app.tenchu2.open {
-                    app.tenchu2.notice = format!(
-                        "Could not start the selected game. Choose another disc or close this panel to continue.\n{error}"
-                    );
+                    app.tenchu2.notice = error;
+                } else if let Some(frontend) = &mut app.frontend {
+                    eprintln!("{error}");
+                    // Disc errors start with the full path, then the reason.
+                    frontend.notice = error
+                        .lines()
+                        .nth(1)
+                        .filter(|line| !line.is_empty())
+                        .unwrap_or(&error)
+                        .to_owned();
                 } else {
                     app.menu.notice = error;
                 }
@@ -292,6 +290,14 @@ mod tests {
                 );
                 assert_eq!(Destination::last_played(), Some(target));
                 if target == Destination::Gaisen {
+                    self.current
+                        .switch_error("game.iso\nMissing SLPS-25384\n\nChoose a disc".into());
+                    let Current::Gaisen(app) = &mut self.current else {
+                        panic!()
+                    };
+                    assert!(!app.tenchu2.open);
+                    assert_eq!(app.frontend.as_ref().unwrap().notice, "Missing SLPS-25384");
+                    app.tenchu2_action(crate::tenchu2::menu::Event::Open);
                     self.current.switch_error("Unsupported DEFAULT.XBE".into());
                     let Current::Gaisen(app) = &mut self.current else {
                         panic!()

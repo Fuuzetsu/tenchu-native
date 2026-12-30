@@ -25,6 +25,28 @@ pub(crate) enum Destination {
 impl Destination {
     const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
 
+    fn name(self) -> &'static str {
+        match self {
+            Self::Gaisen => "Shinobi Gaisen",
+            Self::Tenchu2 => "Tenchu 2",
+            Self::Darkness => "Return from Darkness",
+            Self::Kurenai => "Tenchu Kurenai",
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn pick_disc(self) -> Option<PathBuf> {
+        FileDialog::new()
+            .set_title(match self {
+                Self::Kurenai => "Select Tenchu Kurenai · Japanese PS2 SLPS-25384",
+                Self::Darkness => "Select Return from Darkness · Xbox ISO or XISO",
+                Self::Tenchu2 => "Select Tenchu 2 · Japanese SLPS-030.40",
+                Self::Gaisen => "Select Shinobi Gaisen · SLPS-019.01",
+            })
+            .add_filter("Game disc or archive", source::DISC_EXTENSIONS)
+            .pick_file()
+    }
+
     pub(crate) fn last_played() -> Option<Self> {
         let bytes = storage::read(&UserFile::LaunchTitle.path().ok()?).ok()?;
         Self::ALL.into_iter().find(|title| title.key() == bytes)
@@ -212,7 +234,7 @@ pub(crate) fn select(
                 recovered,
             )
         },
-        choose,
+        |problem| choose(DiscRequest::Any(problem)),
     )
 }
 
@@ -313,12 +335,17 @@ fn available_games<T>(
     games
 }
 
+enum DiscRequest<'a> {
+    Any(Option<&'a str>),
+    Connect(Destination),
+}
+
 fn previous_or_choose<T>(
     candidates: impl IntoIterator<Item = (Destination, PathBuf)>,
     preferred: Option<Destination>,
     open: impl Fn(Destination, &Path) -> Result<T>,
     pick: impl FnOnce(&[Destination]) -> Result<Option<Destination>>,
-    choose: impl FnOnce(Option<&str>) -> Result<Option<(PathBuf, T)>>,
+    choose: impl FnOnce(DiscRequest<'_>) -> Result<Option<(PathBuf, T)>>,
     recovered: impl FnOnce(&str, &Path),
 ) -> Result<Option<(PathBuf, T)>> {
     let mut errors = Vec::new();
@@ -332,7 +359,9 @@ fn previous_or_choose<T>(
                 .map(|(_, e)| e)
                 .collect::<Vec<_>>()
                 .join("\n\n");
-            choose((!errors.is_empty()).then_some(errors.as_str()))
+            choose(DiscRequest::Any(
+                (!errors.is_empty()).then_some(errors.as_str()),
+            ))
         }
         1 => {
             let (_, path, game) = games.pop().unwrap();
@@ -343,10 +372,14 @@ fn previous_or_choose<T>(
         }
         _ => {
             let titles: Vec<_> = games.iter().map(|(title, ..)| *title).collect();
-            let selection = pick(&titles)?;
-            Ok(games
-                .into_iter()
-                .find_map(|(title, path, game)| (Some(title) == selection).then_some((path, game))))
+            let Some(selection) = pick(&titles)? else {
+                return Ok(None);
+            };
+            if let Some((_, path, game)) = games.into_iter().find(|(title, ..)| *title == selection)
+            {
+                return Ok(Some((path, game)));
+            }
+            choose(DiscRequest::Connect(selection))
         }
     }
 }
@@ -390,7 +423,24 @@ fn registered_path(saved: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "android"))]
-fn choose(problem: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
+fn choose(request: DiscRequest<'_>) -> Result<Option<(PathBuf, Game)>> {
+    let problem = match request {
+        DiscRequest::Connect(title) => {
+            while let Some(path) = title.pick_disc() {
+                match open_game(&path) {
+                    Ok(game) if game.destination() == title => return Ok(Some((path, game))),
+                    Ok(other) => show_error(&format!(
+                        "Found {}. Select the disc for {} or cancel.",
+                        other.destination().name(),
+                        title.name()
+                    )),
+                    Err(error) => show_error(&error),
+                }
+            }
+            return Ok(None);
+        }
+        DiscRequest::Any(problem) => problem,
+    };
     eprintln!("{DISC_HELP}\n\nCommand line: tenchu-native play '/path/to/game.cue'");
     if cfg!(target_os = "linux")
         && std::env::var_os("DISPLAY").is_none()
@@ -438,8 +488,14 @@ pub fn show_error(error: &str) {
 mod tests;
 
 #[cfg(target_os = "android")]
-fn choose(_: Option<&str>) -> Result<Option<(PathBuf, Game)>> {
-    Err("Import a disc from the Android launcher before starting the game".into())
+fn choose(request: DiscRequest<'_>) -> Result<Option<(PathBuf, Game)>> {
+    let detail = match request {
+        DiscRequest::Any(error) => error.unwrap_or("No usable game disc"),
+        DiscRequest::Connect(title) => title.name(),
+    };
+    Err(format!(
+        "{detail}. Import a disc from the Android launcher before starting the game"
+    ))
 }
 #[cfg(target_os = "android")]
 pub fn show_error(error: &str) {

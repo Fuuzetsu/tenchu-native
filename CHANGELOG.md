@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Older Kurenai snapshots taken during a paired fall now recover the
+  missing character pose when loaded.
+
 - Kurenai co-op hides a distant partner and their shadow when a wall
   blocks both the hero and the camera and the partner’s floor is missing
   from that view. Open doorways and shared paths stay visible.

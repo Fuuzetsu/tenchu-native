@@ -522,8 +522,18 @@ fn kurenai_disc_rin_aerial_pit_pair() -> Result<()> {
                             .abs()
                             <= 60.
                     );
-                    if t == 179 {
+                    if t <= 180 {
+                        let expected = world_state(&w)?;
+                        // Simulate the older checkpoint on the field that
+                        // loses the first pose and again after both falls.
+                        if rider == 1 || t == 180 {
+                            w.mission.combat.poses.remove(&id);
+                        }
+                        if t == 180 {
+                            w.mission.combat.poses.remove(&rider);
+                        }
                         w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+                        crate::kurenai::checkpoint_tests::compare(&w, &expected, 5, t)?;
                     }
                 }
                 222 => assert_eq!((rin.life, guard.life), (0., 0.)),

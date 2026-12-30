@@ -468,6 +468,21 @@ impl World {
                 rack
             }
         };
+        // Older checkpoints dropped the pose as soon as a fall unlinked
+        // the hit entry. Its partner can run first on the resumed field.
+        let mut repair = |unit: &Player, data: &Resources| {
+            let c = &unit.actor;
+            if c.pitfall && !self.mission.combat.poses.contains_key(&c.id) {
+                unit.store_pose(data, &mut self.mission);
+            }
+        };
+        repair(&self.player, &self.data);
+        if let Some(p) = &self.partner {
+            repair(&p.player, &p.data);
+        }
+        for unit in self.roster.actors_mut() {
+            repair(unit, &self.data);
+        }
         Ok(())
     }
 }

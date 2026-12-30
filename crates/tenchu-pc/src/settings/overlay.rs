@@ -382,13 +382,11 @@ fn show_on_screen(
                             && let Some(forecast) = settings.graphics.weather.forecast.controls(ui) {
                             edits.push(Edit::Preference(Preference::Forecast(forecast)));
                         }
-                        if runtime != Runtime::Kurenai {
-                            ui.add_enabled_ui(settings.graphics.weather.mode != super::WeatherMode::Original, |ui| {
-                                if let Some(seconds) = weather::preview(ui, &mut menu.weather_preview_seconds) {
-                                    edits.push(Edit::WeatherPreview(seconds));
-                                }
-                            });
-                        }
+                        ui.add_enabled_ui(settings.graphics.weather.mode != super::WeatherMode::Original, |ui| {
+                            if let Some(seconds) = weather::preview(ui, &mut menu.weather_preview_seconds) {
+                                edits.push(Edit::WeatherPreview(seconds));
+                            }
+                        });
                         ui.separator();
                     }
                     if menu.page == Page::Assets {

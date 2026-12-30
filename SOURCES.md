@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai weather time preview (2026-12-30)
+
+The F1 elapsed time control uses Tenchu Native’s shared weather forecast,
+surface accumulation and storm cues. The Japanese PS2 priority 23000 stage
+task provides the field count. Store the chosen offset only with optional
+visual tracks and keep the source task, Timer 0 and game clock intact.
+Both camera draws, falling leaves and the local listener follow this
+offset. Contact ages, sky time and blood effects retain the mission clock.
+
 ## Kurenai offset damage ownership (2026-12-30)
 
 Checked 8ba3a030 `src/character/{damage_hit,sequence_events,offset_life,

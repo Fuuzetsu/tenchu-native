@@ -97,7 +97,8 @@ impl Campaign {
         out.value(&run.result)?;
         out.value(&run.story_after_tutorial)?;
         out.value(pads)?;
-        let tracks = (Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
+        let tracks = (run.tracks.previewing()
+            || Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
             || settings.graphics.effects.scatter && run.tracks.scattering()
             || !run.tracks.stains.empty()
             || !run.tracks.spray.empty())
@@ -255,11 +256,25 @@ fn kurenai_disc_snow_recording() -> Result<()> {
     assert!(snapshot(&c, &pads, &Settings::default())?.bytes()? == normal.bytes()?);
     c.restore(saved, false, true)?;
     assert!(snapshot(&c, &pads, &snow)?.bytes()? == point.bytes()?);
+    let raw = c.weather_fields().unwrap();
+    c.preview_weather(3600)?;
+    assert_eq!(c.weather_fields(), Some(216000));
+    let preview = snapshot(&c, &pads, &snow)?;
+    let saved = c.decode_checkpoint(&preview.bytes()?)?;
+    let tracks = saved.graphics.5.as_ref().unwrap();
+    assert!(tracks.empty() && !tracks.scattering());
+    c.preview_weather(0)?;
+    assert_eq!(c.weather_fields(), Some(0));
+    c.restore(saved, false, true)?;
+    assert!(snapshot(&c, &pads, &snow)?.bytes()? == preview.bytes()?);
+    tick(&mut c, &mut pads)?;
+    assert_eq!(c.weather_fields(), Some(216001));
     let mut first = None;
     for _ in 0..2 {
         let mut restored = c.decode_checkpoint(&point.bytes()?)?;
         let mut pads = std::mem::take(&mut restored.pads);
         c.restore(restored, false, true)?;
+        assert_eq!(c.weather_fields(), Some(raw));
         for _ in 0..40 {
             tick(&mut c, &mut pads)?;
         }
@@ -480,10 +495,11 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
     }
 
     let mut old = serde_json::to_value(Tracks::default()).unwrap();
+    old.as_object_mut().unwrap().remove("preview").unwrap();
     for field in ["blades", "bodies"] {
         old["spray"].as_object_mut().unwrap().remove(field).unwrap();
     }
     let old: Tracks = serde_json::from_value(old).unwrap();
-    assert!(old.spray.empty());
+    assert!(old.spray.empty() && !old.previewing());
     Ok(())
 }

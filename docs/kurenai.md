@@ -296,7 +296,13 @@ Set **Surface wetness**, **Wet reflections**, **Puddle coverage** and **Pooling
 speed** for wet surfaces. Reflections add sky highlights to exposed
 ground. Use **Snow cover** and **Snow drift softness** for accumulating snow.
 These effects follow fixed roofs. Moving objects do not provide shelter.
-Changing these settings recalculates buildup from the start of the stage.
+Changing these settings recalculates buildup for the current weather time.
+
+Use **Preview weather elapsed time** to see up to an hour of buildup
+without advancing the mission. Pick a time, then press **Apply**, or
+choose **Dry** to start over. Both views and the optional weather sounds
+follow the new time. A new preview clears earlier snow tracks and foot
+splashes. The clock runs as you play and follows saves and rewind.
 
 Turn on **Snow footprints** to see both heroes and patrolling guards leave
 tracks in accumulated snow. **Fresh-snow burial** sets how long full snowfall

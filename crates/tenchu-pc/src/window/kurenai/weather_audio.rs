@@ -47,10 +47,9 @@ fn listener(world: &World, options: &Options) -> Vec3 {
 
 impl Session {
     pub(super) fn weather_time(&self) -> Option<(u64, u32)> {
-        let world = self.campaign.world()?;
         Some((
             self.campaign.generation,
-            world.mission.particles.stage.weather_fields() / 2,
+            self.campaign.weather_fields()? / 2,
         ))
     }
 

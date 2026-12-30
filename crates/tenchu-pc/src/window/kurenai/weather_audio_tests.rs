@@ -98,8 +98,9 @@ fn kurenai_disc_weather_audio_follows_local_camera_and_master() -> Result<()> {
 fn kurenai_disc_weather_audio_pause_mute_retro_and_rewind() -> Result<()> {
     let root =
         std::env::temp_dir().join(format!("tenchu-krn-weather-audio-{}", std::process::id()));
-    let menu = Campaign::open(disc()?, Storage::volatile(), None, false)?;
+    let mut menu = Campaign::open(disc()?, Storage::volatile(), None, false)?;
     assert!(menu.weather_scene().is_none());
+    assert!(menu.preview_weather(30).is_err());
     let mut campaign = menu.benchmark(3, 0)?;
     for _ in 0..120 {
         campaign.tick(&mut Default::default(), &mut || 7)?;
@@ -168,6 +169,9 @@ fn kurenai_disc_weather_audio_pause_mute_retro_and_rewind() -> Result<()> {
 
     // Compare a delayed strike replayed from a checkpoint at a different
     // host cadence. This never derives thunder from a rendered frame.
+    s.edit(crate::settings::overlay::Edit::WeatherPreview(300));
+    assert!(paused());
+    assert_eq!(s.weather_time().unwrap().1, 9000);
     let point = snapshot(&s)?;
     let next = |s: &mut Session, stride| -> Result<_> {
         for _ in 0..600 / stride {
@@ -190,6 +194,7 @@ fn kurenai_disc_weather_audio_pause_mute_retro_and_rewind() -> Result<()> {
     };
     let first = next(&mut s, 3)?;
     s.restore_frame(&point, true, false)?;
+    assert_eq!(s.weather_time().unwrap().1, 9000);
     let stops: Vec<_> = commands.try_iter().collect();
     assert!(stops.iter().any(|cmd| matches!(cmd, Command::StopAmbience)));
     assert!(

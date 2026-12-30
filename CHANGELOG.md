@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Weather** page can preview up to an hour of weather
+  in both views. Saves and rewind keep the chosen weather time.
+
 - In Kurenai, a boss counter now replaces the previous attacker as
   the source of damage when the counter lands.
 

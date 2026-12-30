@@ -678,6 +678,10 @@ impl Session {
         }
         match edit {
             Edit::Benchmark => self.open_benchmarks()?,
+            Edit::WeatherPreview(seconds) => {
+                self.campaign.preview_weather(seconds)?;
+                self.silence_weather();
+            }
             Edit::Change(Reset, _) => {
                 self.restore_death()?;
                 let defaults = settings::Settings::default();

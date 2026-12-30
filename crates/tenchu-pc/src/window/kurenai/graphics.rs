@@ -634,7 +634,7 @@ impl Graphics {
                 && self.options.blood.weapon_coverage > 0;
             let faces = stage
                 .weather
-                .prepare(&self.gpu, world, &self.options, coats);
+                .prepare(&self.gpu, world, &self.options, coats, ui.tracks);
             if !faces.is_empty() {
                 let rooms = lights::caster_rooms(&self.options, world, &stage.scene);
                 let casters = stage.casters.get_or_insert_with(|| {

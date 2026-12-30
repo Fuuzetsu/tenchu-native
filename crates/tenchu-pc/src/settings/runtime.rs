@@ -224,7 +224,7 @@ impl Runtime {
                     "Set how far optional particles can be seen in metres. Nearby drops and distant precipitation share the same budget."
                 }
                 Item::Wetness => {
-                    "Rain darkens exposed stage surfaces. Changing the mode recalculates buildup from stage start. Random dries gradually between spells. Clear and Original remove added weather immediately."
+                    "Rain darkens exposed stage surfaces. Changing the mode recalculates buildup for the current weather time. Random dries gradually between spells. Clear and Original remove added weather immediately."
                 }
                 Item::RainReflections => {
                     "Set the strength of sky highlights on wet surfaces and ripples in puddles. Zero keeps wet darkening without added reflections."
@@ -1874,6 +1874,7 @@ impl Runtime {
                     | Edit::Multiplayer
                     | Edit::Randomizer
                     | Edit::Benchmark
+                    | Edit::WeatherPreview(_)
                     | Edit::SeekRewind(_)
                     | Edit::ResumeRewind
                     | Edit::SelectRewind(_)

@@ -73,7 +73,7 @@ impl Atmosphere {
         if !effects.leaves || effects.leaf_density == 0 {
             return;
         }
-        let fields = world.mission.particles.stage.weather_fields();
+        let fields = self.fields;
         let tick = fields / 2;
         let wind = Breeze::new(&options.weather, options.motion.wind, climate(world));
         let density = effects.leaf_density;

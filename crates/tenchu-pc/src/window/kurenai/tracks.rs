@@ -30,8 +30,16 @@ pub(super) struct Step {
     pub snow: bool,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Preview {
+    anchor: u32,
+    seconds: u16,
+}
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tracks {
+    #[serde(default)]
+    preview: Option<Preview>,
     #[serde(default)]
     pub stains: Stains,
     #[serde(default)]
@@ -77,6 +85,34 @@ pub(super) fn contacts<'a>(world: &'a World, mut visit: impl FnMut(&'a Actor, bo
 }
 
 impl Tracks {
+    pub fn preview(&mut self, world: &World, seconds: u16) {
+        self.field = world.mission.particles.stage.weather_fields();
+        self.preview = Some(Preview {
+            anchor: self.field,
+            seconds,
+        });
+        self.prints.clear();
+        self.steps.clear();
+        self.snow = 0;
+        self.accumulation = None;
+    }
+
+    pub fn previewing(&self) -> bool {
+        self.preview.is_some()
+    }
+
+    // Contacts, stains and the original PS2 effects keep their own ages.
+    pub fn weather_fields(world: &World, tracks: Option<&Self>) -> u32 {
+        let field = world.mission.particles.stage.weather_fields();
+        if let Some(p) = tracks.and_then(|t| t.preview.as_ref())
+            && let Some(elapsed) = field.checked_sub(p.anchor)
+        {
+            elapsed.saturating_add(u32::from(p.seconds.min(3600)) * 60)
+        } else {
+            field
+        }
+    }
+
     pub fn active(s: &Weather) -> bool {
         s.footprints
             && s.amount != 0
@@ -105,6 +141,10 @@ impl Tracks {
     }
 
     pub fn advance(&mut self, world: &World, settings: &Weather, scatter: bool) {
+        let field = world.mission.particles.stage.weather_fields();
+        if self.preview.as_ref().is_some_and(|p| p.anchor > field) {
+            self.preview = None;
+        }
         let prints = Self::active(settings);
         let scatter = scatter
             && settings.amount != 0
@@ -121,15 +161,15 @@ impl Tracks {
             self.accumulation = None;
             return;
         }
-        let field = world.mission.particles.stage.weather_fields();
         if self.field == field || world.mission.game.paused {
             return;
         }
         self.field = field;
+        let elapsed = Self::weather_fields(world, Some(self));
         let sample = self
             .accumulation
             .get_or_insert_with(Default::default)
-            .sample(field, climate(world), settings);
+            .sample(elapsed, climate(world), settings);
         let prints = prints && sample.snow > 0.01;
         if !prints {
             self.clear();

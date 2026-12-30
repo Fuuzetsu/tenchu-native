@@ -978,3 +978,32 @@ fn kurenai_disc_snow_footprints() -> Result<()> {
     assert!(burial.marks(&snowfall).all(|(mark, _)| mark.owner > 1));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_weather_preview() -> Result<()> {
+    use super::screen_tests::{changed, coop, draw, draw_tracks};
+    use crate::{settings::WeatherMode, window::kurenai::tracks::Tracks};
+    let (mut g, assets, w) = coop()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    let before = checkpoint(&w)?.bytes()?;
+    let original = draw(&mut g, &assets, &w, &target, "")?;
+    let mut tracks = Tracks::default();
+    g.options.weather.mode = WeatherMode::Snow;
+    g.options.weather.amount = 200;
+    g.options.weather.snow = 100;
+    let mut preview = |seconds, tag| -> Result<_> {
+        tracks.preview(&w, seconds);
+        draw_tracks(&mut g, &assets, &w, &target, tag, Some(&tracks))
+    };
+    let dry = preview(0, "weather-dry")?;
+    let snow = preview(300, "weather-built-up")?;
+    let pixels = changed(&dry, &snow);
+    assert!(pixels.into_iter().all(|n| n > 5000), "{pixels:?}");
+    assert!(dry == preview(0, "")?);
+    assert!(snow == preview(300, "")?);
+    g.options.weather.mode = WeatherMode::Original;
+    assert!(original == draw_tracks(&mut g, &assets, &w, &target, "", Some(&tracks))?);
+    assert!(before == checkpoint(&w)?.bytes()?);
+    Ok(())
+}

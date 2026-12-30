@@ -32,6 +32,7 @@ pub(super) struct Atmosphere {
     pub(super) lights: Vec<crate::lighting::Light>,
     active: bool,
     blades: bool,
+    fields: u32,
     snow: f32,
     haze: bool,
 }
@@ -155,6 +156,7 @@ impl Atmosphere {
         world: &World,
         options: &Options,
         coatings: bool,
+        tracks: Option<&Tracks>,
     ) -> Vec<crate::renderer::shelter::PointFace> {
         self.lights.clear();
         self.active = false;
@@ -163,10 +165,10 @@ impl Atmosphere {
         if world.mission.game.hidden || options.collision_only {
             return Vec::new();
         }
-        let fields = world.mission.particles.stage.weather_fields();
+        self.fields = Tracks::weather_fields(world, tracks);
         let sample = self
             .accumulation
-            .sample(fields, climate(world), &options.weather);
+            .sample(self.fields, climate(world), &options.weather);
         self.snow = sample.snow;
         let daylight = options.daylight(world);
         let lit = options.shading && (options.lighting.enabled || daylight.is_some());
@@ -333,7 +335,7 @@ impl Atmosphere {
         options: &Options,
         (index, stage, tracks): (usize, &StageDraw<'_>, Option<&Tracks>),
     ) {
-        let fields = world.mission.particles.stage.weather_fields();
+        let fields = self.fields;
         let climate = climate(world);
         let settings = &options.weather;
         let settings = settings.resolved(settings.conditions(u64::from(fields / 2), climate));

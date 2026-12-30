@@ -964,6 +964,21 @@ impl Campaign {
         self.audio.tick_after_tasks(&self.assets, pause, paused)
     }
 
+    pub(super) fn preview_weather(&mut self, seconds: u16) -> Result<()> {
+        let Process::Game(run) = &mut self.process else {
+            return Err("Start a Kurenai mission to preview the weather.".into());
+        };
+        run.tracks.preview(&run.world, seconds);
+        Ok(())
+    }
+
+    pub(super) fn weather_fields(&self) -> Option<u32> {
+        let Process::Game(run) = &self.process else {
+            return None;
+        };
+        Some(Tracks::weather_fields(&run.world, Some(&run.tracks)))
+    }
+
     pub fn advance_tracks(&mut self, settings: &crate::settings::Graphics) {
         if let Process::Game(run) = &mut self.process {
             run.tracks

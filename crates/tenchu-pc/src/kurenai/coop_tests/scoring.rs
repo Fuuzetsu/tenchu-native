@@ -1,4 +1,4 @@
-//! Lethal player-owned items in the original and shared Story hit lists.
+//! Guard reactions and kill credit for items in the Story hit lists.
 use super::{Control, Hero, Pad, Port, Vec3, World, party, place_hero, step};
 use crate::kurenai::checkpoint_tests::world_state;
 use tenchu_assets::Result;
@@ -120,41 +120,101 @@ fn kurenai_disc_coop_item_kill_credit() -> Result<()> {
     Ok(())
 }
 
+fn dart_target(coop: bool, owner: usize) -> Result<World> {
+    let mut w = party(0, false, 0, Hero::Ayame, coop);
+    for _ in 0..12 {
+        owner_tick(&mut w, owner, &Port::default())?;
+    }
+    w.mission.game.flags = 0;
+    let start = w.player.actor.stage_position;
+    place_hero(&mut w, owner, start, 0.);
+    if coop {
+        place_hero(&mut w, 1 - owner, start + Vec3::X * 250., 0.);
+    }
+    w.edit_actor(GUARD, ActorEdit::Move(start - Vec3::Z * 200.))?;
+    equip(&mut w, owner, 0x2716);
+    Ok(w)
+}
+
+fn fire_dart(w: &mut World, owner: usize, fields: usize) -> Result<Port> {
+    let mut port = Port::default();
+    for field in 0..fields {
+        if field < 90 {
+            actor(w, GUARD).flags |= 0x8000;
+        }
+        port.update(Pad {
+            buttons: if field == 10 { TRIANGLE } else { 0 },
+            ..Default::default()
+        });
+        owner_tick(w, owner, &port)?;
+    }
+    Ok(port)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_injury_alert() -> Result<()> {
+    for (coop, owner) in [(false, 0), (true, 0), (true, 1)] {
+        let mut w = dart_target(coop, owner)?;
+        w.mission.enemy_control = 0;
+        let guard = actor(&mut w, GUARD);
+        guard.rotation.y = std::f32::consts::PI;
+        guard.life = 100.;
+        let port = fire_dart(&mut w, owner, 81 + owner)?;
+        assert_eq!(w.mission.master.precaution, 1);
+        owner_tick(&mut w, owner, &port)?;
+        let master = &w.mission.master;
+        assert_eq!(
+            (master.precaution, master.level, master.frames),
+            (12, 0, 360)
+        );
+        assert_eq!(master.sender, Some(GUARD));
+        assert_eq!(w.mission.pending_precaution, 12);
+        assert_eq!(actor(&mut w, GUARD).action, 0x24);
+        // The other guards' search messages refresh the timer on the next tick.
+        for frames in (320..=360).rev() {
+            owner_tick(&mut w, owner, &port)?;
+            assert_eq!(w.mission.master.frames, frames);
+            for slot in 2..=4 {
+                assert_eq!(w.roster.get(slot).unwrap().unit.actor.behavior_state, 9);
+            }
+        }
+        // Returning to neutral sends a second status update.
+        owner_tick(&mut w, owner, &port)?;
+        assert_eq!(actor(&mut w, GUARD).action, 1);
+        assert_eq!(w.mission.master.frames, 360);
+    }
+    for exempt in [false, true] {
+        let mut w = dart_target(false, 0)?;
+        w.mission.enemy_control = 0;
+        let guard = actor(&mut w, GUARD);
+        guard.rotation.y = std::f32::consts::PI;
+        guard.chase_exempt = exempt;
+        guard.life = if exempt { 100. } else { 1. };
+        fire_dart(&mut w, 0, 82)?;
+        assert_eq!(
+            actor(&mut w, GUARD).action,
+            if exempt { 0x24 } else { 0x20 }
+        );
+        assert_eq!(w.mission.master.precaution, 1);
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_poison_credit_during_substitution() -> Result<()> {
     for (coop, owner) in [(false, 0), (true, 0), (true, 1)] {
-        let mut w = party(0, false, 0, Hero::Ayame, coop);
-        let mut port = Port::default();
-        for _ in 0..12 {
-            owner_tick(&mut w, owner, &port)?;
-        }
-        w.mission.game.flags = 0;
+        let mut w = dart_target(coop, owner)?;
         w.mission.enemy_control = 1;
-        let start = w.player.actor.stage_position;
-        place_hero(&mut w, owner, start, 0.);
-        if coop {
-            place_hero(&mut w, 1 - owner, start + Vec3::X * 250., 0.);
-        }
-        w.edit_actor(GUARD, ActorEdit::Move(start - Vec3::Z * 200.))?;
         w.mission.master.precaution = 17;
         w.mission.master.frames = 600;
         w.mission.pending_precaution = 17;
         actor(&mut w, GUARD).life = 5.05;
-        equip(&mut w, owner, 0x2716);
         assert!(actor(&mut w, owner).inventory.add(10036, 1));
 
         // The dart and the first poison reaction leave the guard alive.
-        for field in 0..130 {
-            if field < 90 {
-                actor(&mut w, GUARD).flags |= 0x8000;
-            }
-            port.update(Pad {
-                buttons: if field == 10 { TRIANGLE } else { 0 },
-                ..Default::default()
-            });
-            owner_tick(&mut w, owner, &port)?;
-        }
+        let port = fire_dart(&mut w, owner, 130)?;
         assert_eq!(actor(&mut w, GUARD).poison_owner, Some(owner));
         assert_eq!(w.mission.score.enemy_hits, 2);
         let initial = world_state(&w)?;

@@ -27,7 +27,7 @@ impl Player {
         self.model.hold(false);
         self.actor.think(10);
         self.actor.action_flags2 = (self.actor.action_flags2 & !0x5c0) | 0x800018;
-        self.injury(m);
+        self.injury(data, m)?;
         let front = self.actor.flags & 0x40000000 != 0;
         let motion = if front { 54 } else { 57 };
         let k = &mut self.knockdown;

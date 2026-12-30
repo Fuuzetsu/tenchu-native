@@ -12,7 +12,7 @@ impl Player {
         match step {
             0 => {
                 self.actor.think(10);
-                self.damage_init(m);
+                self.damage_init(data, m)?;
                 self.actor.damage.invulnerable = 0;
                 self.damage_params(data, m, (225, 21, 23, 4), timer)?;
                 self.actor.action_flags2 = (self.actor.action_flags2 | 8) & !0x800000;
@@ -55,7 +55,7 @@ impl Player {
         let step = self.actor.step;
         match step {
             0 => {
-                self.damage_init(m);
+                self.damage_init(data, m)?;
                 let c = &self.actor;
                 let owner = m
                     .combat
@@ -88,7 +88,7 @@ impl Player {
             3 if self.motion_end() => {
                 self.actor.action_flags &= !0x400;
                 self.return_neutral(data, 21)?;
-                m.injured(&mut self.actor);
+                m.injured(data, &mut self.actor)?;
                 self.actor.guard.boost = 50;
             }
             _ => (),
@@ -107,7 +107,7 @@ impl Player {
         let action = self.actor.action;
         let burn = action == 0x22;
         let (motion, blend) = if self.actor.action_flags & 4 != 0 {
-            self.launch_init(m);
+            self.launch_init(data, m)?;
             self.actor.action_flags = if burn { 0x1000000404 } else { 0x400404 };
             self.launched(true, 6.0, 15.0, 0.92);
             self.actor.step = match action {
@@ -117,7 +117,7 @@ impl Player {
             };
             (43, 0)
         } else {
-            self.damage_init(m);
+            self.damage_init(data, m)?;
             self.actor.action_flags = if burn { 0x1000000400 } else { 0x400000 };
             if burn {
                 self.start_fixed_fall(5.0, 0.2);
@@ -137,7 +137,7 @@ impl Player {
         self.actor.action_flags2 &= !8;
         self.model.hold(false);
         self.actor.action_flags &= !0x400000;
-        m.injured(&mut self.actor);
+        m.injured(data, &mut self.actor)?;
         self.neutral_motion(data, 8, 8)?;
         self.actor.guard.boost = 50;
         Ok(())

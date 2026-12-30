@@ -11,12 +11,12 @@ pub(super) enum Upper {
 }
 
 impl Player {
-    fn upper_init(&mut self, m: &mut Mission) {
+    fn upper_init(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         self.actor.think(10);
         self.camera_action = 0;
         self.actor.action_flags2 = (self.actor.action_flags2 & !0x80001e0) | 0x800018;
         self.model.hold(true);
-        self.injury(m);
+        self.injury(data, m)
     }
 
     fn upper_start(
@@ -38,7 +38,7 @@ impl Player {
         let front = self.actor.flags & 0x40000000 != 0;
         let count = self.actor.damage.successive;
         let (motion, voice, blend) = if count == 0 {
-            self.upper_init(m);
+            self.upper_init(data, m)?;
             self.knockdown.upper = if front { Front } else { Back };
             let speed = if distance < 16000.0 { -0.1 } else { 1.0 };
             self.actor.command_speed = if front { speed } else { -speed };
@@ -78,7 +78,7 @@ impl Player {
         self.knockdown.step = 0;
         self.actor.status_delay = 0;
         self.actor.step = 1;
-        m.injured(&mut self.actor);
+        m.injured(data, &mut self.actor)?;
         self.combo_count(Some(&source));
         self.impact(m, true);
         self.model.hold(true);
@@ -210,7 +210,7 @@ impl Player {
         pull: bool,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
-        self.upper_init(m);
+        self.upper_init(data, m)?;
         let source = m.combat.damage_owner(self.actor.damage.owner).copied();
         self.combo_count(source.as_ref());
         let pos = if pull {

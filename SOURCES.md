@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai guard injury alerts (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_status_entry,enemy_master_message,
+enemy_damage_init,enemy_damage_normal,enemy_damage_down,enemy_damage_heat,
+enemy_damage_stand_up,enemy_damage_swim,enemy_damage_upper,
+enemy_damage_blind,enemy_damage_kurami,enemy_damage_konoha}.c`.
+SetStatus_Injudred immediately sends the master's message 12 at alert
+level zero, including on recovery. The JP stage 00 dart check observes
+its 360-field timer and three guards entering search on the next field.
+Lethal and chase-exempt contacts do not send the message.
+
 ## Kurenai expired enemy ammunition (2026-12-30)
 
 SLPS-25384, tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_arrow,

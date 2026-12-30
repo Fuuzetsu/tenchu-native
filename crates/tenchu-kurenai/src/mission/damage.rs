@@ -7,6 +7,7 @@ use crate::{
     combat::Opponent,
     math::{between, sin_cos, wrap},
     motion::Model,
+    player::Resources,
 };
 use glam::Vec3;
 use std::f32::consts::FRAC_PI_2;
@@ -617,15 +618,21 @@ impl Mission {
 }
 
 impl Mission {
-    pub(crate) fn injured(&mut self, c: &mut Character) {
+    pub(crate) fn injured(
+        &mut self,
+        data: &Resources,
+        c: &mut Character,
+    ) -> tenchu_assets::Result<()> {
         if c.control_type != 0 && !c.chase_exempt && c.life >= 1.0 {
             if c.behavior_state < 12 {
                 c.behavior_state = 12;
                 c.behavior_step = 0;
                 c.item_evasion_cooldown = 0;
             }
+            self.alert(data, c, 12, 0)?;
             self.hit_events.push(HitEvent::Injured(c.id));
         }
+        Ok(())
     }
 
     pub fn poison(

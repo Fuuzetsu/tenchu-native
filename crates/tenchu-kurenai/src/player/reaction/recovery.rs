@@ -176,7 +176,7 @@ impl Player {
                 self.actor.flags |= 8;
             } else {
                 self.actor.action_flags &= !0x400;
-                m.injured(&mut self.actor);
+                m.injured(data, &mut self.actor)?;
                 self.actor.damage.successive = 0;
             }
             self.return_neutral(data, 22)?;

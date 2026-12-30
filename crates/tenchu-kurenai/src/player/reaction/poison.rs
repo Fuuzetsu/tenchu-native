@@ -35,12 +35,12 @@ impl Player {
             c.time = 1;
             (206, 21, 0)
         } else if !rice && c.action_flags & 0x80000000 != 0 {
-            self.launch_init(m);
+            self.launch_init(data, m)?;
             self.ceiling_launch(17);
             self.actor.step = 2;
             (223, 21, 0)
         } else if c.action_flags & 4 != 0 {
-            self.launch_init(m);
+            self.launch_init(data, m)?;
             self.launched(true, 13.0, 15.0, 0.92);
             self.actor.step = if rice { 4 } else { 2 };
             // The airborne change uses an anchor and never reads the blend.

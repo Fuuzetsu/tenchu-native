@@ -219,7 +219,7 @@ impl Player {
         }
     }
 
-    fn damage_init(&mut self, m: &mut Mission) {
+    fn damage_init(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         self.camera_action = 0;
         let c = &mut self.actor;
         c.think(10);
@@ -229,12 +229,12 @@ impl Player {
         c.flags &= !0x40;
         c.damage.successive = 0;
         c.damage.invulnerable = 4;
-        self.injury(m);
+        self.injury(data, m)
     }
 
-    fn injury(&mut self, m: &mut Mission) {
+    fn injury(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         let c = &mut self.actor;
-        m.injured(c);
+        m.injured(data, c)?;
         if c.control_type == 0 {
             m.hit_events.push(HitEvent::Noise {
                 position: c.stage_position,
@@ -243,6 +243,7 @@ impl Player {
                 difficulty: 7,
             });
         }
+        Ok(())
     }
 }
 
@@ -319,7 +320,7 @@ impl Player {
     ) -> Result<()> {
         let stamp = self.actor.action == 0x28;
         if self.actor.step == 0 {
-            self.damage_init(m);
+            self.damage_init(data, m)?;
             if stamp {
                 self.actor.action_flags |= 0x8000000000;
                 self.damage_params(data, m, (29, 21, 2, 0), timer)?;
@@ -353,7 +354,7 @@ impl Player {
                         self.actor.damage.return_blend.into()
                     },
                 )?;
-                m.injured(&mut self.actor);
+                m.injured(data, &mut self.actor)?;
                 self.actor.guard.boost = 50;
             }
         }

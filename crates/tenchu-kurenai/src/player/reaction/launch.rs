@@ -38,7 +38,7 @@ impl Player {
         }
     }
 
-    pub(super) fn launch_init(&mut self, m: &mut Mission) {
+    pub(super) fn launch_init(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         let c = &mut self.actor;
         c.think(10);
         c.action_flags = 0x800404;
@@ -48,7 +48,7 @@ impl Player {
         c.command_angle = c.rotation.y;
         c.command_speed = 0.0;
         self.air.speed = 7.7;
-        self.injury(m);
+        self.injury(data, m)
     }
 
     pub(super) fn launched(&mut self, face_up: bool, rise: f32, speed: f32, damping: f32) {
@@ -89,7 +89,7 @@ impl Player {
         } else {
             2
         };
-        self.launch_init(m);
+        self.launch_init(data, m)?;
         self.combo_count(source.as_ref());
         let rear = self.actor.flags & 0x40000000 != 0;
         let strong = self.actor.damage.flags & 0x1000 != 0;
@@ -231,7 +231,7 @@ impl Player {
                 return self.stand_up(data, stage, m, cutscene, timer);
             }
             self.actor.think(10);
-            m.injured(&mut self.actor);
+            m.injured(data, &mut self.actor)?;
             let voice = if self.actor.life < 1.0 {
                 -1
             } else if self.actor.damage.flags & 0x1000 == 0 {

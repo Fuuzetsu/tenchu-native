@@ -61,7 +61,7 @@ impl Player {
         c.flags &= !0x40;
         c.damage.successive = 0;
         c.damage.invulnerable = 4;
-        m.injured(c);
+        m.injured(data, c)?;
         c.flags |= 8;
         let voice = if c.damage.flags & 0x1000 == 0 { 21 } else { 22 };
         c.command_speed = 0.0;

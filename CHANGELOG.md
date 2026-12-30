@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- An injured guard in Kurenai can alert nearby guards as soon as the
+  hit lands. Quiet kills still leave them undisturbed.
+
 - Kurenai guards and bosses can finish an attack if round cleanup
   removes their ammunition. They no longer fire another actor’s item
   when the game reuses the slot.

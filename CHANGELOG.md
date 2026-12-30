@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Kurenai English menu guide also covers training, pause, Continue,
+  Game Over and results, including the different choices after each ending.
+
 - Kurenai stops drawing guards and their shadows after their room becomes inactive. In episode 14 this fixes guards appearing in open air when both players leave a room.
 
 - Kurenai has an optional **English menu guide** under **F1 → General**.

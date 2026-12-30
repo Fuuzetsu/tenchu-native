@@ -4,6 +4,7 @@ use super::*;
 fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
     let mut pads = [Port::default(), Port::default()];
     advance(c, 0, 48)?;
+    assert!(c.menu_guide().unwrap().selection.contains("Basic controls"));
     // Back out of the first explanation page and re-open it. This
     // alone does not count as a new completion.
     pads[0].menu_repeat = DOWN;
@@ -11,17 +12,27 @@ fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
         c.tick(&mut pads, &mut || 7)?;
     }
     pads[0].menu_repeat = 0;
+    assert!(
+        c.menu_guide()
+            .unwrap()
+            .selection
+            .contains("Other techniques")
+    );
     let mut progress = c.save.game.clone();
     for button in [CROSS, START] {
         advance(c, CIRCLE, 65)?;
         let t = c.world().unwrap().tutorial.as_ref().unwrap();
         assert_eq!(t.lesson(), 7);
+        let hint = c.menu_guide().unwrap();
+        assert!(hint.selection.contains("Page 1 of"));
+        assert!(hint.controls.contains(&"Start  Practice"));
         assert!(!t.apply(&mut progress));
         advance(c, button, 49)?;
     }
     let w = c.world().unwrap();
     assert_eq!(w.roster.active_count(), 2);
     assert!(w.tutorial.as_ref().unwrap().playing());
+    assert!(c.menu_guide().is_none());
     pads[1].digital.pressed = START;
     c.tick(&mut pads, &mut || 7)?;
     assert!(c.world().unwrap().tutorial.as_ref().unwrap().playing());
@@ -36,6 +47,7 @@ fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
     assert!(progress.characters.iter().all(|ch| ch.stock[36] == 1));
     // Utusemi has its own acknowledgement the first time.
     if rewarded {
+        assert!(c.menu_guide().unwrap().selection.contains("Resurrection"));
         advance(c, CROSS, 2)?;
         assert!(!c.world().unwrap().tutorial.as_ref().unwrap().finished());
     }

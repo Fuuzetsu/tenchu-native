@@ -203,6 +203,34 @@ impl Results {
         }
     }
 
+    pub fn guide(&self) -> Option<crate::menu::Guide> {
+        use crate::menu::Guide;
+        let label = match self.phase() {
+            Phase::Score if self.panel.awaiting_input() => "Mission results",
+            Phase::Items if self.rewards.awaiting_input() => "Item rewards",
+            Phase::Abilities if self.abilities.awaiting_input() => "Skills",
+            Phase::Destination => {
+                let controls: &[&str] = match self.choose(CIRCLE) {
+                    Some(Destination::NextEpisode(_)) => &[
+                        "Circle  Continue",
+                        "Start  Choose items",
+                        "Triangle  Missions",
+                    ],
+                    Some(Destination::PlayerSelect) => &[
+                        "Circle  Choose ninja",
+                        "Start  Choose items",
+                        "Triangle  Missions",
+                        "Cross  Title",
+                    ],
+                    _ => &["Cross  Title"],
+                };
+                return Some(Guide::new("Mission complete", controls));
+            }
+            _ => return None,
+        };
+        Some(Guide::new(label, &["Circle  Continue"]))
+    }
+
     fn choose(&self, pressed: u16) -> Option<Destination> {
         if self.mode == GameMode::Direct
             || (self.mode == GameMode::Story && self.next_episode == 100)

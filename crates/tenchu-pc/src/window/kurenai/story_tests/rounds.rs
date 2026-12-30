@@ -242,6 +242,9 @@ fn kurenai_disc_survival_timeout_input_and_reset() -> Result<()> {
             RoundStatus::Timeout
         );
 
+        let hint = c.menu_guide().unwrap();
+        assert_eq!(hint.selection, "Time up");
+        assert!(hint.controls.contains(&"Start  Retry"));
         // Reconnect on the loss prompt. Its Start retries. Both the
         // automatic pause and Start resume are live in the new fight.
         c.read(&mut pads, [start, None]);

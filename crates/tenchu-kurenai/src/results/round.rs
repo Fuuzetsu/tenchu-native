@@ -590,6 +590,17 @@ impl RoundResult {
         }
     }
 
+    pub(crate) fn guide(&self) -> Option<crate::menu::Guide> {
+        use crate::menu::Guide;
+        if self.choice.is_some() {
+            return None;
+        }
+        if self.input {
+            return Some(Guide::round("Results"));
+        }
+        Some(Guide::new("Results", &["Circle  Show scores"]))
+    }
+
     pub fn tick(&mut self, port: &Port) -> Option<RoundChoice> {
         self.events.clear();
         let pressed = port.digital.pressed;

@@ -115,6 +115,12 @@ fn kurenai_disc_pause_after_primary_disconnect() -> Result<()> {
     c.read(&mut pads, [None, idle]);
     c.tick(&mut pads.ports, &mut || 7)?;
     assert!(c.world().unwrap().mission.game.paused);
+    assert!(
+        c.menu_guide()
+            .unwrap()
+            .controls
+            .contains(&"Reconnect player one")
+    );
     c.read(&mut pads, [None, start]);
     c.tick(&mut pads.ports, &mut || 7)?;
     assert!(c.world().unwrap().mission.game.paused);

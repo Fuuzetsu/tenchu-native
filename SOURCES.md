@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai guide during missions (2026-12-30)
+
+The opt-in guide reads the existing pause rows, the game control screen
+and prompt phase, the round banner, lesson selector, explanation page and
+result tasks. Its action labels follow tenchu-kurenai-decomp 8ba3a03
+src/pause/selection.c, src/game/continue.c, src/tutorial/control.c and
+explanation.c, src/menu/result_main.c and ability_results_control.c,
+and SurvProductTaskDisp. The lesson headings follow the eight rows in the
+supplied JP training selector. This presentation path makes no changes
+to the disc art or the PS2 tasks.
+
 ## Kurenai guard request lifetime (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query}.c`,

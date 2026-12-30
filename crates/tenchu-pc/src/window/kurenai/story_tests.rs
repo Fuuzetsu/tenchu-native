@@ -280,7 +280,16 @@ fn select_result(c: &mut Campaign, button: u16) -> Result<bool> {
         // Step 702 can accept the destination immediately after ability credit.
         let a = &result.abilities;
         ports[0].digital.pressed = match result.phase() {
-            Phase::Destination => button,
+            Phase::Destination => {
+                let hint = c.menu_guide().unwrap();
+                if result.mode == GameMode::Story && result.next_episode == 100 {
+                    assert_eq!(hint.controls, ["Cross  Title"]);
+                } else if result.mode == GameMode::Story {
+                    assert!(hint.controls.contains(&"Circle  Continue"));
+                    assert!(!hint.controls.contains(&"Cross  Title"));
+                }
+                button
+            }
             Phase::Abilities if !a.awaiting_input() && !a.counting() => 0,
             _ => CIRCLE,
         };

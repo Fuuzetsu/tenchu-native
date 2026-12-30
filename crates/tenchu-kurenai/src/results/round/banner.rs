@@ -42,6 +42,10 @@ impl Banner {
 }
 
 impl Round {
+    pub(crate) fn awaiting_retry(&self) -> bool {
+        self.banner.step == Step::Select
+    }
+
     pub fn record_ready(&self) -> bool {
         self.banner.step == Step::Results
     }

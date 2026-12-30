@@ -100,6 +100,12 @@ operation and **Cross** tries again. The guide starts off and stays
 local to your device. Artwork, movies, voices and subtitles remain
 in Japanese.
 
+In missions, the guide appears for pause and confirmation menus,
+Continue, Game Over and results. It also follows the eight training
+lessons and shows the page number and practice controls. Press Start
+on an instruction page to enter practice. The guide hides during play,
+movies, cutscenes and photo mode.
+
 ## Continuing Story
 
 Choose the first title entry for Story. After loading your campaign,

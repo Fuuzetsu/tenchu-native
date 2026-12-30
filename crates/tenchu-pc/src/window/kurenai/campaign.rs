@@ -351,6 +351,13 @@ impl Campaign {
         }
         match &self.process {
             Process::Menu(menu) => menu.guide(&self.save, self.coop),
+            Process::Results(score, _) => score.guide(),
+            Process::Game(run) if run.loading.is_none() => menu::Guide::game(
+                &run.world,
+                &run.pause,
+                run.result.as_ref(),
+                self.disconnected,
+            ),
             _ => None,
         }
     }

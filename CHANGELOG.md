@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Disconnecting the second controller in Kurenai now stops that player’s
+  inventory from repeating the last direction.
+
 - Kurenai’s **F1 → Persistent effects** can retain floor marks and pools
   in both views. Set a fade time, count limit or memory budget and clear
   the marks during play. Save states and rewind preserve the history.

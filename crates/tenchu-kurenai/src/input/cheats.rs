@@ -60,6 +60,12 @@ impl Pads {
                 port.disconnect();
             }
         }
+        // PadDataClear leaves g_padRepeat intact. The JP game pauses on
+        // primary loss, but a disconnected co-op partner's item selector
+        // keeps running and must not replay that direction every field.
+        if samples[1].is_none() {
+            self.ports[1].repeat = 0;
+        }
         let Some(context) = context else {
             return 0;
         };

@@ -217,3 +217,46 @@ fn kurenai_disc_options_recover_card_mapping_and_relaunch_both_players() -> Resu
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_partner_inventory_disconnect() -> Result<()> {
+    let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, true)?;
+    let request = Request::default();
+    let bags = inventory::armor_bags(&mut c, request.hero);
+    c.start(request, bags)?;
+    inventory::ready(&mut c)?;
+    c.world_mut().unwrap().mission.game.flags = 0;
+    let mut pads = Pads::default();
+    let idle = Some(Pad::default());
+    let left = Some(Pad {
+        buttons: LEFT,
+        ..Default::default()
+    });
+    let selected = |c: &Campaign| {
+        let w = c.world().unwrap();
+        assert!(!w.mission.game.paused);
+        [
+            w.player.actor.inventory.selected,
+            w.partner.as_ref().unwrap().player.actor.inventory.selected,
+        ]
+    };
+    assert_eq!(selected(&c), [0, 0]);
+    c.read(&mut pads, [idle, left]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(selected(&c), [0, 1]);
+
+    // P2 loses the pad immediately after a repeat edge. P1 keeps playing.
+    c.read(&mut pads, [left, None]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(selected(&c), [1, 1]);
+    for _ in 0..20 {
+        c.read(&mut pads, [idle, None]);
+        c.tick(&mut pads.ports, &mut || 7)?;
+        assert_eq!(selected(&c), [1, 1]);
+    }
+    c.read(&mut pads, [idle, left]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert_eq!(selected(&c), [1, 2]);
+    Ok(())
+}

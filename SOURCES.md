@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai co-op item selection after disconnect (2026-12-30)
+
+Compared `tenchu-kurenai-decomp` 8ba3a030 `src/pad/clear.c`,
+`src/pad/update.c`, `src/system/frame.c` and `src/items/select_control.c`.
+PadDataClear leaves the raw inventory repeat mask intact and the game
+pauses for primary controller loss. The native co-op partner has a
+separate inventory which ticks during a secondary disconnect. Drop that
+port's stale repeat mask while disconnected, preserving the source's
+primary behavior and both buffered press rings.
+
 ## Kurenai retained floor effects (2026-12-30)
 
 Checked 8ba3a03 `src/particle/{wall_blood,ground_effect,kill_blood,

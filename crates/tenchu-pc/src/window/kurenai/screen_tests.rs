@@ -1299,6 +1299,7 @@ fn kurenai_disc_bloody_footprints() -> Result<()> {
     let mut g = graphics()?;
     g.options.blood.retain_original = true;
     g.options.blood.footprints = true;
+    g.options.blood.smears = true;
     g.options.hud = false;
     let target = g.gpu.capture_target([1024, 384]);
     let (mut w, slot) = fallen_guard(false);
@@ -1319,55 +1320,73 @@ fn kurenai_disc_bloody_footprints() -> Result<()> {
         });
         update(&mut w, &port)?;
         tracks.stains.advance(&w, &g.options.blood);
-        if tick == 88 {
-            // The ankle has already left the pool. Its first foot command
-            // after lifting the body is two fields away.
+        if tick == 0 {
             assert_eq!(tracks.stains.prints(&g.options.blood).count(), 0);
             tracks = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
         }
+        if tick == 1 || tick == 88 {
+            // The torso slides once. The first foot command after
+            // lifting the body won't arrive until field 90.
+            assert_eq!(tracks.stains.prints(&g.options.blood).count(), 1);
+            tracks = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
+        }
     }
-    let (step, alpha) = tracks.stains.prints(&g.options.blood).next().unwrap();
-    assert_eq!((step.strength, alpha), (8, 1.));
+    // The stationary player would otherwise cover the first mark.
+    let clear = w.partner.as_ref().unwrap().player.actor.position + Vec3::Z * 40.;
+    w.edit_actor(0, tenchu_kurenai::world::ActorEdit::Move(clear))?;
+    let (step, smear, alpha) = tracks.stains.prints(&g.options.blood).next().unwrap();
+    assert_eq!((step.strength, smear, alpha), (8, None, 1.));
     assert!(
         step.position
             .distance(w.partner.as_ref().unwrap().player.actor.position)
             > 100.
     );
-    g.options.cinematic = [-1., 1.].map(|side| {
-        Some((
-            View {
-                eye: step.position + Vec3::new(side * 30., -155., -15.),
-                target: step.position,
-                ..Default::default()
-            },
-            450.,
-        ))
-    });
     let before = super::weather_tests::checkpoint(&w)?.bytes()?;
-    let ink = draw_tracks(&mut g, &assets, &w, &target, "blood-steps", Some(&tracks))?;
-    g.options.blood.footprints = false;
-    let plain = draw_tracks(
-        &mut g,
-        &assets,
-        &w,
-        &target,
-        "blood-no-steps",
-        Some(&tracks),
-    )?;
-    let mut changed = [0; 2];
-    for (i, (p, q)) in ink.chunks_exact(4).zip(plain.chunks_exact(4)).enumerate() {
-        changed[(i % 1024) / 512] += usize::from(p != q);
-    }
-    assert!(
-        changed.into_iter().all(|n| (50..4096).contains(&n)),
-        "{changed:?}"
-    );
-    g.options.blood.footprints = true;
     let restored = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
-    assert!(ink == draw_tracks(&mut g, &assets, &w, &target, "", Some(&restored))?);
     let binary = postcard::to_allocvec(&tracks).unwrap();
     let replay = postcard::from_bytes(&binary).unwrap();
-    assert!(ink == draw_tracks(&mut g, &assets, &w, &target, "", Some(&replay))?);
+    g.options.blood.footprints = false;
+    let (body, length, alpha) = tracks.stains.prints(&g.options.blood).next().unwrap();
+    // Once lifted, the body must leave no trail at the carrier's feet.
+    assert_eq!(tracks.stains.prints(&g.options.blood).count(), 1);
+    assert_eq!((body.strength, alpha), (8, 1.));
+    assert!((24.0..26.0).contains(&length.unwrap()));
+    assert!(
+        body.position
+            .distance(w.roster.get(slot).unwrap().unit.actor.position)
+            > 150.
+    );
+    for (smear, point, limit, label, plain_label) in [
+        (true, body.position, 24_000, "body-smear", "body-clean"),
+        (false, step.position, 4096, "blood-steps", "blood-no-steps"),
+    ] {
+        g.options.cinematic = [-1., 1.].map(|side| {
+            Some((
+                View {
+                    eye: point + Vec3::new(side * 30., -155., -15.),
+                    target: point,
+                    ..Default::default()
+                },
+                450.,
+            ))
+        });
+        g.options.blood.footprints = false;
+        g.options.blood.smears = false;
+        let plain = draw_tracks(&mut g, &assets, &w, &target, plain_label, Some(&tracks))?;
+        g.options.blood.footprints = !smear;
+        g.options.blood.smears = smear;
+        let ink = draw_tracks(&mut g, &assets, &w, &target, label, Some(&tracks))?;
+        let mut changed = [0; 2];
+        for (i, (p, q)) in ink.chunks_exact(4).zip(plain.chunks_exact(4)).enumerate() {
+            changed[(i % 1024) / 512] += usize::from(p != q);
+        }
+        assert!(
+            changed.into_iter().all(|n| (50..limit).contains(&n)),
+            "{label} {changed:?}"
+        );
+        assert!(ink == draw_tracks(&mut g, &assets, &w, &target, "", Some(&restored))?);
+        assert!(ink == draw_tracks(&mut g, &assets, &w, &target, "", Some(&replay))?);
+    }
     assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
     g.options.blood.marks = 1;
     assert_eq!(tracks.stains.visible(&g.options.blood).count(), 0);

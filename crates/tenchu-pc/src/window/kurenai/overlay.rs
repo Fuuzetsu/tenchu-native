@@ -131,7 +131,7 @@ impl Overlay {
                     },
                 );
             }
-            if blood.footprints && blood.retained_ground() {
+            if (blood.footprints || blood.smears) && blood.retained_ground() {
                 weather.blood_prints(mesh, camera, map, view, s, blood);
             }
         }

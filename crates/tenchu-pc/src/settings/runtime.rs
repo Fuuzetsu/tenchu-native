@@ -124,6 +124,9 @@ impl Runtime {
                 Item::BloodyFootprints => {
                     "Walk through a retained mark or pool to leave prints. Each sole fades over eight steps. Prints share the ground mark limit and fade time."
                 }
+                Item::CorpseSmears => {
+                    "Moving a fallen body through retained blood leaves short smears where it touches the floor. Lifting the body stops the trail."
+                }
                 Item::BloodConform => {
                     "Fit retained Original and Original HD floor marks and pools to stage slopes and ledges. Off keeps the original corners. Modern always follows the stage."
                 }
@@ -1313,7 +1316,7 @@ impl Runtime {
                 | WaterFoam | WaterSpray | WaterDetail => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount | BloodDrips
                 | BloodSeconds | BloodSpurts | DeathGush | GushStyle | GushSeconds
-                | BloodDeathSize | BloodRetain | BloodConform | BloodyFootprints
+                | BloodDeathSize | BloodRetain | BloodConform | BloodyFootprints | CorpseSmears
                 | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed

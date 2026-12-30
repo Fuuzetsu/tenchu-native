@@ -345,6 +345,11 @@ eight fading prints after stepping in a mark or pool. Water washes them
 clean. Prints share the ground mark limit and fade time. Modern High and
 Ultra enable the effect.
 
+**Corpse blood smears** adds a short trail when a fallen body moves
+through a retained mark or pool. The trail stops when the body lifts
+clear of the floor. Smears share the ground mark limit and fade time.
+Modern High and Ultra enable them.
+
 In **F1 → Contact effects**, **Detailed rope / hook** draws a braided
 rope along the grappling hook’s path in flight and during the pull.
 It also rounds the hook using the disc model and its original textures.

@@ -16,7 +16,7 @@ use tenchu_kurenai::ground::Ground;
 #[derive(Default)]
 pub(super) struct Soles {
     shapes: HashMap<[u32; 4], Vec<Vertex>>,
-    prints: HashMap<[u32; 4], Vec<Vertex>>,
+    prints: HashMap<[u32; 5], Vec<Vertex>>,
 }
 
 fn contact(floor: &Surfaces, point: Vec3) -> Option<Hit> {
@@ -50,7 +50,7 @@ fn clip(floor: &Surfaces, print: Print) -> Vec<Vertex> {
     vertices
 }
 
-fn blood_shape(floor: &Surfaces, position: Vec3, heading: f32) -> Vec<Vertex> {
+fn blood_shape(floor: &Surfaces, position: Vec3, heading: f32, smear: Option<f32>) -> Vec<Vertex> {
     let Some(hit) = contact(floor, position * UNITS) else {
         return Vec::new();
     };
@@ -59,8 +59,12 @@ fn blood_shape(floor: &Surfaces, position: Vec3, heading: f32) -> Vec<Vertex> {
     let axis = (forward - hit.normal * forward.dot(hit.normal)).normalize_or_zero();
     let side = hit.normal.cross(axis);
     let mut shape = Vec::new();
-    // Same heel and forefoot as visuals::blood::trails, in millimetres.
-    for (offset, length, width) in [(-85., 65., 50.), (55., 105., 60.)] {
+    // Match the dimensions in visuals::blood::trails, in millimetres.
+    let stamps: &[(f32, f32, f32)] = match smear {
+        Some(half) => &[(0., half * UNITS, 160.)],
+        None => &[(-85., 65., 50.), (55., 105., 60.)],
+    };
+    for &(offset, length, width) in stamps {
         let center = hit.position + axis * offset;
         let stamp = Stamp {
             center,
@@ -84,7 +88,7 @@ impl Soles {
     pub(super) fn blood(
         &mut self,
         mesh: &mut Mesh,
-        prints: impl Iterator<Item = (crate::window::kurenai::stains::Print, f32)>,
+        prints: impl Iterator<Item = (crate::window::kurenai::stains::Print, Option<f32>, f32)>,
         floor: &Surfaces,
         blood: &crate::settings::Blood,
     ) {
@@ -96,15 +100,21 @@ impl Soles {
             [r, g, b]
         };
         let mut vertices = Vec::new();
-        for (mark, alpha) in prints {
+        for (mark, smear, alpha) in prints {
             if self.prints.len() >= 256 {
                 self.prints.clear();
             }
             let [x, y, z] = mark.position.to_array().map(f32::to_bits);
             let shape = self
                 .prints
-                .entry([x, y, z, mark.heading.to_bits()])
-                .or_insert_with(|| blood_shape(floor, mark.position, mark.heading));
+                .entry([
+                    x,
+                    y,
+                    z,
+                    mark.heading.to_bits(),
+                    smear.unwrap_or_default().to_bits(),
+                ])
+                .or_insert_with(|| blood_shape(floor, mark.position, mark.heading, smear));
             if vertices.len() + shape.len() > 65_536 {
                 break;
             }

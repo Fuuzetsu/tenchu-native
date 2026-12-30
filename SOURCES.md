@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai retained blood under moving bodies (2026-12-30)
+
+Compare tenchu-kurenai-decomp 8ba3a03 `src/character/player_carry_corpse.c`
+and `player_carry_carrier.c` with SLPS-25384 episode 0. On motion 0xd4
+the base tracks the carrier while the torso at bone 1 slides across the
+pool, then rises over a metre. Use its ground projection within the
+16 cm half-width of the optional smear. Reject water, large steps, walls
+and a missing floor. Reuse the spacing, shape, distance limits and eight
+contacts from `tenchu-pc/src/visuals/blood/trails.rs`. Retain only the
+anchor and travel distance with other visual marks. Check the first lift,
+the walk away, both views and visual checkpoint formats.
+
 ## Kurenai lesson cleanup and held item callbacks (2026-12-30)
 
 Checked 8ba3a030 `src/tutorial/{control,explanation,game,lesson_projectile}.c`,

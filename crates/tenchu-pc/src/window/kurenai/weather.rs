@@ -259,7 +259,7 @@ impl Atmosphere {
     ) {
         let mut prints = stains
             .prints(blood)
-            .filter(|(p, _)| view.project(p.position).is_some())
+            .filter(|(p, _, _)| view.project(p.position).is_some())
             .peekable();
         if prints.peek().is_some() {
             let room = Roofs::current(&mut self.roofs[camera], stage);

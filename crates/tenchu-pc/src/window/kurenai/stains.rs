@@ -23,6 +23,7 @@ struct Sample {
 enum Mark {
     Particle(Stain),
     Print(Print),
+    Smear(Print, f32),
 }
 
 fn load_mark<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Mark, D::Error> {
@@ -67,7 +68,7 @@ pub(super) struct Stains {
     next: u64,
     enabled: [bool; 2],
     #[serde(default)]
-    wet: Vec<steps::Shoe>,
+    wet: Vec<steps::Contact>,
 }
 
 fn layers(blood: &Blood) -> [bool; 2] {
@@ -168,13 +169,17 @@ impl Stains {
     pub fn visible<'a>(&'a self, blood: &'a Blood) -> impl Iterator<Item = (&'a Stain, f32)> {
         self.marks(blood).filter_map(|(m, alpha)| match m {
             Mark::Particle(p) => Some((p, alpha)),
-            Mark::Print(_) => None,
+            Mark::Print(_) | Mark::Smear(..) => None,
         })
     }
 
-    pub fn prints<'a>(&'a self, blood: &'a Blood) -> impl Iterator<Item = (Print, f32)> {
+    pub fn prints<'a>(
+        &'a self,
+        blood: &'a Blood,
+    ) -> impl Iterator<Item = (Print, Option<f32>, f32)> {
         self.marks(blood).filter_map(move |(m, alpha)| match m {
-            Mark::Print(p) if blood.footprints => Some((*p, alpha)),
+            Mark::Print(p) if blood.footprints => Some((*p, None, alpha)),
+            Mark::Smear(p, length) if blood.smears => Some((*p, Some(*length), alpha)),
             _ => None,
         })
     }

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Corpse blood smears** option leaves a short trail when a
+  fallen body slides through retained blood. The trail stops on lifting.
+
 - Repeating Kurenai’s projectile lesson no longer stops play when a throw
   starts during item cleanup. An interrupted throw still costs ammunition
   and leaves the other player’s grapple intact.

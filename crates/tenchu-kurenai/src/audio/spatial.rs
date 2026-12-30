@@ -57,7 +57,7 @@ impl Listener {
 
     pub fn angle(&self, point: Vec3, previous: Option<f32>) -> f32 {
         let p = transform(self.view, point.extend(1.));
-        let mut angle = FRAC_PI_2 + p.x.atan2(p.z);
+        let mut angle = FRAC_PI_2 + crate::math::atan2(p.x, p.z);
         if let Some(last) = previous {
             let step = 5_f32.to_radians();
             angle = last + wrap(angle - last).clamp(-step, step);
@@ -318,9 +318,9 @@ mod tests {
             surround: true,
         };
         let initial = listener.angle(Vec3::NEG_X, None);
-        assert_eq!(initial, 0.);
+        assert_eq!(initial, f32::EPSILON);
         let angle = listener.angle(Vec3::X, Some(initial));
-        assert_eq!(angle, 5_f32.to_radians());
+        assert_eq!(angle - initial, 5_f32.to_radians());
         let rear = listener.angle(Vec3::NEG_Z, None);
         let [left, right] = listener.gain(rear, 16383.);
         assert!(left > 16383 && right < 16383);

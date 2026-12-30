@@ -6,8 +6,8 @@ impl Enemy {
         let c = &self.unit.actor;
         let a = self.state.anchor - c.stage_position;
         let d = self.state.goal - c.stage_position;
-        let heading = wrap(a.x.atan2(a.z) - c.rotation.y);
-        let angle = wrap(d.x.atan2(d.z) - c.rotation.y);
+        let heading = wrap(crate::math::atan2(a.x, a.z) - c.rotation.y);
+        let angle = wrap(crate::math::atan2(d.x, d.z) - c.rotation.y);
         (heading, wrap(heading - angle).abs())
     }
 

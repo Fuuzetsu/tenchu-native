@@ -60,7 +60,7 @@ impl Player {
             let bone = m.combat.poses.get(&t.id)?.bones[1].w_axis.truncate();
             (d.y.abs() < 60.
                 && d.x * d.x + d.z * d.z <= 30625.
-                && wrap((-d.x).atan2(-d.z) - (PI + c.rotation.y)).abs() < FRAC_PI_2
+                && wrap(crate::math::atan2(-d.x, -d.z) - (PI + c.rotation.y)).abs() < FRAC_PI_2
                 && !grab_blocked(stage, c.stage_position, c.radius, bone))
             .then_some(t.id)
         })
@@ -155,7 +155,7 @@ impl Player {
                     .ok_or("Missing Kurenai paralysis source")?
                     .stage_position
                     - self.actor.stage_position;
-                self.action_facing = wrap(d.x.atan2(d.z));
+                self.action_facing = wrap(crate::math::atan2(d.x, d.z));
                 self.set_yaw(self.action_facing);
                 self.target_motion(data, 234, 0)?;
                 self.start_fixed_fall(0.77, 0.2);

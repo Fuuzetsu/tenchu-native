@@ -132,7 +132,7 @@ impl Enemy {
             return false;
         }
         if s.patrol.wall_attempts >= 4 && m.random.draw(timer()) & 1 != 0 {
-            let wall = wrap((-n.x).atan2(-n.z));
+            let wall = wrap(crate::math::atan2(-n.x, -n.z));
             self.reverse_course(FRAC_PI_2, wrap(wall - c.rotation.y) < 0.);
             return true;
         }

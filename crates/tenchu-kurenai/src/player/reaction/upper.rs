@@ -67,7 +67,7 @@ impl Player {
         };
         self.air.acceleration = 0.012;
         // The temporary for this particular heading is an integer in radians.
-        let heading = wrap(delta.x.atan2(delta.z)) as i32 as f32;
+        let heading = wrap(crate::math::atan2(delta.x, delta.z)) as i32 as f32;
         self.set_yaw(if front {
             wrap(heading)
         } else {
@@ -247,7 +247,7 @@ impl Player {
         self.actor.step = if air { 2 } else { 1 };
         self.actor.action_flags = if pull { 0x801404 } else { 0x800c04 };
         let v = self.actor.stage_position - pos;
-        let angle = wrap(v.x.atan2(v.z));
+        let angle = wrap(crate::math::atan2(v.x, v.z));
         if pull {
             self.action_facing = angle;
         }

@@ -94,8 +94,8 @@ impl Enemy {
         let distance = d.length_squared();
         let range = def.sight_range * f32::from(m.practice.sight_percent) / 100.;
         if distance >= range * range
-            || wrap((-d.x).atan2(-d.z) - c.rotation.y).abs() > def.horizontal_sight
-            || d.y.atan2(d.x.hypot(d.z)).abs() > def.vertical_sight
+            || wrap(crate::math::atan2(-d.x, -d.z) - c.rotation.y).abs() > def.horizontal_sight
+            || crate::math::atan2(d.y, d.x.hypot(d.z)).abs() > def.vertical_sight
             || !enemy_eyes(stage, eye, d, !0x10, 0x10)
         {
             return None;
@@ -212,7 +212,7 @@ impl Roster {
         if d.length_squared() <= CALL_DISTANCE * CALL_DISTANCE {
             return Ok(());
         }
-        let heading = d.x.atan2(d.z);
+        let heading = crate::math::atan2(d.x, d.z);
         let (sin, cos) = crate::math::sin_cos(heading);
         let side = Vec3::new(cos, 0., -sin);
         let back = Vec3::new(sin, 0., cos);

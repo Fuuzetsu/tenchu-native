@@ -502,7 +502,7 @@ impl Model {
         };
         let axis = self.bones[0].local.z_axis * 10.0;
         self.rotation = self.angles;
-        self.rotation.y = wrap(wrap(axis.x.atan2(axis.z)) + self.angles.y);
+        self.rotation.y = wrap(wrap(crate::math::atan2(axis.x, axis.z)) + self.angles.y);
         if completed {
             self.translation = self.position;
             self.angles.y = self.rotation.y;

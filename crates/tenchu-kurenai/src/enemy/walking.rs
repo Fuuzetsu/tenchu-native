@@ -93,7 +93,7 @@ impl Enemy {
                 };
                 let d = c.position - self.state.goal;
                 if c.flags & 0x10000 == 0 {
-                    self.turn_toward(wrap(d.x.atan2(d.z)), turn);
+                    self.turn_toward(wrap(crate::math::atan2(d.x, d.z)), turn);
                 }
                 let c = &self.unit.actor;
                 if c.action_flags2 & 0x400 != 0 {

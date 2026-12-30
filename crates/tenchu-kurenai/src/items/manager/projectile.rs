@@ -59,8 +59,8 @@ pub(crate) fn sight_hit(stage: &Stage, view: View, mut distance: f32) -> (Vec3, 
 
 pub(super) fn orientation(v: Vec3) -> Vec3 {
     Vec3::new(
-        v.y.atan2((v.x * v.x + v.z * v.z).sqrt()),
-        (-v.x).atan2(-v.z),
+        crate::math::atan2(v.y, (v.x * v.x + v.z * v.z).sqrt()),
+        crate::math::atan2(-v.x, -v.z),
         0.,
     )
 }
@@ -129,9 +129,9 @@ impl Item {
         let pose = combat.poses.get(&target)?;
         let d = self.body.position - pose.bones[20].w_axis.truncate();
         let facing = owner.model.rotation.y;
-        let yaw = wrap(d.x.atan2(d.z) - facing).clamp(-yaw_limit, yaw_limit);
+        let yaw = wrap(crate::math::atan2(d.x, d.z) - facing).clamp(-yaw_limit, yaw_limit);
         let horizontal = (d.x * d.x + d.z * d.z).sqrt();
-        let pitch = wrap((-d.y).atan2(horizontal)).clamp(-pitch_limit, pitch_limit);
+        let pitch = wrap(crate::math::atan2(-d.y, horizontal)).clamp(-pitch_limit, pitch_limit);
         // The retail matrix applies the two yaw rotations separately.
         let x = -yaw.sin() * pitch.cos();
         let z = -yaw.cos() * pitch.cos();

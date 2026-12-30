@@ -191,7 +191,7 @@ impl Item {
         if distance > 250000. {
             return false;
         }
-        let angle = wrap((wrap(delta.x.atan2(delta.z)) - self.angles.y) + PI);
+        let angle = wrap((wrap(crate::math::atan2(delta.x, delta.z)) - self.angles.y) + PI);
         if angle.abs() > FRAC_PI_2 {
             return false;
         }

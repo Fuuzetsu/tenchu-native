@@ -25,7 +25,10 @@ impl Player {
             return false;
         }
         let origin = actor.stage_position - Vec3::Y * 120.;
-        let facing = wrap(wrap(actor.wall_normal.x.atan2(actor.wall_normal.z)));
+        let facing = wrap(wrap(crate::math::atan2(
+            actor.wall_normal.x,
+            actor.wall_normal.z,
+        )));
         let (s, c) = sin_cos(facing);
         let probe = Vec3::new(-s, 0., -c) * (25. + actor.radius);
         if enemy_eyes(stage, origin, probe, 0x840000, 0x8000) {
@@ -158,7 +161,7 @@ impl Player {
                 if direction.y < 0.5 {
                     direction.y = 0.5;
                 }
-                self.set_yaw(wrap((-direction.x).atan2(-direction.z) + PI));
+                self.set_yaw(wrap(crate::math::atan2(-direction.x, -direction.z) + PI));
                 direction
             } else {
                 let (s, c) = sin_cos(self.actor.rotation.y);

@@ -48,6 +48,15 @@ fn kurenai_disc_stealth_search() {
     for hero in [Hero::Rin, Hero::Ayame] {
         let (data, mut p, mut m, _) =
             fixture(&assets, &stage, hero, &[-Vec3::Z * 175., Vec3::X * 100.]);
+        // At -π the strict forward cone includes the guard exactly to
+        // the right. A single unit towards the rear takes him outside.
+        p.actor.rotation.y = -PI;
+        let side = p.stealth_target(&data, &stage, &m).unwrap();
+        assert_eq!((side.id, side.technique), (0x100, 3));
+        m.combat.targets[1].stage_position.z -= 1.;
+        assert!(p.stealth_target(&data, &stage, &m).is_none());
+        m.combat.targets[1].stage_position.z += 1.;
+        p.actor.rotation.y = 0.;
         for (yaw, technique) in [(0., 4), (PI, 1), (-FRAC_PI_2, 2), (FRAC_PI_2, 3)] {
             m.combat.targets[0].yaw = yaw;
             let first = p.stealth_target(&data, &stage, &m).unwrap();

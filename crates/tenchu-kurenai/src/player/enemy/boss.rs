@@ -132,7 +132,7 @@ impl Actor {
                     if self.actor.target.is_some() {
                         let d = self.actor.position - ally.actor.position;
                         let angle = crate::math::wrap(
-                            crate::math::wrap(d.x.atan2(d.z)) - self.actor.rotation.y,
+                            crate::math::wrap(crate::math::atan2(d.x, d.z)) - self.actor.rotation.y,
                         );
                         let max = data.character(&self.actor).turn;
                         self.turn(angle.clamp(-max, max));

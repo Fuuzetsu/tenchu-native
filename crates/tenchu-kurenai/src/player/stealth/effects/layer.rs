@@ -35,7 +35,7 @@ impl Layer {
             let x = (x - self.pivot[0]) * self.scale;
             let y = (y - self.pivot[1]) * self.scale;
             let radius = (x * x + y * y).sqrt();
-            let (s, c) = sin_cos(wrap(wrap(x.atan2(y)) + self.angle));
+            let (s, c) = sin_cos(wrap(wrap(crate::math::atan2(x, y)) + self.angle));
             [
                 256. + fixed(self.x * offset_scale + s * radius),
                 112. + fixed((self.y * offset_scale + c * radius) * 0.625),

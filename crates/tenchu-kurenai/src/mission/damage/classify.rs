@@ -50,7 +50,7 @@ pub(crate) fn visible(
             source.position
         };
         let delta = c.stage_position - position;
-        if wrap(delta.x.atan2(delta.z) - c.rotation.y).abs() > FRAC_PI_2 {
+        if wrap(crate::math::atan2(delta.x, delta.z) - c.rotation.y).abs() > FRAC_PI_2 {
             return false;
         }
         (model.bone_position(9), position)

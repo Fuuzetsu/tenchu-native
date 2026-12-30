@@ -186,13 +186,17 @@ impl Enemy {
             return Some(sight);
         }
         if !locked {
-            let yaw = wrap(d.x.atan2(d.z) - sight.facing);
-            let radius = wrap(t.radius.atan2(distance));
+            let yaw = wrap(crate::math::atan2(d.x, d.z) - sight.facing);
+            let radius = wrap(crate::math::atan2(t.radius, distance));
             if c.behavior_state < 14 && !overlaps(yaw, radius, sight.horizontal) {
                 return Some(sight);
             }
-            let pitch = wrap(d.y.atan2((d.x * d.x + d.z * d.z).sqrt()));
-            if !overlaps(pitch, wrap(target_height.atan2(distance)), sight.vertical) {
+            let pitch = wrap(crate::math::atan2(d.y, (d.x * d.x + d.z * d.z).sqrt()));
+            if !overlaps(
+                pitch,
+                wrap(crate::math::atan2(target_height, distance)),
+                sight.vertical,
+            ) {
                 return Some(sight);
             }
         }
@@ -313,12 +317,11 @@ impl Enemy {
             && let Some(t) = roster.actor(c.target, player)
         {
             let d = c.position - t.actor.position;
-            let angle = wrap(wrap(d.x.atan2(d.z)) - c.rotation.y);
+            let angle = wrap(wrap(crate::math::atan2(d.x, d.z)) - c.rotation.y);
             if angle.abs() < FRAC_PI_2 {
                 yaw = angle.clamp(-0.87266463, 0.87266463);
-                pitch =
-                    d.y.atan2((d.x * d.x + d.z * d.z).sqrt())
-                        .clamp(-std::f32::consts::FRAC_PI_6, 0.43633232);
+                pitch = crate::math::atan2(d.y, (d.x * d.x + d.z * d.z).sqrt())
+                    .clamp(-std::f32::consts::FRAC_PI_6, 0.43633232);
             }
         }
         let bone = &mut self.unit.model.bone10;

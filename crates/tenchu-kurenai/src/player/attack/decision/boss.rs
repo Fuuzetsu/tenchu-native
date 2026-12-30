@@ -161,7 +161,7 @@ impl Enemy {
         };
         let d = c.stage_position - t.stage_position;
         d.x * d.x + d.y * d.y + d.z * d.z < range
-            && wrap((wrap(d.x.atan2(d.z)) - c.rotation.y) + PI).abs() > FRAC_PI_2
+            && wrap((wrap(crate::math::atan2(d.x, d.z)) - c.rotation.y) + PI).abs() > FRAC_PI_2
     }
 
     pub(super) fn boss_combo_decision(&mut self, m: &mut Mission, timer: &mut impl FnMut() -> u16) {

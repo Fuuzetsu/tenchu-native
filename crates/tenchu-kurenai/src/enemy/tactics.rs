@@ -47,7 +47,7 @@ impl Enemy {
                 .find(|e| e.unit.actor.definition == 13 - c.definition && e.unit.actor.life > 1.)
         {
             let d = partner.unit.actor.stage_position - c.stage_position;
-            return if wrap(d.x.atan2(d.z) - c.rotation.y) < 0. {
+            return if wrap(crate::math::atan2(d.x, d.z) - c.rotation.y) < 0. {
                 2
             } else {
                 1

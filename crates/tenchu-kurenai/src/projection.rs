@@ -57,15 +57,15 @@ pub(crate) fn camera_yaw(eye: Vec3, target: Vec3) -> f32 {
             (up.y + right.z) / minus,
         )
     };
-    let sum = sin_sum.atan2(cos_sum);
-    let diff = sin_diff.atan2(cos_diff);
+    let sum = crate::math::atan2(sin_sum, cos_sum);
+    let diff = crate::math::atan2(sin_diff, cos_diff);
     let z = wrap((sum - diff) / 2.);
     let divisor = if (FRAC_PI_4..=3. * FRAC_PI_4).contains(&z.abs()) {
         -up.x / z.sin()
     } else {
         right.x / z.cos()
     };
-    wrap(forward.x.atan2(divisor))
+    wrap(crate::math::atan2(forward.x, divisor))
 }
 
 fn roll_up(axis: Vec3, up: Vec3, roll: f32) -> Vec3 {
@@ -257,12 +257,15 @@ impl Projection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, SQRT_2};
+    use std::f32::consts::{FRAC_PI_6, SQRT_2};
 
     #[test]
     fn matrix_yaw_tracks_pitch_and_both_horizontal_poles() {
         for side in [-1., 1.] {
-            assert_eq!(camera_yaw(Vec3::ZERO, Vec3::X * side), FRAC_PI_2 * side);
+            assert_eq!(
+                camera_yaw(Vec3::ZERO, Vec3::X * side),
+                f32::from_bits(0x3fc9_0fda) * side
+            );
             let target = Vec3::new(side, SQRT_2, 1.);
             assert!((camera_yaw(Vec3::ZERO, target) - side * FRAC_PI_6).abs() < 1e-6);
         }

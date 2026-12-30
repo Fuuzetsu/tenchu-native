@@ -36,7 +36,7 @@ impl Player {
         k.set_down(front);
         self.actor.action_flags = 0x1800404;
         let delta = self.actor.stage_position - self.actor.damage.position;
-        let angle = wrap(delta.x.atan2(delta.z));
+        let angle = wrap(crate::math::atan2(delta.x, delta.z));
         self.set_yaw(if front { angle } else { wrap(angle + PI) });
         self.actor.rebound_facing = if front {
             wrap(self.actor.rotation.y + PI)

@@ -107,7 +107,7 @@ impl Player {
                     {
                         self.actor.target = Some(next.id);
                         let delta = self.actor.stage_position - next.position;
-                        self.set_yaw(wrap(delta.x.atan2(delta.z)));
+                        self.set_yaw(wrap(crate::math::atan2(delta.x, delta.z)));
                         self.actor.step = 2;
                     } else {
                         self.actor.step = if self.actor.damage.target.is_some() {

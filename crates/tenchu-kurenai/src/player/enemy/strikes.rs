@@ -94,7 +94,7 @@ impl Enemy {
     fn face_target(&mut self, roster: &Roster, player: &Actor) {
         if let Some(t) = roster.actor(self.unit.actor.target, player) {
             let d = self.unit.actor.position - t.actor.position;
-            self.unit.set_yaw(wrap(d.x.atan2(d.z)));
+            self.unit.set_yaw(wrap(crate::math::atan2(d.x, d.z)));
         }
     }
 

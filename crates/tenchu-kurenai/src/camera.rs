@@ -75,8 +75,8 @@ impl Pair {
 
     fn angles(self) -> Vec2 {
         let d = self.eye - self.target;
-        let yaw = wrap(d.x.atan2(d.z));
-        let pitch = wrap((-d.y).atan2(rotate_y(d, -yaw).z));
+        let yaw = wrap(crate::math::atan2(d.x, d.z));
+        let pitch = wrap(crate::math::atan2(-d.y, rotate_y(d, -yaw).z));
         Vec2::new(pitch, yaw)
     }
 

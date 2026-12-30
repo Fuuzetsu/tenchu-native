@@ -44,7 +44,7 @@ impl Item {
         let p = self.body.position;
         if target.action_flags & 0x400000000000 != 0 {
             let v = target.stage_position - p;
-            let angle = wrap(v.x.atan2(v.z) - target.yaw);
+            let angle = wrap(crate::math::atan2(v.x, v.z) - target.yaw);
             if (-FRAC_PI_2..=FRAC_PI_2).contains(&angle) {
                 self.state = State::Knocked;
                 self.step = 0;

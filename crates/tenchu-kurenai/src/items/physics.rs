@@ -272,10 +272,10 @@ impl Body {
             direction.x *= -1.0;
             direction.z *= -1.0;
             *direction = normalized(*direction);
-            return wrap(direction.x.atan2(direction.z));
+            return wrap(crate::math::atan2(direction.x, direction.z));
         }
-        let incoming = wrap(direction.x.atan2(direction.z));
-        let normal = wrap(self.normal.x.atan2(self.normal.z));
+        let incoming = wrap(crate::math::atan2(direction.x, direction.z));
+        let normal = wrap(crate::math::atan2(self.normal.x, self.normal.z));
         let angle = wrap(wrap(normal - incoming) + normal);
         let (sin, cos) = sin_cos(angle);
         *direction = Vec3::new(-sin, 0.0, -cos);

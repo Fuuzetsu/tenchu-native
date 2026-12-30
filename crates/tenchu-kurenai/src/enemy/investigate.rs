@@ -330,7 +330,7 @@ impl Enemy {
         }
         if !tail && c.flags & 0x80000000 != 0 {
             let d = c.position - t;
-            self.turn_toward(wrap(d.x.atan2(d.z)), def.turn);
+            self.turn_toward(wrap(crate::math::atan2(d.x, d.z)), def.turn);
             self.sighting_move(stage, m);
         }
         if tail || !self.change_status(roster, data, stage, player, m)? {

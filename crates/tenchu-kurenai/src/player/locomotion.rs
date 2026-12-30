@@ -36,7 +36,7 @@ impl Player {
             return Turn::Untargeted;
         };
         let offset = target.position - self.actor.stage_position;
-        let absolute = wrap(offset.x.atan2(offset.z));
+        let absolute = wrap(crate::math::atan2(offset.x, offset.z));
         let delta = wrap((absolute - self.actor.rotation.y) - PI);
         self.turn(delta.clamp(-limit, limit));
         if delta.abs() <= limit {

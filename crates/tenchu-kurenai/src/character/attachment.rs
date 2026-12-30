@@ -30,7 +30,7 @@ const FORBIDDEN: u32 = 0x100000;
 const MAX_BEND: f32 = 0.83775806;
 
 fn angle(v: Vec3) -> f32 {
-    wrap(v.x.atan2(v.z))
+    wrap(crate::math::atan2(v.x, v.z))
 }
 
 #[derive(Clone, Copy)]

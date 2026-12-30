@@ -77,7 +77,7 @@ impl Player {
             }
             let delta = target.position - c.stage_position;
             let offset = [0.0, -FRAC_PI_2, FRAC_PI_2][m.random.integer(3, timer()) as usize];
-            self.action_facing = wrap(wrap(delta.x.atan2(delta.z)) + offset);
+            self.action_facing = wrap(wrap(crate::math::atan2(delta.x, delta.z)) + offset);
             c.rebound_facing = wrap(self.action_facing - c.rotation.y);
         }
         let motion = direction_choice(c.rebound_facing, [257, 258, 259, 260]);
@@ -164,7 +164,7 @@ impl Player {
             && let Some(target) = m.combat.object(self.actor.target)
         {
             let v = self.actor.position - target.position;
-            let diff = wrap(v.x.atan2(v.z)) - self.actor.rotation.y;
+            let diff = wrap(crate::math::atan2(v.x, v.z)) - self.actor.rotation.y;
             if cutscene & 4 != 0 || diff.abs() < 3.054326 {
                 self.turn(wrap(diff) * 0.1);
             }

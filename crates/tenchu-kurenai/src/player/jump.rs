@@ -170,7 +170,7 @@ impl Player {
             return false;
         }
         let normal = self.actor.wall_normal;
-        self.action_facing = wrap(wrap(normal.x.atan2(normal.z)));
+        self.action_facing = wrap(wrap(crate::math::atan2(normal.x, normal.z)));
         if self.move_mode != 9 && self.actor.abilities & 0x4000 != 0 {
             self.actor.change_action(0x3a);
         } else {

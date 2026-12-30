@@ -195,6 +195,12 @@ fn kurenai_disc_coop_battle_event_grab() {
             for _ in 0..6 {
                 step(&mut w, &Port::default());
             }
+            // This event must wait for a completed throw, so exclude an
+            // early reversal or escape regardless of earlier AI draws.
+            for data in [&mut w.data, &mut w.partner.as_mut().unwrap().data] {
+                data.rates.level[1].offset_reversal = 0.;
+                data.rates.level[1].offset_escape = 0.;
+            }
             grab(&mut w, owner, slot);
             if episode == 0 {
                 // The first throw hit will lower the boss below 30 HP.

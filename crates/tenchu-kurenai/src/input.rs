@@ -234,7 +234,11 @@ impl Port {
         let magnitude = x.abs().max(y.abs());
         self.travel = magnitude as u8;
         self.walk_modifier = pad.buttons & L3 != 0;
-        self.angle = if magnitude > 40.0 { x.atan2(y) } else { TAU };
+        self.angle = if magnitude > 40.0 {
+            crate::math::atan2(x, y)
+        } else {
+            TAU
+        };
         self.level = u8::from(magnitude > 40.0) + u8::from(magnitude > 75.0);
         self.right_active = self.axes[..2].iter().any(|a| !(2..=6).contains(a));
         let mut buttons = pad.buttons & 0x0fff;

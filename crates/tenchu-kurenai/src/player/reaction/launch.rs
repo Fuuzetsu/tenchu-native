@@ -112,7 +112,7 @@ impl Player {
                 self.actor.damage.position
             };
             let delta = self.actor.stage_position - position;
-            let heading = wrap(delta.x.atan2(delta.z));
+            let heading = wrap(crate::math::atan2(delta.x, delta.z));
             // Spin retains the command angle from before the facing correction.
             if spin {
                 self.launched(true, 12.0, if rear { -6.0 } else { 6.0 }, 0.994);

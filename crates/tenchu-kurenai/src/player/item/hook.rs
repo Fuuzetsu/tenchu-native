@@ -97,7 +97,7 @@ impl Player {
     ) -> Result<()> {
         let delta = view.target - view.eye;
         let direction = normalized(delta);
-        let can_aim = direction.y.atan2(1.) < -0.10471976;
+        let can_aim = crate::math::atan2(direction.y, 1.) < -0.10471976;
         let mut hit = false;
         match self.actor.step {
             0 => return self.equip_hook(data, m),

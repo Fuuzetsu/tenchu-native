@@ -51,8 +51,8 @@ impl Enemy {
         let d = t.stage_position - c.stage_position;
         if d.y.abs() >= 10.
             || d.x * d.x + d.z * d.z > 30625.
-            || wrap((-d.x).atan2(-d.z) - (PI + c.rotation.y)).abs() <= FRAC_PI_2
-            || wrap(d.x.atan2(d.z) - (PI + t.rotation.y)).abs() >= FRAC_PI_2
+            || wrap(crate::math::atan2(-d.x, -d.z) - (PI + c.rotation.y)).abs() <= FRAC_PI_2
+            || wrap(crate::math::atan2(d.x, d.z) - (PI + t.rotation.y)).abs() >= FRAC_PI_2
             || blocked(stage, c.stage_position, c.radius, &player.model)
         {
             return Ok(false);

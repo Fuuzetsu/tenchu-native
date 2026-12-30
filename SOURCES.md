@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai direction angles (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03, src/math/{direction,scalar}.c,
+src/character/{player_stealth_search,attachment_check,movement}.c and
+include/game_math.h. The source leaves atan2f and atanf external.
+Derived the scalar range splits, correction order and constants from
+the Japanese executable at 0x1210d8, 0x122540 and 0x3da558.
+The axis branches return the high parts of π and π/2. The strict
+forward test in Player_StealthKillSearch compares against the full π/2.
+
+Compared the two Rust functions with isolated MIPS instructions under
+QEMU using all 65,536 stick pairs, ten edge cases and 65,536 additional
+finite pairs. These checks use ordinary single precision. They do not
+verify Emotion Engine rounding or a retail playthrough. The native code
+has no dependency on this probe, a PS2 runtime or the decompilation.
+
 ## Kurenai attached charges during falls (2026-12-30)
 
 Checked 8ba3a030 `src/character/abyss_check.c` and

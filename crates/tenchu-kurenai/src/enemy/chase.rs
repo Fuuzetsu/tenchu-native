@@ -17,7 +17,7 @@ pub(super) fn horizontal(d: Vec3) -> f32 {
 impl Enemy {
     pub(super) fn face_goal(&mut self, turn: f32) {
         let d = self.unit.actor.position - self.state.goal;
-        self.turn_toward(wrap(d.x.atan2(d.z)), turn);
+        self.turn_toward(wrap(crate::math::atan2(d.x, d.z)), turn);
     }
 
     pub(super) fn chase_goal(

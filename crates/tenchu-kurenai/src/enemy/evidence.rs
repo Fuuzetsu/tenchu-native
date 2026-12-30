@@ -16,7 +16,7 @@ impl Character {
     ) -> bool {
         let delta = self.position - position;
         // enemyLookRangeCheck wraps each operand, leaving the difference unwrapped.
-        let heading = wrap(delta.x.atan2(delta.z));
+        let heading = wrap(crate::math::atan2(delta.x, delta.z));
         if (heading - wrap(self.rotation.y)).abs() >= angle {
             return false;
         }

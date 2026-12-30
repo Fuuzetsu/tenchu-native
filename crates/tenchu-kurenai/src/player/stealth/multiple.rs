@@ -10,7 +10,7 @@ impl Player {
             .object(Some(id))
             .ok_or("Missing Kurenai double kill target")?;
         let d = self.actor.stage_position - other.stage_position;
-        self.action_facing = wrap(d.x.atan2(d.z));
+        self.action_facing = wrap(crate::math::atan2(d.x, d.z));
         Ok(())
     }
 
@@ -141,7 +141,10 @@ impl Player {
         }
         if self.actor.step == 1 {
             let d = self.actor.stage_position - source.actor.stage_position;
-            self.actor.rotation = source.model.angles.with_y(wrap(d.x.atan2(d.z)));
+            self.actor.rotation = source
+                .model
+                .angles
+                .with_y(wrap(crate::math::atan2(d.x, d.z)));
             self.model.set_direction(self.actor.rotation);
             self.target_motion(data, self.move_mode.into(), 0)?;
             self.start_fixed_fall(5., 0.2);

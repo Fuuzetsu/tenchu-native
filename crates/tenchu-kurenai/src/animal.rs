@@ -391,7 +391,7 @@ impl Animal {
 
     fn look(&mut self, target: Vec3, rate: f32, tolerance: f32) -> bool {
         let v = self.position - target;
-        let mut delta = wrap(v.x.atan2(v.z)) - self.model.angles.y;
+        let mut delta = wrap(crate::math::atan2(v.x, v.z)) - self.model.angles.y;
         if delta > PI {
             delta -= TAU;
         } else if delta < -PI {

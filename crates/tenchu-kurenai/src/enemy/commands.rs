@@ -358,7 +358,7 @@ impl Enemy {
                         .actor(c.target, player)
                         .ok_or("Missing Kurenai patrol look target")?;
                     let delta = c.position - t.actor.position;
-                    wrap(delta.x.atan2(delta.z))
+                    wrap(crate::math::atan2(delta.x, delta.z))
                 } else {
                     s.escape_heading
                 };

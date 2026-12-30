@@ -12,7 +12,7 @@ impl Enemy {
     pub(super) fn look_position(&mut self, position: Vec3, blend: f32) -> bool {
         let c = &self.unit.actor;
         let d = c.position - position;
-        let angle = wrap(wrap(d.x.atan2(d.z)) - c.rotation.y);
+        let angle = wrap(wrap(crate::math::atan2(d.x, d.z)) - c.rotation.y);
         self.unit.turn(angle * blend);
         angle.abs() <= 0.034906585
     }

@@ -20,7 +20,7 @@ impl crate::character::Character {
         if horizontal(self.stage_position - projected) >= 22500. {
             return None;
         }
-        let relative = wrap(wrap(d.x.atan2(d.z)) - facing);
+        let relative = wrap(wrap(crate::math::atan2(d.x, d.z)) - facing);
         let yaw = wrap(facing + if relative < 0. { -FRAC_PI_2 } else { FRAC_PI_2 });
         Some(wrap(yaw - self.rotation.y))
     }

@@ -54,7 +54,7 @@ impl Player {
     ) -> Result<()> {
         let source = self.prepare_receiver(m, id, flags, hold)?;
         let d = self.actor.stage_position - source;
-        self.action_facing = wrap(d.x.atan2(d.z));
+        self.action_facing = wrap(crate::math::atan2(d.x, d.z));
         self.set_yaw(self.action_facing);
         Ok(())
     }

@@ -127,7 +127,7 @@ impl Enemy {
             let n = c.wall_normal;
             if n.x != 0. || n.z != 0. {
                 if p.wall_attempts >= 2 && m.random.draw(timer()) & 1 != 0 {
-                    let angle = wrap(wrap((-n.x).atan2(-n.z)) - c.rotation.y);
+                    let angle = wrap(wrap(crate::math::atan2(-n.x, -n.z)) - c.rotation.y);
                     self.friend_turn(FRAC_PI_2, angle < 0.);
                     return;
                 }

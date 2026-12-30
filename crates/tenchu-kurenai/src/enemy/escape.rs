@@ -77,7 +77,7 @@ impl Enemy {
             self.state.escape_step = 1;
         }
         let d = target.actor.position - self.unit.actor.position;
-        let heading = wrap(d.x.atan2(d.z));
+        let heading = wrap(crate::math::atan2(d.x, d.z));
         if self.state.escape_step == 1 {
             self.unit
                 .turn(wrap(heading - self.unit.actor.rotation.y) * 0.1);
@@ -106,7 +106,7 @@ impl Enemy {
                     *frames = frames.wrapping_add(1);
                     if *frames > 10 {
                         let n = c.wall_normal;
-                        let wall = wrap((-n.x).atan2(-n.z));
+                        let wall = wrap(crate::math::atan2(-n.x, -n.z));
                         self.escape_turn(FRAC_PI_2, wrap(wall - yaw) < 0.);
                     }
                 }
@@ -147,7 +147,7 @@ impl Enemy {
             1 => {
                 let c = &self.unit.actor;
                 let d = c.position - points[self.state.patrol.counter as usize];
-                self.turn_toward(wrap(d.x.atan2(d.z)), data.character(c).turn);
+                self.turn_toward(wrap(crate::math::atan2(d.x, d.z)), data.character(c).turn);
                 if horizontal(d) < 10000. {
                     self.unit.actor.behavior_step = 10;
                 }

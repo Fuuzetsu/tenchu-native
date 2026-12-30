@@ -148,7 +148,9 @@ impl Character {
         );
         if let Some(hit) = hits.line {
             let n = hit.normal(groups);
-            if n.y < 0.6 || wrap(self.rotation.y - wrap(n.x.atan2(n.z))).abs() > FRAC_PI_4 {
+            if n.y < 0.6
+                || wrap(self.rotation.y - wrap(crate::math::atan2(n.x, n.z))).abs() > FRAC_PI_4
+            {
                 return false;
             }
         }
@@ -161,8 +163,8 @@ impl Character {
             }
             let normal = hit.normal(groups);
             if normal.y < 0.6 {
-                let angle = wrap(normal.x.atan2(normal.z));
-                let heading = wrap(self.movement.x.atan2(self.movement.z));
+                let angle = wrap(crate::math::atan2(normal.x, normal.z));
+                let heading = wrap(crate::math::atan2(self.movement.x, self.movement.z));
                 if wrap((heading - angle) - PI).abs() < FRAC_PI_4 {
                     return false;
                 }
@@ -200,7 +202,7 @@ impl Character {
             .line
         {
             let line = second.position - first.position;
-            self.ledge.goal = wrap(wrap(line.x.atan2(line.z)) + angle);
+            self.ledge.goal = wrap(wrap(crate::math::atan2(line.x, line.z)) + angle);
         }
     }
 

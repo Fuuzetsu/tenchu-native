@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now uses the Japanese game’s direction calculations for
+  movement, stealth, guard sight and camera turns. This fixes cases
+  where a guard directly beside the player fell outside stealth range.
+
 - In Kurenai co-op, an attached Haze Guruma now follows the other
   player over a ledge. Detonating it during a fall places the blast
   on the moving target.

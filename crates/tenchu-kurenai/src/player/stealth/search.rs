@@ -105,13 +105,13 @@ impl Player {
             } else {
                 d.y.abs() < 60.
             }) || !in_reach(d)
-                || wrap((-d.x).atan2(-d.z) - (PI + c.rotation.y)).abs() >= FRAC_PI_2
+                || wrap(crate::math::atan2(-d.x, -d.z) - (PI + c.rotation.y)).abs() >= FRAC_PI_2
             {
                 continue;
             }
             let technique = if airborne {
                 let distance = 5. + (t.radius + c.radius);
-                let (sin, cos) = sin_cos(wrap(d.x.atan2(d.z)));
+                let (sin, cos) = sin_cos(wrap(crate::math::atan2(d.x, d.z)));
                 let origin = t.stage_position + Vec3::new(distance * sin, -10., distance * cos);
                 let probe = Query {
                     mask: 0x20000,
@@ -151,7 +151,7 @@ impl Player {
                 ) {
                     continue;
                 }
-                let angle = wrap(d.x.atan2(d.z) - (PI + t.yaw));
+                let angle = wrap(crate::math::atan2(d.x, d.z) - (PI + t.yaw));
                 if angle.abs() < FRAC_PI_3 {
                     1
                 } else if angle.abs() > PI * (2. / 3.) {
@@ -229,7 +229,7 @@ impl Player {
         let mut position = c.stage_position;
         position.y = first.floor;
         let d = c.stage_position - m.combat.object(Some(first.id))?.stage_position;
-        let facing = wrap(d.x.atan2(d.z));
+        let facing = wrap(crate::math::atan2(d.x, d.z));
         for (t, pose) in candidates(m, 0x1000000e224) {
             let d = position - t.stage_position;
             if t.id == first.id
@@ -244,7 +244,7 @@ impl Player {
             {
                 continue;
             }
-            let angle = wrap(wrap(d.x.atan2(d.z)) - facing);
+            let angle = wrap(wrap(crate::math::atan2(d.x, d.z)) - facing);
             let first_motion = if first.technique == 5 { 0xaf } else { 0xa7 };
             let player_motion = first_motion
                 + if angle.abs() > 2.0943952 {

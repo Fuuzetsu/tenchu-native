@@ -20,7 +20,7 @@ impl Player {
         if self.actor.step == 0 {
             let source = self.prepare_receiver(m, id, 0x2000, true)?;
             let d = source - self.actor.stage_position;
-            self.action_facing = super::wrap(d.x.atan2(d.z));
+            self.action_facing = super::wrap(crate::math::atan2(d.x, d.z));
             self.set_yaw(self.action_facing);
             self.target_motion(data, 155, 0)?;
             self.start_fixed_fall(0.77, 0.2);

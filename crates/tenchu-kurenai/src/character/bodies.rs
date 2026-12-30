@@ -178,7 +178,7 @@ impl Character {
         let v = other.stage_position - origin;
         let radius = other.radius + self.radius;
         let strength = 0.05 * ((v.x * v.x + v.z * v.z) - radius * radius).abs().sqrt();
-        let (sin, cos) = sin_cos(wrap(v.x.atan2(v.z)));
+        let (sin, cos) = sin_cos(wrap(crate::math::atan2(v.x, v.z)));
         let factor = if strength > 0.5 { 0.7 } else { 1.0 };
         for (axis, push) in [(0, strength * -sin), (2, strength * -cos)] {
             if (self.movement[axis] > 0.0 && push > 0.0)

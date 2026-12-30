@@ -24,7 +24,8 @@ impl Bee {
             self.flight_step = 2;
         }
         let delta = target - self.center;
-        let angle = wrap(wrap(delta.x.atan2(delta.z)) - self.yaw - PI).clamp(-TURN, TURN);
+        let angle =
+            wrap(wrap(crate::math::atan2(delta.x, delta.z)) - self.yaw - PI).clamp(-TURN, TURN);
         self.yaw = wrap(self.yaw + angle);
         let (s, c) = sin_cos(self.yaw);
         self.center.x -= 7. * s;
@@ -93,7 +94,7 @@ impl Bee {
         wave.z += offset * c;
         let next = self.center + wave;
         let delta = self.position - next;
-        self.yaw = wrap(delta.x.atan2(delta.z));
+        self.yaw = wrap(crate::math::atan2(delta.x, delta.z));
         self.position = next;
     }
 

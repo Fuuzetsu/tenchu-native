@@ -213,7 +213,7 @@ impl Enemy {
             .and_then(|id| m.combat.poses.get(&id))
             .is_some_and(|pose| {
                 let d = c.stage_position - pose.bones[20].w_axis.truncate();
-                wrap((-d.y).atan2(horizontal(d).sqrt())).abs() < FRAC_PI_3
+                wrap(crate::math::atan2(-d.y, horizontal(d).sqrt())).abs() < FRAC_PI_3
             })
     }
 

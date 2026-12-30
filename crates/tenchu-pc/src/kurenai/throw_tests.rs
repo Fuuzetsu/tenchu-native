@@ -71,7 +71,7 @@ fn kurenai_disc_ceiling_throw_warning() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_wall_throw_camera() {
-    use std::f32::consts::{FRAC_PI_2, PI};
+    use std::f32::consts::FRAC_PI_2;
     use tenchu_kurenai::{camera::Camera, items::Rack, world::World};
 
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -87,7 +87,10 @@ fn kurenai_disc_wall_throw_camera() {
         )
         .unwrap();
         let (stage, data) = (&w.stage, &w.data);
-        for (axis, x, yaw, motion) in [(254, 4955., PI, 0x8b), (0, 5020., -PI, 0x8c)] {
+        // Each pair of shoulder contacts straddles a cardinal. Adding the
+        // camera offset wraps the last bit to the opposite side of the seam.
+        let back = f32::from_bits(0x4049_0fda);
+        for (axis, x, yaw, motion) in [(254, 4955., -back, 0x8b), (0, 5020., back, 0x8c)] {
             let mut start = stage.start;
             start.position = [x, -1925., -1450.];
             start.yaw = FRAC_PI_2;

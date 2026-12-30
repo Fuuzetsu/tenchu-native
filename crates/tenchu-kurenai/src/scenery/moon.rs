@@ -29,7 +29,7 @@ impl World {
                 View {
                     eye: play.eye,
                     target: play.target,
-                    yaw: dir.x.atan2(dir.z),
+                    yaw: crate::math::atan2(dir.x, dir.z),
                     direct: false,
                 },
                 Vec2::splat(2048.),

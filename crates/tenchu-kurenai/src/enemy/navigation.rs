@@ -41,9 +41,9 @@ impl Character {
         if n.x == 0.0 && n.z == 0.0 {
             return None;
         }
-        let heading = wrap((-n.x).atan2(-n.z));
+        let heading = wrap(crate::math::atan2(-n.x, -n.z));
         let d = origin - target;
-        let angle = wrap(wrap(d.x.atan2(d.z)) - heading);
+        let angle = wrap(wrap(crate::math::atan2(d.x, d.z)) - heading);
         let turn = if angle < 0.0 {
             heading - FRAC_PI_2
         } else {

@@ -219,8 +219,8 @@ impl Item {
                     add_offset(&mut self.body.position, rope.offset, self.angles.y);
                     let v = self.body.velocity;
                     self.angles = Vec3::new(
-                        (-v.y).atan2((v.x * v.x + v.z * v.z).sqrt()),
-                        v.x.atan2(v.z),
+                        crate::math::atan2(-v.y, (v.x * v.x + v.z * v.z).sqrt()),
+                        crate::math::atan2(v.x, v.z),
                         0.,
                     );
                 }

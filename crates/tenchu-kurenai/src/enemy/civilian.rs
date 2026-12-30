@@ -146,7 +146,7 @@ impl Enemy {
     fn flee(&mut self, stage: &Stage, turn: f32, m: &mut Mission, timer: &mut impl FnMut() -> u16) {
         let s = &mut self.state;
         let d = s.goal - self.unit.actor.position;
-        let heading = wrap(d.x.atan2(d.z));
+        let heading = wrap(crate::math::atan2(d.x, d.z));
         if matches!(s.behavior_time, 45 | 46) {
             self.unit.set_yaw(heading);
             s.behavior_time = 47;
@@ -180,7 +180,7 @@ impl Enemy {
             let left = if n.x == 0. && n.z == 0. {
                 m.random.draw(timer()) & 1 != 0
             } else {
-                wrap(wrap((-n.x).atan2(-n.z)) - yaw) < 0.
+                wrap(wrap(crate::math::atan2(-n.x, -n.z)) - yaw) < 0.
             };
             self.flee_turn(FRAC_PI_2, left);
         } else {
@@ -248,7 +248,7 @@ impl Enemy {
                         .actor(c.target, player)
                         .ok_or("Missing Kurenai civilian target")?;
                     let d = c.stage_position - target.actor.stage_position;
-                    self.unit.set_yaw(wrap(d.x.atan2(d.z)));
+                    self.unit.set_yaw(wrap(crate::math::atan2(d.x, d.z)));
                     s.buttons = 0x400000;
                 }
             }
@@ -270,7 +270,7 @@ impl Enemy {
                 };
                 // enemyLookTargetPositionRange limits the heading itself after the range check.
                 let d = c.stage_position - s.goal;
-                let heading = wrap(d.x.atan2(d.z));
+                let heading = wrap(crate::math::atan2(d.x, d.z));
                 if (heading - c.rotation.y).abs() < range {
                     self.unit.turn(heading.clamp(-limit, limit));
                 }

@@ -10,13 +10,14 @@ fn digital(buttons: u16) -> Pad {
 #[test]
 fn stick_levels_and_direction_bits_have_different_thresholds() {
     let mut port = Port::default();
+    let side = f32::from_bits(0x3fc9_0fda);
     for (x, level, angle, bit) in [
         (167, 0, TAU, 0),
-        (168, 1, std::f32::consts::FRAC_PI_2, 0),
-        (202, 1, std::f32::consts::FRAC_PI_2, 0),
-        (203, 2, std::f32::consts::FRAC_PI_2, 0),
-        (208, 2, std::f32::consts::FRAC_PI_2, RIGHT),
-        (47, 2, -std::f32::consts::FRAC_PI_2, LEFT),
+        (168, 1, side, 0),
+        (202, 1, side, 0),
+        (203, 2, side, 0),
+        (208, 2, side, RIGHT),
+        (47, 2, -side, LEFT),
     ] {
         port.update(Pad {
             buttons: UP,

@@ -38,8 +38,11 @@ impl Item {
                     })
                     .ok_or("Missing Kurenai explosive kunai target pose")?;
                 let aim = hip - self.body.position;
-                let pitch = wrap(aim.y.atan2((aim.x * aim.x + aim.z * aim.z).sqrt()))
-                    .clamp(0.698_131_7, FRAC_PI_3);
+                let pitch = wrap(crate::math::atan2(
+                    aim.y,
+                    (aim.x * aim.x + aim.z * aim.z).sqrt(),
+                ))
+                .clamp(0.698_131_7, FRAC_PI_3);
                 let rotation = product(
                     Mat4::from_rotation_y(owner.rotation.y),
                     orientation(Vec3::new(pitch, self.angles.y, 0.), Vec3::ZERO),

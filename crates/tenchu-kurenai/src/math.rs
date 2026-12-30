@@ -1,3 +1,6 @@
+mod direction;
+pub(crate) use direction::{atan, atan2};
+
 use glam::Vec3;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::LazyLock;
@@ -14,9 +17,9 @@ pub fn wrap(mut angle: f32) -> f32 {
 
 pub(crate) fn between(x: f32, z: f32, facing: f32) -> f32 {
     let angle = if z < 0.0 {
-        (x / z).atan()
+        atan(x / z)
     } else if z > 0.0 {
-        PI + (x / z).atan()
+        PI + atan(x / z)
     } else if x < -0.0 {
         FRAC_PI_2
     } else {

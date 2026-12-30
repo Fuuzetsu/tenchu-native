@@ -150,7 +150,7 @@ impl Character {
             return 8;
         }
         let delta = self.stage_position - source.position;
-        let angle = wrap(delta.x.atan2(delta.z) - self.rotation.y);
+        let angle = wrap(crate::math::atan2(delta.x, delta.z) - self.rotation.y);
         let frontal = (-FRAC_PI_2..=FRAC_PI_2).contains(&angle);
         if human && (flags & 0x200000 != 0 || flags & 0x1000000000000 != 0 && frontal) {
             return 4;

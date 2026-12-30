@@ -45,9 +45,9 @@ pub(super) fn optional(face: &Face, normal: Vec3) -> bool {
 
 fn facing_wall(x: f32, z: f32) -> f32 {
     if z < 0.0 {
-        wrap((x / z).atan())
+        wrap(crate::math::atan(x / z))
     } else if z > 0.0 {
-        wrap((x / z).atan() + PI)
+        wrap(crate::math::atan(x / z) + PI)
     } else if x < 0.0 {
         FRAC_PI_2
     } else {

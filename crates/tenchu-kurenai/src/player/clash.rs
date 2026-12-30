@@ -235,7 +235,7 @@ impl Player {
             self.actor.action_flags2 |= 0x18;
             self.actor.flags |= 0x40;
             let d = self.actor.stage_position - source.stage_position;
-            self.action_facing = wrap(d.x.atan2(d.z));
+            self.action_facing = wrap(crate::math::atan2(d.x, d.z));
             self.set_yaw(self.action_facing);
             let (s, c) = sin_cos(self.action_facing);
             self.actor.position = source.stage_position + Vec3::new(s * 110., 0., c * 110.);

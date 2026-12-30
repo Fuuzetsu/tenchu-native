@@ -114,7 +114,7 @@ impl Enemy {
         }
         if idle == Idle::TracePlayer {
             let d = c.position - player.actor.position;
-            self.turn_toward(wrap(d.x.atan2(d.z)), data.character(c).turn);
+            self.turn_toward(wrap(crate::math::atan2(d.x, d.z)), data.character(c).turn);
         }
         if !self.change_status(roster, data, stage, player, m)? {
             self.distraction(stage, m);
@@ -129,7 +129,7 @@ impl Enemy {
         {
             let c = &self.unit.actor;
             let d = c.position - self.state.goal;
-            let angle = wrap(d.x.atan2(d.z) - c.rotation.y).abs();
+            let angle = wrap(crate::math::atan2(d.x, d.z) - c.rotation.y).abs();
             if angle > FRAC_PI_2 {
                 return angle;
             }

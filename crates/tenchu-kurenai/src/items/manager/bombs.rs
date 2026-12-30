@@ -34,7 +34,7 @@ impl Item {
         }
         if target.action_flags & 0x400000000000 != 0 {
             let delta = target.stage_position - self.body.position;
-            if wrap(delta.x.atan2(delta.z) - target.yaw).abs() <= FRAC_PI_2 {
+            if wrap(crate::math::atan2(delta.x, delta.z) - target.yaw).abs() <= FRAC_PI_2 {
                 self.owner = Some(target.id);
                 self.state = if self.code == 0x2736 {
                     State::DropStay

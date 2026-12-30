@@ -242,7 +242,7 @@ impl HitEvent {
 impl Character {
     fn face_source(&mut self, source: &Opponent) {
         let delta = self.stage_position - source.position;
-        self.rotation.y = wrap(delta.x.atan2(delta.z));
+        self.rotation.y = wrap(crate::math::atan2(delta.x, delta.z));
         self.action_flags2 |= 0x800;
     }
 

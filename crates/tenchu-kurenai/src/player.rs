@@ -343,7 +343,7 @@ impl View {
         if v.x == 0.0 && v.z == 0.0 {
             self.yaw
         } else {
-            wrap(v.x.atan2(v.z))
+            wrap(crate::math::atan2(v.x, v.z))
         }
     }
 }

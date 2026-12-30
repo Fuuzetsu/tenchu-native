@@ -236,7 +236,7 @@ impl Enemy {
         }
         if let Some(t) = roster.actor(c.target, player) {
             let d = c.position - t.actor.position;
-            if wrap(wrap(d.x.atan2(d.z)) - c.rotation.y).abs() < FRAC_PI_2 {
+            if wrap(wrap(crate::math::atan2(d.x, d.z)) - c.rotation.y).abs() < FRAC_PI_2 {
                 self.look_position(t.actor.position, 0.1);
             }
         }

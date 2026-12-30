@@ -66,7 +66,7 @@ fn kurenai_disc_claw_attachment() {
                 0 => assert_eq!(a.action_flags2 & 0x400, 0x400),
                 1 => {
                     assert_eq!(state, (0x61, 1, 0xe6));
-                    assert_eq!(p.wall_camera_yaw(), Some(0.));
+                    assert_eq!(p.wall_camera_yaw(), Some(-4. * f32::EPSILON));
                     assert_eq!(p.attachment_camera_height(), None);
                     assert!(w.mission.score.no_items);
                 }

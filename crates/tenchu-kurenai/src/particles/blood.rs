@@ -42,16 +42,15 @@ impl Mission {
             };
             effects.create(kind, owner, position, direction);
         }
-        // A strike can interrupt the other hero's paired animation.
-        // Use the attacker's blades even while the victim targets that pair.
-        let player = self
+        // The enemy can still be following the other hero. Resolve the
+        // attacker's slot even when substitution has unlinked its contact.
+        let slot = self
             .combat
-            .players
-            .iter()
-            .flatten()
-            .find(|p| Some(p.id) == c.damage.owner)
-            .or(self.combat.players[0].as_ref());
-        if let Some(player) = player
+            .player_owners()
+            .into_iter()
+            .position(|id| id.is_some() && id == c.damage.owner)
+            .unwrap_or(0);
+        if let Some(player) = &self.combat.players[slot]
             && (5..=9).contains(&player.model_resource)
             && let Some(pose) = self.combat.poses.get(&player.id)
         {

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai blade effects from delayed traps (2026-12-30)
+
+Checked 8ba3a030 `src/item/{caltrop,caltrop_manager}.c`,
+`src/character/{enemy_damage_effects,damage_work}.c` and
+`src/particle/create_hit.c`. Caltrops use attack flags 0x2000e.
+Layer 294 uses the player's model and active weapon bits. In co-op,
+resolve an item hit through its owner's controller slot even during
+substitution. The episode 3 pursuit target still follows the lead
+when stepping on the second hero's caltrops. Both hero orders cover
+the drawn right blade on and off the hit list.
+
 ## Kurenai trap occupancy and wall interruption (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

@@ -137,6 +137,86 @@ fn item_world(coop: bool, owner: usize) -> Result<World> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_caltrop_blade_during_substitution() -> Result<()> {
+    use tenchu_kurenai::input::SQUARE;
+
+    for lead in [Hero::Ayame, Hero::Rin] {
+        let mut w = party(3, false, 0, lead, true);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        w.mission.game.judgment = 1;
+        w.mission.enemy_control = 1;
+        let start = w.roster.get(0).unwrap().unit.actor.stage_position - Vec3::X * 360.;
+        place_hero(&mut w, 1, start, 0.);
+        place_hero(&mut w, 0, start - Vec3::Z * 250., 0.);
+        equip(&mut w, 1, 0x2714);
+        assert!(actor(&mut w, 1).inventory.add(10036, 1));
+        let mut port = Port::default();
+        for field in 0..110 {
+            if field == 80 {
+                place_hero(&mut w, 1, start - Vec3::X * 300., 0.);
+            }
+            port.update(Pad {
+                buttons: if field == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            step(&mut w, &port);
+        }
+        let armed = world_state(&w)?;
+        let ayame = usize::from(lead == Hero::Rin);
+        for substitute in [false, true] {
+            if substitute {
+                w.restore(armed.decode::<WorldSnapshot>()?)?;
+                let c = actor(&mut w, 1);
+                c.life = 0.;
+                c.change_action(0x20);
+            }
+            let mut ports = [Port::default(), Port::default()];
+            for field in 110..=209 {
+                // The pursuit target follows P1, even on a hit by P2's trap.
+                // Ayame swings out of reach so her right blade is active.
+                if field == 208 {
+                    let spike = w
+                        .mission
+                        .items
+                        .items
+                        .iter()
+                        .find(|i| i.code == 0x2714 && i.visible)
+                        .unwrap();
+                    assert_eq!(spike.owner, Some(1));
+                    w.edit_actor(0x100, ActorEdit::Move(spike.body.position))?;
+                    w.roster.get_mut(0).unwrap().unit.actor.life = 100.;
+                }
+                ports[ayame].update(Pad {
+                    buttons: if field == 199 { SQUARE } else { 0 },
+                    ..Default::default()
+                });
+                w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            }
+            let c = &w.roster.get(0).unwrap().unit.actor;
+            assert_eq!((c.guard.mode, c.target), (45, Some(0)));
+            assert_eq!((c.damage.owner, c.damage.flags), (Some(1), 0x2000e));
+            assert_eq!(w.mission.combat.players[1].is_none(), substitute);
+            if !substitute || ayame == 0 {
+                assert_eq!(w.mission.combat.poses[&ayame].weapon_flags & 6, 4);
+            }
+            let sprays = w
+                .mission
+                .particles
+                .tasks
+                .iter()
+                .filter(|task| matches!(task,Task::Animation(a) if a.kind==294))
+                .count();
+            assert_eq!(sprays, usize::from(!substitute && ayame == 1));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_mine_feedback_during_substitution() -> Result<()> {
     use tenchu_kurenai::{input::Pulse, mission::HitEvent};
 

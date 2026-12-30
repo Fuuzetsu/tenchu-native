@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps delayed caltrop hits tied to their owner. They no
+  longer put blood on the other hero’s weapon during substitution.
+
 - In Kurenai co-op, a falling partner can still see the lodged lance
   and its shadow. Interrupting a rotating wall now resets it immediately,
   including during pause.

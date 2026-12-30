@@ -4,12 +4,12 @@ use std::f32::consts::PI;
 
 mod draw;
 
-const SURVIVAL: [u8; 7] = [34, 35, 36, 37, 38, 39, 33];
+pub const SURVIVAL_STAGES: [u8; 7] = [34, 35, 36, 37, 38, 39, 33];
 const REAR: f32 = 2.6179938;
 
 fn index(r: &Request) -> Option<usize> {
     match (r.mode, r.episode) {
-        (GameMode::Survival, 33..=39) => SURVIVAL.iter().position(|&e| e == r.episode),
+        (GameMode::Survival, 33..=39) => SURVIVAL_STAGES.iter().position(|&e| e == r.episode),
         (GameMode::BossPractice, 21..=31) if (0..=2).contains(&r.difficulty) => {
             Some(usize::from(r.episode - 21))
         }
@@ -91,13 +91,13 @@ impl RoundSelector {
         let repeat = tick.port.menu_repeat;
         if repeat & (LEFT | RIGHT) != 0 {
             tick.sound(21);
-            let n = if practice { 11 } else { SURVIVAL.len() };
+            let n = if practice { 11 } else { SURVIVAL_STAGES.len() };
             let delta = if repeat & RIGHT != 0 { 1 } else { n - 1 };
             let next = (index + delta) % n;
             r.episode = if practice {
                 21 + next as u8
             } else {
-                SURVIVAL[next]
+                SURVIVAL_STAGES[next]
             };
         }
         if buttons & CROSS != 0 {

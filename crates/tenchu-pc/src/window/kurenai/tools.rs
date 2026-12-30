@@ -16,9 +16,28 @@ use tenchu_kurenai::{menu::Request, mission::GameMode, player::View, save::missi
 
 const RUNTIME: Runtime = Runtime::Kurenai;
 
-const LAUNCH: usize = 7;
+const MODE: usize = 0;
+const STAGE: usize = 1;
+const LAYOUT: usize = 2;
+const DIFFICULTY: usize = 3;
+const PLAYERS: usize = 4;
+const LEAD: usize = 5;
+const RIN: usize = 6;
+const AYAME: usize = 7;
+const LAUNCH: usize = 8;
 const RETRY: usize = LAUNCH + 1;
 const TITLE: usize = RETRY + 1;
+
+pub(super) fn stage_label(episode: u8) -> String {
+    match episode {
+        0..=17 => format!("{episode:02} · Mission {}", mission_number(episode)),
+        21..=31 => format!("{episode} · Boss {}", episode - 20),
+        32 => "32 · Training".into(),
+        33 => "33 · Boss Survival".into(),
+        34..=39 => format!("{episode} · Survival {}", episode - 33),
+        _ => "Unknown stage".into(),
+    }
+}
 
 pub(super) struct Launcher {
     request: Request,
@@ -30,43 +49,88 @@ pub(super) struct Launcher {
 }
 
 impl Launcher {
-    fn change(&mut self, by: i32) {
-        let r = &mut self.request;
-        match self.row {
-            0 => {
-                r.episode = (i32::from(r.episode) + by).rem_euclid(18) as u8;
+    fn available(&self, row: usize) -> bool {
+        match row {
+            STAGE => self.request.mode != GameMode::Tutorial,
+            LAYOUT => self.request.episode < 18,
+            DIFFICULTY => !matches!(self.request.mode, GameMode::Tutorial | GameMode::Survival),
+            _ => true,
+        }
+    }
+
+    fn move_row(&mut self, by: usize) {
+        loop {
+            self.row = (self.row + by) % (TITLE + 1);
+            if self.available(self.row) {
+                self.scroll = true;
+                return;
             }
-            1 => r.layout = (i32::from(r.layout) + by).rem_euclid(3) as u8,
-            2 => r.difficulty = (i32::from(r.difficulty) + by).rem_euclid(3) as i16,
-            3 => {
+        }
+    }
+
+    fn stage(&mut self, episode: u8) {
+        let layout = if episode < 18 { self.request.layout } else { 0 };
+        let mut request = Request::quick(episode, layout, self.lead).unwrap();
+        if episode <= 31 {
+            request.difficulty = self.request.difficulty;
+        }
+        self.request = request;
+    }
+
+    fn change(&mut self, by: i32) {
+        let r = self.request;
+        match self.row {
+            MODE => {
+                let start = match r.mode {
+                    GameMode::BossPractice => 21,
+                    GameMode::Survival => 34,
+                    GameMode::Tutorial => 32,
+                    _ => 0,
+                };
+                self.stage(settings::edit::cycle(start, &[0, 21, 34, 32], by));
+            }
+            STAGE => {
+                let next = i32::from(r.episode) + by;
+                self.stage(match r.mode {
+                    GameMode::BossPractice => 21 + (next - 21).rem_euclid(11) as u8,
+                    GameMode::Survival => {
+                        settings::edit::cycle(r.episode, &tenchu_kurenai::menu::SURVIVAL_STAGES, by)
+                    }
+                    GameMode::Tutorial => return,
+                    _ => next.rem_euclid(18) as u8,
+                });
+            }
+            LAYOUT => self.request.layout = (i32::from(r.layout) + by).rem_euclid(3) as u8,
+            DIFFICULTY => {
+                self.request.difficulty = (i32::from(r.difficulty) + by).rem_euclid(3) as i16
+            }
+            PLAYERS => {
                 self.players = settings::edit::cycle(
                     self.players,
                     &[Players::Solo, Players::Keyboard, Players::Controllers],
                     by,
                 )
             }
-            4 => {
-                self.lead = settings::edit::cycle(
-                    self.lead,
-                    &[None, Some(Hero::Rin), Some(Hero::Ayame)],
-                    by,
-                );
+            LEAD => {
+                self.lead = if r.episode < 18 {
+                    settings::edit::cycle(
+                        self.lead,
+                        &[None, Some(Hero::Rin), Some(Hero::Ayame)],
+                        by,
+                    )
+                } else {
+                    Some(r.hero.other())
+                };
+                self.stage(r.episode);
             }
-            5 | 6 => {
-                let i = self.row - 5;
+            RIN | AYAME => {
+                let i = self.row - RIN;
                 let list = [None, Some(0), Some(1), Some(2), Some(3), Some(4)];
                 let n = if i == Hero::Rin as usize { 4 } else { 6 };
                 self.costumes[i] = settings::edit::cycle(self.costumes[i], &list[..n], by);
             }
             _ => (),
         }
-        let story = Hero::for_episode(r.episode).unwrap();
-        r.hero = self.lead.unwrap_or(story);
-        r.mode = if r.hero == story {
-            GameMode::Story
-        } else {
-            GameMode::AllMissions
-        };
     }
 
     fn outfit(&self, hero: Hero) -> String {
@@ -91,24 +155,27 @@ impl Session {
 
     fn open_launcher(&mut self) {
         self.panel.open = false;
-        let mut request = self.campaign.quick_request();
-        if request.episode >= 18 {
-            request = Request::default();
-        }
-        let story = Hero::for_episode(request.episode).unwrap();
-        let lead = (request.mode == GameMode::AllMissions && request.hero != story)
-            .then_some(request.hero);
-        request.hero = lead.unwrap_or(story);
-        request.mode = if lead.is_some() {
+        let current = self.campaign.quick_request();
+        let lead = match current.mode {
             GameMode::AllMissions
-        } else {
-            GameMode::Story
+            | GameMode::Survival
+            | GameMode::BossPractice
+            | GameMode::Tutorial => Some(current.hero),
+            _ => None,
         };
+        let mut request = Request::quick(current.episode, current.layout, lead).unwrap_or_default();
+        if request.episode <= 31 {
+            request.difficulty = current.difficulty;
+        }
         self.launcher = Some(Launcher {
             request,
             lead,
             costumes: self.campaign.practice_costumes(),
-            row: 0,
+            row: if request.mode == GameMode::Tutorial {
+                MODE
+            } else {
+                STAGE
+            },
             scroll: false,
             players: if !self.campaign.coop {
                 Players::Solo
@@ -272,8 +339,7 @@ impl Session {
                 } else {
                     1
                 };
-                launcher.row = (launcher.row + by) % (TITLE + 1);
-                launcher.scroll = true;
+                launcher.move_row(by);
             }
             Action::Left => launcher.change(-1),
             Action::Right => launcher.change(1),
@@ -347,7 +413,7 @@ impl Session {
             .max_height((ctx.screen_rect().height() - 72.).max(120.))
             .show(ctx, |ui| {
                 ui.set_min_width(335.);
-                ui.label("Launch a practice mission or choose players for Story.");
+                ui.label("Start a practice session or choose players for the title screen.");
                 ui.weak("Practice leaves campaign progress unchanged.");
                 ui.separator();
                 egui::Grid::new("launch-fields")
@@ -356,9 +422,16 @@ impl Session {
                     .show(ui, |ui| {
                         for (i, (name, text)) in [
                             (
-                                "Episode",
-                                format!("{:02} · Mission {}", r.episode, mission_number(r.episode)),
+                                "Mode",
+                                match r.mode {
+                                    GameMode::BossPractice => "Boss Practice",
+                                    GameMode::Survival => "Survival",
+                                    GameMode::Tutorial => "Training",
+                                    _ => "Missions",
+                                }
+                                .to_string(),
                             ),
+                            ("Stage", stage_label(r.episode)),
                             ("Layout", (r.layout + 1).to_string()),
                             (
                                 "Difficulty",
@@ -375,7 +448,7 @@ impl Session {
                             ),
                             (
                                 "Play as",
-                                if launcher.lead.is_none() {
+                                if launcher.lead.is_none() && r.episode < 18 {
                                     format!("Story · {:?}", r.hero)
                                 } else {
                                     format!("{:?}", r.hero)
@@ -387,6 +460,9 @@ impl Session {
                         .into_iter()
                         .enumerate()
                         {
+                            if !launcher.available(i) {
+                                continue;
+                            }
                             let row = ui.selectable_label(launcher.row == i, name);
                             if launcher.scroll && launcher.row == i {
                                 row.scroll_to_me(None);
@@ -411,8 +487,16 @@ impl Session {
                     });
                 ui.separator();
                 for (i, name) in [
-                    (LAUNCH, "Launch practice mission"),
-                    (RETRY, "Retry current mission"),
+                    (
+                        LAUNCH,
+                        match r.mode {
+                            GameMode::BossPractice => "Launch Boss Practice",
+                            GameMode::Survival => "Launch Survival",
+                            GameMode::Tutorial => "Launch Training",
+                            _ => "Launch practice mission",
+                        },
+                    ),
+                    (RETRY, "Retry current session"),
                     (TITLE, "Go to title with selected players"),
                 ] {
                     let button = ui.add_enabled(
@@ -942,6 +1026,53 @@ mod tests {
     use tenchu_kurenai::world::Phase;
 
     #[test]
+    fn kurenai_extra_mode_navigation() {
+        let mut launcher = Launcher {
+            request: Request::quick(17, 2, None).unwrap(),
+            players: Players::Solo,
+            lead: None,
+            costumes: [None; 2],
+            row: MODE,
+            scroll: false,
+        };
+        launcher.change(1);
+        assert_eq!(launcher.request.mode, GameMode::BossPractice);
+        assert_eq!(launcher.request.layout, 0);
+        launcher.move_row(1);
+        launcher.change(-1);
+        assert_eq!(launcher.request.episode, 31);
+        launcher.move_row(1);
+        assert_eq!(launcher.row, DIFFICULTY);
+        launcher.change(1);
+        assert_eq!(launcher.request.difficulty, 2);
+        launcher.row = MODE;
+        launcher.change(1);
+        assert_eq!(launcher.request.difficulty, 1);
+        launcher.move_row(1);
+        for episode in [34, 35, 36, 37, 38, 39, 33] {
+            assert_eq!(launcher.request.episode, episode);
+            launcher.change(1);
+        }
+        launcher.move_row(1);
+        assert_eq!(launcher.row, PLAYERS);
+        launcher.move_row(TITLE);
+        assert_eq!(launcher.row, STAGE);
+        launcher.move_row(TITLE);
+        launcher.change(1);
+        assert_eq!(launcher.request.mode, GameMode::Tutorial);
+        launcher.move_row(1);
+        assert_eq!(launcher.row, PLAYERS);
+        launcher.move_row(1);
+        launcher.change(1);
+        assert_eq!(launcher.request.hero, Hero::Ayame);
+        assert_eq!(launcher.request.episode, 32);
+        for episode in [18, 19, 20, 40, 99] {
+            assert!(Request::quick(episode, 0, None).is_err());
+        }
+        assert!(Request::quick(32, 1, None).is_err());
+    }
+
+    #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_tools_and_step() -> Result<()> {
         let root = std::env::temp_dir().join(format!("tenchu-krn-tools-{}", std::process::id()));
@@ -1154,7 +1285,7 @@ mod tests {
             s.navigate(Action::Down);
         }
         s.navigate(Action::Right);
-        for _ in 3..TITLE {
+        for _ in PLAYERS..TITLE {
             s.navigate(Action::Down);
         }
         s.navigate(Action::Confirm);
@@ -1195,6 +1326,7 @@ mod tests {
         assert_eq!(s.launcher.as_ref().unwrap().costumes, [Some(2), Some(4)]);
         s.navigate(Action::Up);
         s.navigate(Action::Up);
+        s.navigate(Action::Up);
         s.navigate(Action::Confirm);
         check(&s);
         s.key(Key::F6, true);
@@ -1208,6 +1340,25 @@ mod tests {
         s.key(Key::F6, true);
         let launcher = s.launcher.as_ref().unwrap();
         assert_eq!((launcher.lead, launcher.costumes), (None, [None; 2]));
+        for (expected, mode) in [
+            (21, GameMode::BossPractice),
+            (34, GameMode::Survival),
+            (32, GameMode::Tutorial),
+        ] {
+            s.navigate(Action::Up);
+            s.navigate(Action::Right);
+            s.navigate(Action::Confirm);
+            let r = s.campaign.quick_request();
+            assert_eq!((r.episode, r.mode), (expected, mode));
+            assert!(s.campaign.world().unwrap().partner.is_some());
+            s.key(Key::F6, true);
+            assert_eq!(s.launcher.as_ref().unwrap().request, r);
+            if mode == GameMode::Tutorial {
+                s.navigate(Action::Up);
+                s.navigate(Action::Confirm);
+                assert!(s.campaign.at_title());
+            }
+        }
         assert!(!file.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }

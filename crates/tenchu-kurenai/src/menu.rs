@@ -13,6 +13,7 @@ mod players;
 pub(crate) mod preview;
 pub use preview::{Preview, PreviewActor};
 mod round;
+pub use round::SURVIVAL_STAGES;
 mod title;
 use crate::{
     game::Fade,
@@ -128,6 +129,38 @@ pub struct Request {
     pub difficulty: i16,
     pub layout: u8,
     pub hero: Hero,
+}
+
+impl Request {
+    /// Direct practice starts use the same numbered stages as the selectors.
+    /// Layout is zero-based, and only the story maps have alternatives.
+    pub fn quick(episode: u8, layout: u8, lead: Option<Hero>) -> Result<Self> {
+        let mode = match episode {
+            0..=17 if lead.is_some() && lead != Hero::for_episode(episode) => GameMode::AllMissions,
+            0..=17 => GameMode::Story,
+            21..=31 => GameMode::BossPractice,
+            32 => GameMode::Tutorial,
+            33..=39 => GameMode::Survival,
+            _ => return Err("Choose Kurenai episode 0–17 or 21–39.".into()),
+        };
+        if layout >= 3 || episode >= 21 && layout != 0 {
+            return Err("Choose layout 1–3 for missions or 1 for extra modes.".into());
+        }
+        let hero = lead.unwrap_or_else(|| {
+            if episode < 18 {
+                Hero::for_episode(episode).unwrap()
+            } else {
+                Hero::Rin
+            }
+        });
+        Ok(Self {
+            mode,
+            hero,
+            episode,
+            layout,
+            ..Self::default()
+        })
+    }
 }
 
 impl Default for Request {

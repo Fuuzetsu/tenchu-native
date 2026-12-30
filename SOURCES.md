@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai quick launches for extra modes (2026-12-30)
+
+Use the episode selectors in 8ba3a03 src/boss_practice/menu.c,
+src/survival/menu.c and src/tutorial/control.c and the existing Rust
+Request, round controller and tutorial tasks. The PC mode picker and
+CLI create temporary launches without the progression gates. Only
+missions have alternative layouts. The sequence of Survival stages
+follows the selector, with episode 33 after stages 34 to 39.
+
 ## Kurenai local co-op in Training (2026-12-30)
 
 Traced the supplied 8ba3a03 src/tutorial/{control,game,lesson_basic,

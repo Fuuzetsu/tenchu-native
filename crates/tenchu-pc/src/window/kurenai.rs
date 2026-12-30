@@ -43,9 +43,9 @@ use tenchu_kurenai::Assets;
 pub(crate) fn command(args: &[OsString]) -> Result<()> {
     let render = args[0] == "render-kurenai";
     let usage = if render {
-        "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17] [--ticks N] [--coop]"
+        "Usage: tenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--ticks N] [--coop]"
     } else {
-        "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17] [--layout 1..3] [--coop | --two-pads]"
+        "Usage: tenchu-native play-kurenai GAME.iso [--episode 0..17|21..39] [--layout 1..3] [--coop | --two-pads]"
     };
     let options = args.get(2 + usize::from(render)..).ok_or(usage)?;
     let mut episode = None;
@@ -67,9 +67,7 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
         }
         let value = options.next().and_then(|n| n.to_str()).ok_or(usage)?;
         match key.to_str() {
-            Some("--episode") => {
-                episode = Some(value.parse::<u8>().ok().filter(|&n| n < 18).ok_or(usage)?)
-            }
+            Some("--episode") => episode = Some(value.parse::<u8>().map_err(|_| usage)?),
             Some("--layout") if !render => {
                 episode.get_or_insert(0);
                 layout = value
@@ -82,6 +80,9 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
             Some("--ticks") if render => ticks = value.parse::<u32>().map_err(|_| usage)?,
             _ => return Err(usage.into()),
         }
+    }
+    if let Some(id) = episode {
+        tenchu_kurenai::menu::Request::quick(id, layout, None)?;
     }
     let assets = Assets::open(crate::source::open_disc(Path::new(&args[1]))?)?;
     if render {

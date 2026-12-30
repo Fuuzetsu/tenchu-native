@@ -19,8 +19,9 @@ tenchu-native verify "Tenchu Kurenai.iso"
 tenchu-native play-kurenai "Tenchu Kurenai.iso"
 ```
 
-For a first look at gameplay, use **F6** to choose an episode, layout,
-difficulty, players and outfits. Quick launches use a temporary copy of
+Use **F6 → Mode** to choose Missions, Boss Practice, Survival or Training.
+Choose a stage, players and outfits. Missions also offer three layouts.
+Missions and Boss Practice let you change difficulty. Quick launches use a temporary copy of
 the campaign. Return to the title screen to resume the original save.
 For example, this starts episode 3 with the first enemy layout.
 
@@ -28,8 +29,21 @@ For example, this starts episode 3 with the first enemy layout.
 tenchu-native play-kurenai "Tenchu Kurenai.iso" --episode 3 --layout 1
 ```
 
-Episode numbers are internal story indices from 0 to 17. Branching
-episodes can share a mission number. Layouts run from 1 to 3.
+Use the same stage numbers with **F6**, `play-kurenai` and
+`render-kurenai`. Quick launch can open an extra mode before you earn it
+in Story. Only layout 1 is available in the extra modes.
+
+| Episode | Mode |
+| --- | --- |
+| 0–17 | Story missions, including branches |
+| 21–31 | Boss Practice |
+| 32 | Training lesson selector |
+| 33 | Boss Survival |
+| 34–39 | Survival stages 1–6 |
+
+For instance, use `--episode 33 --coop` for local Boss Survival.
+The extra modes start with Rin unless you choose Ayame in F6.
+
 The menus, voices and subtitles come from the Japanese disc.
 
 In F6, **Play as** defaults to the Story hero. Choose Rin or Ayame
@@ -111,7 +125,7 @@ For a campaign with saves, open **F6** or **Quick**, set **Players**, then
 choose **Go to title with selected players**. Start Story or All Missions
 from the game menu. This choice lasts for the session. **Launch practice
 mission** starts the selected episode without writing progress. **Retry
-current mission** keeps the current players.
+current session** keeps the current players.
 
 You can also set the players at startup.
 

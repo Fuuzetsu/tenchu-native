@@ -1070,12 +1070,16 @@ pub(crate) fn render(
     coop: bool,
 ) -> Result<()> {
     let save = Save::default();
-    let hero = Hero::for_episode(episode).ok_or("Kurenai requires a story episode from 0 to 17")?;
-    let mut world =
-        save.loadout(hero)
-            .load_world(&assets, 0, Mission::new(episode.into(), 1), &save)?;
+    let request = tenchu_kurenai::menu::Request::quick(episode, 0, None)?;
+    let loadout = save.loadout(request.hero);
+    let mut mission = Mission::new(episode.into(), request.difficulty);
+    mission.mode = request.mode;
+    let mut world = loadout.load_world(&assets, 0, mission, &save)?;
     if coop {
-        world.enable_coop(&assets, 0)?;
+        loadout.enable_partner(&assets, &mut world, &save)?;
+    }
+    if let Some(tutorial) = &mut world.tutorial {
+        tutorial.configure(&save.game);
     }
     let mut audio = tenchu_kurenai::audio::Audio::load(&assets)?;
     audio.begin_world(&assets, &world)?;
@@ -1104,7 +1108,11 @@ pub(crate) fn render(
     graphics.artwork = super::artwork::Library::configured(&crate::settings::Settings::default());
     let image = graphics
         .gpu
-        .capture_target(if coop { [2048, 768] } else { [1024, 768] });
+        .capture_target(if graphics.options.split(&world) {
+            [2048, 768]
+        } else {
+            [1024, 768]
+        });
     graphics.draw(&assets, &world, &image)?;
     crate::capture::read_image(&graphics.gpu.device, &graphics.gpu.queue, &image, path)
 }

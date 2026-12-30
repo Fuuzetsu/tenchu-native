@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s F6 launcher now opens Boss Practice, Survival, Boss Survival
+  and Training before you unlock them. Use episodes 21–39 to play or
+  render those stages directly from the command line.
+
 - Both players can practice all eight Kurenai Training lessons together.
   The instructions use a shared screen. Each player gets a camera, lesson
   equipment and HUD when the lesson starts.

@@ -172,12 +172,7 @@ impl Campaign {
         };
         game.configure_audio();
         if let Some((episode, layout)) = quick {
-            let request = Request {
-                episode,
-                layout,
-                hero: hero(episode)?,
-                ..Default::default()
-            };
+            let request = Request::quick(episode, layout, None)?;
             game.start(request, game.save.loadout(request.hero))?;
         }
         game.load_art()?;
@@ -1311,6 +1306,40 @@ mod tests {
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_coop_round_pause_and_save() -> Result<()> {
         round_pause_and_save(true)
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_quick_survival_without_unlocks() -> Result<()> {
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut c = Campaign::open(assets, Storage::volatile(), Some((34, 0)), true)?;
+        let before = c.save.clone();
+        assert_eq!(before.game.survival[1].status, -1);
+        let mut pads = [Port::default(), Port::default()];
+        for _ in 0..1200 {
+            c.tick(&mut pads, &mut || 7)?;
+            if c.world().unwrap().mission.game.episode_step == 14 {
+                break;
+            }
+        }
+        let w = c.world_mut().unwrap();
+        assert_eq!(w.mission.game.episode_step, 14);
+        w.mission.game.mode_timer.start(1);
+        for _ in 0..300 {
+            c.tick(&mut pads, &mut || 7)?;
+            if c.round_dirty {
+                break;
+            }
+        }
+        assert_eq!(c.save.game.survival[1].status, 1);
+        c.retry()?;
+        assert_eq!(c.quick_request().episode, 34);
+        assert!(c.world().unwrap().partner.is_some());
+        c.main_menu()?;
+        assert!(c.at_title());
+        assert_eq!(c.save, before);
+        Ok(())
     }
 
     fn round_pause_and_save(coop: bool) -> Result<()> {

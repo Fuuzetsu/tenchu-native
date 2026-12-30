@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Nearby explosions now shake each Kurenai co-op camera in range,
+  including player two’s. Distant cameras stay steady.
+
 - Kurenai’s **F1 → Model refinement** now includes **Vegetation volume**
   and **Varied tree shapes**. Modern High and Ultra use the original stage
   textures to add depth to grass, flowers, shrubs and tree branches.

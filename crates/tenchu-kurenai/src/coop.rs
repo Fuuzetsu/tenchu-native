@@ -249,17 +249,24 @@ impl World {
         Ok(())
     }
 
-    pub fn projection_for(&self, index: usize) -> Projection {
-        if let Some(p) = self
+    pub(crate) fn split_camera(&self, index: usize) -> Option<(&Camera, &Quake)> {
+        let p = self
             .partner
-            .as_ref()
-            .filter(|_| index == 1)
-            .and_then(|p| p.projection(&self.mission))
-        {
-            p
+            .as_deref()
+            .filter(|p| p.separate_view(&self.mission))?;
+        Some(if index == 1 {
+            (&p.camera, &p.quake)
         } else {
-            self.projection()
-        }
+            (&self.camera, &self.mission.quake)
+        })
+    }
+
+    pub fn projection_for(&self, index: usize) -> Projection {
+        let Some((camera, quake)) = self.split_camera(index) else {
+            return self.projection();
+        };
+        let (center, roll) = quake.display();
+        Projection::camera(camera.view(), camera.focal(), center, roll)
     }
 
     pub fn tick_coop(

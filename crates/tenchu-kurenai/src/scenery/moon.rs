@@ -14,6 +14,14 @@ impl World {
         if let Some(v) = free {
             return (v, Vec2::splat(2048.), 0.);
         }
+        if let Some((camera, quake)) = self.split_camera(index) {
+            let (center, roll) = quake.display();
+            return (camera.view(), center, roll);
+        }
+        self.primary_camera()
+    }
+
+    pub(crate) fn primary_camera(&self) -> (View, Vec2, f32) {
         if let Some(story) = self.story.as_ref().filter(|s| s.projection().is_some()) {
             let play = &story.director.playback;
             let dir = play.target - play.eye;
@@ -28,14 +36,8 @@ impl World {
                 play.roll,
             );
         }
-        let (camera, quake) = self
-            .partner
-            .as_deref()
-            .filter(|_| index == 1)
-            .map_or((&self.camera, &self.mission.quake), |p| {
-                (&p.camera, &p.quake)
-            });
-        (camera.view(), quake.center, quake.roll)
+        let quake = &self.mission.quake;
+        (self.camera.view(), quake.center, quake.roll)
     }
 
     pub fn moons(&self, index: usize, free: Option<View>, emit: impl FnMut(usize, Primitive)) {

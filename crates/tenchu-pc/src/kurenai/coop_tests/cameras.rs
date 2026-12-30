@@ -230,6 +230,91 @@ fn kurenai_disc_coop_substitution_camera() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_item_quakes() -> Result<()> {
+    use tenchu_kurenai::{input::TRIANGLE, projection::Projection, world::ActorEdit};
+    for (item, owner, near) in [
+        (0x2715, 1, false),
+        (0x2715, 0, true),
+        (0x2738, 0, false),
+        (0x2738, 1, true),
+    ] {
+        let mut w = super::load(0, false);
+        let mut ports = [Port::default(), Port::default()];
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        w.mission.enemy_control = 1;
+        if !near {
+            w.edit_actor(
+                1 - owner,
+                ActorEdit::Move(Vec3::new(3487.5, -1300., -1487.5)),
+            )?;
+        }
+        let bag = if owner == 0 {
+            &mut w.player.actor.inventory
+        } else {
+            &mut w.partner.as_mut().unwrap().player.actor.inventory
+        };
+        assert!(bag.add(item, 1));
+        bag.selected = bag.active().iter().position(|s| s.item == item).unwrap() as i8;
+        let blast = if item == 0x2715 { 334 } else { 36 - owner };
+        for t in 0..=blast {
+            ports[owner].update(Pad {
+                buttons: if t == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || {
+                32768
+            })?;
+        }
+        for i in [0, 1] {
+            let (view, center, roll) = w.sky_camera(i, None);
+            assert_eq!(center.y, if i == owner || near { 2054. } else { 2048. });
+            assert_eq!(center.x, 2048.);
+            let p = w.projection_for(i);
+            assert_eq!(
+                p.matrix,
+                Projection::camera(view, p.focal_length, center, roll).matrix
+            );
+        }
+        if item == 0x2715 && owner == 1 {
+            let resume = world_state(&w)?;
+            let advance = |w: &mut World| {
+                for _ in 0..16 {
+                    step(w, &Port::default());
+                }
+            };
+            advance(&mut w);
+            let next = world_state(&w)?;
+            w.restore(resume.decode::<WorldSnapshot>()?)?;
+            assert_eq!(w.sky_camera(1, None).1.y, 2054.);
+            advance(&mut w);
+            compare(&w, &next, 0, 350)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn legacy_quake_records() {
+    use tenchu_kurenai::camera::Quake;
+    // Pre-extension Option<Oscillation>, inactive and a zero-position bomb.
+    let off: &[u8] = &[0, 0, 0, 0, 69, 0, 0, 0, 69, 0, 0, 0, 0, 0];
+    let active: &[u8] = &[
+        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 69, 0, 0, 0, 69, 0, 0, 0, 0, 1, 0, 0, 192,
+        64, 0, 0, 128, 63, 51, 51, 179, 62, 100, 1, 0, 54, 250, 142, 60, 54, 250, 142, 60, 4,
+    ];
+    for (encoded, expected) in [(off, 2048.), (active, 2054.)] {
+        let mut q = postcard::from_bytes::<Quake>(encoded).unwrap();
+        assert_eq!(postcard::to_allocvec(&q).unwrap(), encoded);
+        q.tick(&mut Default::default(), &mut || 0);
+        assert_eq!(q.center.y, expected);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_legacy_tech_camera_command() -> Result<()> {
     let mut w = simultaneous_throws(Hero::Rin);
     let reset = postcard::from_bytes(&[12, 1]).unwrap();

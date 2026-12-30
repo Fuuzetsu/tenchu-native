@@ -37,7 +37,8 @@ impl World {
     }
 
     pub(super) fn request_views(&self) -> Views {
-        let (view, center, roll) = self.sky_camera(0, None);
+        // A display-only shake cannot change visibility or advance a model.
+        let (view, center, roll) = self.primary_camera();
         let focal = self
             .story
             .as_ref()

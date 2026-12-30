@@ -475,6 +475,7 @@ impl World {
                         objects.interrupt_wall(streaming, true);
                     }
                     if p.visible {
+                        p.quake.observe(&m.hit_events[first..], m.random);
                         let begin = m.hit_events.len();
                         p.tick_actor(
                             stage,
@@ -484,6 +485,7 @@ impl World {
                             (second_port, second_control),
                             timer,
                         )?;
+                        m.quake.observe(&m.hit_events[begin..], m.random);
                         if m.hit_events[begin..]
                             .iter()
                             .any(|e| matches!(e, crate::mission::HitEvent::SimpleEffect(53)))
@@ -738,6 +740,7 @@ impl World {
                         sound.issue(m, &player.actor, timer)?;
                         sound.item_loops(m);
                     }
+                    let first = m.hit_events.len();
                     m.run_items(
                         stage,
                         data,
@@ -746,6 +749,9 @@ impl World {
                         partner.as_deref_mut(),
                         timer,
                     )?;
+                    if let Some(p) = partner.as_deref_mut().filter(|p| p.separate_view(m)) {
+                        p.quake.observe(&m.hit_events[first..], m.random);
+                    }
                 }
             }
             if *phase == Phase::Player {

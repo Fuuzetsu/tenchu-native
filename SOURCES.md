@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai co-op item camera shakes (2026-12-30)
+
+Checked 8ba3a030 `src/camera/player_quake.c`, `src/particle/create_hit.c`
+and `src/item/{arrow,bomb,mechanical_mouse}.c`. Each CreateQuake compares
+the active eye with its own origin and replaces one task in range. The
+signed attenuation applies through amplitude × 250 inclusive. Co-op
+tests each item request against the other eye once. The extra shake
+uses a copy of the random generator with no Timer 0 contribution. It
+affects the viewport and sky, leaving the existing task, game draws
+and model visibility unchanged. Older inactive and active postcard
+records keep their indices. SLPS-25384 episode 0 checks a distant
+bomb and nearby fire scrolls with either hero casting.
+
 ## Kurenai stage foliage detail and variation (2026-12-30)
 
 Inspect the cutout pages, UVs and placements decoded from the supplied

@@ -150,7 +150,7 @@ impl Playhouse {
         w.display.lights.clear();
         m.particles
             .stage
-            .select(&w.display.environment, self.selection.areas, &[]);
+            .select_groups(&w.display.environment, self.selection.areas);
         self.release = None;
         Ok(())
     }

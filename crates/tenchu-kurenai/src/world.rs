@@ -12,7 +12,7 @@ use crate::{
     cutscene::Story,
     enemy::Roster,
     game::Screen,
-    input::Port,
+    input::{L2, Port},
     items::Rack,
     mission::{GameMode, Mission},
     player::{Control, Player, Resources, Warp},
@@ -28,7 +28,7 @@ pub use playhouse::Playhouse;
 pub use requests::SkinActor;
 use tenchu_assets::{
     ReadAt, Result,
-    kurenai::{items::ItemMap, player::Hero},
+    kurenai::{items::ItemMap, player::Hero, stage_number},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -656,7 +656,7 @@ impl World {
                 .filter(|p| p.visible)
                 .map(|p| &mut p.player);
             let mut shared = None;
-            if !paused && m.game.cutscene_status & 1 == 0 {
+            if m.game.cutscene_status & 1 == 0 {
                 let visible = |position| {
                     streaming
                         .layout
@@ -665,28 +665,35 @@ impl World {
                 };
                 let position = player.actor.position.into();
                 let mut areas = visible(position);
-                display.lights = display.environment.lights(position, areas);
-                if let Some(p) = other.as_ref() {
+                let extra = other.as_ref().and_then(|p| {
                     let position = p.actor.position.into();
                     let extra = visible(position) & !areas;
-                    if extra != 0 {
+                    (extra != 0).then_some((position, extra))
+                });
+                if !paused {
+                    display.lights = display.environment.lights(position, areas);
+                    if let Some((position, extra)) = extra {
                         // Fill remaining torch, candle and lantern slots from
                         // partner-only areas. Keep the original light list
                         // and flicker draws for the story player's view.
                         let mut lights = display.lights.clone();
                         lights.extend(display.environment.lights(position, extra));
                         shared = Some(lights);
-                        areas |= extra;
                     }
+                    m.particles
+                        .stage
+                        .select_stage_lights(shared.as_deref().unwrap_or(&display.lights));
+                    display
+                        .flicker
+                        .tick(&mut display.lights, |n| m.random.integer(n, timer()));
                 }
-                m.particles.stage.select(
-                    &display.environment,
-                    areas,
-                    shared.as_deref().unwrap_or(&display.lights),
-                );
-                display
-                    .flicker
-                    .tick(&mut display.lights, |n| m.random.integer(n, timer()));
+                // SetLightStage05 checks g_pad[0] after SetStgSearchLight.
+                // Only the SSP group mask responds to raw L2, even on pause.
+                areas |= extra.map_or(0, |(_, mask)| mask);
+                if stage_number(stage.episode) == Some(5) && port.digital.held & L2 != 0 {
+                    areas = 0;
+                }
+                m.particles.stage.select_groups(&display.environment, areas);
             }
             objects.tick_players(
                 stage,

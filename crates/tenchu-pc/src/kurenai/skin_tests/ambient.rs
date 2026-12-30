@@ -313,6 +313,134 @@ fn kurenai_disc_stage_particles() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_stage05_l2_groups() -> tenchu_assets::Result<()> {
+    use crate::rewind::Recorder;
+    use tenchu_kurenai::{
+        input::{L2, Pad, Port},
+        save::Save,
+        world::Playhouse,
+    };
+
+    let data = assets();
+    let neutral = Port::default();
+    let mut held = Port::default();
+    held.update(Pad {
+        buttons: L2,
+        ..Pad::default()
+    });
+    let mut analog = neutral.clone();
+    analog.analog.held = L2;
+    let step = |w: &mut World, one: &Port, two: &Port| -> tenchu_assets::Result<usize> {
+        let mut count = 0;
+        let mut timer = || {
+            count += 1;
+            7
+        };
+        if w.partner.is_some() {
+            w.tick_coop([one, two], Default::default(), &mut timer)?;
+        } else {
+            w.tick(one, Default::default(), &mut timer)?;
+        }
+        Ok(count)
+    };
+    let fireflies = |w: &World| {
+        w.mission
+            .particles
+            .stage
+            .frames(&w.display.environment, w.mission.game.paused)
+            .filter(|(kind, ..)| *kind == 53)
+            .map(|(_, _, p)| (p[0].position, p[0].life))
+            .collect::<Vec<_>>()
+    };
+
+    for (episode, count, lights, torches) in [(11, 45, 17, 6), (12, 15, 13, 5)] {
+        for split in [false, true] {
+            let mut w = World::load(
+                &data,
+                Hero::for_episode(episode).unwrap(),
+                0,
+                Mission::new(episode.into(), 1),
+                0,
+                &Rack::from_save([-1; 100]),
+            )?;
+            w.story = None;
+            w.mission.game.cutscene_status = 0;
+            w.mission.game.cutscene_mode = 0;
+            w.mission.game.hidden = false;
+            w.mission.in_cutscene = false;
+            if split {
+                w.enable_coop(&data, 0)?;
+            }
+            for _ in 0..7 {
+                step(&mut w, &neutral, &neutral)?;
+            }
+            step(&mut w, &neutral, &held)?;
+            assert_eq!(fireflies(&w).len(), count);
+            let lit = |w: &World| {
+                assert_eq!(w.display.lights.len(), lights);
+                let groups = w
+                    .mission
+                    .particles
+                    .stage
+                    .frames(&w.display.environment, w.mission.game.paused);
+                assert!(
+                    groups
+                        .map(|(kind, ..)| kind)
+                        .eq(std::iter::repeat_n(198, torches))
+                );
+            };
+            let random = w.mission.random;
+            w.mission.game.paused = true;
+            assert_eq!(step(&mut w, &held, &neutral)?, 0);
+            lit(&w);
+            assert_eq!(step(&mut w, &analog, &held)?, 0);
+            let frozen = fireflies(&w);
+            assert_eq!(frozen.len(), count);
+            assert_eq!(w.mission.random, random);
+
+            // The same two live fields with and without L2. Each expiring
+            // layer 212 sample takes 19 draws if its group is active.
+            w.mission.game.paused = false;
+            let mut raw = Recorder::default();
+            w.capture(&mut raw)?;
+            let mut active = 0;
+            let mut resets = 0;
+            for _ in 0..2 {
+                active += step(&mut w, &neutral, &neutral)?;
+                resets += w
+                    .mission
+                    .particles
+                    .stage
+                    .frames(&w.display.environment, false)
+                    .filter(|(kind, ..)| *kind == 212)
+                    .flat_map(|(_, _, p)| p)
+                    .filter(|p| p.life == 1)
+                    .count();
+            }
+            assert_eq!(resets > 0, episode == 11);
+            w.restore(raw.finish()?.decode()?)?;
+            let mut hidden = 0;
+            for _ in 0..2 {
+                hidden += step(&mut w, &held, &neutral)?;
+                lit(&w);
+            }
+            assert_eq!(hidden + 19 * resets, active);
+            step(&mut w, &neutral, &neutral)?;
+            assert_eq!(fireflies(&w), frozen);
+        }
+    }
+
+    // The museum draws the same EP11 SSP through its own callback.
+    let mut gallery = Playhouse::load(&data, &Save::default(), 21, 0, Default::default())?;
+    for _ in 0..15 {
+        gallery.tick(&data, &held, &mut || 7)?;
+    }
+    assert_eq!(fireflies(&gallery.world).len(), 15);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_game_over_particles() {
     use tenchu_assets::kurenai::ui::Blend;
     use tenchu_kurenai::{

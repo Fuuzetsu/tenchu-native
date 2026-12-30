@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Holding player one’s L2 in Kurenai episodes 11 and 12 now hides
+  the same effect layers as on the Japanese disc, even while paused.
+
 - `render-kurenai` now accepts `--layout` and `--size`. Point
   `TENCHU_SETTINGS` at your F1 settings to capture widescreen, split
   layouts, model choices and other visual preferences.

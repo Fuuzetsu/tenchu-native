@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai STG05 effect visibility (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+`src/stage/{selectors,map05,task,display,light_callbacks,light_flicker,
+effect_resources}.c`, `src/pad/{state,update}.c`,
+`src/particle/{task_update,task_render,animation_position}.c` and
+`src/cutscene/select_display.c`. MapManDispTask calls SetLightStage05
+on the two STG05 missions (JP indices 11 and 12), including the pause
+handler. After the light search, bit 0 of the first g_pad word clears
+the BasicStageEffectCtrl mask. This is the raw first controller's held
+L2 bit. The callback reads neither the player's button mapping nor
+g_apad. Apply it to the shared group mask in co-op. Leave torches,
+weather and light flicker on their own callbacks.
+
+A hidden group fails the position-count test before tnTaskEffectDisp
+can advance life or respawn a sample, and tnTaskEffectPause hides its
+sprites. The JP fixtures compare live timer draws across a restored
+layer 212 expiry and verify that release resumes the same fireflies.
+Story display bypasses setLight. SelCutSceneBackDispTask sets the
+gallery group mask directly.
+
 ## Kurenai card checks and interrupted transfers (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/task/{dispatch,lifecycle}.c`,

@@ -132,12 +132,15 @@ impl StageEffects {
         self.initialized = true;
     }
 
-    pub(crate) fn select(&mut self, environment: &Environment, areas: u32, lights: &[Light]) {
+    pub(crate) fn select_groups(&mut self, environment: &Environment, areas: u32) {
         for task in &mut self.emitters {
             if let Source::Group(i) = task.source {
                 task.visible = areas & (1 << environment.effects[usize::from(i)].block) != 0;
             }
         }
+    }
+
+    pub(crate) fn select_stage_lights(&mut self, lights: &[Light]) {
         self.select_lights(lights.iter().enumerate().map(|(i, &l)| (8 + i as u16, l)));
     }
 

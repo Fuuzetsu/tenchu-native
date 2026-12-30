@@ -1586,7 +1586,11 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     assert_eq!(menu.screen(), Screen::Gallery(GalleryPage::Cutscenes));
     tick(&mut menu, &mut save, LEFT, 39);
     let (action, events, _) = tick(&mut menu, &mut save, CIRCLE, 32);
-    assert!(matches!(action, Some(Action::Cutscene(40))));
+    assert!(action.is_none());
+    assert!(matches!(
+        tick(&mut menu, &mut save, 0, 1).0,
+        Some(Action::Cutscene(40))
+    ));
     assert_eq!(save.game.cutscenes[40], 1);
     assert_eq!(events, [Event::StopMusic, Event::Sound(22, 2)]);
     tick(&mut menu, &mut save, 0, 70);

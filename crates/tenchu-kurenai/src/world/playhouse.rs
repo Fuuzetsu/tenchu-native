@@ -157,6 +157,8 @@ impl Playhouse {
         w.mission.game.requests.clear();
         if let Some(remaining) = &mut self.release {
             if *remaining > 0 {
+                // modelListDisplay still runs on each hidden release field.
+                w.display.highlight = w.mission.random.weapon_highlights(timer);
                 *remaining -= 1;
                 return Ok(false);
             }
@@ -171,6 +173,8 @@ impl Playhouse {
                 story.director.next_flags = flags & !2;
                 w.story = Some(story);
                 self.begin(assets)?;
+                let w = &mut self.world;
+                w.display.highlight = w.mission.random.weapon_highlights(timer);
                 return Ok(false);
             }
             return Ok(true);

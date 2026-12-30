@@ -452,13 +452,17 @@ impl Gallery {
             101 => (),
             200 if self.fade.finished() => {
                 if self.section == Section::Cutscenes {
-                    self.step = 201;
+                    self.start_close();
                 } else {
                     return self.close();
                 }
             }
             200 => (),
-            201 => return self.close(),
+            201 => {
+                if self.closed() {
+                    return self.close();
+                }
+            }
             _ => match self.section {
                 Section::Ranking => self.ranking_input(tick),
                 Section::Costumes => self.costume_input(tick),
@@ -468,6 +472,13 @@ impl Gallery {
             },
         }
         None
+    }
+
+    pub(super) fn advance_arrow(&mut self) {
+        self.arrow += 0.034906585;
+        if self.arrow > PI {
+            self.arrow -= PI;
+        }
     }
 
     pub(super) fn tick(&mut self, tick: &mut Tick) -> Option<Exit> {
@@ -486,10 +497,7 @@ impl Gallery {
             self.costumes.blink = self.costumes.blink.saturating_sub(1);
         }
         if !matches!(self.section, Section::Top | Section::Ability) {
-            self.arrow += 0.034906585;
-            if self.arrow > PI {
-                self.arrow -= PI;
-            }
+            self.advance_arrow();
         }
         if self.visible() {
             self.background.tick(!self.explaining());

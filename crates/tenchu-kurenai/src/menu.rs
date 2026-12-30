@@ -352,6 +352,21 @@ impl Menu {
         out
     }
 
+    /// extraCutScene continues to animate its arrows during museum
+    /// playback. Return true to run the full selector on the release field.
+    pub fn tick_playhouse(&mut self, finished: bool) -> bool {
+        let State::Gallery(page) = &mut self.state else {
+            return false;
+        };
+        if page.screen() != tenchu_assets::kurenai::menu::GalleryPage::Cutscenes {
+            return false;
+        }
+        if !finished {
+            page.advance_arrow();
+        }
+        finished
+    }
+
     /// Resume with this same menu after host-side actions (e.g. a movie).
     /// When a screen changes, replace Tick::art before the following update.
     pub fn tick(&mut self, tick: &mut Tick) -> Result<Option<Action>> {

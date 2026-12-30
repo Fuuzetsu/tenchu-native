@@ -344,3 +344,97 @@ pub(super) fn return_from_gallery_movie(c: &mut Campaign, code: u8) -> Result<()
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_gallery_playhouse_handoff() -> Result<()> {
+    use tenchu_assets::kurenai::menu::GalleryPage;
+    use tenchu_kurenai::{cutscene, input::L2, menu::Event};
+
+    let key = |buttons| {
+        Some(Pad {
+            buttons,
+            ..Default::default()
+        })
+    };
+    let disc = assets()?;
+    for (request, run, archive) in [(0, L2, 7), (L2, 0, 8)] {
+        let root = std::env::temp_dir().join(format!(
+            "tenchu-krn-playhouse-{archive}-{}",
+            std::process::id()
+        ));
+        fs::create_dir(&root).unwrap();
+        let mut game = Campaign::with_disc(
+            Arc::clone(&disc),
+            Storage::at(root.join(CARD_FILE)),
+            None,
+            true,
+        )?;
+        game.save.settings.auto_save = true;
+        game.save.game.cutscenes[0] = 0;
+        game.save.game.characters[1].selected_costume = 2;
+        game.save.game.characters[1].stock[35] = 0;
+        game.action(Action::Gallery, 0)?;
+        game.load_art()?;
+        advance(&mut game, 0, 80)?;
+        for _ in 0..4 {
+            advance(&mut game, DOWN, 1)?;
+        }
+        advance(&mut game, CIRCLE, 65)?;
+        assert_eq!(
+            game.process.page(),
+            Some(Page::Gallery(GalleryPage::Cutscenes))
+        );
+        advance(&mut game, CIRCLE, 31)?;
+        assert_eq!(game.save.game.cutscenes[0], 1);
+
+        // extraCutScene requests playback after the selector's priority 60 tick.
+        let mut pads = Pads::default();
+        for held in [request, run] {
+            game.read(&mut pads, [key(held), key(L2 | START)]);
+            game.tick(&mut pads.ports, &mut || 7)?;
+            assert_eq!(game.playing_movie(), held == run);
+        }
+        let p = game.playhouse.as_ref().unwrap();
+        assert_eq!(p.world.display.player_archive, archive);
+        let mut release = None;
+        for field in 0..140 {
+            game.read(&mut pads, [key(START), key(0)]);
+            game.tick(&mut pads.ports, &mut || 7)?;
+            let Some(p) = game.playhouse.as_ref() else {
+                assert_eq!(Some(field - 31), release);
+                break;
+            };
+            if p.world.story.as_ref().unwrap().director.phase == cutscene::Phase::Resume {
+                release.get_or_insert(field);
+            }
+        }
+        assert!(!game.playing_movie());
+        assert_eq!(
+            game.events,
+            [Event::Music {
+                id: 9,
+                repeat: true
+            }]
+        );
+
+        // Ignore a held Cross during the return fade, then accept a new press.
+        for field in 1..=65 {
+            let held = if field == 64 { 0 } else { CROSS };
+            game.read(&mut pads, [key(held), key(START)]);
+            game.tick(&mut pads.ports, &mut || 7)?;
+            assert_eq!(game.events.contains(&Event::Sound(3, 2)), field == 65);
+        }
+        // A viewed page releases the fifteen museum slots before opening save.
+        for field in 1..=51 {
+            game.read(&mut pads, [key(0), key(0)]);
+            game.tick(&mut pads.ports, &mut || 7)?;
+            assert_eq!(game.process.page() == Some(Page::AutoSave), field == 51);
+        }
+        commit_save(&mut game)?;
+        assert_eq!(game.save.game.characters[1].selected_costume, 2);
+        assert_eq!(game.save.game.cutscenes[0], 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+    Ok(())
+}

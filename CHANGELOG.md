@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Playhouse now checks player one’s held L2 when starting a
+  scene and restores the gallery music as the selector returns.
+
 - In Kurenai episode 3, moving the pursuit target in F1 preserves the
   patrol. The actor panel warns when a second copy would break the mission.
 

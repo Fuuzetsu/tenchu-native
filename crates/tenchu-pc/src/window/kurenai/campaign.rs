@@ -859,7 +859,15 @@ impl Campaign {
                 self.audio.end_world();
                 self.playhouse = None;
             }
-            return self.audio.tick_with_flags(&self.assets, false, flags);
+            // The priority-60 selector releases the museum before the
+            // gallery's 15000 task restarts its music on this same field.
+            let resume = match &mut self.process {
+                Process::Menu(menu) => menu.tick_playhouse(done),
+                _ => false,
+            };
+            if !resume {
+                return self.audio.tick_with_flags(&self.assets, false, flags);
+            }
         }
         let connected = !self.disconnected;
         if let Process::Game(run) = &mut self.process {

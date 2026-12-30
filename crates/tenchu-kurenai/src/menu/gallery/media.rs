@@ -9,6 +9,7 @@ pub(super) struct Media {
     direction: i32,
     delay: u8,
     returning: bool,
+    museum: bool,
 }
 
 impl Gallery {
@@ -28,10 +29,10 @@ impl Gallery {
             count,
             ..Default::default()
         };
-        self.step = if self.section == Section::Pictures {
-            1
-        } else {
+        self.step = if self.section == Section::Movies {
             2
+        } else {
+            1
         };
     }
 
@@ -48,6 +49,19 @@ impl Gallery {
             _ => unreachable!(),
         };
         (index, status)
+    }
+
+    pub(super) fn start_close(&mut self) {
+        // PlayhouseRunTask installs the destructor. If the museum was
+        // created it sees the shutdown one field later, then retires
+        // slots 15 through 1 before the two final release callbacks.
+        self.media.delay = if self.media.museum { 3 + 15 + 2 } else { 5 };
+        self.step = 201;
+    }
+
+    pub(super) fn closed(&mut self) -> bool {
+        self.media.delay -= 1;
+        self.media.delay == 0
     }
 
     fn select_media(&mut self, tick: &mut Tick) {
@@ -185,19 +199,23 @@ impl Gallery {
 
     pub(super) fn update_media(&mut self, tick: &mut Tick) -> Option<Exit> {
         match self.step {
-            1 if self.section == Section::Movies => self.step = 2,
+            1 if self.section != Section::Pictures => self.step = 2,
             1 | 2 => self.enter(),
             102 => self.select_media(tick),
             150..=152 => self.slide(),
             _ if self.section == Section::Pictures => self.picture(tick),
             _ if self.section == Section::Movies => return self.movie(tick),
-            300 if self.fade.finished() => {
-                self.step = 301;
+            // extraCutScene posts the request after PlayhouseRunTask
+            // (priority 60) has sampled the controller on this field.
+            300 if self.fade.finished() => self.step = 301,
+            301 => {
+                self.media.museum = true;
+                self.step = 302;
                 return Some(Exit::Host(Action::Cutscene(
                     tick.tables.cutscene_codes[self.media.index],
                 )));
             }
-            301 => {
+            302 => {
                 music(tick);
                 self.media.returning = true;
                 self.step = 150;

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai Playhouse entry and return (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03 `src/menu/extras_{create,cutscene}.c`,
+`src/cutscene/select_{create,control,display,lifecycle}.c`,
+`src/cutscene/museum_{create,control}.c`, `src/task/lifecycle.c`,
+`src/stage/background_memory.c` and `src/model/list_display.c`.
+PlayhouseRunTask runs at 60 before extraCutScene at 15000. The request
+reaches the controller on the next field, including its held P1 L2 armor
+override. The masked release still advances the arrows and four highlight
+draws. The selector posts completion before extraCutScene checks it,
+so music 9 resumes on that field. On cancel the newer priority-60 museum
+task runs before the selector, releasing one of its fifteen model slots
+per field. Disc reads use the port's synchronous completion convention.
+
 ## Kurenai episode 3 pursuit and F1 placement (2026-12-30)
 
 Checked 8ba3a030 `src/character/{warp,enemy_initialize,bs00_patrol_setup,bs00_patrol_responses}.c`

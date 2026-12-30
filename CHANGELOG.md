@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai online co-op keeps both players in sync when they use
+  different settings for blood effects and footprints.
+
 - Kurenai’s **F1 → Weather** page can preview up to an hour of weather
   in both views. Saves and rewind keep the chosen weather time.
 

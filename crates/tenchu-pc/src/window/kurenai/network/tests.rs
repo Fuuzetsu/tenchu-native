@@ -1,6 +1,7 @@
-use super::super::{Disc, Players, Storage, Store};
+use super::super::{Disc, Players, Settings, Storage, Store};
 use super::*;
 use crate::netplay::{protocol::Phase, relay::Faults, tests::pair};
+use crate::rewind::Recorder;
 use std::{thread, time::Instant};
 
 fn session(episode: u8, players: Players) -> Result<Session> {
@@ -57,6 +58,9 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
     }
     games[0].paused = true;
     games[1].settings.retro = !games[0].settings.retro;
+    games[0].settings.graphics.blood.retain_original = true;
+    games[0].settings.graphics.weather.mode = crate::settings::WeatherMode::Snow;
+    games[0].settings.graphics.effects.scatter = true;
     let offline = games
         .each_ref()
         .map(|s| checksum(&s.campaign, &s.pads).unwrap());
@@ -287,5 +291,57 @@ fn kurenai_disc_network_exit_rewinds_during_fade_and_reloads_after_rack_return()
             );
         }
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_network_local_effects() -> Result<()> {
+    let s = session(3, Players::Solo)?;
+    let request = Request::quick(3, 0, Some(Hero::Ayame))?;
+    let mut peers = [
+        s.campaign.for_network(request, Default::default())?,
+        s.campaign.for_network(request, Default::default())?,
+    ];
+    let mut inputs = [Pads::default(), Pads::default()];
+    let mut settings = [Settings::default(), Settings::default()];
+    settings[0].graphics.blood.retain_original = true;
+    settings[1].graphics.blood.retain_original = false;
+    let digest = |peers: &[Campaign; 2], inputs: &[Pads; 2]| -> Result<_> {
+        Ok([
+            checksum(&peers[0], &inputs[0])?,
+            checksum(&peers[1], &inputs[1])?,
+        ])
+    };
+    for field in 1..=150 {
+        for ((c, pads), local) in peers.iter_mut().zip(&mut inputs).zip(&settings) {
+            if field == 91 {
+                let w = c.world_mut().unwrap();
+                w.mission.particles.no_blood = false;
+                let victim = &mut w.partner.as_mut().unwrap().player.actor;
+                victim.life = 0.;
+                victim.change_action(0x20);
+            }
+            c.tick(&mut pads.ports, &mut || 7)?;
+            c.advance_tracks(&local.graphics);
+        }
+        if field % 30 == 0 {
+            let [a, b] = digest(&peers, &inputs)?;
+            assert_eq!(a, b, "network check on field {field}");
+        }
+    }
+    let snapshot = |c: &Campaign| {
+        c.checkpoint(&inputs[0], &settings[0], &mut Recorder::default())?
+            .bytes()
+    };
+    let stains = snapshot(&peers[0])?;
+    assert!(stains != snapshot(&peers[1])?);
+    // Disabling retention drops the local paint and the source identities
+    // used to avoid duplicating a mark after Clear blood.
+    peers[0].advance_tracks(&settings[1].graphics);
+    assert!(snapshot(&peers[0])? == snapshot(&peers[1])?);
+    peers[0].world_mut().unwrap().player.actor.life -= 1.;
+    let [a, b] = digest(&peers, &inputs)?;
+    assert_ne!(a, b);
     Ok(())
 }

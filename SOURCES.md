@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai room synchronization and local effects (2026-12-30)
+
+The native room stream compares states every 30 simulation fields.
+Use the existing JP checkpoint layout, default visual preferences and an
+empty local history on both sides. Controller ports, actions, RNG, source
+particles and audio all remain in the comparison. Optional footprints,
+retained blood, spray and elapsed weather time remain part of ordinary
+rewind and state files.
+
 ## Kurenai weather time preview (2026-12-30)
 
 The F1 elapsed time control uses Tenchu Native’s shared weather forecast,

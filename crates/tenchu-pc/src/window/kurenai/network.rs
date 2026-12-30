@@ -1,12 +1,11 @@
 //! Network rooms use a fresh two-player campaign and retain the complete
 //! local session. Only player one drives the source's pause and story tasks.
-use super::{Campaign, Duration, Pads, PcmMode, Result, Session, Settings};
+use super::{Campaign, Duration, Pads, PcmMode, Result, Session};
 use crate::{
     netplay::{
         kurenai::Stream,
         protocol::{Configuration, Title},
     },
-    rewind::Recorder,
     window::multiplayer::{Event, Multiplayer},
 };
 use sha2::{Digest, Sha256};
@@ -39,9 +38,7 @@ fn request(config: &Configuration) -> Result<Request> {
 }
 
 fn checksum(campaign: &Campaign, pads: &Pads) -> Result<[u8; 32]> {
-    // Use the same graphics metadata on both peers so local output options
-    // never affect simulation checks. Audio is part of the random stream.
-    let point = campaign.checkpoint(pads, &Settings::default(), &mut Recorder::default())?;
+    let point = campaign.network_checkpoint(pads)?;
     Ok(Sha256::digest(point.bytes()?).into())
 }
 

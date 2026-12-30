@@ -78,6 +78,22 @@ impl Campaign {
         settings: &crate::settings::Settings,
         out: &mut Recorder,
     ) -> Result<Snapshot> {
+        self.capture_checkpoint(pads, settings, true, out)
+    }
+
+    pub(in crate::window::kurenai) fn network_checkpoint(&self, pads: &Pads) -> Result<Snapshot> {
+        // Preserve the existing room format with neutral graphics metadata.
+        // Even with default settings the run can contain local stains and spray.
+        self.capture_checkpoint(pads, &Default::default(), false, &mut Recorder::default())
+    }
+
+    fn capture_checkpoint(
+        &self,
+        pads: &Pads,
+        settings: &crate::settings::Settings,
+        include_tracks: bool,
+        out: &mut Recorder,
+    ) -> Result<Snapshot> {
         let Process::Game(run) = &self.process else {
             return Err(
                 "Start a Kurenai mission or training session before saving a state.".into(),
@@ -97,11 +113,12 @@ impl Campaign {
         out.value(&run.result)?;
         out.value(&run.story_after_tutorial)?;
         out.value(pads)?;
-        let tracks = (run.tracks.previewing()
-            || Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
-            || settings.graphics.effects.scatter && run.tracks.scattering()
-            || !run.tracks.stains.empty()
-            || !run.tracks.spray.empty())
+        let tracks = (include_tracks
+            && (run.tracks.previewing()
+                || Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
+                || settings.graphics.effects.scatter && run.tracks.scattering()
+                || !run.tracks.stains.empty()
+                || !run.tracks.spray.empty()))
         .then_some(&run.tracks);
         let visuals = serde_json::to_string(&Visuals(
             &settings.graphics,

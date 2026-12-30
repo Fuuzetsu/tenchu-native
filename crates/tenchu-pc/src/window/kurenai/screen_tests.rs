@@ -486,6 +486,12 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         Item::BloodPreset,
         Item::BloodHit,
         Item::BloodGround,
+        Item::BloodDrips,
+        Item::BloodSeconds,
+        Item::BloodSpurts,
+        Item::GushStyle,
+        Item::DeathGush,
+        Item::GushSeconds,
         Item::BloodDeath,
         Item::BloodAmount,
         Item::BloodDeathSize,
@@ -1368,5 +1374,98 @@ fn kurenai_disc_bloody_footprints() -> Result<()> {
     assert_eq!(tracks.stains.prints(&g.options.blood).count(), 1);
     tracks.stains.clear();
     assert_eq!(tracks.stains.prints(&g.options.blood).count(), 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_wound_spray() -> Result<()> {
+    use crate::{settings::BloodStyle, window::kurenai::tracks::Tracks};
+    use glam::Vec3;
+    use tenchu_kurenai::{particles::render::blood_contacts, player::View};
+
+    let (mut g, assets, mut w) = coop()?;
+    let c = &mut w.partner.as_mut().unwrap().player.actor;
+    c.life = 0.;
+    c.change_action(0x20);
+    g.options.hud = false;
+    g.options.blood.drips = BloodStyle::Modern;
+    g.options.blood.spurts = 200;
+    g.options.blood.death_gush = 150;
+    g.options.blood.gush_style = BloodStyle::Modern;
+    let target = g.gpu.capture_target([1024, 384]);
+    let mut tracks = Tracks::default();
+    let mut replay = Tracks::default();
+    let mut triggers = [0; 2];
+    let mut center = Vec3::ZERO;
+    for t in 0..152 {
+        w.tick_coop(
+            [&Default::default(), &Default::default()],
+            [Control::default(); 2],
+            &mut || 7,
+        )?;
+        for (owner, origin, yaw) in blood_contacts(&w) {
+            assert_eq!(owner, 1);
+            triggers[usize::from(yaw.is_none())] += 1;
+            center = origin;
+        }
+        tracks.spray.advance(&w, &g.options.blood);
+        if t == 4 {
+            assert!(!tracks.spray.empty());
+            replay = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
+        } else if t > 4 {
+            replay.spray.advance(&w, &g.options.blood);
+        }
+        if !matches!(t, 9 | 143) {
+            continue;
+        }
+        let before = super::weather_tests::checkpoint(&w)?.bytes()?;
+        let bytes = postcard::to_allocvec(&tracks).unwrap();
+        assert_eq!(bytes, postcard::to_allocvec(&replay).unwrap());
+        let restored = postcard::from_bytes(&bytes).unwrap();
+        tracks.spray.advance(&w, &g.options.blood);
+        assert_eq!(bytes, postcard::to_allocvec(&tracks).unwrap());
+        let death = t > 100;
+        let point = center - Vec3::Y * if death { 40. } else { 0. };
+        g.options.cinematic = [-1., 1.].map(|side| {
+            Some((
+                View {
+                    eye: point + Vec3::new(side * 135., -80., 85.),
+                    target: point,
+                    ..Default::default()
+                },
+                450.,
+            ))
+        });
+        let plain = draw(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            if death { "gush-off" } else { "drips-off" },
+        )?;
+        let on = draw_tracks(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            if death { "gush" } else { "drips" },
+            Some(&tracks),
+        )?;
+        let mut changed = [0; 2];
+        for (i, (p, q)) in on.chunks_exact(4).zip(plain.chunks_exact(4)).enumerate() {
+            changed[i / 512 % 2] += usize::from(p != q);
+        }
+        assert!(
+            changed.into_iter().all(|n| n > 5),
+            "field {t}, pixels {changed:?}"
+        );
+        assert!(on == draw_tracks(&mut g, &assets, &w, &target, "", Some(&restored))?);
+        assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
+    }
+    assert_eq!(triggers, [1, 1]);
+    w.mission.particles.kill_practice_blood();
+    tracks.spray.advance(&w, &g.options.blood);
+    assert!(tracks.spray.empty());
     Ok(())
 }

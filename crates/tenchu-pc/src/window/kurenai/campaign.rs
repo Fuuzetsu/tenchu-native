@@ -964,12 +964,14 @@ impl Campaign {
             run.tracks
                 .advance(&run.world, &settings.weather, settings.effects.scatter);
             run.tracks.stains.advance(&run.world, &settings.blood);
+            run.tracks.spray.advance(&run.world, &settings.blood);
         }
     }
 
     pub fn clear_blood(&mut self) {
         if let Process::Game(run) = &mut self.process {
             run.tracks.stains.clear();
+            run.tracks.spray.clear();
         }
     }
 

@@ -317,6 +317,14 @@ amount** for opacity and **Death pool size** for spread. **F8** shows
 the originals. These options respect the game's content setting and
 leave damage, enemy detection and the **Bleeding** rules unchanged.
 
+**Wound drips** adds droplets at the site of a hit. Choose square
+Original, rounded Original HD or stretched Modern droplets. Set
+**Wound bleeding** for duration and **Wound spurt strength** for
+pulsing spray. **Death gush strength**, style and duration control
+the upward bursts when a character dies. They require a death pool
+style other than Off. The droplets stop on contact with the ground
+or scenery. **Clear blood** also clears these extra effects.
+
 Turn on **Retain original blood** to keep floor marks and pools after
 the game reuses its effect slots. Modern High and Ultra keep them by
 default. With retention off, **Temporary blood fade** gives Original and

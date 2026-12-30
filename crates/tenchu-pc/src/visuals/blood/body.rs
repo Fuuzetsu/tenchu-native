@@ -117,17 +117,21 @@ impl Blood {
         }
         let position = r.inverse() * (center - pose.translation);
         if settings.drips != BloodStyle::Off && settings.seconds != 0 {
-            self.wounds.push_back(Wound {
-                part: *key,
-                position,
-                normal: r.transpose() * normal,
-                age: 0,
-            });
-            while self.wounds.len() > WOUND_LIMIT {
-                self.wounds.pop_front();
-            }
+            self.start_wound(*key, position, r.transpose() * normal);
         }
         Some((*key, position))
+    }
+
+    pub(crate) fn start_wound(&mut self, part: Part, position: Vec3, normal: Vec3) {
+        self.wounds.push_back(Wound {
+            part,
+            position,
+            normal,
+            age: 0,
+        });
+        while self.wounds.len() > WOUND_LIMIT {
+            self.wounds.pop_front();
+        }
     }
 
     fn stain_body(

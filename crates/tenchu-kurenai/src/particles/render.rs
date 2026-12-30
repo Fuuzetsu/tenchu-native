@@ -184,6 +184,23 @@ pub fn splashes(world: &World) -> impl Iterator<Item = (Vec3, u32, u16)> + '_ {
     })
 }
 
+/// The lead task on the setup field of a hit or death spray. A delayed
+/// particle can reset the duration during playback, so draw_age alone
+/// would register the same wound again.
+pub fn blood_contacts(world: &World) -> impl Iterator<Item = (usize, Vec3, Option<f32>)> + '_ {
+    world.mission.particles.tasks.iter().filter_map(|task| {
+        let super::Task::Animation(a) = task else {
+            return None;
+        };
+        let yaw = match a.kind {
+            2 => Some(a.direction.y),
+            6 => None,
+            _ => return None,
+        };
+        matches!(a.phase, super::Phase::Set).then_some((a.owner?, a.position, yaw))
+    })
+}
+
 /// CreateHitEffect 61/62 starts both 18 (flash) and 19 (trails).
 /// Sample the longer task once per contact, in fields since its first draw.
 pub fn weapon_impacts(world: &World) -> impl Iterator<Item = (Vec3, u32)> + '_ {

@@ -34,6 +34,9 @@ mod lights;
 #[path = "motion_tests.rs"]
 mod motion_tests;
 pub(super) use lights::room_lights;
+#[path = "spray.rs"]
+mod spray;
+pub(super) use spray::Spray;
 #[path = "floor_marks.rs"]
 mod floor_marks;
 #[cfg(test)]

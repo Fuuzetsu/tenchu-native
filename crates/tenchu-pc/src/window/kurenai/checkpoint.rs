@@ -99,7 +99,8 @@ impl Campaign {
         out.value(pads)?;
         let tracks = (Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
             || settings.graphics.effects.scatter && run.tracks.scattering()
-            || !run.tracks.stains.empty())
+            || !run.tracks.stains.empty()
+            || !run.tracks.spray.empty())
         .then_some(&run.tracks);
         let visuals = serde_json::to_string(&Visuals(
             &settings.graphics,

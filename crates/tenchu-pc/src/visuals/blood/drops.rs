@@ -1,6 +1,16 @@
 use super::*;
 use tenchu_assets::texture::Image;
 
+impl Drop {
+    fn advance(&mut self) -> bool {
+        self.previous = self.position;
+        self.velocity.y += 7.0;
+        self.position += self.velocity;
+        self.life = self.life.saturating_sub(1);
+        self.life != 0
+    }
+}
+
 impl Blood {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn spray_contact(
@@ -32,11 +42,7 @@ impl Blood {
         let radius = self.drop_radius();
         let mut drops = std::mem::take(&mut self.drops);
         drops.retain_mut(|drop| {
-            drop.previous = drop.position;
-            drop.velocity.y += 7.0;
-            drop.position += drop.velocity;
-            drop.life = drop.life.saturating_sub(1);
-            if drop.life == 0 {
+            if !drop.advance() {
                 return false;
             }
             let hit = self.stain(
@@ -54,6 +60,27 @@ impl Blood {
             !hit
         });
         self.drops = drops;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn step_spray(
+        &mut self,
+        tick: u64,
+        transforms: &BTreeMap<Part, PartPose>,
+        mut impact: impl FnMut(Vec3, Vec3) -> bool,
+    ) {
+        let settings = self.settings;
+        self.emit_wounds(tick, &settings, transforms);
+        self.emit_gushes(&settings, transforms);
+        self.drops
+            .retain_mut(|d| d.advance() && !impact(d.previous, d.position));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn droplets(&self) -> impl Iterator<Item = (Vec3, Vec3, bool)> + '_ {
+        self.drops
+            .iter()
+            .map(|d| (d.position, d.velocity, d.kind == DropKind::Gush))
     }
 
     pub(crate) fn append_drops(

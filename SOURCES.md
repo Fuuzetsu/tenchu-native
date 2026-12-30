@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai optional wound and death bursts (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 character damage and death effects
+and compare the Japanese episode 3 field sequence. One hit starts task 2
+alongside 7 and 8. One kill starts 6 with 20, 23 and 105 at bone 8.
+Use the first Set callback. Late particles in task 2 can reset its
+duration, so the first visible age can occur on two consecutive fields.
+
+Preserve all original tasks. Anchor the PC wound to the nearest current
+model bone using the hit origin and direction, and the extra
+death burst to bone 8. Reuse tenchu-pc visuals/blood wound emission,
+gush, gravity, per-tick budget and drop geometry at 30 Hz on the recorded
+stage clock. Test the flight segment against the BOH groups and ground.
+Additional droplets stop on contact. The native pool and mark tasks
+remain responsible for ground stains. No simulation RNG or health change.
+
 ## Kurenai optional sky lighting and time of day (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

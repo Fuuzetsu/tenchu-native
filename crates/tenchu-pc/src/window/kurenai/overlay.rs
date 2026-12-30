@@ -135,6 +135,11 @@ impl Overlay {
                 weather.blood_prints(mesh, camera, map, view, s, blood);
             }
         }
+        if let Some(t) = tracks
+            && !world.mission.particles.no_blood
+        {
+            t.spray.draw(mesh, view, blood);
+        }
         render::draw_layers(
             world,
             view,

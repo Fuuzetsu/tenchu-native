@@ -92,7 +92,25 @@ impl Runtime {
                     "Adjust the number of extra sparks per impact from 0 to 300%. Zero leaves only the original PS2 effects."
                 }
                 Item::BloodPreset => {
-                    "Apply the shared Original, Modern or Exaggerated blood preset. Kurenai uses hit spray, floor marks, death pools, amount and pool size. The original content option and combat rules still apply."
+                    "Apply the shared Original, Modern or Exaggerated blood preset. Kurenai uses hit spray, wounds, death bursts, pools and marks. The original content option and combat rules still apply."
+                }
+                Item::BloodDrips => {
+                    "Add droplets at fresh wounds on either hero and enemies. Choose square Original, rounded Original HD or stretched Modern drops. This effect does not affect health."
+                }
+                Item::BloodSeconds => {
+                    "Set the duration of the extra drips and spurts after a hit. Zero stops new droplets."
+                }
+                Item::BloodSpurts => {
+                    "Add a pulsing spray in the direction of each hit. The spray weakens as the wound ages. Zero keeps drips alone."
+                }
+                Item::GushStyle => {
+                    "Choose how extra bursts look when a character dies. This requires a death pool style other than Off."
+                }
+                Item::DeathGush => {
+                    "Set the strength of the extra upward bursts that follow a fallen character. Zero keeps the original death effects."
+                }
+                Item::GushSeconds => {
+                    "Set the duration of extra death bursts on both heroes and enemies. It is independent of wound duration."
                 }
                 Item::BloodHit => {
                     "Choose Off, Original, Original HD for smoother edges, or Modern for softer colored spray. Includes blade trails from hits and story bursts."
@@ -1293,7 +1311,8 @@ impl Runtime {
                 | MotionWind => None,
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
                 | WaterFoam | WaterSpray | WaterDetail => None,
-                BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
+                BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount | BloodDrips
+                | BloodSeconds | BloodSpurts | DeathGush | GushStyle | GushSeconds
                 | BloodDeathSize | BloodRetain | BloodConform | BloodyFootprints
                 | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality

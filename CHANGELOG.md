@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Persistent effects** adds optional wound drips,
+  spurts and death bursts. These effects follow the character in
+  both views and through rewind.
+
 - Kurenai now supports **F1 → Sky lighting** and **Time of day**.
   Both views share the sun, moon and stage clock. The cycle lights
   outdoor characters and scenery, colors fog and adds glints on water.

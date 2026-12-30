@@ -35,6 +35,8 @@ pub(super) struct Tracks {
     #[serde(default)]
     pub stains: Stains,
     #[serde(default)]
+    pub spray: super::graphics::Spray,
+    #[serde(default)]
     steps: VecDeque<Step>,
     prints: VecDeque<Print>,
     field: u32,
@@ -50,8 +52,8 @@ pub(super) fn climate(world: &World) -> Climate {
     }
 }
 
-pub(super) fn contacts(world: &World, mut visit: impl FnMut(&Actor, bool)) {
-    let mut contact = |unit: &Actor| {
+pub(super) fn contacts<'a>(world: &'a World, mut visit: impl FnMut(&'a Actor, bool)) {
+    let mut contact = |unit: &'a Actor| {
         let attr = world.stage.attributes[usize::from(unit.actor.ground_type)];
         let water = matches!(attr, 13 | 15)
             || attr == 12 && matches!(world.stage.episode, 13 | 14 | 28 | 37);

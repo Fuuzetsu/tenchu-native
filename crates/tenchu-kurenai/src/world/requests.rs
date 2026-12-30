@@ -186,12 +186,13 @@ impl World {
         view: Projection,
         emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
-        self.draw_shadows_with(view, |_| (None, None), emit);
+        self.draw_shadows_with(view, Some(0), |_| (None, None), emit);
     }
 
     pub fn draw_shadows_with<'a>(
         &self,
         view: Projection,
+        viewer: Option<usize>,
         pose: impl Fn(SkinActor) -> (Option<&'a Model>, Option<&'a Skin>),
         mut emit: impl FnMut(skin::shadow::Operation, [glam::Vec3; 3]),
     ) {
@@ -201,6 +202,9 @@ impl World {
         let mut requests = skin::shadow::Requests::default();
         let scene = self.mission.game.cutscene_status & 1 != 0;
         self.visit_skins(|owner, resource, model| {
+            if viewer.is_some_and(|i| !self.skin_in_room(owner, i)) {
+                return;
+            }
             let (posed, replacement) = pose(owner);
             let model = posed.unwrap_or(model);
             let archive = match owner {
@@ -238,12 +242,14 @@ impl World {
             .partner
             .as_deref()
             .and_then(|p| p.projection(&self.mission));
-        let (mut partner, lamps) = self
-            .partner
-            .as_deref_mut()
-            .map(|p| ((p.archive(), &mut p.player), p.lamps.as_deref()))
-            .unzip();
-        let lamps = lamps.flatten().filter(|_| second.is_some());
+        let (mut partner, lamps, holds) = match self.partner.as_deref_mut() {
+            Some(p) => (
+                Some((p.archive(), &mut p.player)),
+                p.lamps.as_deref().filter(|_| second.is_some()),
+                second.map(|_| &p.holds),
+            ),
+            None => (None, None, None),
+        };
         let m = &mut self.mission;
         let scene = m.game.cutscene_status & 1 != 0;
         let display = &self.display;
@@ -321,6 +327,7 @@ impl World {
             };
             let member = matches!(ambient, Ambient::Scene(_));
             let requested = !model.skipped_request;
+            let viewers = holds.map_or([true; 2], |h| h.cameras(owner));
             let selected = if paused || hidden {
                 None
             } else {
@@ -335,7 +342,7 @@ impl World {
                     }),
                     _ => false,
                 };
-                views.request(skin, model, scene, member, prefer_second)
+                views.request(skin, model, scene, member, prefer_second, viewers)
             };
             // weaponTask copies the prior pair before shadowListDiaplay
             // replaces it. Paused weapons only refresh their first slot.
@@ -360,6 +367,8 @@ impl World {
                 let remote = match owner {
                     SkinActor::Partner => true,
                     SkinActor::Player | SkinActor::Member(_) => false,
+                    _ if !viewers[0] => true,
+                    _ if !viewers[1] => false,
                     _ => selected.unwrap_or_else(|| {
                         model
                             .nearest_lights
@@ -392,6 +401,7 @@ impl Views {
         scene: bool,
         member: bool,
         prefer_second: bool,
+        viewers: [bool; 2],
     ) -> Option<bool> {
         if model.skipped_request {
             return None;
@@ -401,6 +411,9 @@ impl Views {
         let mut selected = None;
         let mut flags = 0;
         for other in [prefer_second, !prefer_second] {
+            if !viewers[usize::from(other)] {
+                continue;
+            }
             let view = if other {
                 let Some(p) = &self.second else {
                     continue;

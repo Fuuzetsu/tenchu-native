@@ -743,6 +743,9 @@ impl World {
                         p.enemy_distance = 2000.;
                     }
                 }
+                if let Some(p) = partner.as_deref_mut() {
+                    p.guard_rooms(stage, roster, player, m);
+                }
                 roster.tick_all(data, stage, player, partner.as_deref_mut(), m, timer)?;
             }
             if matches!(phase, Phase::Objects | Phase::Running) {

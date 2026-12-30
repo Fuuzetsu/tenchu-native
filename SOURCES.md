@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai split-camera guard visibility (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,shade_query,map06}.c`,
+`src/character/{enemy_activity,enemy_main,semimaru_main}.c` and
+`src/model/{skin_request,shadow_request}.c`. enemyIsActive checks
+GetAreaDispBlock against the actor's stage position before movement.
+An admitted field sets a ten-field hold. A later miss consumes one
+held field, including the last one. Sleep and 0x10000000 cancel it.
+
+For the native co-op extension, sample the same query for each player
+on that task boundary. An active guard or Semimaru can submit a body
+and shadow in one room after the other camera's hold expires. Keep
+paired actions visible to their participant. The shared enemy task,
+hit list and room loads still run once. Keep active and the full-area
+free camera can still show actors outside their source rooms.
+
+The Japanese episode 14 block 14/15 fixture exchanges rooms with slot
+18 still active. Check both orders, pause, mid-hold restore and a new
+overlap, plus split and single-view readbacks. Only divergent holds
+need partner checkpoint tag 3. Tags 0–2 retain their encoding and
+initialize both views from the recorded shared hold.
+
 ## Kurenai temporary co-op item returns (2026-12-30)
 
 In `tenchu-kurenai-decomp` at `8ba3a03`, `src/game/direct.c` step 201

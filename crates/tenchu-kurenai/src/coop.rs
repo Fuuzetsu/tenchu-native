@@ -1,6 +1,7 @@
 //! Optional local co-op. SLPS-25384 runs one player task. Reuse that task
 //! for each hero, selecting the owner's local state before each callback.
 //! The collision list, enemy roster, items, story, clock and RNG are shared.
+mod rooms;
 use crate::{
     Assets, Stage,
     camera::{Camera, Quake},
@@ -19,6 +20,7 @@ use crate::{
     world::{Phase, RoomLights, World},
 };
 use glam::Vec3;
+pub(crate) use rooms::RoomHolds;
 use std::{collections::btree_map::Entry, mem::swap};
 use tenchu_assets::{
     ReadAt, Result,
@@ -50,6 +52,8 @@ pub struct Partner {
     shuriken_facing_y: f32,
     #[serde(skip)]
     pub(crate) lamps: Option<Box<RoomLights>>,
+    #[serde(skip)]
+    pub(crate) holds: RoomHolds,
 }
 
 #[derive(serde::Deserialize)]
@@ -73,6 +77,8 @@ pub(crate) struct PartnerSnapshot {
     shuriken_facing_y: f32,
     #[serde(skip)]
     pub(crate) lamps: Option<Box<RoomLights>>,
+    #[serde(skip)]
+    pub(crate) holds: RoomHolds,
 }
 
 impl Partner {
@@ -86,6 +92,7 @@ impl Partner {
         self.quake = state.quake;
         self.fog = state.fog;
         self.lamps = state.lamps;
+        self.holds = state.holds;
         self.hud.restore(state.hud);
         self.player_life = state.player_life;
         self.enemy_distance = state.enemy_distance;
@@ -239,6 +246,7 @@ impl World {
             quake: Default::default(),
             fog: self.display.fog,
             lamps: None,
+            holds: RoomHolds::default(),
             player_life: Default::default(),
             enemy_distance: 0.,
             stealth: Default::default(),

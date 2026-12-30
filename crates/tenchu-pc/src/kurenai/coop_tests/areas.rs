@@ -236,6 +236,9 @@ fn kurenai_disc_coop_throw_across_blocks() -> Result<()> {
                 assert_eq!((guard.action, actor.action), (0x44, 0x45));
                 assert_eq!(guard.target, Some(victim));
                 assert_eq!(active, !sleep);
+                if active {
+                    assert!(w.skin_in_room(tenchu_kurenai::world::SkinActor::Enemy(0), victim));
+                }
             }
             match t {
                 80 => {
@@ -336,6 +339,78 @@ fn kurenai_disc_guard_room_hold() -> Result<()> {
         assert_eq!(w.roster.get(18).unwrap().state.active_hold, 10);
         w.restore(inactive.decode()?)?;
         assert!(!submitted(&w));
+    }
+    Ok(())
+}
+
+pub(crate) fn split_guard_room(moved: usize) -> Result<World> {
+    use tenchu_kurenai::world::ActorEdit;
+    let mut w = leave_guard_room(true, moved)?;
+    // The other hero arrives in the guard's room on the same field.
+    let other = if moved == 1 {
+        &mut w.player
+    } else {
+        &mut w.partner.as_mut().unwrap().player
+    };
+    other.actor.rotation.y = 2.9;
+    other.model.set_direction(other.actor.rotation);
+    w.edit_actor(1 - moved, ActorEdit::Move(INSIDE))?;
+    Ok(w)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_independent_holds() -> Result<()> {
+    use crate::kurenai::checkpoint_tests::compare;
+    use tenchu_kurenai::world::{ActorEdit, SkinActor};
+
+    let pads = Default::default();
+    let visible = |w: &World, i| w.skin_in_room(SkinActor::Enemy(18), i);
+    for moved in 0..2 {
+        let mut w = split_guard_room(moved)?;
+        let stay = 1 - moved;
+        for _ in 0..6 {
+            tick(&mut w, &pads, 7)?;
+            assert!(visible(&w, moved) && visible(&w, stay));
+        }
+        w.mission.game.paused = true;
+        for _ in 0..12 {
+            tick(&mut w, &pads, 7)?;
+            assert!(visible(&w, moved) && visible(&w, stay));
+        }
+        let mid = world_state(&w)?;
+        let resume = |w: &mut World| -> Result<()> {
+            w.mission.game.paused = false;
+            for field in 7..=11 {
+                tick(w, &pads, 7)?;
+                assert_eq!(visible(w, moved), field <= 10);
+                assert!(visible(w, stay));
+                assert_eq!(w.roster.get(18).unwrap().state.active_hold, 10);
+                assert!(w.skin_order().any(|a| a == SkinActor::Enemy(18)));
+            }
+            Ok(())
+        };
+        resume(&mut w)?;
+        let expired = world_state(&w)?;
+        w.restore(mid.decode()?)?;
+        resume(&mut w)?;
+        compare(&w, &expired, 14, 11)?;
+
+        // Overlap both cameras, then leave in the opposite order.
+        w.edit_actor(moved, ActorEdit::Move(INSIDE + Vec3::X * 90.))?;
+        tick(&mut w, &pads, 7)?;
+        assert!(visible(&w, moved) && visible(&w, stay));
+        w.edit_actor(stay, ActorEdit::Move(OUTSIDE))?;
+        for field in 1..=11 {
+            tick(&mut w, &pads, 7)?;
+            assert_eq!(visible(&w, stay), field <= 10);
+            assert!(visible(&w, moved));
+        }
+        w.mission.practice.keep_active = true;
+        tick(&mut w, &pads, 7)?;
+        assert!(visible(&w, moved) && visible(&w, stay));
+        w.restore(expired.decode()?)?;
+        assert!(visible(&w, stay) && !visible(&w, moved));
     }
     Ok(())
 }

@@ -935,7 +935,7 @@ impl Graphics {
                     stage.weather.actors(world, &self.options),
                     ui.tracks.map(|t| &t.spray),
                 ),
-                (view, player.into(), fog.depth, preview),
+                (view, player.into(), fog.depth, preview, index),
                 &self.options,
             )?;
             stage.weather.upload_coats(&self.gpu, &self.frame);

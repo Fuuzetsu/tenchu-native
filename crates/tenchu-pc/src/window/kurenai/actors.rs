@@ -551,7 +551,7 @@ impl Actors {
             Option<super::sky::ActorSky<'_>>,
             Option<&Spray>,
         ),
-        (view, viewer, depth, preview): (Projection, Vec3, f32, bool),
+        (view, viewer, depth, preview, index): (Projection, Vec3, f32, bool, usize),
         options: &super::Options,
     ) -> Result<()> {
         let environment = &world.display.environment;
@@ -578,6 +578,7 @@ impl Actors {
         if options.shadows {
             world.draw_shadows_with(
                 view,
+                (!preview).then_some(index),
                 |actor| (poses.model(actor), poses.replacement(actor)),
                 |operation, triangle| self.shadows.shadow(operation, triangle),
             );
@@ -650,7 +651,9 @@ impl Actors {
             )?;
         }
         for (order, actor) in world.skin_requests() {
-            drawing.character(order, Character::request(world, poses, actor))?;
+            if preview || world.skin_in_room(actor, index) {
+                drawing.character(order, Character::request(world, poses, actor))?;
+            }
         }
         for item in world.item_models(view.eye, viewer) {
             let matrix = poses.item(item);

@@ -1,7 +1,11 @@
 //! Save only mutable tasks. A matching World::load provides stage files,
 //! motions, placement tables, costumes and the story's scene program.
 use super::*;
-use crate::{coop::PartnerSnapshot, results::RoundSnapshot, tutorial::TutorialSnapshot};
+use crate::{
+    coop::{PartnerSnapshot, RoomHolds},
+    results::RoundSnapshot,
+    tutorial::TutorialSnapshot,
+};
 use display::DisplaySnapshot;
 use std::mem::swap;
 use tenchu_assets::{checkpoint::Capture, kurenai::collision::Group};
@@ -72,34 +76,38 @@ fn read_story<'de, D: serde::Deserializer<'de>>(
     })
 }
 
-// The first two tags keep Option<Partner> byte-for-byte. Only a second
-// stage search needs a position, visibility mask and private flicker slots.
+// The first two tags keep Option<Partner> byte-for-byte. Separate adds
+// the second lamp bank. Only divergent actor holds need the fourth tag.
 #[derive(serde::Serialize, serde::Deserialize)]
-enum PartnerState<P, L> {
+enum PartnerState<P, L, H> {
     Solo,
     Shared(P),
     Separate(P, L),
+    Rooms(P, Option<L>, H),
 }
 
 fn read_partner<'de, D: serde::Deserializer<'de>>(
     decoder: D,
 ) -> std::result::Result<Option<Box<PartnerSnapshot>>, D::Error> {
     use serde::Deserialize;
-    Ok(
-        match PartnerState::<Box<PartnerSnapshot>, Box<RoomLights>>::deserialize(decoder)? {
-            PartnerState::Solo => None,
-            PartnerState::Shared(p) => Some(p),
-            PartnerState::Separate(mut p, lights) => {
-                if !lights.valid() {
-                    return Err(serde::de::Error::custom(
-                        "Invalid Kurenai partner lamp search",
-                    ));
-                }
-                p.lamps = Some(lights);
-                Some(p)
-            }
-        },
-    )
+    let state =
+        PartnerState::<Box<PartnerSnapshot>, Box<RoomLights>, RoomHolds>::deserialize(decoder)?;
+    let (mut p, lights) = match state {
+        PartnerState::Solo => return Ok(None),
+        PartnerState::Shared(p) => return Ok(Some(p)),
+        PartnerState::Separate(p, lights) => (p, Some(lights)),
+        PartnerState::Rooms(mut p, lights, holds) => {
+            p.holds = holds;
+            (p, lights)
+        }
+    };
+    if lights.as_ref().is_some_and(|l| !l.valid()) {
+        return Err(serde::de::Error::custom(
+            "Invalid Kurenai partner lamp search",
+        ));
+    }
+    p.lamps = lights;
+    Ok(Some(p))
 }
 
 #[derive(serde::Deserialize)]
@@ -246,7 +254,9 @@ impl WorldSnapshot {
             && self.streaming.compatible(&world.streaming)
             && self.roster.compatible(&world.roster)
             && self.player.actor.wound.valid()
-            && self.partner.as_ref().is_none_or(|p| p.player.actor.wound.valid())
+            && self.partner.as_ref().is_none_or(|p| {
+                p.player.actor.wound.valid() && p.holds.valid(self.roster.slot_count())
+            })
             && self.partner.is_some() == world.partner.is_some()
             && self.round.is_some() == world.round.is_some()
             && self.tutorial.is_some() == world.tutorial.is_some()
@@ -309,6 +319,7 @@ impl World {
         out.value(&self.player)?;
         let partner = match &self.partner {
             None => PartnerState::Solo,
+            Some(p) if !p.holds.shared() => PartnerState::Rooms(p, p.lamps.as_ref(), &p.holds),
             Some(p) => match &p.lamps {
                 Some(lights) => PartnerState::Separate(p, lights),
                 None => PartnerState::Shared(p),

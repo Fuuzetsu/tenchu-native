@@ -923,6 +923,10 @@ camera data. When loading an older state, the inactive camera starts
 with the stage defaults. States with custom guard replacements also
 require a build that supports those lineups. States without guard edits
 retain the earlier mission format.
+When players split up, the state records which rooms each camera can
+still see. Older builds cannot read states with separate lamp lists
+or different guard visibility timers. Older snapshots still load.
+If they lack separate timers, both views start with the shared timer.
 
 In co-op, a new state saved while the heroes use different room lights
 needs a build that supports both sets of lamps. Older states load with

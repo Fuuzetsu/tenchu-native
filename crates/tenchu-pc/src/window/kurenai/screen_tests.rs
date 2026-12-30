@@ -1920,3 +1920,39 @@ fn kurenai_disc_guard_room_visibility() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_split_views() -> Result<()> {
+    use crate::kurenai::coop_tests::areas::split_guard_room;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    for moved in 0..2 {
+        let mut w = split_guard_room(moved)?;
+        for _ in 0..15 {
+            w.tick_coop([&Default::default(); 2], Default::default(), &mut || 7)?;
+        }
+        w.mission.game.hidden = false;
+        w.mission.game.fade.alpha = 0.;
+        let state = super::weather_tests::checkpoint(&w)?;
+        let _ = draw(&mut g, &assets, &w, &target, "")?;
+        let scene = draw(
+            &mut g,
+            &assets,
+            &w,
+            &target,
+            &format!("active-14-18-{moved}-after"),
+        )?;
+        check_views(&mut g, &assets, &w, &Default::default(), &scene)?;
+        w.roster.get_mut(18).unwrap().state.sleep = true;
+        let hidden = draw(&mut g, &assets, &w, &target, "")?;
+        let diff = changed(&scene, &hidden);
+        assert_eq!(diff[moved], 0);
+        assert!(diff[1 - moved] > 1000, "{diff:?}");
+        w.restore(state.decode()?)?;
+        assert!(scene == draw(&mut g, &assets, &w, &target, "")?);
+    }
+    Ok(())
+}

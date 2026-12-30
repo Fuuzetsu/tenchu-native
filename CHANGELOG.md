@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, guards now disappear from each camera when its own
+  room timer expires. The second player can keep fighting a
+  guard without making it appear outside the room on the first screen.
+
 - Semimaru’s bite now deals damage once if he leaves on the same tick it
   hits. This applies to solo play and either player in Kurenai co-op.
 

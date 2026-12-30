@@ -54,7 +54,13 @@ impl Draw<'_> {
         );
     }
 
-    pub(super) fn items(&mut self, world: &World, viewer: Vec3, replaced_ropes: &[usize]) {
+    pub(super) fn items(
+        &mut self,
+        world: &World,
+        viewer: Vec3,
+        room: super::Room,
+        replaced_ropes: &[usize],
+    ) {
         let manager = &world.mission.items;
         for item in &manager.items {
             if item.rope.is_some() && !replaced_ropes.contains(&item.id) {
@@ -73,7 +79,9 @@ impl Draw<'_> {
         let enemies =
             (0..world.roster.slot_count()).filter_map(|i| world.roster.get(i).map(|e| &e.unit));
         for player in std::iter::once(&world.player).chain(partner).chain(enemies) {
-            if let Some(cord) = &player.cord {
+            if let Some(cord) = &player.cord
+                && room.owner(world, player.actor.id)
+            {
                 self.rope(cord.points(), usize::from(cord.hidden), true);
             }
         }

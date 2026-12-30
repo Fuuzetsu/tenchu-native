@@ -83,7 +83,7 @@ impl Overlay {
         world: &World,
         view: Projection,
         viewer: glam::Vec3,
-        camera: usize,
+        room: render::Room,
         Effects {
             precipitation,
             blood,
@@ -93,6 +93,7 @@ impl Overlay {
             map,
         }: Effects<'_>,
     ) -> Vec<(usize, Capture)> {
+        let camera = room.camera;
         let mut captures = Vec::new();
         let mut sampling = false;
         let stains = tracks
@@ -176,7 +177,7 @@ impl Overlay {
             world,
             view,
             viewer,
-            camera,
+            room,
             render::LayerOptions {
                 precipitation,
                 pool_scale,

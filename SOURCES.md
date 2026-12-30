@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai attached effects in separate rooms (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_activity,weapon_modelled,weapon_pause,weapon_trail_layered}.c`
+and `src/particle/{create_environment,create_hit,task_set,task_update}.c`.
+The spline draws during the weapon task, independently of skin submission.
+The power pill continues to sample five owner bones with two layers each.
+Rain recipe 268 also uses owner bones independently of the camera rain.
+Consequently hiding a remote skin alone left its effects suspended over
+unsubmitted terrain in episodes 3, 11 and 15.
+
+For the added co-op view, reuse the model's room decision when submitting
+sword trails, cords, sustained status effects, burning bodies and bone
+rain. Keep the task samples and updates shared. A projectile, pool or
+detached spray can cross a boundary or outlive the owner and retains its
+own draw. The one-camera game, scene cast and full-room preview keep
+their existing behavior. Japanese disc readbacks check both camera orders,
+the two network views, restore and repeated submission. The open passage
+in episode 15, shared floor in episode 0 and working door in episode 9
+still show the other hero's aura and Ayame's ribbon.
+
 ## Kurenai bag guide counters (2026-12-30)
 
 Compared the working stock, chosen counts, five slots and remaining

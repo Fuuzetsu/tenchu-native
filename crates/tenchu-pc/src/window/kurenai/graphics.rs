@@ -60,6 +60,9 @@ mod materials;
 #[path = "overlay.rs"]
 mod overlay;
 #[cfg(test)]
+#[path = "room_effect_tests.rs"]
+mod room_effect_tests;
+#[cfg(test)]
 #[path = "runoff_tests.rs"]
 pub(super) mod runoff_tests;
 #[cfg(test)]
@@ -924,12 +927,14 @@ impl Graphics {
             );
         }
         let background = self.frame.batches.len();
-        if draw_scene {
-            let excluded = rooms.and_then(|r| {
+        let room = tenchu_kurenai::particles::render::Room {
+            camera: index,
+            preview,
+            occluded: rooms.filter(|_| draw_scene).and_then(|r| {
                 map.occluded_hero(world, &stage.scene, &r[1 - index], index, view.eye)
-            });
-            let eligible =
-                |actor| preview || (Some(actor) != excluded && world.skin_in_room(actor, index));
+            }),
+        };
+        if draw_scene {
             stage.actors.draw(
                 &mut self.gpu,
                 assets,
@@ -941,7 +946,9 @@ impl Graphics {
                     stage.weather.actors(world, &self.options),
                     ui.tracks.map(|t| &t.spray),
                 ),
-                (view, player.into(), fog.depth, preview, eligible),
+                (view, player.into(), fog.depth, preview, |actor| {
+                    room.includes(world, actor)
+                }),
                 &self.options,
             )?;
             stage.weather.upload_coats(&self.gpu, &self.frame);
@@ -1002,7 +1009,7 @@ impl Graphics {
                 world,
                 view,
                 player.into(),
-                index,
+                room,
                 overlay::Effects {
                     precipitation: !replace,
                     blood: &self.options.blood,

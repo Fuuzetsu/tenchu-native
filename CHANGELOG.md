@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now hides a distant player’s aura, ropes and weapon
+  trails with the player in blocked rooms. Open passages still show
+  the effects from both cameras.
+
 - Open Tenchu Kurenai directly from the Gaisen, Tenchu 2 or Return
   from Darkness title screen. The desktop button asks for your ISO
   the first time. Press Right from RFD or Left from Gaisen to reach

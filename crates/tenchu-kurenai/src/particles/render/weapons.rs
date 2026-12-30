@@ -26,7 +26,7 @@ fn band([outer, inner]: [Vec3; 2], normal: Vec3) -> [Vec3; 2] {
 }
 
 impl Draw<'_> {
-    pub(super) fn weapons(&mut self, world: &World) {
+    pub(super) fn weapons(&mut self, world: &World, room: super::Room) {
         let game = &world.mission.game;
         let paused = game.paused || game.player_pauses != 0;
         let mut request = |weapons: &Weapons, resource: u16| {
@@ -46,19 +46,23 @@ impl Draw<'_> {
             }
         };
         if game.cutscene_status & 1 == 0 {
-            if let Some(p) = world.partner.as_deref().filter(|p| p.visible) {
+            if let Some(p) = world.partner.as_deref().filter(|p| p.visible)
+                && room.includes(world, super::SkinActor::Partner)
+            {
                 request(&p.player.weapons, p.player.actor.model_resource);
             }
             for e in (0..world.roster.slot_count())
                 .filter_map(|i| world.roster.get(i))
                 .chain(world.roster.semimaru.as_deref())
             {
-                if !e.state.sleep {
+                if !e.state.sleep && room.owner(world, e.unit.actor.id) {
                     request(&e.unit.weapons, e.unit.actor.model_resource);
                 }
             }
         }
-        request(&world.player.weapons, world.player.actor.model_resource);
+        if room.includes(world, super::SkinActor::Player) {
+            request(&world.player.weapons, world.player.actor.model_resource);
+        }
         if let Some(story) = &world.story {
             for actor in story.cast.members.iter().rev().filter(|a| a.track.active) {
                 if let Some(weapons) = &actor.weapons {

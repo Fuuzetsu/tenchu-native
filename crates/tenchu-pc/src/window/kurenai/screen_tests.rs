@@ -1957,6 +1957,64 @@ fn kurenai_disc_guard_room_split_views() -> Result<()> {
     Ok(())
 }
 
+type RoomPair = (&'static str, u8, [f32; 3], [f32; 3], f32, bool);
+
+pub(super) const ROOM_PAIRS: [RoomPair; 6] = [
+    // The stage camera can see an actor floating over a gap where
+    // their room's walls and ground are absent. Both feet are on
+    // the actual floor in the player's own room.
+    (
+        "castle",
+        15,
+        [5900., -1899., -15380.],
+        [6020., -1900., -14420.],
+        0.08,
+        false,
+    ),
+    (
+        "alley",
+        3,
+        [12620., -1300., -11300.],
+        [11420., -1300., -11420.],
+        0.27,
+        false,
+    ),
+    (
+        "yard",
+        11,
+        [3500., -500., -7340.],
+        [3260., -100., -8300.],
+        0.27,
+        false,
+    ),
+    // The same pair of area numbers in EP15 meets over a shared
+    // floor. EP0 shares whole models despite separate object masks.
+    (
+        "passage",
+        15,
+        [7820., -1900., -14780.],
+        [7700., -1899., -14900.],
+        0.27,
+        true,
+    ),
+    (
+        "seam",
+        0,
+        [5780., -1400., -11780.],
+        [5900., -1400., -11660.],
+        0.27,
+        true,
+    ),
+    (
+        "door",
+        9,
+        [1120., -2000., -1240.],
+        [1120., -2000., -1480.],
+        0.25,
+        true,
+    ),
+];
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
 fn kurenai_disc_partner_room_occlusion() -> Result<()> {
@@ -1966,61 +2024,7 @@ fn kurenai_disc_partner_room_occlusion() -> Result<()> {
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let mut g = graphics()?;
     let target = g.gpu.capture_target([1280, 480]);
-    for (name, ep, p, q, angle, open) in [
-        // The stage camera can see an actor floating over a gap where
-        // their room's walls and ground are absent. Both feet are on
-        // the actual floor in the player's own room.
-        (
-            "castle",
-            15,
-            [5900., -1899., -15380.],
-            [6020., -1900., -14420.],
-            0.08,
-            false,
-        ),
-        (
-            "alley",
-            3,
-            [12620., -1300., -11300.],
-            [11420., -1300., -11420.],
-            0.27,
-            false,
-        ),
-        (
-            "yard",
-            11,
-            [3500., -500., -7340.],
-            [3260., -100., -8300.],
-            0.27,
-            false,
-        ),
-        // The same pair of area numbers in EP15 meets over a shared
-        // floor. EP0 shares whole models despite separate object masks.
-        (
-            "passage",
-            15,
-            [7820., -1900., -14780.],
-            [7700., -1899., -14900.],
-            0.27,
-            true,
-        ),
-        (
-            "seam",
-            0,
-            [5780., -1400., -11780.],
-            [5900., -1400., -11660.],
-            0.27,
-            true,
-        ),
-        (
-            "door",
-            9,
-            [1120., -2000., -1240.],
-            [1120., -2000., -1480.],
-            0.25,
-            true,
-        ),
-    ] {
+    for (name, ep, p, q, angle, open) in ROOM_PAIRS {
         for index in 0..2 {
             let mut points = [p, q].map(Vec3::from);
             points.swap(0, index);

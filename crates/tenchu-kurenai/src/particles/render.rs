@@ -1,5 +1,8 @@
 //! Projected effect primitives use the original 12.4 pixel grid and inverse depth.
-use crate::{projection::Projection, world::World};
+use crate::{
+    projection::Projection,
+    world::{SkinActor, World},
+};
 use glam::{Vec3, Vec4};
 
 mod animation;
@@ -149,7 +152,10 @@ pub fn draw_with_precipitation(
         world,
         view,
         viewer,
-        camera,
+        Room {
+            camera,
+            ..Default::default()
+        },
         LayerOptions {
             precipitation,
             pool_scale: 1.,
@@ -291,6 +297,44 @@ fn in_layer(
     });
 }
 
+/// Shared model and effect selection for one gameplay camera. The host
+/// may identify an occluded hero from the actual opaque scenery batches.
+#[derive(Default, Clone, Copy)]
+pub struct Room {
+    pub camera: usize,
+    pub preview: bool,
+    pub occluded: Option<SkinActor>,
+}
+
+impl Room {
+    pub fn includes(self, world: &World, actor: SkinActor) -> bool {
+        self.preview || (self.occluded != Some(actor) && world.skin_in_room(actor, self.camera))
+    }
+
+    fn owner(self, world: &World, id: usize) -> bool {
+        let actor = if id == world.player.actor.id {
+            SkinActor::Player
+        } else if id == crate::coop::PARTNER {
+            SkinActor::Partner
+        } else if world
+            .roster
+            .semimaru
+            .as_deref()
+            .is_some_and(|s| s.unit.actor.id == id)
+        {
+            SkinActor::Semimaru
+        } else if let Some(slot) = id
+            .checked_sub(0x100)
+            .filter(|&s| s < world.roster.slot_count())
+        {
+            SkinActor::Enemy(slot)
+        } else {
+            return true;
+        };
+        self.includes(world, actor)
+    }
+}
+
 pub struct LayerOptions<'a> {
     pub precipitation: bool,
     pub pool_scale: f32,
@@ -305,7 +349,7 @@ pub fn draw_layers(
     world: &World,
     view: Projection,
     viewer: Vec3,
-    camera: usize,
+    room: Room,
     LayerOptions {
         precipitation,
         pool_scale,
@@ -315,7 +359,7 @@ pub fn draw_layers(
     mut emit: impl FnMut(Layer, Texture, Blend, Primitive),
 ) {
     in_layer(view, Layer::Other, &mut emit, |draw| {
-        draw.weapons(world);
+        draw.weapons(world, room);
         for (kind, origin, samples) in world
             .mission
             .particles
@@ -328,7 +372,7 @@ pub fn draw_layers(
     for priority in [20000, 22000, 23000, 23001] {
         if priority == 22000 {
             in_layer(view, Layer::Other, &mut emit, |draw| {
-                draw.items(world, viewer, replaced_ropes)
+                draw.items(world, viewer, room, replaced_ropes)
             });
             continue;
         }
@@ -342,13 +386,25 @@ pub fn draw_layers(
         {
             in_layer(view, Layer::of(task), &mut emit, |draw| match task {
                 super::Task::Animation(a) => {
+                    // A ground mark, projectile or spray can outlive the
+                    // actor and reach a different room. Only gate effects
+                    // that still follow a particular body.
+                    if super::status::tracked(a.kind)
+                        && a.owner.is_some_and(|id| !room.owner(world, id))
+                    {
+                        return;
+                    }
                     if player_pools || !a.player_pool(world) {
                         draw.animation(world, a, pool_scale);
                     }
                 }
                 super::Task::Arrow(a) => draw.arrow(a),
                 super::Task::Explosion(a) => draw.explosion(a),
-                super::Task::Burning(b) => draw.burning(world, b),
+                super::Task::Burning(b) => {
+                    if room.owner(world, b.owner) {
+                        draw.burning(world, b);
+                    }
+                }
                 super::Task::Firework(f) => draw.firework(f, world.mission.game.paused),
             });
         }
@@ -359,11 +415,16 @@ pub fn draw_layers(
                     .partner
                     .as_deref()
                     .is_some_and(|p| p.separate_view(&world.mission));
-                let second = camera == 1 && split;
+                let second = room.camera == 1 && split;
+                let other = if second {
+                    SkinActor::Player
+                } else {
+                    SkinActor::Partner
+                };
                 let frames = |player| weather.frames(world.mission.game.paused, player);
                 // Bone splashes travel with their actor. Both cameras can see
                 // them, but only one camera-relative field belongs in each view.
-                if precipitation && split {
+                if precipitation && split && room.includes(world, other) {
                     for (kind, origin, samples) in frames(!second).filter(|f| f.0 == 268) {
                         draw.samples(world, kind, origin, samples);
                     }

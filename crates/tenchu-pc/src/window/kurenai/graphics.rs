@@ -662,17 +662,17 @@ impl Graphics {
         }
         let fog = partner.map_or(world.display.fog.current, |p| p.fog.current);
         let aspect = self.options.aspect(world);
+        let map = geometry::StageDraw {
+            source: &stage.stage,
+            strips: &stage.scene.strips,
+            batches,
+            chunks,
+            visible: &visible,
+            preview,
+            follow_eye: false,
+        };
         if draw_scene {
-            geometry::StageDraw {
-                source: &stage.stage,
-                strips: &stage.scene.strips,
-                batches,
-                chunks,
-                visible: &visible,
-                preview,
-                follow_eye: false,
-            }
-            .prepare(&self.gpu, &mut stage.projected, &view, aspect.horizontal());
+            map.prepare(&self.gpu, &mut stage.projected, &view, aspect.horizontal());
         }
         let scenery = &stage.projected.mesh;
         let [x, y, z, w] = aspect.clip(view.matrix);
@@ -847,9 +847,14 @@ impl Graphics {
                 gpu::water_time(world),
             );
             if replace {
-                stage
-                    .weather
-                    .draw(&mut self.frame, world, view, aspect, &self.options.weather);
+                stage.weather.draw(
+                    &mut self.frame,
+                    world,
+                    view,
+                    aspect,
+                    &self.options.weather,
+                    (index, &map),
+                );
             }
             captures
         } else {

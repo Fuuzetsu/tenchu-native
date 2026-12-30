@@ -75,6 +75,42 @@ fn packed([x, y, z, q]: [f32; 4]) -> [f32; 4] {
 }
 
 impl StageDraw<'_> {
+    // The simplified wall collision can sit well below the eaves. Trace
+    // the actual room mesh once, before clipping and camera projection.
+    pub fn roofs(&self) -> crate::visuals::surfaces::Surfaces {
+        use crate::window::kurenai::graphics::weather::UNITS;
+        use crate::{
+            render_mesh,
+            visuals::surfaces::{GridFace, Surfaces},
+        };
+        let mut faces = Vec::new();
+        for &index in self.visible {
+            for batch in &self.batches[self.chunks[index].clone()] {
+                if !matches!(batch.mode, super::Mode::Opaque) {
+                    continue;
+                }
+                let range = batch.indices.start as usize..batch.indices.end as usize;
+                for tri in self.source.indices[range].chunks_exact(3) {
+                    faces.push(GridFace {
+                        positions: [0, 1, 2].map(|i| {
+                            let [x, y, z, _] = self.source.vertices[tri[i] as usize].position;
+                            Vec3::new(x, y, z) * UNITS
+                        }),
+                        flags: render_mesh::FOG,
+                    });
+                }
+            }
+        }
+        // SMP groups faces by material. Restore spatial locality before
+        // indexing the grid so a roof ray skips unrelated streets.
+        faces.sort_by_cached_key(|f| {
+            let [a, b, c] = f.positions;
+            let center = (a + b + c) / (3. * 2000.);
+            [center.x, center.z, center.y].map(|p| p.floor() as i16)
+        });
+        Surfaces::with_grid(&[], faces)
+    }
+
     pub fn prepare(&self, gpu: &Gpu, cached: &mut StageView, view: &Projection, horizontal: f32) {
         // Immutable SMP data and seams derived from this ordered room list
         // determine all index ranges. Textures and fog update independently.

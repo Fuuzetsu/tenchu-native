@@ -264,6 +264,12 @@ ground. Use **Snow cover** and **Snow drift softness** for accumulating snow.
 These effects follow fixed roofs. Moving objects do not provide shelter.
 Changing these settings recalculates buildup from the start of the stage.
 
+Enable **Roof runoff** and adjust **Roof drip amount** for rain that flows
+down sloped roofs and drips from the eaves. Each camera uses the fixed,
+opaque roof surfaces in its own rooms. Rain intensity and pooling speed
+affect how soon drips form. Set rain streak visibility to zero to see
+the drips by themselves.
+
 Adjust the wind, rain and thunder volumes and choose a thunder sound. The lead
 camera sets the sound level in split screen. Online, each machine
 follows its own camera. Optional weather sounds stop during pause and

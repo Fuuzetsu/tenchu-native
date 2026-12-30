@@ -163,6 +163,12 @@ impl Runtime {
                 Item::RainHaze => {
                     "Add distance haze in rain and blizzards. Walls and roofs shelter the view. This works independently of the original stage fog."
                 }
+                Item::RoofRunoff => {
+                    "Let rain run down exposed slopes and drip from fixed roof edges. Rain streak visibility can be zero while roof drips are active."
+                }
+                Item::RunoffAmount => {
+                    "Set the flow on wet roofs. Rain intensity and pooling speed determine how soon drips start. Zero hides roof runoff."
+                }
                 Item::RainStreaks => {
                     "Set the width and visibility of rain streaks and the brightness of splashes. Zero hides both. Lightning uses its own setting."
                 }
@@ -1105,9 +1111,9 @@ impl Runtime {
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
-                | SnowCover | SnowDrift | RainHaze | RainStreaks | ClearWeather
-                | StormLightning | StormBolts | StormInterval | StormThunder | ThunderStyle
-                | RainVolume | WindVolume => None,
+                | SnowCover | SnowDrift | RainHaze | RainStreaks | RoofRunoff | RunoffAmount
+                | ClearWeather | StormLightning | StormBolts | StormInterval | StormThunder
+                | ThunderStyle | RainVolume | WindVolume => None,
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,

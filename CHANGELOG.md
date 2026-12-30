@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **Roof runoff** and **Roof drip amount** settings add rain
+  flowing down fixed roofs and dripping from eaves in each view.
+
 - Removing Semimaru’s target in Kurenai’s F1 editor no longer stops
   the game. He returns to Ayame until his next search, even when she’s
   player two.

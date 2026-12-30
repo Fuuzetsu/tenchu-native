@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai optional roof runoff (2026-12-30)
+
+Verified SLPS-25384 episode 3 file 0 and file 5 eaves in the SMP
+meshes against tenchu-kurenai-decomp 8ba3a03 src/model/background_display.c.
+Simplified BOH collision slopes can be metres below the visible roof.
+Use the unprojected opaque faces in each camera’s selected rooms.
+Use the same terrain-height query as the optional rain particles for
+exposure and landings. No animated props or cutout alpha masks enter
+the roof geometry.
+
+Reuse the shared PC runoff slope checks, downhill and free-fall motion,
+350 mm eave clearance, release velocity and impact effects. Trace paths
+once per 10 m tile and keep only the surrounding nine tiles in each view.
+Sample the paths from the saved weather field. Intensity and wetness thin
+the releases at a fixed cadence so a seek can rebuild the same drops
+without a camera history. The 192-drop and 96-eave limits apply per eye.
+Original and F8 bypass runoff. Existing Modern presets and the shared rain
+demo retain their runoff settings.
+
 ## Kurenai Semimaru and enemy retirement (2026-12-30)
 
 Traced 8ba3a030 `src/character/{semimaru_main,enemy_near_target,

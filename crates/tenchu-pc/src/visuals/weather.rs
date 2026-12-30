@@ -15,7 +15,7 @@ const EAVE_LIMIT: usize = 96;
 #[cfg(not(target_arch = "wasm32"))]
 mod field;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use field::Accumulation;
+pub(crate) use field::{Accumulation, Runoff};
 mod preview;
 mod runoff;
 mod storm;
@@ -69,6 +69,11 @@ pub struct SurfaceWeather {
     pub flash: f32,
 }
 
+fn random(seed: &mut u32) -> f32 {
+    *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+    (*seed >> 8) as f32 / 16777216.0
+}
+
 impl Weather {
     pub fn prewarm(
         &mut self,
@@ -86,8 +91,7 @@ impl Weather {
     }
 
     fn random(&mut self) -> f32 {
-        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
-        (self.seed >> 8) as f32 / 16777216.0
+        random(&mut self.seed)
     }
 
     pub fn reset_particles(&mut self, mode: WeatherMode) {

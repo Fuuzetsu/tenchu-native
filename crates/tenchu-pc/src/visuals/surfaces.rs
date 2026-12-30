@@ -110,6 +110,17 @@ impl Surfaces {
         self.top
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn bottom(&self) -> f32 {
+        let mut bottom = self.top;
+        let mut index = 0;
+        while let Some(node) = self.nodes.get(index) {
+            bottom = bottom.max(node.bounds.max.y);
+            index = node.subtree_end;
+        }
+        bottom
+    }
+
     pub fn exposed(&self, position: Vec3, velocity: Vec3) -> bool {
         let rise = (position.y - self.top() + 100.0).max(100.0);
         let start = position - velocity * (rise / velocity.y.max(0.001));

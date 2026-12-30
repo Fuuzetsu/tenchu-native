@@ -12,6 +12,20 @@ pub(crate) struct Accumulation {
     weather: Weather,
 }
 
+pub(crate) struct Runoff {
+    surfaces: Surfaces,
+    paths: runoff::Catchment,
+}
+
+impl Runoff {
+    pub(crate) fn new(surfaces: Surfaces) -> Self {
+        Self {
+            surfaces,
+            paths: Default::default(),
+        }
+    }
+}
+
 impl Accumulation {
     pub(crate) fn sample(
         &mut self,
@@ -64,13 +78,35 @@ impl Accumulation {
         weather.tick = Some(end);
         weather.sample(settings, (fields & 1) as f32 * 0.5)
     }
+
+    pub(crate) fn field(
+        &mut self,
+        fields: u32,
+        (camera, eye): (Mat4, Vec3),
+        settings: &Settings,
+        surfaces: &Surfaces,
+        height: impl Fn(Vec3) -> Option<f32>,
+        runoff: Option<&mut Runoff>,
+    ) -> Geometry {
+        let weather = &mut self.weather;
+        weather.populate(fields, camera, eye, settings, surfaces, &height);
+        if let Some(roof) = runoff {
+            roof.paths
+                .sample(weather, fields, eye, settings, &roof.surfaces, height);
+        }
+        weather.geometry_from(camera, 1., settings, Some(eye))
+    }
+
+    pub(crate) fn flash(&self, settings: &Settings) -> f32 {
+        self.weather.storm.flash(settings, 1.)
+    }
 }
 
 impl Weather {
     /// Reuse the shared drop sizes, speeds, splashes and soft geometry.
     /// Tile world space around the eye. Moving between two local cameras
     /// changes the selected copies, never the active clock or lane seeds.
-    pub(crate) fn field(
+    fn populate(
         &mut self,
         fields: u32,
         camera: Mat4,
@@ -78,8 +114,7 @@ impl Weather {
         settings: &Settings,
         surfaces: &Surfaces,
         height: impl Fn(Vec3) -> Option<f32>,
-    ) -> Geometry {
-        self.tick = Some(u64::from(fields / 2));
+    ) {
         self.reset_particles(settings.mode);
         self.seed = (self.climate.stage as u32).wrapping_mul(0x9e3779b9);
         self.storm = Storm::field(fields / 2, eye, settings);
@@ -139,7 +174,6 @@ impl Weather {
                 life: 1,
             });
         }
-        self.geometry_from(camera, 1., settings, Some(eye))
     }
 }
 
@@ -240,20 +274,21 @@ mod tests {
         let camera = Mat4::perspective_lh(1.5, 1.5, 10., 200_000.);
         let eye = Vec3::ZERO;
         let surfaces = Surfaces::default();
-        let mut weather = Weather::default();
-        let sample = |weather: &mut Weather, time| {
-            let geometry = weather.field(time, camera, eye, &settings, &surfaces, |_| None);
+        let mut weather = Accumulation::default();
+        let sample = |weather: &mut Accumulation, time| {
+            let geometry = weather.field(time, (camera, eye), &settings, &surfaces, |_| None, None);
             bytemuck::cast_slice::<_, u8>(&geometry.vertices).to_vec()
         };
         let start = sample(&mut weather, 1_000_000);
         assert!(!start.is_empty());
-        let first = weather.particles.clone();
+        let first = weather.weather.particles.clone();
         let next = sample(&mut weather, 1_000_001);
         assert!(start != next);
         let pair = first
             .iter()
             .find_map(|a| {
                 weather
+                    .weather
                     .particles
                     .iter()
                     .find(|b| a.size == b.size && a.position.distance(b.position) < 100.)
@@ -265,9 +300,14 @@ mod tests {
         assert!(start == sample(&mut weather, 1_000_000));
         assert!(
             weather
-                .field(1_000_000, camera, eye, &settings, &surfaces, |_| Some(
-                    -100_000.
-                ))
+                .field(
+                    1_000_000,
+                    (camera, eye),
+                    &settings,
+                    &surfaces,
+                    |_| Some(-100_000.),
+                    None
+                )
                 .vertices
                 .is_empty()
         );

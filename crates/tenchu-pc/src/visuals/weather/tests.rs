@@ -563,3 +563,71 @@ fn random_weather_seek_preserves_accumulation_and_ambience() {
         assert_eq!((mix.wind, mix.rain), (0., 0.));
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn runoff_paths_reach_the_eave_and_seek_independently_of_camera_history() {
+    let surfaces = surfaces();
+    let mut settings = Settings {
+        mode: WeatherMode::Rain,
+        amount: 100,
+        quality: 2,
+        streaks: 0,
+        wind: 0,
+        runoff_amount: 100,
+        ..Default::default()
+    };
+    let mut rain = Weather {
+        wet: 1.,
+        ..Default::default()
+    };
+    let eye = Vec3::new(-6600., -2700., 0.);
+    let mut paths = runoff::Catchment::default();
+    let sample =
+        |paths: &mut runoff::Catchment, rain: &mut Weather, settings: &Settings, eye, fields| {
+            rain.reset_particles(settings.mode);
+            paths.sample(rain, fields, eye, settings, &surfaces, |_| None);
+            assert!(rain.runoff.len() <= RUNOFF_LIMIT && rain.splashes.len() <= SPLASH_LIMIT);
+            rain.runoff.iter().map(|p| p.position).collect::<Vec<_>>()
+        };
+    let full = sample(&mut paths, &mut rain, &settings, eye, 240);
+    assert!(full.iter().any(|p| p.x > -6000. && p.y < -2000.));
+    assert!(full.iter().any(|p| p.x < -6000. && p.y > -2000.));
+    assert!(full.iter().all(|p| p.y < 1001.));
+    assert!(
+        rain.splashes
+            .iter()
+            .any(|s| (s.hit.position.y - 1000.).abs() < 1.)
+    );
+    let half = sample(&mut paths, &mut rain, &settings, eye, 241);
+    let next = sample(&mut paths, &mut rain, &settings, eye, 242);
+    assert_ne!(full, half);
+    assert_ne!(next, half);
+
+    // Push the first camera completely out of the cache.
+    for x in 1..=4 {
+        assert!(
+            sample(
+                &mut paths,
+                &mut rain,
+                &settings,
+                Vec3::X * (x as f32 * 100_000.),
+                u32::MAX
+            )
+            .is_empty()
+        );
+    }
+    assert_eq!(sample(&mut paths, &mut rain, &settings, eye, 240), full);
+    settings.runoff_amount = 10;
+    let sparse = sample(&mut paths, &mut rain, &settings, eye, 240);
+    assert!(!sparse.is_empty() && sparse.len() < full.len());
+    settings.runoff = false;
+    assert!(sample(&mut paths, &mut rain, &settings, eye, 240).is_empty());
+    settings.runoff = true;
+    rain.wet = 0.;
+    assert!(sample(&mut paths, &mut rain, &settings, eye, 240).is_empty());
+    rain.wet = 1.;
+    runoff::Catchment::default()
+        .sample(&mut rain, 240, eye, &settings, &surfaces, |_| Some(-10000.));
+    assert!(rain.runoff.is_empty());
+}

@@ -2,6 +2,7 @@
 //! on the original schedule. Neither the camera nor F1 advances the field.
 use super::{
     Aspect, Mesh, Options, Projection, World,
+    geometry::StageDraw,
     gpu::{Gpu, WeatherSurface},
 };
 use crate::{
@@ -9,7 +10,7 @@ use crate::{
     settings::{Climate, Weather as Settings},
     visuals::{
         surfaces::{GridFace, Surfaces},
-        weather::{Accumulation, Weather},
+        weather::{Accumulation, Runoff},
     },
 };
 use glam::{Mat4, Vec3};
@@ -21,11 +22,17 @@ pub(super) const UNITS: f32 = 10.;
 #[derive(Default)]
 pub(super) struct Atmosphere {
     shelter: Option<Surfaces>,
-    weather: Weather,
     accumulation: Accumulation,
+    roofs: [Option<Roofs>; 2],
     surface: Option<WeatherSurface>,
     active: bool,
     haze: bool,
+}
+
+struct Roofs {
+    visible: Vec<usize>,
+    preview: bool,
+    runoff: Runoff,
 }
 
 fn cover_faces(stage: &tenchu_assets::kurenai::Stage) -> impl Iterator<Item = [Vec3; 3]> {
@@ -158,6 +165,7 @@ impl Atmosphere {
         view: Projection,
         aspect: Aspect,
         settings: &Settings,
+        (index, stage): (usize, &StageDraw<'_>),
     ) {
         let fields = world.mission.particles.stage.weather_fields();
         let climate = climate(world);
@@ -171,12 +179,29 @@ impl Atmosphere {
         let camera = Mat4::from_cols_array_2d(&aspect.clip(view.matrix))
             * Mat4::from_scale(Vec3::splat(1. / UNITS));
         let eye = view.eye * UNITS;
-        self.weather.climate = climate;
-        let geometry = self
-            .weather
-            .field(fields, camera, eye, &settings, surfaces, height);
+        let roofs = &mut self.roofs[index];
+        let runoff = (settings.mode.rain()
+            && settings.runoff
+            && settings.runoff_amount > 0
+            && settings.amount > 0)
+            .then(|| {
+                if roofs
+                    .as_ref()
+                    .is_none_or(|r| r.visible != stage.visible || r.preview != stage.preview)
+                {
+                    *roofs = Some(Roofs {
+                        visible: stage.visible.to_vec(),
+                        preview: stage.preview,
+                        runoff: Runoff::new(stage.roofs()),
+                    });
+                }
+                &mut roofs.as_mut().unwrap().runoff
+            });
+        let geometry =
+            self.accumulation
+                .field(fields, (camera, eye), &settings, surfaces, height, runoff);
         mesh.weather(&geometry.vertices);
-        let flash = self.weather.sample(&settings, 1.).flash;
+        let flash = self.accumulation.flash(&settings);
         if flash > 0. && surfaces.exposed(eye, Vec3::Y) && height(eye).is_none_or(|y| eye.y < y) {
             mesh.rect([0., 0., 512., 224.], [0.72, 0.8, 1., flash]);
         }

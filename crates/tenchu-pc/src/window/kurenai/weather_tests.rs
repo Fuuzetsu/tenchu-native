@@ -336,6 +336,8 @@ fn kurenai_weather_settings_affect_presentation_only() {
         Item::SnowDrift,
         Item::RainHaze,
         Item::RainStreaks,
+        Item::RoofRunoff,
+        Item::RunoffAmount,
         Item::ClearWeather,
         Item::StormInterval,
         Item::StormLightning,
@@ -348,9 +350,7 @@ fn kurenai_weather_settings_affect_presentation_only() {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    for item in [Item::RoofRunoff, Item::Footprints] {
-        assert!(rows.iter().all(|row| row.item != item));
-    }
+    assert!(rows.iter().all(|row| row.item != Item::Footprints));
     assert_eq!(
         settings.rendering().graphics.weather.mode,
         WeatherMode::Original
@@ -438,6 +438,7 @@ fn kurenai_disc_dry_bridge_weather() -> Result<()> {
     settings.amount = 100;
     settings.quality = 2;
     settings.streaks = 0;
+    settings.runoff = false;
     settings.wetness = 0;
     settings.puddles = 0;
     settings.haze = 0;
@@ -703,5 +704,142 @@ fn sheltered_mist(gpu: &mut super::gpu::Gpu) -> Result<()> {
             assert!(range.contains(&red[2]), "{mode:?} {samples}x {red:?}");
         }
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_roof_runoff() -> Result<()> {
+    use crate::settings::{Weather, WeatherMode};
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut world = save.loadout(Hero::for_episode(3).unwrap()).load_world(
+        &assets,
+        0,
+        Mission::new(3, 1),
+        &save,
+    )?;
+    world.enable_coop(&assets, 0)?;
+    world.story = None;
+    world.mission.game.cutscene_status = 0;
+    world.mission.game.cutscene_mode = 0;
+    world.mission.game.hidden = false;
+    for _ in 0..140 {
+        step(&mut world)?;
+    }
+    world.mission.game.fade.alpha = 0.;
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    g.options.hud = false;
+    g.options.widescreen = true;
+    let mut settings = Weather {
+        mode: WeatherMode::Rain,
+        amount: 100,
+        runoff_amount: 100,
+        pooling: 1000,
+        quality: 2,
+        wetness: 0,
+        puddles: 0,
+        haze: 0,
+        streaks: 0,
+        ..Default::default()
+    };
+    // Two distant roofs, with both player views in the same output.
+    for (i, (file, point, offset)) in [
+        (0, [15201., -1592., -8489.], [100., -230., 410.]),
+        (5, [6456., -1602., -8370.], [400., -280., 50.]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let actor = if i == 0 {
+            &mut world.player.actor
+        } else {
+            &mut world.partner.as_mut().unwrap().player.actor
+        };
+        actor.position = Vec3::from(point);
+        let stream = &mut world.streaming;
+        for entry in stream.layout.entries(file) {
+            stream.resident.install(entry);
+            stream.animations.install(entry);
+        }
+        g.options.cinematic[i] = Some((
+            View {
+                eye: Vec3::from(point) + Vec3::from(offset),
+                target: Vec3::from(point),
+                ..Default::default()
+            },
+            360.,
+        ));
+    }
+    let state = checkpoint(&world)?;
+    let mut draw =
+        |world: &World, weather: &Weather, index: Option<usize>, tag: &str| -> Result<Vec<u8>> {
+            g.options.weather = weather.clone();
+            g.options.network_view = index;
+            let target = g
+                .gpu
+                .capture_target([if index.is_some() { 640 } else { 1280 }, 360]);
+            g.draw(&assets, world, &target)?;
+            if !tag.is_empty()
+                && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+            {
+                capture::read_image(
+                    &g.gpu.device,
+                    &g.gpu.queue,
+                    &target,
+                    &std::path::Path::new(&dir).join(format!("kurenai-roof-{tag}.png")),
+                )?;
+            }
+            capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+        };
+    let rain = draw(&world, &settings, None, "drips")?;
+    settings.runoff = false;
+    let hidden = draw(&world, &settings, None, "dry")?;
+    settings.runoff = true;
+    settings.runoff_amount = 0;
+    assert!(hidden == draw(&world, &settings, None, "")?);
+    settings.runoff_amount = 100;
+    let mut changes = [0usize; 2];
+    for (a, b) in rain
+        .chunks_exact(1280 * 4)
+        .zip(hidden.chunks_exact(1280 * 4))
+    {
+        for (x, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+            changes[x / 640] += usize::from(p[..3] != q[..3]);
+        }
+    }
+    assert!(changes.iter().all(|&count| count > 100), "{changes:?}");
+    for index in 0..2 {
+        let peer = draw(&world, &settings, Some(index), "")?;
+        let offset = index * 640 * 4;
+        let error: usize = rain
+            .chunks_exact(1280 * 4)
+            .zip(peer.chunks_exact(640 * 4))
+            .map(|(pair, local)| {
+                pair[offset..offset + local.len()]
+                    .iter()
+                    .zip(local)
+                    .map(|(&a, &b)| usize::from(a.abs_diff(b)))
+                    .sum::<usize>()
+            })
+            .sum();
+        assert!(error < 640 * 360 * 3, "camera {index} RGB error {error}");
+    }
+    assert!(rain == draw(&world, &settings, None, "")?);
+    assert!(state.bytes()? == checkpoint(&world)?.bytes()?);
+    for _ in 0..8 {
+        step(&mut world)?;
+    }
+    assert!(rain != draw(&world, &settings, None, "")?);
+    world.restore(state.decode::<WorldSnapshot>()?)?;
+    assert!(rain == draw(&world, &settings, None, "")?);
     Ok(())
 }

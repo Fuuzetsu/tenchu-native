@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai co-op Beniya gate read (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/stage/{beniya_spy,event_stage07,warp_request,background_stream}.c`
+and `src/cutscene/{playback,read_stage_sound}.c`. GetEventStage07 locks
+event 93 at EP16 judgment 1. The spy's encounter sets judgment 2
+before CutReadStageSeTask waits for stage read status 1. Meanwhile
+BackMdlCtrlProc waits on bit 2 of the cutscene read status.
+
+Only the co-op extension lets the lead wait on 93 facing the gate
+when the other hero finds the spy. Starting the read at judgment 2
+during the scene left the two tasks waiting on each other. Defer that
+gate until the shared scene returns. Keep the solo check and EP17's
+redirect to 94. The SLPS-25384 fixture has the partner lead the read
+through gate 89, then places the pair at 93 and the spy. Both the
+Story and All Missions cases reach the next fight after the skip.
+
 ## Kurenai player two at Continue (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/continue.c` and

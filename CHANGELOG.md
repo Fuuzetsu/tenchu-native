@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai episode 16 co-op, the arena now opens when the spy scene
+  finishes, even if the lead was already waiting at the gate.
+
 - Kurenai rewind recordings now include the split layout, map marker,
   free camera scenery and player and weapon models. Turning recorded
   graphics off restores the viewer’s own choices, including text

@@ -524,3 +524,66 @@ fn kurenai_disc_coop_gate_after_first_battle() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_during_spy_return() -> Result<()> {
+    use tenchu_kurenai::{cutscene::Phase, mission::GameMode};
+
+    // The timer selects the two far-side Beniya placements.
+    for (hero, timer, scene) in [(Hero::Rin, 34129, 7), (Hero::Ayame, 17435, 8)] {
+        let mut w = super::party(16, true, 0, hero, true);
+        if hero != Hero::for_episode(16).unwrap() {
+            w.mission.mode = GameMode::AllMissions;
+        }
+        let mut port = Port::default();
+        port.digital.held = START;
+        for _ in 0..40 {
+            w.tick_coop(
+                [&port, &Port::default()],
+                [Control::default(); 2],
+                &mut || timer,
+            )?;
+        }
+        w.mission.enemy_control = 1;
+        place(&mut w, 1, 89);
+        advance(&mut w, 1, &Port::default())?;
+        finish_read(&mut w, 89)?;
+        place(&mut w, 0, 93);
+        advance(&mut w, 0, &Port::default())?;
+        assert_eq!(w.streaming.event, 93);
+        assert_eq!(w.mission.game.stage_read_status, 1);
+
+        let spy = w.objects.spy.as_ref().unwrap().model.translation;
+        place_hero(&mut w, 1, spy, 0.);
+        advance(&mut w, 1, &Port::default())?;
+        assert_ne!(w.mission.game.stage_events & 0xf0, 0);
+        let mut played = false;
+        for _ in 0..120 {
+            advance(&mut w, 0, &port)?;
+            let d = &w.story.as_ref().unwrap().director;
+            assert_eq!(d.scene, scene);
+            if d.phase == Phase::Waiting && played {
+                break;
+            }
+            assert_eq!(w.mission.game.stage_read_status, 1);
+            played |= d.phase == Phase::Playing;
+        }
+        let d = &w.story.as_ref().unwrap().director;
+        assert!(played);
+        assert_eq!(d.phase, Phase::Waiting);
+        assert_eq!(w.mission.game.stage_read_status, 4);
+        for _ in 0..160 {
+            advance(&mut w, 0, &port)?;
+            if w.mission.game.episode_step == 3 {
+                break;
+            }
+        }
+        let g = &w.mission.game;
+        assert_eq!((g.judgment, g.episode_step, g.stage_read_status), (3, 3, 1));
+        assert_ne!(g.cutscene_status & 4, 0);
+        assert_eq!(w.story.as_ref().unwrap().director.scene, 1);
+        assert!(w.partner.as_ref().unwrap().visible);
+    }
+    Ok(())
+}

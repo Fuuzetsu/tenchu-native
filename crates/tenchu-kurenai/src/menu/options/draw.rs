@@ -1,4 +1,4 @@
-use super::{Options, Page, State, button_for};
+use super::{Options, Page, State};
 use crate::menu::alpha;
 use crate::save::Save;
 use tenchu_assets::kurenai::{
@@ -221,7 +221,7 @@ impl Options {
         match self.page {
             Page::Sound => {
                 for (i, v) in [s.music_volume, s.effects_volume].into_iter().enumerate() {
-                    let dx = (i32::from(v) * 141 * 16 / 100) as f32 / 16.;
+                    let dx = (i32::from(v as i8) * 141 * 16 / 100) as f32 / 16.;
                     out.push(offset(alpha(g.sound_toggle[i].quad(art), a), dx));
                 }
                 toggle(
@@ -244,10 +244,11 @@ impl Options {
             }
             Page::Config => {
                 let buttons = &g.controls_toggle;
+                let assigned = s.controls().mapping.buttons_by_action();
                 for (i, row) in buttons.iter().enumerate().take(8) {
                     let mut source = *row;
                     let changed = self.mapping.filter(|_| self.sub == i);
-                    let index = changed.unwrap_or_else(|| button_for(s.button_mapping, i));
+                    let index = changed.unwrap_or(assigned[i]);
                     source.uv[0] = buttons[index].uv[0];
                     source.uv[2] = buttons[index].uv[2];
                     let opacity = if changed.is_some() {

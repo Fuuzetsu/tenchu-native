@@ -69,13 +69,6 @@ pub(super) struct Options {
     petals: Option<Task>,
 }
 
-fn button_for(mapping: [u8; 8], action: usize) -> usize {
-    mapping
-        .iter()
-        .position(|&v| usize::from(v) == action)
-        .unwrap()
-}
-
 fn select(tick: &mut Tick, mut row: usize, count: usize, buttons: [u16; 2]) -> usize {
     for (i, b) in buttons.into_iter().enumerate() {
         if tick.port.menu_repeat & b != 0 {
@@ -151,10 +144,10 @@ impl Options {
                 };
                 let old = *volume;
                 if held & LEFT != 0 {
-                    *volume = volume.saturating_sub(1);
+                    *volume = (*volume as i8).wrapping_sub(1).max(0) as u8;
                 }
                 if held & RIGHT != 0 {
-                    *volume = (*volume + 1).min(100);
+                    *volume = (*volume as i8).wrapping_add(1).min(100) as u8;
                 }
                 if self.sub == 1 && held & (LEFT | RIGHT) != 0 && self.preview_delay == 0 {
                     self.preview_delay = 19;
@@ -195,7 +188,8 @@ impl Options {
             }
             (Page::Config, 0..=7) if ok => {
                 tick.sound(22);
-                self.mapping = Some(button_for(tick.save.settings.button_mapping, self.sub));
+                self.mapping =
+                    Some(tick.save.settings.controls().mapping.buttons_by_action()[self.sub]);
             }
             (Page::Config, 8) => {
                 let old = tick.save.settings.vibration;

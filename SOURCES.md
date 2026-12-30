@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai Options and card button assignments (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a030 `src/menu/option_config.c`,
+`src/menu/option_controls.c`, `src/character/pad_mapping.c`,
+`src/menu/option_pages.c` and `include/save.h`. The JP menu stores an
+action index per physical button and swaps the displaced action on
+confirmation. For a checksummed image with missing actions the native
+host uses the default assignment until explicitly remapped. The file
+and the card bytes in memory stay intact on inspection. OptionSound
+updates and displays its volume with signed-byte arithmetic.
+
 ## Kurenai co-op technique cameras (2026-12-30)
 
 Checked 8ba3a030 `src/character/player_camera.c`,

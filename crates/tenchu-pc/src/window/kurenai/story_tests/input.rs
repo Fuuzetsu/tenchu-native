@@ -118,3 +118,102 @@ fn kurenai_disc_pause_after_primary_disconnect() -> Result<()> {
     assert!(!c.world().unwrap().mission.game.paused);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_options_recover_card_mapping_and_relaunch_both_players() -> Result<()> {
+    use tenchu_kurenai::input::{RIGHT, SQUARE, UP};
+
+    let root = std::env::temp_dir().join(format!("tenchu-krn-remap-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let card = root.join(CARD_FILE);
+    let assets = assets()?;
+    let open = || Campaign::with_disc(Arc::clone(&assets), Storage::at(card.clone()), None, true);
+
+    // A valid checksum can cover an invalid mapping on an imported card.
+    // The menu must still open and cancel without rewriting the profile.
+    let mut imported = Save::default();
+    imported.settings.show_initial_options = false;
+    imported.settings.button_mapping[2] = 1;
+    imported.settings.music_volume = 0xff;
+    let original = imported.encode();
+    fs::write(&card, &original).unwrap();
+    let mut c = open()?;
+    c.title(true)?;
+    let press = |c: &mut Campaign, buttons, fields| -> Result<()> {
+        let mut ports = [Port::default(), Port::default()];
+        for field in 0..fields {
+            ports[0].update(Pad {
+                buttons: if field == 0 { buttons } else { 0 },
+                ..Default::default()
+            });
+            c.tick(&mut ports, &mut || 7)?;
+        }
+        Ok(())
+    };
+    press(&mut c, 0, 35)?;
+    press(&mut c, UP, 2)?;
+    press(&mut c, CIRCLE, 120)?;
+    assert_eq!(c.process.page(), Some(Page::Options));
+    for _ in 0..3 {
+        press(&mut c, DOWN, 2)?;
+    }
+    press(&mut c, CIRCLE, 40)?;
+    let Process::Menu(menu) = &c.process else {
+        unreachable!()
+    };
+    assert!(!menu.draw(&c.save, c.art.as_ref().unwrap()).is_empty());
+    press(&mut c, CIRCLE, 2)?;
+    press(&mut c, RIGHT, 2)?;
+    press(&mut c, CROSS, 2)?;
+    assert_eq!(c.save.settings, imported.settings);
+    assert_eq!(fs::read(&card).unwrap(), original);
+
+    // Assign attack to physical Circle, displacing guard onto Square.
+    press(&mut c, CIRCLE, 2)?;
+    press(&mut c, RIGHT | CIRCLE, 2)?;
+    assert_eq!(c.save.settings.button_mapping, [1, 0, 2, 3, 4, 5, 6, 7]);
+    press(&mut c, UP, 2)?;
+    press(&mut c, UP, 2)?;
+    press(&mut c, RIGHT, 2)?;
+    assert!(c.save.settings.toggle_lock);
+    press(&mut c, CROSS, 40)?;
+
+    // OptionSound increments a signed byte from -1 to zero.
+    for _ in 0..3 {
+        press(&mut c, UP, 2)?;
+    }
+    press(&mut c, CIRCLE, 40)?;
+    press(&mut c, RIGHT, 2)?;
+    assert_eq!(c.save.settings.music_volume, 0);
+    press(&mut c, CROSS, 40)?;
+
+    // Return to memory, save and confirm the overwrite using raw Circle.
+    press(&mut c, UP, 2)?;
+    press(&mut c, UP, 2)?;
+    press(&mut c, CIRCLE, 40)?;
+    press(&mut c, CIRCLE, 80)?;
+    assert_eq!(fs::read(&card).unwrap(), original);
+    press(&mut c, CIRCLE, 12)?;
+    let mut loaded = open()?;
+    assert_eq!(loaded.save.settings, c.save.settings);
+
+    let request = Request::default();
+    loaded.start(request, loaded.save.loadout(request.hero))?;
+    inventory::ready(&mut loaded)?;
+    loaded.world_mut().unwrap().mission.game.flags = 0;
+    let mut pads = Pads::default();
+    let circle = Some(Pad {
+        buttons: CIRCLE,
+        ..Default::default()
+    });
+    loaded.read(&mut pads, [circle; 2]);
+    loaded.tick(&mut pads.ports, &mut || 7)?;
+    let w = loaded.world().unwrap();
+    let partner = w.partner.as_ref().unwrap();
+    for input in [&w.player.input, &partner.player.input] {
+        assert_eq!(input.buttons.pressed, SQUARE);
+    }
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}

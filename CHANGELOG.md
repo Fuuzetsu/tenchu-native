@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed two Kurenai Options crashes when an imported save has
+  an incomplete button layout or an out-of-range volume.
+
 - In Kurenai co-op, finishing a throw or stealth kill now releases the
   correct camera while the other hero’s technique continues.
 

@@ -311,16 +311,35 @@ impl Default for Mapping {
 
 impl Mapping {
     pub fn new(indices: [u8; 8]) -> Option<Self> {
-        indices.iter().all(|&i| i < 8).then_some(Self(indices))
+        // OptionConfig always swaps two assignments. Missing actions make
+        // the inverse Action2Pad lookup invalid even if every ID is in range.
+        let mut used = [false; 8];
+        for i in indices {
+            let slot = used.get_mut(usize::from(i))?;
+            if *slot {
+                return None;
+            }
+            *slot = true;
+        }
+        Some(Self(indices))
     }
+
+    pub(crate) fn buttons_by_action(self) -> [usize; 8] {
+        let mut buttons = [0; 8];
+        for (button, action) in self.0.into_iter().enumerate() {
+            buttons[usize::from(action)] = button;
+        }
+        buttons
+    }
+
     pub(crate) fn assign(mapping: &mut [u8; 8], button: usize, action: u8) -> bool {
-        let Some(other) = mapping.iter().position(|&n| n == action) else {
-            return false;
-        };
-        if button >= mapping.len() {
+        if button >= mapping.len() || usize::from(action) >= mapping.len() {
             return false;
         }
-        mapping.swap(button, other);
+        let mut valid = Self::new(*mapping).unwrap_or_default();
+        let other = valid.buttons_by_action()[usize::from(action)];
+        valid.0.swap(button, other);
+        *mapping = valid.0;
         true
     }
 

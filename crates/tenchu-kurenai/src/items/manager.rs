@@ -359,6 +359,23 @@ impl Manager {
         )
     }
 
+    // Both callbacks can read their owner after enemy_reset releases the
+    // model. The bolt samples the pursued hero's position at descent and
+    // the top still draws its random angle at the time of release.
+    pub(crate) fn retire_shooter(&mut self, actor: &Character, yaw: f32) {
+        for item in self.items.iter_mut().filter(|i| i.owner == Some(actor.id)) {
+            match (item.code, item.state) {
+                (0x276d, State::Release)
+                    if item.child_index == 0 && item.step <= 1 && item.hit_target.is_none() =>
+                {
+                    item.hit_target = actor.target;
+                }
+                (0x2768, State::Release | State::Top) => item.drop_facing = yaw,
+                _ => (),
+            }
+        }
+    }
+
     pub(crate) fn interrupt_use(&mut self, actor: usize) {
         // F1 can return to aim before the next item tick. Make the hand
         // callbacks observe the interruption, including every spread child.

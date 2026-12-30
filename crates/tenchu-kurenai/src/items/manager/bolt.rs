@@ -104,22 +104,6 @@ impl Item {
 }
 
 impl Manager {
-    pub(crate) fn retire_archer(&mut self, actor: &super::Character) {
-        // Preserve which hero to follow before enemy_reset frees this slot.
-        // The actual position is sampled when the ascent ends.
-        for item in &mut self.items {
-            if item.owner == Some(actor.id)
-                && item.code == 0x276d
-                && item.state == State::Release
-                && item.child_index == 0
-                && item.step <= 1
-                && item.hit_target.is_none()
-            {
-                item.hit_target = actor.target;
-            }
-        }
-    }
-
     pub(super) fn add_bolt(&mut self, index: usize) {
         let parent = &self.items[index];
         let position = parent.body.position;

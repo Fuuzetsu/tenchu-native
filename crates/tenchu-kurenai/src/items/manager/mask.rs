@@ -117,7 +117,12 @@ impl Item {
             self.drop_facing = if t.action_flags2 & 0x200000000 != 0 {
                 t.yaw
             } else {
-                wrap(ctx.owner.model.rotation.y + 1.8849558 * (1. + ctx.fraction()))
+                let yaw = if self.owner == Some(ctx.owner.actor.id) {
+                    ctx.owner.model.rotation.y
+                } else {
+                    self.drop_facing
+                };
+                wrap(yaw + 1.8849558 * (1. + ctx.fraction()))
             };
             self.bounce_count = 0;
             self.body.flags &= !0x1000;

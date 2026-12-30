@@ -352,8 +352,8 @@ impl Roster {
                     // Release the old identity before this slot can be reused.
                     dog.unit.actor.target = None;
                 }
-                if c.definition == 7 {
-                    m.items.retire_archer(c);
+                if matches!(c.definition, 7 | 27) {
+                    m.items.retire_shooter(c, enemy.unit.model.rotation.y);
                 }
                 // End both corpse and paired reads when enemy_reset releases the skin.
                 m.combat.poses.remove(&c.id);

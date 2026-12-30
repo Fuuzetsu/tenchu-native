@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Spinning tops in Kurenai keep the thrower’s direction after the thrower
+  leaves the area. Turning player one no longer redirects the drop.
+
 - Both Kurenai co-op players can cross the connecting pool passages in
   episodes 7 and 8, including simultaneous trips in opposite directions.
 

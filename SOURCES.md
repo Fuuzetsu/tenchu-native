@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai spinning top release direction (2026-12-30)
+
+Checked 8ba3a030 `src/item/koma_attachment.c` and
+`src/character/enemy_lifecycle.c`. KomaAttache reads the target's stage
+yaw on escape. Otherwise it offsets the thrower's object yaw by the next
+random angle. Compared an episode 9 thrower going to sleep and retiring
+before or after impact while the other hero faces a different direction.
+
 ## Kurenai co-op water passages (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

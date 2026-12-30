@@ -324,6 +324,64 @@ fn kurenai_disc_attached_weapons_after_warp() {
     }
 }
 
+fn throw_top(victim: usize, other_yaw: f32) -> (World, usize) {
+    let mut w = load(9, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    let slot = 10;
+    let pos = w.roster.get(slot).unwrap().unit.actor.position;
+    let target = pos - Vec3::Z * 500.;
+    place_hero(&mut w, victim, target, 0.);
+    place_hero(&mut w, 1 - victim, target + Vec3::X * 330., other_yaw);
+    let unit = &mut w.roster.get_mut(slot).unwrap().unit;
+    let id = unit.actor.id;
+    assert_eq!(unit.actor.definition, 27);
+    unit.actor.rotation.y = 0.;
+    unit.model.set_direction(unit.actor.rotation);
+    unit.actor.target = Some(victim);
+    unit.actor.behavior_state = 17;
+    unit.actor.change_action(0x38);
+    unit.actor.update_contact(&mut w.mission.combat, false);
+    w.mission.game.flags = 0;
+    w.mission.master.precaution = 17;
+    w.mission.pending_precaution = 17;
+    (w, id)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_top_drop_direction() {
+    for when in [30, 45] {
+        let drop = |remove: bool| {
+            // P1 and the thrower face different directions. Retire the
+            // thrower before contact or during the hold.
+            let (mut w, id) = throw_top(1, 1.);
+            for t in 0..=280 {
+                if t == when {
+                    if remove {
+                        w.edit_actor(id, ActorEdit::Remove).unwrap();
+                    } else {
+                        w.roster.get_mut(id - 0x100).unwrap().state.sleep = true;
+                    }
+                }
+                step(&mut w, &Port::default());
+            }
+            let top = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|i| i.code == 0x2768 && i.owner == Some(id))
+                .unwrap();
+            assert_eq!(top.hit_target, Some(1));
+            assert!(top.body.velocity.y < 0.);
+            (top.body.position, top.body.velocity, w.mission.random)
+        };
+        assert_eq!(drop(false), drop(true));
+    }
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_top_after_thrower_leaves() -> tenchu_assets::Result<()> {
@@ -335,27 +393,8 @@ fn kurenai_disc_coop_top_after_thrower_leaves() -> tenchu_assets::Result<()> {
         (0, true, true),
         (1, false, true),
     ] {
-        let mut w = load(9, false);
-        for _ in 0..12 {
-            step(&mut w, &Port::default());
-        }
-        let slot = 10;
-        let pos = w.roster.get(slot).unwrap().unit.actor.position;
-        let target = pos - Vec3::Z * 500.;
-        place_hero(&mut w, victim, target, 0.);
-        place_hero(&mut w, 1 - victim, target + Vec3::X * 330., 0.);
-        let unit = &mut w.roster.get_mut(slot).unwrap().unit;
-        let id = unit.actor.id;
-        assert_eq!(unit.actor.definition, 27);
-        unit.actor.rotation.y = 0.;
-        unit.model.set_direction(unit.actor.rotation);
-        unit.actor.target = Some(victim);
-        unit.actor.behavior_state = 17;
-        unit.actor.change_action(0x38);
-        unit.actor.update_contact(&mut w.mission.combat, false);
-        w.mission.game.flags = 0;
-        w.mission.master.precaution = 17;
-        w.mission.pending_precaution = 17;
+        let (mut w, id) = throw_top(victim, 0.);
+        let slot = id - 0x100;
 
         let mut pads = [Port::default(), Port::default()];
         let hit = 41 - victim;

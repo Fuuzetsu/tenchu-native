@@ -294,7 +294,7 @@ impl Round {
             self.status = RoundStatus::Fighting;
         }
         if self.status == RoundStatus::Fighting {
-            if timer.tenths < 359994 {
+            if !m.game.paused && timer.tenths < 359994 {
                 timer.tick(1);
             }
             if defeated {
@@ -356,6 +356,12 @@ impl Round {
         self.advance(&mut world.mission, defeated, &mut world.roster, timer)
     }
 
+    // Only Survival switches to a separate pause handler. Practice
+    // still checks for a finishing blow while its clock is stopped.
+    fn control_active(&self, m: &Mission) -> bool {
+        !m.in_cutscene && (!m.game.paused || self.request.mode == GameMode::BossPractice)
+    }
+
     fn advance(
         &mut self,
         m: &mut Mission,
@@ -363,7 +369,7 @@ impl Round {
         roster: &mut Roster,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<RoundStatus> {
-        if m.game.paused || m.in_cutscene {
+        if !self.control_active(m) {
             return Ok(self.status);
         }
         if self.request.mode == GameMode::BossPractice {

@@ -11,6 +11,10 @@ fn arena(episode: u8) -> World {
 }
 
 pub(super) fn arena_with_hero(episode: u8, lead: Hero) -> World {
+    arena_players(episode, lead, true)
+}
+
+fn arena_players(episode: u8, lead: Hero, coop: bool) -> World {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let save = Save::default();
@@ -22,9 +26,12 @@ pub(super) fn arena_with_hero(episode: u8, lead: Hero) -> World {
         GameMode::BossPractice
     };
     let mut w = loadout.load_world(&assets, 0, m, &save).unwrap();
-    loadout.enable_partner(&assets, &mut w, &save).unwrap();
+    if coop {
+        loadout.enable_partner(&assets, &mut w, &save).unwrap();
+    }
     for _ in 0..640 {
-        step(&mut w, &Port::default());
+        w.tick(&Port::default(), Control::default(), &mut || 7)
+            .unwrap();
         if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
             return w;
         }
@@ -472,6 +479,85 @@ fn kurenai_disc_coop_survival_mask() {
                 }
                 _ => (),
             }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_boss_pause_on_finishing_hit() {
+    use tenchu_kurenai::{
+        input::{CIRCLE, START},
+        pause::Pause,
+        results::RoundResult,
+    };
+
+    for (coop, delay, tenths) in [(false, 1, 2), (true, 5, 3)] {
+        let mut w = arena_players(21, Hero::Ayame, coop);
+        // Place the hit one field before rounding up to the next tenth.
+        for _ in 0..delay {
+            w.tick(&Port::default(), Control::default(), &mut || 7)
+                .unwrap();
+        }
+        let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
+        boss.life = 1.2;
+        boss.guard.enabled = false;
+        boss.update_contact(&mut w.mission.combat, false);
+        face_opponent(&mut w, usize::from(coop), 0, 64.);
+        let mut port = Port::default();
+        for t in 0..24 {
+            port.update(Pad {
+                buttons: if t == 0 { SQUARE } else { 0 },
+                ..Default::default()
+            });
+            if coop {
+                step(&mut w, &port);
+            } else {
+                w.tick(&port, Control::default(), &mut || 7).unwrap();
+            }
+            if w.roster.get(0).unwrap().unit.actor.life == 0. {
+                break;
+            }
+        }
+        assert_eq!(w.roster.get(0).unwrap().unit.actor.life, 0.);
+        let clock = &w.mission.game.mode_timer;
+        assert_eq!((clock.tenths, clock.frames), (tenths, 5));
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+
+        // GameCtrlTaskEx can finish the fight on this paused field.
+        let mut pause = Pause::default();
+        for buttons in [START, CIRCLE, 0] {
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            assert_eq!(pause.tick(&mut w, &port, true), None);
+            w.tick(&port, Control::default(), &mut || 7).unwrap();
+            assert_eq!(w.mission.game.paused, buttons != 0);
+            assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Finishing);
+            let clock = &w.mission.game.mode_timer;
+            assert_eq!((clock.tenths, clock.frames), (tenths, 5));
+        }
+        for _ in 0..480 {
+            w.tick(&Port::default(), Control::default(), &mut || 7)
+                .unwrap();
+            if w.round.as_ref().unwrap().record_ready() {
+                break;
+            }
+        }
+        let round = w.round.as_ref().unwrap();
+        assert!(round.record_ready());
+        let mut save = Save::default();
+        let previous = save.game.bosses[0].times;
+        let result = RoundResult::new(round, &w, &mut save).unwrap();
+        assert_eq!(result.tenths, tenths);
+        let times = save.game.bosses[0].times;
+        if coop {
+            assert_eq!(result.rank, None);
+            assert_eq!(times, previous);
+        } else {
+            assert_eq!(result.rank, Some(0));
+            assert_eq!(times[Hero::Ayame as usize][1][0], 12);
         }
     }
 }

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai Boss Practice now stops the clock on the finishing hit
+  even when you pause on the same frame. This can save a tenth of a
+  second on the recorded time.
+
 - Rin’s cord now stays attached to her hand during the pause on a
   successful Kurenai stealth kill in solo play and either co-op slot.
 

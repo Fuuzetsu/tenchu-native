@@ -632,7 +632,7 @@ impl Round {
         if m.game.shutdown() {
             return Ok(());
         }
-        if !m.game.paused && !m.in_cutscene {
+        if self.control_active(m) {
             if m.game.episode_step == 700
                 && let Some(exit) = m.game.end
             {

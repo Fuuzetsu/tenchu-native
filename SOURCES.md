@@ -608,6 +608,12 @@ poison and skips full recovery. The JP Stage A partner fixture follows
 `src/character/item_use_recovery.c` for medicine use and the shared
 survival score flags for damage and items.
 
+`src/game/control_task.c` dispatches GameCtrlTaskEx during pause.
+Case 50 of `src/boss_practice/control.c` skips SurvivalTimeCalc and still
+checks the defeated actors. This fixes a tenth of a second at a record
+boundary. `src/survival/result.c` stores six frames per completed tenth.
+Both Survival controllers have separate pause callbacks.
+
 ## Kurenai camera registration on ledge and item transitions (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03

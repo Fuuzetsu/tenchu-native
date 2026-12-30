@@ -838,6 +838,9 @@ slots. Select a slot under **F1 → Simulation**. Loading pauses the game.
 Press F3 to resume. Regular campaign saves and savestates are separate.
 Older Kurenai development states and rewind clips from before
 `kurenai-jp-19` are incompatible. Regular campaign saves still load.
+A state captured during **Boss Practice → Pause → Retry** needs a build
+that recognizes the separate retry step. Older states from this transition
+still load but can resume with the earlier fog timing.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

@@ -11,11 +11,13 @@ use crate::{
     camera::Camera,
     cutscene::Story,
     enemy::Roster,
+    game::Screen,
     input::Port,
     items::Rack,
     mission::{GameMode, Mission},
     player::{Control, Player, Resources, Warp},
     projection::Projection,
+    results::RoundStatus,
     streaming::Streaming,
     tutorial::{self, Tutorial},
 };
@@ -171,7 +173,7 @@ impl World {
     pub fn playing(&self) -> bool {
         let m = &self.mission;
         self.phase == Phase::Running
-            && m.game.screen == crate::game::Screen::Playing
+            && m.game.screen == Screen::Playing
             && !m.game.continuing
             && !m.in_cutscene
     }
@@ -265,7 +267,13 @@ impl World {
             tutorial,
         } = self;
         let mut partner = partner.as_deref_mut();
-        if *phase == Phase::Running && !m.game.paused {
+        // gameDirectGame step 100 creates effects on the first clock
+        // tick. Only step 101 polls the camera, until exit is requested.
+        if *phase == Phase::Running
+            && m.stage_ticks != 0
+            && !m.game.paused
+            && !matches!(m.game.screen, Screen::Leaving(_))
+        {
             let scene = story.as_ref().filter(|_| m.game.cutscene_status & 1 != 0);
             let bg = scene.map(|s| s.director.playback.screen.background);
             let eye = scene
@@ -906,7 +914,29 @@ impl World {
         Ok(())
     }
 
+    // blurParaChg tests the application state after the tasks run. A
+    // pending blend keeps its target throughout Continue and arena
+    // introductions. The shared exit callback switches to APP_CUTSCENE.
+    fn fog_advances(&self) -> bool {
+        let game = &self.mission.game;
+        if game.paused || game.continuing {
+            return false;
+        }
+        if matches!(game.screen, Screen::Leaving(_)) {
+            if game.step == 107 {
+                return false;
+            }
+            if game.step >= 200 {
+                return true;
+            }
+        }
+        self.round
+            .as_ref()
+            .is_none_or(|r| matches!(r.status, RoundStatus::Fighting | RoundStatus::PracticeRetry))
+    }
+
     fn finish_display(&mut self, views: requests::Views, timer: &mut impl FnMut() -> u16) {
+        let blend = self.fog_advances();
         let Self {
             story,
             display,
@@ -931,7 +961,7 @@ impl World {
                 display.fog.current.effects = screen.effects;
             }
         }
-        if !paused {
+        if blend {
             display.fog.advance();
         }
         if let Some(p) = partner {
@@ -939,7 +969,7 @@ impl World {
                 // The authored scene has just one camera. Carry its current
                 // blend through the partner's rejoin beside the story hero.
                 p.fog = display.fog;
-            } else if !paused {
+            } else if blend {
                 p.fog.advance();
             }
         }

@@ -30,6 +30,9 @@ pub enum RoundStatus {
     Defeated,
     Timeout,
     ReadingBank(crate::audio::BankRead),
+    // Step 600 keeps APP_BOSS_PRACTICE until the new fight, unlike
+    // the same callbacks entered through a completed round.
+    PracticeRetry,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -243,7 +246,10 @@ impl Round {
 
     pub(crate) fn needs_practice_actor(&self, roster: &Roster, slot: usize) -> bool {
         if self.request.mode != GameMode::BossPractice
-            || !matches!(self.status, RoundStatus::Waiting | RoundStatus::Fighting)
+            || !matches!(
+                self.status,
+                RoundStatus::Waiting | RoundStatus::PracticeRetry | RoundStatus::Fighting
+            )
         {
             return false;
         }
@@ -287,7 +293,10 @@ impl Round {
 
     fn practice(&mut self, m: &mut Mission, defeated: bool, roster: &Roster) {
         let timer = &mut m.game.mode_timer;
-        if self.status == RoundStatus::Waiting {
+        if matches!(
+            self.status,
+            RoundStatus::Waiting | RoundStatus::PracticeRetry
+        ) {
             if !self.ready(roster) {
                 return;
             }

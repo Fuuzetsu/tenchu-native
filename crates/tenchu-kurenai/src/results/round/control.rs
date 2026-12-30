@@ -45,7 +45,11 @@ impl World {
             .ok_or("Kurenai world has no timed round")?;
         let m = &mut self.mission;
         round.banner.set(Step::Inactive);
-        round.status = RoundStatus::Waiting;
+        round.status = if from_pause && round.request.mode == GameMode::BossPractice {
+            RoundStatus::PracticeRetry
+        } else {
+            RoundStatus::Waiting
+        };
         m.stances = Default::default();
         if from_pause {
             m.game.end = None;

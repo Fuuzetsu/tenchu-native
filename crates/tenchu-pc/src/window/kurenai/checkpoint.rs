@@ -520,3 +520,79 @@ fn kurenai_disc_weapon_recording() -> Result<()> {
     assert!(old.spray.empty() && !old.previewing());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_round_fog_recording() -> Result<()> {
+    use tenchu_kurenai::results::RoundStatus;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut c = Campaign::open(assets, Storage::volatile(), None, true)?;
+    let frame = |c: &mut Campaign| {
+        c.tick(&mut [Port::default(), Port::default()], &mut || 7)
+            .map(|_| ())
+    };
+    let snapshot = |c: &Campaign| {
+        c.checkpoint(
+            &Pads::default(),
+            &Default::default(),
+            &mut Recorder::default(),
+        )?
+        .bytes()
+    };
+    for (episode, first, resume) in [
+        (25, 88_750_000., 86_250_000.),
+        (33, 72_400_000., 72_400_000.),
+        (34, 72_400_000., 72_400_000.),
+    ] {
+        let mut request = if episode == 25 {
+            Menu::practice()
+        } else {
+            Menu::survival()
+        }
+        .request;
+        request.episode = episode;
+        c.start(request, c.save.loadout(request.hero))?;
+        let initial = c.world().unwrap().display.fog.current;
+        for _ in 0..600 {
+            frame(&mut c)?;
+            let w = c.world().unwrap();
+            let f = w.display.fog.current;
+            assert_eq!(w.partner.as_ref().unwrap().fog.current, f);
+            if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                break;
+            }
+            assert_eq!(f, initial);
+        }
+        assert_eq!(c.world().unwrap().display.fog.current.depth, first);
+        // Only the pause retry in Boss Practice leaves the active
+        // application state set while the arena restarts.
+        c.restart_round(true)?;
+        for _ in 0..2 {
+            frame(&mut c)?;
+        }
+        let w = c.world().unwrap();
+        let retry = if episode == 25 {
+            RoundStatus::PracticeRetry
+        } else {
+            RoundStatus::Waiting
+        };
+        assert_eq!(w.round.as_ref().unwrap().status, retry);
+        assert_eq!(w.display.fog.current.depth, resume);
+        let at_retry = snapshot(&c)?;
+        for _ in 0..12 {
+            frame(&mut c)?;
+        }
+        let expected = snapshot(&c)?;
+        for rewind in [true, false] {
+            let checkpoint = c.decode_checkpoint(&at_retry)?;
+            c.restore(checkpoint, false, rewind)?;
+            assert_eq!(c.world().unwrap().round.as_ref().unwrap().status, retry);
+            for _ in 0..12 {
+                frame(&mut c)?;
+            }
+            assert!(snapshot(&c)? == expected);
+        }
+    }
+    Ok(())
+}

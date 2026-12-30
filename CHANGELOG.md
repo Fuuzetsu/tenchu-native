@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s fog now follows the active camera through scene changes,
+  Continue, Boss Practice and Survival. Older builds cannot load a new
+  state captured during a Boss Practice pause retry.
+
 - Kurenai’s opening, attract movie, Story narration and results screen
   follow the Japanese process timing when starting or returning from a movie.
 

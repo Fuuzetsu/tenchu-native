@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai camera fog during mission and arena transitions (2026-12-30)
+
+SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/game/{direct,control,continue}.c`,
+`src/cutscene/{read_sound,system_commands}.c`,
+`src/graphics/{fog_game,fog_update}.c`, `src/display/effects.c`,
+`src/boss_practice/control.c` and `src/survival/{stage,boss}_control.c`.
+gameDirectGame checks the preceding eye in step 101. CutReadSeTask
+switches to camera 7, clears both focus layers and selects background
+slot zero before the sound read. The later system command can set a new
+slot. A running 60-field blend keeps its destination until completion.
+
+blurParaChg checks application state after the actor tasks. Continue
+(including the warp), Survival transitions and Boss Practice transitions
+hold the blend. Boss Practice step 600 preserves APP_BOSS_PRACTICE on
+a pause retry. The equivalent Survival path enters its transition.
+Both co-op cameras use these conditions. JP state fixtures cover the
+EP12 exit, EP16 marker scene 5, EP0 retry, and saved/replayed rounds
+25, 33 and 34. PracticeRetry follows the existing RoundStatus tags to
+preserve earlier captures. An older reader cannot decode a new frame
+taken while this particular retry is active.
+
 ## Kurenai movie request callbacks (2026-12-30)
 
 Compared Japanese process and task ordering in tenchu-kurenai-decomp

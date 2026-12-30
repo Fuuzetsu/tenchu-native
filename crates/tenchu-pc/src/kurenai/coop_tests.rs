@@ -10,6 +10,8 @@ mod edits;
 mod events;
 #[path = "coop_tests/flashes.rs"]
 pub(crate) mod flashes;
+#[path = "coop_tests/fog.rs"]
+mod fog;
 #[path = "coop_tests/gates.rs"]
 mod gates;
 #[path = "coop_tests/items.rs"]

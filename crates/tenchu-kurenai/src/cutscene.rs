@@ -157,6 +157,13 @@ impl Director {
             m.game.hidden = true;
             m.game.cutscene_status = (m.game.cutscene_status & !4) | 1;
             self.flags = 2;
+            // CutReadSeTask switches to camera 7 before waiting for
+            // either sound bank. The previous scene may end on a
+            // different background slot from the stage default.
+            self.playback.screen.background = 0;
+            for layer in &mut self.playback.screen.layers {
+                layer.active = false;
+            }
             m.game.sound(Event::Ambient(false));
             if self.next_flags & 4 != 0 || self.sound_reuse == 1 {
                 self.phase = Phase::ReadTitle;

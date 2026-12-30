@@ -86,6 +86,11 @@ impl Light {
         })
     }
 
+    /// Compare placements independently of the current field's flicker.
+    pub fn same_source(&self, other: &Self) -> bool {
+        self.position == other.position && self.flags == other.flags && self.radius == other.radius
+    }
+
     pub fn is_point(self) -> bool {
         self.enabled && self.flags & 0xff == 0
     }

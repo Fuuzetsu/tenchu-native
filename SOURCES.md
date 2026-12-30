@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai co-op room lamps (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 `src/stage/{display,light_search,
+light_flicker,light_resources}.c`, `src/lighting/{nearest_model,setup,
+matrix}.c`, `src/model/{list_display,shadow_display,shadow_request}.c`
+and `src/character/{weapon_modelled,weapon_pause}.c`. Gameplay selects
+up to 102 candidates using the player's XZ position and stage mask.
+The later model search keeps two IDs across stage and effect sources.
+The weapon reads the previous pair and refreshes just the first on pause.
+
+Co-op extends this single-player search to the second player's area.
+JP episode 16 can select 48 and 59 lamps in the two rooms at once.
+Keep separate lists when their selected lamps differ. Use the second
+list for the partner and for shared actors whose nearer accepted
+camera is the second one. Reserve keys 129 through 230 for this list. Shared
+emitters, hits and effect slots retain their original owners. Copy
+the lead's random stream for partner-only modulation, sample no new
+timer values and reuse the lead's color for a lamp visible to both.
+Optional scenery and water lighting also use these modulated lamps.
+
+Restore the extra list from the disc with the saved search XZ, stage
+mask and flicker counters. Solo and joined views retain the two older
+postcard partner tags. An older split save first renders its stored
+slots and selects the extra lights on the next active stage update.
+Only the additional tag for a separate bank requires a newer reader.
+
 ## Kurenai co-op model distances and foot effects (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 src/model/{skin_request,skin_draw}.c,
@@ -2307,8 +2333,9 @@ at the origin in each of 39 stage rows returned 3,202 point candidates.
 The 0x6000 and 0x8400 masks select candle and torch emitters. The
 0x200 andon lanterns and remaining stage lights use the lamp control.
 The fire control includes all 18 transient slots. Take the primary
-colors after the game’s flicker step, add partner-only room candidates
-at their preset colors, and skip effects during a game pause.
+colors after the game’s flicker step and skip effects during a game
+pause. The subsequent co-op lamp pass also supplies modulated partner
+colors in place of the initial preset-only fallback.
 
 The opaque scenery pass is a PC enhancement. Convert cm to mm,
 use the 2.5-radius model search limit as the falloff boundary, and
@@ -3174,8 +3201,9 @@ extension gives the original lead-view light candidates the first effect
 slots and appends candidates from areas visible only to the second hero.
 The two views share the existing capped emitter banks and rotating attack
 cylinder. Keep the source’s separate stage 3 fixed hit positions. Stage
-effects in newly active rooms can consume RNG in co-op. The light list
-used for actor shading and its flicker loop stay local to the lead.
+effects in newly active rooms can consume RNG in co-op. The subsequent
+co-op lamp pass keeps the lead's actor list and flicker draws intact
+while also lighting the second actor's room.
 
 Use either hero’s stage position to turn the stage 6 waterwheel once and
 either object visibility mask to keep a stage 3 body drifting. JP fixtures

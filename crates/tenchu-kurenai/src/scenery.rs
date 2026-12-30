@@ -60,9 +60,24 @@ impl Flicker {
             } else {
                 continue;
             }
-            let strength = 0.64 + (1. / 256.) * f32::from(slot.intensity);
-            light.color = light.color.map(|v| v * strength);
+            slot.scale(light);
         }
+    }
+
+    // Restore colors from the saved slots without consuming a new field.
+    pub(crate) fn apply(&self, lights: &mut [Light]) {
+        for (slot, light) in self.slots.iter().zip(lights) {
+            if light.flags & 0x8700 != 0 {
+                slot.scale(light);
+            }
+        }
+    }
+}
+
+impl Flame {
+    fn scale(&self, light: &mut Light) {
+        let strength = 0.64 + (1. / 256.) * f32::from(self.intensity);
+        light.color = light.color.map(|v| v * strength);
     }
 }
 

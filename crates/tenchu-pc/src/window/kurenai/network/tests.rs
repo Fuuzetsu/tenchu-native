@@ -439,3 +439,56 @@ fn kurenai_disc_network_bags_from_practice() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_network_room_lamps() -> Result<()> {
+    use tenchu_kurenai::world::ActorEdit;
+    let s = session(3, Players::Solo)?;
+    let request = Request::quick(3, 0, None)?;
+    let mut peers = [
+        s.campaign.for_network(request, Default::default())?,
+        s.campaign.for_network(request, Default::default())?,
+    ];
+    let mut inputs = [Pads::default(), Pads::default()];
+    for field in 0..56 {
+        for (campaign, pads) in peers.iter_mut().zip(&mut inputs) {
+            if field == 9 {
+                // The partner reaches two lanterns outside the lead's 71
+                // candidates. Their flicker must consume no new COUNT samples.
+                campaign
+                    .world_mut()
+                    .unwrap()
+                    .edit_actor(1, ActorEdit::Move(glam::Vec3::new(4425., -947., -2770.)))?;
+            }
+            campaign.tick(&mut pads.ports, &mut || field * 31)?;
+        }
+        if matches!(field, 18 | 36) {
+            let before =
+                peers[1].checkpoint(&inputs[1], &Settings::default(), &mut Recorder::default())?;
+            peers[1].tick(&mut inputs[1].ports, &mut || 93)?;
+            peers[1].restore(before.decode()?, false, field == 18)?;
+        }
+        if matches!(field, 9 | 18 | 36 | 55) {
+            let lamps = |c: &Campaign| {
+                let w = c.world().unwrap();
+                let p = w.partner.as_ref().unwrap();
+                assert_eq!(w.display.lights.len(), 71);
+                assert_eq!(p.room_lights().unwrap().len(), 24);
+                p.player
+                    .model
+                    .nearest_lights
+                    .map(|id| w.light_slot(id).unwrap())
+            };
+            let a = lamps(&peers[0]);
+            assert!(a.iter().all(|l| l.flags == 0x200));
+            assert_eq!(a, lamps(&peers[1]));
+            assert_eq!(
+                checksum(&peers[0], &inputs[0])?,
+                checksum(&peers[1], &inputs[1])?,
+                "network check on field {field}"
+            );
+        }
+    }
+    Ok(())
+}

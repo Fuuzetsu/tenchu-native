@@ -72,6 +72,36 @@ fn read_story<'de, D: serde::Deserializer<'de>>(
     })
 }
 
+// The first two tags keep Option<Partner> byte-for-byte. Only a second
+// stage search needs a position, visibility mask and private flicker slots.
+#[derive(serde::Serialize, serde::Deserialize)]
+enum PartnerState<P, L> {
+    Solo,
+    Shared(P),
+    Separate(P, L),
+}
+
+fn read_partner<'de, D: serde::Deserializer<'de>>(
+    decoder: D,
+) -> std::result::Result<Option<Box<PartnerSnapshot>>, D::Error> {
+    use serde::Deserialize;
+    Ok(
+        match PartnerState::<Box<PartnerSnapshot>, Box<RoomLights>>::deserialize(decoder)? {
+            PartnerState::Solo => None,
+            PartnerState::Shared(p) => Some(p),
+            PartnerState::Separate(mut p, lights) => {
+                if !lights.valid() {
+                    return Err(serde::de::Error::custom(
+                        "Invalid Kurenai partner lamp search",
+                    ));
+                }
+                p.lamps = Some(lights);
+                Some(p)
+            }
+        },
+    )
+}
+
 #[derive(serde::Deserialize)]
 pub struct WorldSnapshot {
     key: Identity,
@@ -87,6 +117,7 @@ pub struct WorldSnapshot {
     sound_view: Option<(glam::Vec3, glam::Mat4)>,
     mission: Box<Mission>,
     player: Box<Player>,
+    #[serde(deserialize_with = "read_partner")]
     partner: Option<Box<PartnerSnapshot>>,
     roster: Roster,
     show_hud: bool,
@@ -276,7 +307,14 @@ impl World {
         out.value(&self.sound_view)?;
         out.value(&self.mission)?;
         out.value(&self.player)?;
-        out.value(&self.partner)?;
+        let partner = match &self.partner {
+            None => PartnerState::Solo,
+            Some(p) => match &p.lamps {
+                Some(lights) => PartnerState::Separate(p, lights),
+                None => PartnerState::Shared(p),
+            },
+        };
+        out.value(&partner)?;
         out.value(&self.roster)?;
         out.value(&self.show_hud)?;
         out.value(&self.score_display)?;
@@ -371,6 +409,9 @@ impl World {
         self.objects = state.objects;
         self.animals.restore(state.animals);
         self.display.restore(state.display);
+        if let Some(lamps) = self.partner.as_mut().and_then(|p| p.lamps.as_mut()) {
+            lamps.restore(&self.display);
+        }
         self.story = state.story;
         self.streaming = state.streaming;
         self.camera = state.camera;

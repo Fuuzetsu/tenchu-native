@@ -1,6 +1,10 @@
 //! Model submission follows the actor tasks. The saved camera matrices
 //! precede those tasks. LOD and animation see the eye at model-list time.
-use super::{World, display::Ambient};
+use super::{
+    World,
+    display::Ambient,
+    lights::{PARTNER_FIRST, PARTNER_LAST},
+};
 use crate::{motion::Model, projection::Projection, skin};
 use tenchu_assets::kurenai::{scenery::Light, skin::Skin};
 
@@ -32,6 +36,14 @@ impl World {
                 .particles
                 .lights
                 .get(usize::from(slot - 111))
+                .copied(),
+            PARTNER_FIRST..=PARTNER_LAST => self
+                .partner
+                .as_ref()
+                .filter(|p| p.separate_view(&self.mission))?
+                .room_lights()
+                .unwrap_or(&self.display.lights)
+                .get(usize::from(slot - PARTNER_FIRST))
                 .copied(),
             _ => None,
         }
@@ -219,6 +231,12 @@ impl World {
             .partner
             .as_deref()
             .and_then(|p| p.projection(&self.mission));
+        let (mut partner, lamps) = self
+            .partner
+            .as_deref_mut()
+            .map(|p| ((p.archive(), &mut p.player), p.lamps.as_deref()))
+            .unzip();
+        let lamps = lamps.flatten().filter(|_| second.is_some());
         let m = &mut self.mission;
         let scene = m.game.cutscene_status & 1 != 0;
         let display = &self.display;
@@ -248,12 +266,8 @@ impl World {
                     )
                 }
                 SkinActor::Partner => {
-                    let p = self.partner.as_deref_mut().unwrap();
-                    (
-                        p.archive(),
-                        &mut p.player.model,
-                        Ambient::Actor(&p.player.actor),
-                    )
+                    let (archive, p) = partner.as_mut().unwrap();
+                    (*archive, &mut p.model, Ambient::Actor(&p.actor))
                 }
                 SkinActor::Enemy(_) | SkinActor::Semimaru => {
                     let e = if let SkinActor::Enemy(slot) = owner {
@@ -333,8 +347,24 @@ impl World {
                 } else {
                     m.particles.lights.as_slice()
                 };
-                model.nearest_lights =
-                    Light::model_slots(model.position.into(), &display.lights, effects);
+                let point = model.position.into();
+                // Use the camera that requested this shared actor. A paused
+                // request has no visibility pass, so retain the prior bank.
+                let remote = match owner {
+                    SkinActor::Partner => true,
+                    SkinActor::Player | SkinActor::Member(_) => false,
+                    _ => selected.unwrap_or_else(|| {
+                        model
+                            .nearest_lights
+                            .iter()
+                            .any(|id| (PARTNER_FIRST..=PARTNER_LAST).contains(id))
+                    }),
+                };
+                model.nearest_lights = if let Some(bank) = lamps.filter(|_| remote) {
+                    bank.slots(point, effects)
+                } else {
+                    Light::model_slots(point, &display.lights, effects)
+                };
             }
             if let Some(other) = selected {
                 let projection = if other { second.unwrap_or(main) } else { main };

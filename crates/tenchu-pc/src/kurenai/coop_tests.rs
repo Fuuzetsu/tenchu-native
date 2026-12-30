@@ -16,6 +16,8 @@ mod fog;
 mod gates;
 #[path = "coop_tests/items.rs"]
 mod items;
+#[path = "coop_tests/lamps.rs"]
+pub(crate) mod lamps;
 #[path = "coop_tests/objects.rs"]
 mod objects;
 #[path = "coop_tests/passages.rs"]

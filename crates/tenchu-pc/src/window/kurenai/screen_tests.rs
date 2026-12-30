@@ -1842,3 +1842,39 @@ fn kurenai_disc_partner_map_views() -> Result<()> {
     check_views(&mut g, &assets, &w, &Default::default(), &split)?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_partner_room_lighting() -> Result<()> {
+    use crate::kurenai::coop_tests::lamps::enter;
+    let p = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(p.as_ref())?)?;
+    let mut g = graphics()?;
+    let t = g.gpu.capture_target([1280, 480]);
+    for ep in [9, 7, 11, 16] {
+        let mut w = enter(ep, 1)?;
+        for _ in 0..28 {
+            w.tick_coop([&Default::default(); 2], Default::default(), &mut || 7)?;
+        }
+        // This isolated state has no opening director to clear the curtain.
+        w.mission.game.hidden = false;
+        w.mission.game.fade.alpha = 0.;
+        let record = super::weather_tests::checkpoint(&w)?;
+        let _ = draw(&mut g, &assets, &w, &t, "")?;
+        let lit = draw(&mut g, &assets, &w, &t, &format!("room-lamps-{ep}"))?;
+        check_views(&mut g, &assets, &w, &Default::default(), &lit)?;
+        // Keep effect lights (notably the fire on EP11's actor) and
+        // suppress only this model's second-room slots.
+        let model = &mut w.partner.as_mut().unwrap().player.model;
+        let suppress = |s| if s >= 129 { 0 } else { s };
+        model.nearest_lights = model.nearest_lights.map(suppress);
+        model.weapon_lights = model.weapon_lights.map(suppress);
+        let dark = draw(&mut g, &assets, &w, &t, "")?;
+        let [lead, partner] = changed(&lit, &dark);
+        assert_eq!(lead, 0, "EP{ep}");
+        assert!(partner > 1000, "EP{ep} lit {partner} pixels");
+        w.restore(record.decode()?)?;
+        assert!(lit == draw(&mut g, &assets, &w, &t, "")?);
+    }
+    Ok(())
+}

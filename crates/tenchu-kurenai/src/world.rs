@@ -4,6 +4,8 @@ mod checkpoint;
 mod display;
 mod edit;
 pub(crate) use edit::placement_floor;
+mod lights;
+pub(crate) use lights::RoomLights;
 mod playhouse;
 mod requests;
 use crate::{
@@ -651,10 +653,7 @@ impl World {
                     .map(|p| p.player.actor.position),
             );
             objects.cut = story.as_ref().map_or(0, |s| s.director.playback.actors.0);
-            let mut other = partner
-                .as_deref_mut()
-                .filter(|p| p.visible)
-                .map(|p| &mut p.player);
+            let mut other = partner.as_deref_mut().filter(|p| p.visible);
             let mut shared = None;
             if m.game.cutscene_status & 1 == 0 {
                 let visible = |position| {
@@ -665,36 +664,42 @@ impl World {
                 };
                 let position = player.actor.position.into();
                 let mut areas = visible(position);
-                let extra = other.as_ref().and_then(|p| {
-                    let position = p.actor.position.into();
-                    let extra = visible(position) & !areas;
-                    (extra != 0).then_some((position, extra))
-                });
+                let second = other
+                    .as_ref()
+                    .map_or(0, |p| visible(p.player.actor.position.into()));
                 if !paused {
                     display.lights = display.environment.lights(position, areas);
-                    if let Some((position, extra)) = extra {
+                    if let Some(p) = other.as_ref().filter(|_| second & !areas != 0) {
                         // Fill remaining torch, candle and lantern slots from
                         // partner-only areas. Keep the original light list
                         // and flicker draws for the story player's view.
                         let mut lights = display.lights.clone();
-                        lights.extend(display.environment.lights(position, extra));
+                        lights.extend(
+                            display
+                                .environment
+                                .lights(p.player.actor.position.into(), second & !areas),
+                        );
                         shared = Some(lights);
                     }
                     m.particles
                         .stage
                         .select_stage_lights(shared.as_deref().unwrap_or(&display.lights));
-                    display
-                        .flicker
-                        .tick(&mut display.lights, |n| m.random.integer(n, timer()));
+                    display.tick_lights(
+                        areas,
+                        other.as_deref_mut().map(|p| (p, second)),
+                        &mut m.random,
+                        timer,
+                    );
                 }
                 // SetLightStage05 checks g_pad[0] after SetStgSearchLight.
                 // Only the SSP group mask responds to raw L2, even on pause.
-                areas |= extra.map_or(0, |(_, mask)| mask);
+                areas |= second;
                 if stage_number(stage.episode) == Some(5) && port.digital.held & L2 != 0 {
                     areas = 0;
                 }
                 m.particles.stage.select_groups(&display.environment, areas);
             }
+            let mut other = other.map(|p| &mut p.player);
             objects.tick_players(
                 stage,
                 streaming,

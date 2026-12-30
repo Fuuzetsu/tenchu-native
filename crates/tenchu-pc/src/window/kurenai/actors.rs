@@ -567,7 +567,9 @@ impl Actors {
             )
             .peekable();
         let adjusted = extra.peek().is_some().then(|| {
-            let mut lights = super::model_lights(world).into_owned();
+            let mut lights = super::room_lights(world, options.split(world))
+                .0
+                .into_owned();
             lights.extend(extra);
             lights
         });

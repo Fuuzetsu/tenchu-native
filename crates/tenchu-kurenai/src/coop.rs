@@ -16,7 +16,7 @@ use crate::{
     projection::Projection,
     scenery::FogState,
     streaming::Streaming,
-    world::{Phase, World},
+    world::{Phase, RoomLights, World},
 };
 use glam::Vec3;
 use std::{collections::btree_map::Entry, mem::swap};
@@ -48,6 +48,8 @@ pub struct Partner {
     primary_pressed: u16,
     stealth_effects: u32,
     shuriken_facing_y: f32,
+    #[serde(skip)]
+    pub(crate) lamps: Option<Box<RoomLights>>,
 }
 
 #[derive(serde::Deserialize)]
@@ -69,6 +71,8 @@ pub(crate) struct PartnerSnapshot {
     primary_pressed: u16,
     stealth_effects: u32,
     shuriken_facing_y: f32,
+    #[serde(skip)]
+    pub(crate) lamps: Option<Box<RoomLights>>,
 }
 
 impl Partner {
@@ -81,6 +85,7 @@ impl Partner {
         self.camera = state.camera;
         self.quake = state.quake;
         self.fog = state.fog;
+        self.lamps = state.lamps;
         self.hud.restore(state.hud);
         self.player_life = state.player_life;
         self.enemy_distance = state.enemy_distance;
@@ -233,6 +238,7 @@ impl World {
             visible: true,
             quake: Default::default(),
             fog: self.display.fog,
+            lamps: None,
             player_life: Default::default(),
             enemy_distance: 0.,
             stealth: Default::default(),
@@ -431,12 +437,14 @@ impl Partner {
                 }
                 self.selected(m, |p, m| p.player.actor.leave_hit_list(&mut m.combat, true));
                 self.visible = false;
+                self.lamps = None;
             }
             return Ok(());
         }
         if self.visible && warp.is_none() {
             return Ok(());
         }
+        self.lamps = None;
         let point = alongside(
             stage,
             lead,

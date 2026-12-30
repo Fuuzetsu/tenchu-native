@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now lights player two and nearby guards with the lamps
+  in their room when the players separate. Shared flames flicker together.
+
 - In Kurenai co-op, nearby enemies now kick up dust and splash water
   when the other player is watching from farther away.
 

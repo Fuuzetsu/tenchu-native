@@ -14,32 +14,37 @@ pub(in crate::window::kurenai) fn room_lights(
     let effects = world.display.lights.len()..lights.len();
     if partner
         && let Some(p) = &world.partner
-        && world.mission.game.cutscene_status & 1 == 0
+        && p.separate_view(&world.mission)
     {
-        let areas = |position| {
-            world
-                .streaming
-                .layout
-                .visibility(
-                    &world.stage,
-                    position,
-                    world.mission.game.cutscene_status,
-                    world.mission.game.judgment,
-                    0,
-                )
-                .areas
+        let remote = if let Some(bank) = p.room_lights() {
+            Cow::Borrowed(bank)
+        } else {
+            // Old checkpoints and freshly placed actors have no saved
+            // remote search. Keep the original unmodulated preview.
+            let areas = |position| {
+                world
+                    .streaming
+                    .layout
+                    .visibility(
+                        &world.stage,
+                        position,
+                        world.mission.game.cutscene_status,
+                        world.mission.game.judgment,
+                        0,
+                    )
+                    .areas
+            };
+            let eye = p.player.actor.position.into();
+            let extra = areas(eye) & !areas(world.player.actor.position.into());
+            if extra == 0 {
+                return (lights, effects);
+            }
+            Cow::Owned(world.display.environment.lights(eye, extra))
         };
-        let eye = p.player.actor.position.into();
-        let extra = areas(eye) & !areas(world.player.actor.position.into());
-        if extra != 0 {
-            for lamp in world.display.environment.lights(eye, extra) {
-                // A group can match both masks. Prefer the lead copy
-                // with its tick's flicker already applied.
-                if !lights.iter().any(|l| {
-                    l.position == lamp.position && l.flags == lamp.flags && l.radius == lamp.radius
-                }) {
-                    lights.to_mut().push(lamp);
-                }
+        // Groups can match both masks. Keep the lead copy on overlap.
+        for lamp in remote.iter() {
+            if !lights.iter().any(|l| l.same_source(lamp)) {
+                lights.to_mut().push(*lamp);
             }
         }
     }

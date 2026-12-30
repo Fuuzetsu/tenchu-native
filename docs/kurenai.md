@@ -219,8 +219,9 @@ When players reach different rooms, water and animated textures
 keep moving in both. Animals, nearby guards and stage hazards respond
 to either hero. Hiding one hero leaves the guards on alert if they can
 still see the other. Fog, blur, rain and falling leaves follow each
-camera. Lightning strikes at the same time in both views. This also
-applies in network co-op.
+camera. Each room’s lamps light the heroes, guards and their weapons.
+Shared flames flicker in sync. Lightning strikes at the same time in both
+views. This also applies in network co-op.
 
 Both players share a defeat. On Easy, player one can press Circle to
 continue. Player two rejoins near player one, and the team incurs a
@@ -902,6 +903,10 @@ camera data. When loading an older state, the inactive camera starts
 with the stage defaults. States with custom guard replacements also
 require a build that supports those lineups. States without guard edits
 retain the earlier mission format.
+
+In co-op, a new state saved while the heroes use different room lights
+needs a build that supports both sets of lamps. Older states load with
+their original lighting until the next unpaused update.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

@@ -405,6 +405,9 @@ impl Partner {
     ) -> Result<()> {
         if scene {
             if self.visible {
+                if m.game.cutscene_status & 1 != 0 {
+                    self.player.enter_cutscene(&self.data)?;
+                }
                 self.selected(m, |p, m| p.player.actor.leave_hit_list(&mut m.combat, true));
                 self.visible = false;
             }

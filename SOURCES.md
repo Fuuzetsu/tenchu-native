@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai partner hook at story entry (2026-12-30)
+
+Checked 8ba3a030 `src/character/player_main.c` and
+`src/item/grappling_hook.c`. Starting the cast changes player action
+to 1 and clears camera action. The hook checks userAction before
+drawing the rope. In co-op the suspended hero needs this same
+transition on the first active scene field. The SLPS-25384 episode 0
+fixture enters the boss trigger during a partner hook cast in both
+hero orders and checks retirement before playback and return to play.
+
 ## Kurenai optional autumn leaves (2026-12-30)
 
 Inspect the indexed tree cards in SLPS-25384 episodes 5, 6, 15–17,

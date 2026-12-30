@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, starting a story scene releases the other
+  player’s grappling hook. The partner can rejoin after the scene
+  even when they were aiming as it began.
+
 - Kurenai’s autumn maps now have optional windblown leaves. Adjust
   the amount under **F1 → Contact effects**. Modern High and Ultra
   enable the effect.

@@ -344,3 +344,85 @@ fn kurenai_disc_legacy_tech_camera_command() -> Result<()> {
     assert!(!w.camera.scripted());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_hook_into_story() -> Result<()> {
+    use tenchu_kurenai::{
+        camera::Camera,
+        cutscene::Phase,
+        input::{START, TRIANGLE},
+        world::ActorEdit,
+    };
+    for hero in [Hero::Rin, Hero::Ayame] {
+        let mut w = super::layout_hero(0, true, 0, hero);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        w.mission.enemy_control = 1;
+        place_hero(&mut w, 1, Vec3::new(7512.5, -1400., -6812.5), 0.);
+        let p = w.partner.as_mut().unwrap();
+        p.camera = Camera::new(&p.player, &p.data.camera);
+        let bag = &mut p.player.actor.inventory;
+        if bag.count(0x2710) == 0 {
+            assert!(bag.add(0x2710, 1));
+        }
+        bag.selected = bag.active().iter().position(|s| s.item == 0x2710).unwrap() as i8;
+        let mut lead = Port::default();
+        let mut partner = Port::default();
+        let mut hook = None;
+        for t in 0..=204 {
+            if t == 50 {
+                // The lead enters the boss trigger while the partner aims.
+                w.edit_actor(0, ActorEdit::Move(Vec3::new(8200., -1401., -6750.)))?;
+            }
+            lead.update(Pad {
+                buttons: if t == 195 { START } else { 0 },
+                ..Default::default()
+            });
+            partner.update(Pad {
+                buttons: if t < 60 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&lead, &partner], [Control::default(); 2], &mut || 7)?;
+
+            let p = w.partner.as_ref().unwrap();
+            let c = &p.player;
+            let scene = w.story.as_ref().unwrap().director.phase;
+            match t {
+                50 => {
+                    assert_eq!(scene, Phase::Waiting);
+                    assert_ne!(w.mission.game.cutscene_status & 0x200, 0);
+                    assert_eq!(c.actor.action, 0x61);
+                }
+                122 => {
+                    assert_eq!(scene, Phase::ReadSound);
+                    assert!(p.visible);
+                    assert_eq!((c.actor.action, c.camera_action), (0x64, 0x13));
+                    hook = c.item.held;
+                    let item = w.mission.items.item(hook.unwrap()).unwrap();
+                    assert!(!item.rope_points().is_empty());
+                }
+                123 => {
+                    assert!(!p.visible);
+                    assert_eq!((c.actor.action, c.camera_action), (1, 0));
+                    let item = w.mission.items.item(hook.unwrap()).unwrap();
+                    assert_ne!(item.body.flags & 8, 0);
+                    assert!(item.rope_points().is_empty());
+                }
+                150 => {
+                    assert_eq!(scene, Phase::Playing);
+                    assert!(w.mission.items.item(hook.unwrap()).is_none());
+                }
+                204 => {
+                    assert!(p.visible);
+                    assert_eq!(w.mission.game.episode_step, 3);
+                    assert!(c.actor.position.distance(w.player.actor.position) < 150.);
+                }
+                _ => (),
+            }
+        }
+    }
+    Ok(())
+}

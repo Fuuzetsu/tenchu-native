@@ -155,6 +155,23 @@ impl Track {
     }
 }
 
+impl Player {
+    /// End of player_main when the director takes control. Owner-bound
+    /// item tasks see the new action before their own callbacks run.
+    pub(crate) fn enter_cutscene(&mut self, data: &Resources) -> Result<()> {
+        self.actor.change_action(1);
+        self.change_motion(data, 0, 0)?;
+        if self.actor.rotation.x != 0. {
+            self.actor.rotation.x = 0.;
+            self.model.set_direction(self.actor.rotation);
+        }
+        self.camera_action = 0;
+        self.actor.offset_partner = None;
+        self.lock_target = None;
+        Ok(())
+    }
+}
+
 impl Cast {
     pub fn load(
         assets: &Assets<impl ReadAt>,
@@ -185,19 +202,9 @@ impl Cast {
         })
     }
 
-    /// Called at the end of player_main when the director takes control.
     pub fn start_player(&mut self, player: &mut Player, data: &Resources) -> Result<()> {
         self.player.activate();
-        player.actor.change_action(1);
-        player.change_motion(data, 0, 0)?;
-        if player.actor.rotation.x != 0. {
-            player.actor.rotation.x = 0.;
-            player.model.set_direction(player.actor.rotation);
-        }
-        player.camera_action = 0;
-        player.actor.offset_partner = None;
-        player.lock_target = None;
-        Ok(())
+        player.enter_cutscene(data)
     }
 
     pub fn tick_player(

@@ -126,10 +126,15 @@ impl Player {
             .damage
             .target
             .ok_or("Missing Kurenai clash opponent")?;
-        let target = *m
-            .combat
-            .partner(id)
-            .ok_or("Missing Kurenai clash opponent state")?;
+        // enemy_reset can free the skin before the retry warp. Only step
+        // zero reads its pose. The running clash still reads the last
+        // action flags and press count through the damage target.
+        let target = *if self.actor.step == 0 {
+            m.combat.partner(id)
+        } else {
+            m.combat.damage_owner(Some(id))
+        }
+        .ok_or("Missing Kurenai clash opponent state")?;
         if self.actor.step == 0 {
             self.actor.think(6);
             self.actor.action_flags2 |= 8;

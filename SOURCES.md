@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai clash on a round retry (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_clash_player,enemy_lifecycle,warp_checks}.c`,
+`src/task/lifecycle.c`, `src/boss_practice/control.c` and
+`src/survival/boss_control.c`. A clash uses the other model at entry,
+then reads actionFlags and clashPressCount. enemy_reset writes -1 to
+the action and motion IDs but leaves these two fields intact. Step 2
+releases the skin before the player warp. Use the last damage target
+record for the pending comparisons, without retaining a pose or
+restoring the hit entry. The SLPS-25384 EP21 and EP33 fixtures align
+Ayame's motion 85 with boss motion 94 and confirm Retry just before
+the clash on each port. These are isolated state checks.
+
 ## Kurenai blade effects from delayed traps (2026-12-30)
 
 Checked 8ba3a030 `src/item/{caltrop,caltrop_manager}.c`,

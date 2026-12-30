@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Retrying Kurenai Boss Practice or Boss Survival during a weapon
+  clash now returns to the fight without a missing-opponent error.
+
 - Kurenai keeps delayed caltrop hits tied to their owner. They no
   longer put blood on the other hero’s weapon during substitution.
 

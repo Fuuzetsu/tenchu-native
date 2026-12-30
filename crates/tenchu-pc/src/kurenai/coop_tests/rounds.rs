@@ -263,13 +263,97 @@ fn kurenai_disc_coop_boss_bowgun_support() {
     assert_eq!(w.player.actor.life, 100.);
 }
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
-fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
+fn retry_at_pause(w: &mut World) {
     use tenchu_kurenai::{
         input::{CIRCLE, DOWN, START},
         pause::{Action, Pause},
     };
+    let idle = Port::default();
+    let mut menu = Pause::default();
+    let mut port = Port::default();
+    // This field can still pause. The pending strike will land as
+    // soon as the confirmed retry gives control back to the world.
+    for buttons in [START, DOWN, CIRCLE, 0, CIRCLE] {
+        port.update(Pad {
+            buttons,
+            ..Pad::default()
+        });
+        assert_eq!(menu.tick(w, &port, true), None);
+        assert!(w.mission.game.paused);
+        w.tick_coop([&port, &idle], [Control::default(); 2], &mut || 7)
+            .unwrap();
+    }
+    port.update(Pad::default());
+    assert_eq!(menu.tick(w, &port, true), Some(Action::RestartRound));
+    w.restart_round(true).unwrap();
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_retry_on_the_clash_field() {
+    let idle = Port::default();
+    for (ep, lead, owner, strike, retired) in
+        [(33, Hero::Ayame, 0, 56, 17), (21, Hero::Rin, 1, 133, 33)]
+    {
+        let mut w = arena_with_hero(ep, lead);
+        face_opponent(&mut w, owner, 0, 117.);
+        let mut port = Port::default();
+        // Meet motion 94 with Ayame's second swing on the active field.
+        for t in 0..=strike {
+            let buttons = if t + 29 == strike || t + 13 == strike {
+                SQUARE
+            } else {
+                0
+            };
+            port.update(Pad {
+                buttons,
+                ..Default::default()
+            });
+            let mut ports = [&idle; 2];
+            ports[owner] = &port;
+            w.tick_coop(ports, [Control::default(); 2], &mut || 7)
+                .unwrap();
+        }
+        let opponent = &w.roster.get(0).unwrap().unit;
+        let boss = opponent.actor.id;
+        let hero = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor][owner];
+        assert_eq!((hero.motion, opponent.actor.motion), (85, 94));
+        let yaw = wrap(opponent.model.angles.y + std::f32::consts::PI) + 1.;
+        let (x, z) = yaw.sin_cos();
+        let position = opponent.actor.position + Vec3::new(x, 0., z) * 164.;
+        place_hero(&mut w, owner, position, yaw);
+        retry_at_pause(&mut w);
+        w.mission.random = Default::default();
+        w.tick_coop([&idle; 2], [Control::default(); 2], &mut || 0)
+            .unwrap();
+        for t in 0..600 {
+            step(&mut w, &idle);
+            let hero = [&w.player.actor, &w.partner.as_ref().unwrap().player.actor][owner];
+            if t == 0 {
+                assert_eq!((hero.action, hero.offset_partner), (0x4a, Some(boss)));
+            }
+            if t == retired {
+                assert_eq!(
+                    (hero.action, hero.step, hero.offset_partner),
+                    (0x4a, 2, None)
+                );
+                assert!(!w.mission.combat.poses.contains_key(&boss));
+                assert!(w.roster.get(0).is_none());
+            }
+            if w.round.as_ref().unwrap().status == RoundStatus::Fighting {
+                assert!(t > retired);
+                assert_eq!((hero.action, hero.offset_partner), (1, None));
+                assert!(w.mission.combat.target(Some(boss)).is_some());
+                break;
+            }
+        }
+        assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
+    }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
     for victim in 0..2 {
         let mut w = arena(25);
         face_opponent(&mut w, victim, 0, 164.);
@@ -277,23 +361,7 @@ fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
         for _ in 0..93 {
             step(&mut w, &idle);
         }
-        let mut menu = Pause::default();
-        let mut port = Port::default();
-        // This field can still pause. The pending strike will land as
-        // soon as the confirmed retry gives control back to the world.
-        for buttons in [START, DOWN, CIRCLE, 0, CIRCLE] {
-            port.update(Pad {
-                buttons,
-                ..Pad::default()
-            });
-            assert_eq!(menu.tick(&mut w, &port, true), None);
-            assert!(w.mission.game.paused);
-            w.tick_coop([&port, &idle], [Control::default(); 2], &mut || 7)
-                .unwrap();
-        }
-        port.update(Pad::default());
-        assert_eq!(menu.tick(&mut w, &port, true), Some(Action::RestartRound));
-        w.restart_round(true).unwrap();
+        retry_at_pause(&mut w);
         let boss = w.roster.get(0).unwrap().unit.actor.id;
         for t in 93..=355 {
             step(&mut w, &idle);

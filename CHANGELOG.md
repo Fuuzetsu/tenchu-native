@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The second scene in Kurenai Playhouse selection 13 now starts with
+  its own sky, wind, fog and cloth animation.
+
 - Kurenai now waits for the Japanese result screen and ability artwork
   before showing awards. The corrected timing also affects which bonus
   items you receive.

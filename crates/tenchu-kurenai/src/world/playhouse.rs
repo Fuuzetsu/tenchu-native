@@ -107,6 +107,17 @@ impl Playhouse {
         w.streaming.resident = Default::default();
         w.streaming.animations = Default::default();
         Self::install(assets, w, &self.selection)?;
+        if self.release.is_some() {
+            // SelCutSceneBackReadTask reuses the episode archive for a
+            // chained cut, then recreates the stage tasks in steps 53–62.
+            let env = &w.display.environment;
+            w.objects.cloth = Default::default();
+            w.mission.particles.stage =
+                crate::particles::StageEffects::new(w.stage.episode, env, true);
+            w.display.fog = crate::scenery::FogState::new(env);
+            w.display.wind = crate::wind::Wind::new(w.stage.episode);
+            w.display.sky = Default::default();
+        }
         let d = &mut w
             .story
             .as_mut()
@@ -188,11 +199,12 @@ impl Playhouse {
             &mut m.random,
             timer,
         );
-        if let Some(view) = story.projection() {
+        if matches!(story.director.phase, Phase::Initialize | Phase::Playing) {
+            let play = &story.director.playback;
             w.display.fog.select(
                 &w.display.environment,
-                view.eye.into(),
-                Some(story.director.playback.screen.background),
+                play.eye.into(),
+                Some(play.screen.background),
             );
         }
         w.display.wind.tick(&mut m.random, timer);

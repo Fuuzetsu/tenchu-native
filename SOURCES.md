@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai chained Playhouse stage reset (2026-12-30)
+
+SLPS-25384 CSelEpisodeTbl at 0x34d7d0 and tenchu-kurenai-decomp
+8ba3a03 `src/cutscene/{select_display,select_loading,read_stage_sound,
+initialize_playback,playback,museum_player_create}.c`,
+`src/stage/{effect_resources,cloth_task,sky_control,wind_create}.c`
+and `src/graphics/fog_setup.c`. Unlock 13 can follow EP7 scene 2
+through cut 48 to scene 6. SelCutSceneMemReleaseTask and
+SelCutSceneBackReadTask reuse the archive, shut down the prior effects
+and cloth, recreate the dome and wind controller, and restore the
+episode fog. The camera selects background colors in CutInitPlaySystemTask
+and CutPlaySystemTask. Keep the running random state across this reload.
+The disc fixture lets the first scene play to the chain and checks
+the second scene's 60-field change to background slot 2.
+
 ## Kurenai result scene polls and awards (2026-12-30)
 
 Compared tenchu-kurenai-decomp 8ba3a03 `src/process/{game,result,interludes,

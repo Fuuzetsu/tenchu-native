@@ -289,6 +289,59 @@ fn kurenai_disc_cutscene_actors() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_gallery_chained_environment() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::{save::Save, world::Playhouse};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut p = Playhouse::load(&assets, &Save::default(), 13, 0, Default::default())?;
+    let start = p.world.display.fog.current;
+    assert_eq!(start.depth, 90_000_000.);
+    let mut aged = false;
+    // The unskipped route through cut 48 requests scene 6. Skipping to
+    // cut 49 would instead return to the thumbnail after scene 2.
+    for _ in 0..11_000 {
+        assert!(!p.tick(&assets, &Port::default(), &mut || 7)?);
+        let w = &p.world;
+        if w.story.as_ref().unwrap().director.scene == 6 {
+            break;
+        }
+        aged |= w.display.sky.frame > 10_000
+            && w.display.wind.speed != glam::Vec3::ZERO
+            && w.mission.particles.stage.weather_fields() > 10_000;
+    }
+    assert!(aged);
+    let w = &p.world;
+    let d = &w.story.as_ref().unwrap().director;
+    assert_eq!((d.scene, d.phase), (6, Phase::ReadSound));
+    assert_eq!(w.display.fog.current, start);
+    assert_eq!(w.display.wind.speed, glam::Vec3::ZERO);
+    assert_eq!(w.display.sky.frame, 0);
+    assert_eq!(w.display.sky.scroll, [0.; 2]);
+    assert_eq!(w.mission.particles.stage.weather_fields(), 0);
+    // The second scene reuses its voice bank and changes to
+    // background slot 2, starting with the cleared camera margins.
+    for _ in 0..4 {
+        assert!(!p.tick(&assets, &Port::default(), &mut || 7)?);
+    }
+    let w = &p.world;
+    let d = &w.story.as_ref().unwrap().director;
+    assert_eq!((d.phase, d.playback.frame), (Phase::Playing, 0));
+    assert_eq!(d.playback.screen.background, 2);
+    assert_eq!(w.display.fog.current.depth, start.depth);
+    assert_eq!(w.display.fog.current.far_defocus, 0.);
+    for _ in 0..60 {
+        assert!(!p.tick(&assets, &Port::default(), &mut || 7)?);
+    }
+    let w = &p.world;
+    assert_eq!(w.display.fog.current.depth, 232_000_000.);
+    assert_eq!(w.display.fog.current.far_defocus, 750.);
+    assert_eq!(w.display.sky.frame, 64);
+    assert_eq!(w.mission.particles.stage.weather_fields(), 64);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_gallery_and_story_use_the_previous_cut_for_rooms() {
     use tenchu_kurenai::{save::Save, world::Playhouse};
 

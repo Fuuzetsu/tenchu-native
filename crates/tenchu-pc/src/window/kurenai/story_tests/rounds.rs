@@ -13,6 +13,20 @@ fn reset_chord() -> Option<Pad> {
     })
 }
 
+fn return_to_survival(c: &mut Campaign) -> Result<()> {
+    advance(c, CIRCLE, 1)?;
+    for _ in 0..230 {
+        advance(c, 0, 1)?;
+        if c.process.page() == Some(Page::AutoSave) {
+            break;
+        }
+    }
+    commit_save(c)?;
+    assert_eq!(c.process.page(), Some(Page::Survival));
+    assert!(!c.round_dirty);
+    Ok(())
+}
+
 fn fighting(c: &mut Campaign) -> Result<()> {
     let mut ports = [Port::default(), Port::default()];
     for _ in 0..1200 {
@@ -132,16 +146,7 @@ fn kurenai_disc_survival_retry_keeps_last_stage_and_unlocks_bosses() -> Result<(
             c.world().unwrap().round.as_ref().unwrap().status,
             RoundStatus::Defeated
         );
-        advance(&mut c, CIRCLE, 1)?;
-        for _ in 0..230 {
-            advance(&mut c, 0, 1)?;
-            if c.process.page() == Some(Page::AutoSave) {
-                break;
-            }
-        }
-        commit_save(&mut c)?;
-        assert_eq!(c.process.page(), Some(Page::Survival));
-        assert!(!c.round_dirty);
+        return_to_survival(&mut c)?;
         let Process::Menu(menu) = &c.process else {
             unreachable!()
         };
@@ -215,6 +220,120 @@ fn kurenai_disc_survival_timeout_input_and_reset() -> Result<()> {
         c.tick(&mut pads.ports, &mut || 7)?;
         open_title(&mut c, 4)?;
         assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
+    }
+    Ok(())
+}
+
+// Enter at group 10 before CreateSurvBoss. Only this encounter decides
+// admission to the final pair. Leave the attack and death tasks running.
+fn decide_bonus(c: &mut Campaign, elapsed: u32) -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::{input::SQUARE, math::wrap, world::ActorEdit};
+    for _ in 0..450 {
+        advance(c, 0, 1)?;
+        if c.world().unwrap().mission.game.episode_step == 1 {
+            break;
+        }
+    }
+    let w = c.world_mut().unwrap();
+    assert_eq!(w.mission.game.episode_step, 1);
+    w.round.as_mut().unwrap().boss_index = 10;
+    fighting(c)?;
+    let w = c.world_mut().unwrap();
+    let boss = &mut w.roster.get_mut(0).unwrap().unit;
+    let yaw = wrap(boss.model.angles.y + std::f32::consts::PI);
+    let (x, z) = yaw.sin_cos();
+    let pos = boss.actor.position + Vec3::new(x, 0., z) * 64.;
+    boss.actor.life = 1.2;
+    boss.actor.guard.enabled = false;
+    let owner = usize::from(w.partner.is_some());
+    w.edit_actor(owner, ActorEdit::Move(pos))?;
+    let hero = w.partner.as_mut().map_or(&mut w.player, |p| &mut p.player);
+    hero.actor.rotation.y = yaw;
+    hero.model.set_direction(hero.actor.rotation);
+    let mut ports = [Port::default(), Port::default()];
+    for field in 0..40 {
+        ports[owner].update(Pad {
+            buttons: if field == 0 { SQUARE } else { 0 },
+            ..Default::default()
+        });
+        c.tick(&mut ports, &mut || 7)?;
+        if c.world().unwrap().roster.get(0).unwrap().unit.actor.life <= 0. {
+            break;
+        }
+    }
+    let w = c.world_mut().unwrap();
+    assert_eq!(w.mission.game.episode_step, 16);
+    let time = &mut w.mission.game.mode_timer;
+    time.frames = 5;
+    time.elapsed = elapsed;
+    time.tenths = 11 * 1800 - elapsed;
+    // KillCheckSurvivalAllEnemy precedes SurvivalTimeCalc. This field
+    // would otherwise turn 5999 into 6000 and skip the last encounter.
+    advance(c, 0, 1)?;
+    let g = &c.world().unwrap().mission.game;
+    assert_eq!(g.episode_step, 17);
+    assert_eq!((g.mode_timer.frames, g.mode_timer.elapsed), (5, elapsed));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_survival_bonus_cutoff() -> Result<()> {
+    let disc = assets()?;
+    for coop in [false, true] {
+        let root =
+            std::env::temp_dir().join(format!("tenchu-krn-bonus-{coop}-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let mut c = Campaign::with_disc(
+            Arc::clone(&disc),
+            Storage::at(root.join(CARD_FILE)),
+            None,
+            coop,
+        )?;
+        let request = Request::quick(33, 0, Some(Hero::Ayame))?;
+        c.start(request, c.save.loadout(request.hero))?;
+        let scores = c.save.game.survival[0].scores;
+        for elapsed in [6000, 5999] {
+            decide_bonus(&mut c, elapsed)?;
+            let bonus = elapsed < 6000;
+            if bonus {
+                fighting(&mut c)?;
+                let w = c.world_mut().unwrap();
+                assert_eq!(w.round.as_ref().unwrap().boss_index, 11);
+                assert!(w.mission.game.mode_timer.elapsed >= 6000);
+                for slot in 0..2 {
+                    let boss = &mut w.roster.get_mut(slot).unwrap().unit.actor;
+                    boss.life = 0.;
+                    boss.change_action(0x20);
+                }
+            }
+            advance(&mut c, 0, 380)?;
+            let Process::Game(run) = &c.process else {
+                unreachable!()
+            };
+            let result = run.result.as_ref().unwrap();
+            assert_eq!(result.rank, (!coop).then_some(0));
+            assert_eq!(result.score, if bonus { 18820 } else { 5620 });
+            assert_eq!(
+                &c.save.game.characters[1].costumes[2..],
+                if bonus { &[0, 0] } else { &[-1, -1] }
+            );
+            if !bonus {
+                assert_eq!(c.round_dirty, !coop);
+                advance(&mut c, START, 1)?;
+            }
+        }
+        assert!(c.round_dirty);
+        return_to_survival(&mut c)?;
+        let saved = c.storage.load()?.unwrap().game;
+        assert_eq!(&saved.characters[1].costumes[2..], &[0, 0]);
+        if coop {
+            assert_eq!(saved.survival[0].scores, scores);
+        } else {
+            assert_eq!(&saved.survival[0].scores[1][..2], &[31980, 12180]);
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     Ok(())
 }

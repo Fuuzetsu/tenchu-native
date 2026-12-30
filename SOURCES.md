@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai Boss Survival bonus and records (2026-12-30)
+
+The SLPS-25384 EP33 campaign fixture uses tenchu-kurenai-decomp
+8ba3a03 `src/survival/{boss_control,enemies,state,score,result}.c`.
+Cases 16 and 17 resolve the decisive hit before charging another
+timer field. The eleventh victory at 6000 tenths ends the run. At
+5999 the bonus pair appears, even if the clock passes the threshold
+before the pair falls. Case 300 then opens Ayame costumes 2 and 3.
+The fixture enters directly at group 10, exercises a lead or partner
+hit on a weakened boss, retries from the result, prepares the final
+pair's death actions and checks the selector save and solo ranking.
+
 ## Kurenai direction angles (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03, src/math/{direction,scalar}.c,

@@ -31,17 +31,18 @@ impl Story {
         })
     }
 
-    // On G the victory flag is still queued. Elsewhere CutMaster may
+    // On G or I the victory flag is still queued. Elsewhere CutMaster may
     // already have selected that scene and be waiting for a teammate.
     // A shared Continue restarts the fight at its previous judgment.
     pub(crate) fn resume_team_battle(&mut self, m: &mut Mission) {
         let g = &mut m.game;
-        if !matches!(m.episode, 16 | 17) || g.cutscene_status & 4 == 0 {
+        if g.cutscene_status & 4 == 0 {
             return;
         }
-        let (flag, scene) = match g.battle_step {
-            2 => (2, 2),
-            6 => (4, 3),
+        let (flag, scene) = match (m.episode, g.battle_step) {
+            (7 | 8, 6) => (2, 4),
+            (16 | 17, 2) => (2, 2),
+            (16 | 17, 6) => (4, 3),
             _ => return,
         };
         g.stage_events &= !flag;

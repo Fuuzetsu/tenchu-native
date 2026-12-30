@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai co-op Continue in the second EP7 and EP8 fight (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a03 `src/game/{episode_events,continue}.c`,
+`src/stage/episode_gates.c`, `src/cutscene/{play_start,player_status}.c`
+and `src/episode/progression.c`. In CheckCutSceneEpisode08 the I block
+takes precedence over the default case even below the bypass height.
+The second fight can finish while flag 2 remains queued. A late loss
+can then leave scene 4 pending at the Easy Continue warp. Once that
+scene has played, step 6 still needs the battle bit and cannot take
+J into Results.
+
+Cancel flag 2 or the already selected scene 4 on a shared restart of
+the second fight. The SLPS-25384 fixtures cover both mouse owners,
+restore at the Continue prompt and leave through J without detection.
+The unclaimed route selects EP9. P2 picking up 10110 before the first
+encounter still selects EP10.
+
+The solo path is unchanged. In isolated EP7, EP8, EP16 and EP17
+checks, a late lethal mine on I or G followed by Continue reached
+the JP wait. Start, Down, Circle, Circle selected Restart mission
+and returned the same chapter to play with full HP and no continues.
+
 ## Kurenai enemy model requests on pause (2026-12-30)
 
 Compared SLPS-25384 in the supplied tenchu-kurenai-decomp 8ba3a03,

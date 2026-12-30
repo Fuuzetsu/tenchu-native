@@ -9,7 +9,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - A boss counter in Kurenai no longer delays the next spread shuriken by a frame when its hit freezes the action.
 
-- In Kurenai co-op, Easy Continue at either final boss now restarts the correct fight even if a player falls at the victory trigger.
+- In Kurenai co-op, Easy Continue now restarts the correct boss fight if a player falls at the victory trigger in episodes 7, 8, 16 or 17.
 
 - Kurenai now keeps counting the time a guard stays in reach across a room boundary while paused. This prevents stealth kills through a wall after resuming in solo or co-op.
 

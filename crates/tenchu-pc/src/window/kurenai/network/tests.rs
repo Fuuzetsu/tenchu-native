@@ -64,6 +64,7 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
     games[0].settings.graphics.blood.retain_original = true;
     games[0].settings.graphics.weather.mode = crate::settings::WeatherMode::Snow;
     games[0].settings.graphics.effects.scatter = true;
+    games[0].settings.kurenai_actions.repeat_jumps = true;
     let offline = games
         .each_ref()
         .map(|s| checksum(&s.campaign, &s.pads).unwrap());
@@ -165,7 +166,9 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
                 } else {
                     assert_eq!(s.network.stream.frame(), target);
                     assert_eq!(s.network_view(), Some(slot));
-                    assert!(s.campaign.world().unwrap().partner.is_some());
+                    let world = s.campaign.world().unwrap();
+                    assert!(world.partner.is_some());
+                    assert!(!world.mission.practice.actions.repeat_jumps);
                     let request = s.campaign.quick_request();
                     if !seeded {
                         let w = s.campaign.world().unwrap();

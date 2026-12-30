@@ -280,15 +280,20 @@ impl Player {
                     self.actor.step += 1;
                     return Ok(());
                 }
-                if player && self.wall_jump_check() {
+                // glbPlayerDebugMight bit 1 trades wall rebounds for
+                // repeated super jumps at the normal second-jump window.
+                let repeat = m.practice.actions.repeat_jumps;
+                if player && !repeat && self.wall_jump_check() {
                     self.actor.action_flags2 |= 0x100;
                     return Ok(());
                 }
                 if self.model.index >= 11 {
-                    if player
-                        && self.input.buttons.buffered & CROSS != 0
-                        && matches!(self.move_mode, 0 | 1)
-                    {
+                    let can_jump = match self.move_mode {
+                        0 | 1 => player,
+                        2 | 6 => repeat,
+                        _ => false,
+                    };
+                    if can_jump && self.input.buttons.buffered & CROSS != 0 {
                         self.actor.change_action(0x16);
                     }
                     if self.try_claws(stage) {

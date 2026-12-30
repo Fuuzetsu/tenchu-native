@@ -781,6 +781,13 @@ their usual weapons. Tilt the left stick fully behind the hero and
 press Square while standing or running. Stealth kills and attacks on
 downed enemies still take priority.
 
+**F1 → Movement → Repeat air jumps** turns on a practice option from
+the Japanese game. Press Jump again during your second jump to jump
+once more. Release and press again for each extra jump. This replaces
+wall kicks and wall runs while enabled. It starts off and affects both
+local players. F7 changes last for the current run. Network rooms use
+the original jumps.
+
 **F1 → Movement → Stealth-kill animation** normally follows your
 approach. For a single kill on level ground, choose Front, Back,
 Right, Left, From above or Uneven ground to play that hero’s paired

@@ -1350,6 +1350,7 @@ impl Runtime {
                 | KurenaiSplit
                 | KurenaiPartnerMarker
                 | KurenaiMenuGuide
+                | KurenaiRepeatJumps
                 | KurenaiPlayerPools
                 | KurenaiBody(0..=1)
                 | KurenaiWeapon(0..=1)
@@ -1450,6 +1451,7 @@ impl Runtime {
                 | KurenaiSplit
                 | KurenaiPartnerMarker
                 | KurenaiMenuGuide
+                | KurenaiRepeatJumps
                 | KurenaiCharacterShadows
                 | KurenaiPlayerPools
                 | KurenaiHudSize

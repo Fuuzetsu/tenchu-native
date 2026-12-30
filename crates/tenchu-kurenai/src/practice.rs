@@ -44,6 +44,7 @@ pub struct Actions {
     pub circle: tenchu_core::input::CircleAction,
     pub r1_guard: bool,
     pub back_special: bool,
+    pub repeat_jumps: bool,
     pub align_aim: bool,
     pub sheathing: Sheathing,
     pub stealth_style: StealthStyle,

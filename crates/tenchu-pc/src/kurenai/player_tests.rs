@@ -301,6 +301,44 @@ fn kurenai_disc_jump() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_repeat_air_jumps() {
+    fixture(|stage, data, _, control| {
+        for (enabled, presses, expected) in [
+            (false, &[21, 40][..], &[21][..]),
+            (true, &[21, 40, 60], &[21, 40, 60]),
+            // Press at animation index 7. The buffered button survives
+            // to index 11. Holding the previous jump does not repeat it.
+            (true, &[21, 29], &[21, 33]),
+            (true, &[], &[21]),
+        ] {
+            let mut player = Player::new(data, stage.start).unwrap();
+            let mut mission = Mission::new(0, 1);
+            mission.register_player(&mut player.actor);
+            mission.practice.actions.repeat_jumps = enabled;
+            let mut pad = Port::default();
+            let mut launches = Vec::new();
+            for field in 0..=150 {
+                let jump =
+                    field == 0 || presses.contains(&field) || (presses.is_empty() && field >= 21);
+                pad.update(Pad {
+                    buttons: if jump { CROSS } else { 0 },
+                    ..Default::default()
+                });
+                player
+                    .tick(data, stage, &pad, control, &mut mission, &mut || 0)
+                    .unwrap();
+                if (player.actor.action, player.actor.step) == (0x16, 0) {
+                    launches.push(field);
+                }
+            }
+            assert_eq!(launches, expected);
+            assert_eq!(player.actor.action, 1);
+        }
+    });
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_wall_rebound() {
     fixture(|stage, data, _, mut control| {
         let mut start = stage.start;
@@ -310,17 +348,19 @@ fn kurenai_disc_wall_rebound() {
         let ayame = data.definition.hero == Hero::Ayame;
         // Player_TriangleJumpAndKabekakeJumpCheck samples the wall-run
         // release before advancing motion, while the frame index is < 9.
-        for (skill, release, landing) in [
-            (0, 32, if ayame { 96 } else { 93 }),
-            (0x40, 39, if ayame { 112 } else { 108 }),
-            (0x40, 40, 85),
+        for (skill, repeat, release, landing) in [
+            (0, false, 32, if ayame { 96 } else { 93 }),
+            (0x40, false, 39, if ayame { 112 } else { 108 }),
+            (0x40, false, 40, 85),
+            (0x40, true, 31, if ayame { 72 } else { 70 }),
         ] {
             let mut player = Player::new(data, start).unwrap();
             player.actor.abilities = unlocked_abilities(data.definition.hero, skill);
             let mut mission = Mission::new(0, 1);
             mission.register_player(&mut player.actor);
             let mut port = Port::default();
-            for tick in 0..=landing + 17 {
+            mission.practice.actions.repeat_jumps = repeat;
+            for tick in 0..=landing + 34 {
                 port.update(Pad {
                     buttons: if matches!(tick, 0 | 15) || (30..release).contains(&tick) {
                         CROSS
@@ -340,7 +380,9 @@ fn kurenai_disc_wall_rebound() {
                         assert_eq!(c.action_flags2 & 0x20400, 0x400);
                         assert!(c.wall_normal.x < -1.);
                     }
+                    30 if repeat => assert_eq!((c.action, c.step), (0x16, 0)),
                     30 => assert_eq!(c.action, if skill == 0 { 0x18 } else { 0x3a }),
+                    38 | 40 if repeat => assert_eq!((c.action, c.motion), (0x16, 0x4c)),
                     38 if skill != 0 => assert_eq!((c.motion, player.model.index), (0xe0, 8)),
                     40 => match release {
                         32 => assert_eq!((c.action, c.motion), (0x18, 0x51)),
@@ -348,8 +390,11 @@ fn kurenai_disc_wall_rebound() {
                         _ => assert_eq!((c.action, c.motion), (0x3a, 0xe0)),
                     },
                     t if t == landing => {
-                        assert_eq!((c.motion, c.position.y), (0x49, -1300.));
-                        assert_eq!(c.position.x < 4000., release < 40);
+                        assert_eq!(
+                            (c.motion, c.position.y),
+                            (if repeat { 0x4d } else { 0x49 }, -1300.)
+                        );
+                        assert_eq!(c.position.x < 4000., !repeat && release < 40);
                     }
                     _ => (),
                 }

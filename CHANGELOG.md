@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Add **F1 → Movement → Repeat air jumps** for local Kurenai practice.
+  Press Jump again during a second jump to keep going. This optional
+  mode replaces wall kicks and wall runs while enabled.
+
 - Keep the last Episode 2 guard’s death running if Easy Continue moves
   both Kurenai players away before the objective updates.
 

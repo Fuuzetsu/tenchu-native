@@ -386,6 +386,7 @@ pub enum Item {
     KurenaiSplit,
     KurenaiPartnerMarker,
     KurenaiMenuGuide,
+    KurenaiRepeatJumps,
     KurenaiBody(usize),
     KurenaiWeapon(usize),
     KurenaiVoice(usize),
@@ -3559,6 +3560,16 @@ pub fn rows_for(
             "Atmospheric haze",
             format!("{}%",post.haze),
             "Increase fog between near and distant surfaces. Fog distance and the visibility of enemies stay unchanged. Requires fog and image effects.",
+        ));
+    }
+    if let Some(actions) = ps2_actions
+        && page == Page::Movement
+    {
+        entries.push((
+            Item::KurenaiRepeatJumps,
+            "Repeat air jumps",
+            on(actions.repeat_jumps),
+            "Press Jump again during a second jump to keep climbing. Each jump needs a fresh press after takeoff. Replaces wall kicks and wall runs while enabled. Local play only.",
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::General {

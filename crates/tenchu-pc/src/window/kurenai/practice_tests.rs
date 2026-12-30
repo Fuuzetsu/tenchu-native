@@ -97,6 +97,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         CircleAction,
         GuardControls,
         BackSpecial,
+        KurenaiRepeatJumps,
         AlignAim,
         StealthChoice,
     ] {
@@ -137,6 +138,16 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     );
     assert!(saved.kurenai_actions.r1_guard && saved.kurenai_actions.back_special);
     assert!(saved.kurenai_actions.align_aim);
+    assert!(saved.kurenai_actions.repeat_jumps);
+    assert!(
+        s.campaign
+            .world()
+            .unwrap()
+            .mission
+            .practice
+            .actions
+            .repeat_jumps
+    );
     assert_eq!(
         saved.kurenai_actions.stealth_style,
         tenchu_kurenai::practice::StealthStyle::Front
@@ -150,6 +161,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         (CircleAction, "Crouch"),
         (GuardControls, "On"),
         (BackSpecial, "On"),
+        (KurenaiRepeatJumps, "On"),
         (AlignAim, "On"),
         (StealthChoice, "Front"),
         (Sheathing, "On"),

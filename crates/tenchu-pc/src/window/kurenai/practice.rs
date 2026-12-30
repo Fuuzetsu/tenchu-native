@@ -339,6 +339,7 @@ impl Session {
                 | CircleAction
                 | GuardControls
                 | BackSpecial
+                | KurenaiRepeatJumps
                 | AlignAim
                 | StealthChoice
                 | Sheathing
@@ -465,9 +466,10 @@ impl Session {
                     .ok_or("Start a local mission.")?
                     .set_guard_behavior(self.debug.selected_actor, overrides)?;
             }
-            CircleAction | GuardControls | BackSpecial | AlignAim | StealthChoice | Sheathing
-            | UnarmedAttacks | DoubleGuard | GuardDraw | UnarmedGuard | SheathedSpeed
-            | SheathedVisibility | SheathedDamage | SheathedOneHit | StaySheathed | StayUnarmed => {
+            CircleAction | GuardControls | BackSpecial | KurenaiRepeatJumps | AlignAim
+            | StealthChoice | Sheathing | UnarmedAttacks | DoubleGuard | GuardDraw
+            | UnarmedGuard | SheathedSpeed | SheathedVisibility | SheathedDamage
+            | SheathedOneHit | StaySheathed | StayUnarmed => {
                 let actions = if seeded {
                     &mut self.debug.kurenai.actions
                 } else {
@@ -483,6 +485,7 @@ impl Session {
                     }
                     GuardControls => actions.r1_guard = !reset && !actions.r1_guard,
                     BackSpecial => actions.back_special = !reset && !actions.back_special,
+                    KurenaiRepeatJumps => actions.repeat_jumps = !reset && !actions.repeat_jumps,
                     AlignAim => actions.align_aim = !reset && !actions.align_aim,
                     StealthChoice => {
                         use tenchu_kurenai::practice::StealthStyle::*;
@@ -681,6 +684,7 @@ impl Session {
                         | CircleAction
                         | GuardControls
                         | BackSpecial
+                        | KurenaiRepeatJumps
                         | AlignAim
                         | StealthChoice
                         | Sheathing

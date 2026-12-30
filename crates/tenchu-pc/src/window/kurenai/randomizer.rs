@@ -370,6 +370,27 @@ mod tests {
         s.start_roll(run)?;
         s.sync_practice(false);
         use tenchu_kurenai::practice::StealthStyle;
+        s.edit(Edit::Change(Item::KurenaiRepeatJumps, 1));
+        assert!(
+            s.campaign
+                .world()
+                .unwrap()
+                .mission
+                .practice
+                .actions
+                .repeat_jumps
+        );
+        assert!(!s.store.load()?.kurenai_actions.repeat_jumps);
+        s.edit(Edit::Reset(Item::KurenaiRepeatJumps));
+        assert!(
+            !s.campaign
+                .world()
+                .unwrap()
+                .mission
+                .practice
+                .actions
+                .repeat_jumps
+        );
         s.edit(Edit::Change(Item::StealthChoice, -1));
         let style = |s: &Session| {
             s.campaign

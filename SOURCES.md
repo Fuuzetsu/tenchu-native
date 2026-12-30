@@ -1,5 +1,21 @@
 # Source provenance
 
+## Kurenai repeated air jumps (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{player_initialize,player_jump,player_jump_select,player_jump_wall,jump_orbit}.c`.
+Player initialization clears glbPlayerDebugMight. Bit 1 in Player_Jump
+bypasses the wall rebound and permits Cross at motion index 11 or later
+during jump profiles 2 and 6. It enters 0x16 before applying the current
+orbit. Player_SuperJump picks the next profile. The initial second jump,
+button buffering, Tekagi and attack priority remain unchanged.
+
+Expose that branch through the existing local practice actions only.
+It starts off, resets with gameplay defaults and uses the temporary
+settings in a local seeded run. SLPS-25384 Episode 0 checks both heroes
+at the start and against a wall, including a second press at index 7
+that survives until index 11 and a held-button control.
+
 ## Kurenai EP2 Continue during the last death (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

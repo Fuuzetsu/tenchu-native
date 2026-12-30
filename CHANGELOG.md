@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- When a projectile hits the other player in Kurenai co-op, the thrower
+  now briefly slows too. A reflected shot uses its new owner.
+
 - A Kurenai spread throw can no longer fire the other player’s grapple
   when both use items during Training cleanup.
 

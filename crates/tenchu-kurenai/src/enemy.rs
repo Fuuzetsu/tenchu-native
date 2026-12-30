@@ -388,16 +388,8 @@ impl Roster {
                     m.respond_to(player, first);
                 } else {
                     self.run_enemy(slot, data, stage, player, m, timer)?;
-                    if let Some(p) = partner.as_deref_mut()
-                        && p.visible
-                        && m.hit_events[first..].iter().any(|event| {
-                            matches!(
-                                event,
-                                crate::mission::HitEvent::Actor(crate::coop::PARTNER, _)
-                            )
-                        })
-                    {
-                        p.selected(m, |p, m| m.respond_to(&mut p.player, first));
+                    if let Some(p) = partner.as_deref_mut() {
+                        p.respond_to_hits(m, first);
                     }
                 }
             } else {

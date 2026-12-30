@@ -458,6 +458,11 @@ impl World {
                     }
                 }
                 roster.apply_responses(data, m, first)?;
+                // Hit-stop also writes to the owner of a projectile. Apply it
+                // before the owner's next motion tick, even across a pause.
+                if let Some(p) = partner.as_deref_mut() {
+                    p.respond_to_hits(m, first);
+                }
                 if m.hit_events[first..]
                     .iter()
                     .any(|e| matches!(e, crate::mission::HitEvent::SimpleEffect(53)))
@@ -485,6 +490,7 @@ impl World {
                             (second_port, second_control),
                             timer,
                         )?;
+                        m.respond_to(player, begin);
                         m.quake.observe(&m.hit_events[begin..], m.random);
                         if m.hit_events[begin..]
                             .iter()

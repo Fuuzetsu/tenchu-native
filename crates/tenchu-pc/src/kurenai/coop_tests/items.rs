@@ -151,3 +151,103 @@ fn kurenai_disc_coop_spread_slot_reuse() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_projectile_hit_stop() -> Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::{checkpoint::WorldSnapshot, input::CIRCLE};
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Shot {
+        Hit,
+        Fatal,
+        Miss,
+        Reflect,
+        Trade,
+    }
+    use Shot::*;
+
+    let mut w = layout_hero(0, false, 0, Hero::Ayame);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.game.flags = 0;
+    let start = w.player.actor.stage_position;
+    let initial = world_state(&w)?;
+    for owner in 0..2 {
+        for shot in [Hit, Fatal, Miss, Reflect, Trade] {
+            w.restore(initial.decode::<WorldSnapshot>()?)?;
+            let offset = if shot == Miss { 150. } else { 0. };
+            place_hero(&mut w, owner, start, 0.);
+            place_hero(
+                &mut w,
+                1 - owner,
+                start + Vec3::new(offset, 0., -200.),
+                std::f32::consts::PI,
+            );
+            for (i, actor) in [
+                &mut w.player.actor,
+                &mut w.partner.as_mut().unwrap().player.actor,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if i == owner || shot == Trade {
+                    let bag = &mut actor.inventory;
+                    assert!(bag.add(0x2713, 1));
+                    bag.selected =
+                        bag.active().iter().position(|s| s.item == 0x2713).unwrap() as i8;
+                    bag.cursor = bag.selected;
+                } else if shot == Fatal {
+                    actor.life = 1.;
+                } else if shot == Reflect {
+                    actor.abilities |= 0x2000;
+                }
+            }
+            let mut ports = [Port::default(), Port::default()];
+            for field in 0..=47 {
+                for (slot, port) in ports.iter_mut().enumerate() {
+                    port.update(Pad {
+                        buttons: if field == 10 && (slot == owner || shot == Trade) {
+                            TRIANGLE
+                        } else if shot == Reflect && slot != owner && field >= 38 {
+                            CIRCLE
+                        } else {
+                            0
+                        },
+                        ..Default::default()
+                    });
+                }
+                w.mission.game.player_pauses = i16::from(shot == Hit && (41..=43).contains(&field));
+                w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+                let partner = w.partner.as_ref().unwrap();
+                let frame =
+                    [&w.player, &partner.player].map(|p| (100. * p.model.frame).round() as i32);
+                let a = frame[owner];
+                let b = frame[1 - owner];
+                // P1 advances before P2. On contact a P1 projectile slows
+                // its owner from the following tick, a P2 one immediately.
+                match (shot, field) {
+                    (Hit | Fatal, 40) => {
+                        assert_eq!(a, [1700, 1610][owner]);
+                        let cameras = [w.camera.scripted(), partner.camera.scripted()];
+                        assert!(!cameras[owner]);
+                        assert_eq!(cameras[1 - owner], shot == Fatal);
+                    }
+                    (Hit, 41..=43) => assert_eq!((a, b), ([1700, 1610][owner], 10)),
+                    (Hit, 44) | (Fatal, 41) => assert_eq!(a, [1710, 1630][owner]),
+                    (Hit, 47) | (Fatal, 44) => assert_eq!(a, 1800),
+                    (Miss, 44) => assert_eq!(a, 2100),
+                    (Reflect, 40) => assert_eq!((a, b), (1700, 100)),
+                    (Reflect, 45) => assert_eq!((a, b), (10, [510, 600][owner])),
+                    (Reflect, 46) => assert_eq!((a, b), (30, [530, 610][owner])),
+                    (Trade, 40) => assert_eq!(frame, [10, 10]),
+                    (Trade, 41) => assert_eq!(frame, [20, 30]),
+                    _ => (),
+                }
+            }
+        }
+    }
+    Ok(())
+}

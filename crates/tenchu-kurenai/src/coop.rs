@@ -369,6 +369,16 @@ impl Partner {
         })
     }
 
+    pub(crate) fn respond_to_hits(&mut self, m: &mut Mission, first: usize) {
+        if self.visible
+            && m.hit_events[first..]
+                .iter()
+                .any(|event| matches!(event, crate::mission::HitEvent::Actor(PARTNER, _)))
+        {
+            self.selected(m, |p, m| m.respond_to(&mut p.player, first));
+        }
+    }
+
     pub(crate) fn tick_actor(
         &mut self,
         stage: &Stage,

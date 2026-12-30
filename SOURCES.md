@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai projectile hit-stop in co-op (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_damage_helpers,enemy_damage_normal,
+enemy_damage_guard,enemy_death,damage_work}.c` and `src/motion/execute.c`.
+enemyHitSlowSet writes four slow frames to the victim and to a human
+damage owner. A guard supplies only the owner. Each model consumes its
+counter when its own motion advances. Co-op delivers actor writes between
+the two callbacks, so a projectile hitting the first hero affects the
+second hero's next motion advance in that same tick. The SLPS-25384
+fixture checks both orders, pause, a lethal hit with a local death camera,
+a reflected shot, simultaneous throws and a miss.
+
 ## Kurenai co-op spread projectiles and slot reuse (2026-12-30)
 
 Compared `HappouManagerRun` in 8ba3a03 `src/item/spread_manager.c`

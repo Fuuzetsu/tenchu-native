@@ -46,7 +46,16 @@ fn kurenai_local_artwork_controls_and_failed_reload() -> Result<()> {
     .into_iter()
     .map(|row| row.item)
     .collect::<Vec<_>>();
-    assert!(items == [Item::AssetPack, Item::ReloadAssets, Item::Upscale]);
+    assert!(
+        items
+            == [
+                Item::AssetPack,
+                Item::ReloadAssets,
+                Item::Upscale,
+                Item::SmoothModels,
+                Item::ModelDetail,
+            ]
+    );
     let root = folder("pack");
     let red = swatch([255, 0, 0]);
     let path = format!("textures/{}.png", original_id(&red));

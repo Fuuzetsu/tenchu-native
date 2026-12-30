@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai lock gauge during optional actor replacement (2026-12-30)
+
+Checked 8ba3a030 `src/hud/{lockon_task,lockon_draw}.c`. The priority
+11 task samples HP on a fresh target request and follows the stored
+actor during the fade. A replacement between fields can put a new
+model under the previous actor's gauge. F1 and practice recruitment
+now invalidate only the reused identity in both views. The Japanese
+episode 0 fixture restores a vacant slot, replaces the 100 HP target
+with a 35 HP guard and checks both orders of a simultaneous release
+and lock request for another actor.
+
 ## Kurenai local weapon selection (2026-12-30)
 
 Checked the JP WeaponTable at 0x34ff80 against models in slot 77, the

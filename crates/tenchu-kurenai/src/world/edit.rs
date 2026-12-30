@@ -125,14 +125,17 @@ impl World {
             position: position.into(),
             yaw: crate::math::wrap(0.017453292 * f32::from(degrees.rem_euclid(360))),
         };
-        self.roster.place(
+        let id = self.roster.place(
             (placement, point),
             &self.data,
             &self.stage,
             [Some(&self.player), self.partner.as_ref().map(|p| &p.player)],
             &mut self.mission,
             timer,
-        )
+        )?;
+        self.mission
+            .clear_reused_lock(id, self.partner.as_deref_mut());
+        Ok(id)
     }
 
     fn moved_hero(&mut self, partner: bool) {

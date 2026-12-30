@@ -88,6 +88,28 @@ pub struct LockGauge {
     pending: Option<usize>,
 }
 
+impl Mission {
+    /// An editor or reinforcement task can fill a vacancy between the
+    /// old target's last field and the next priority-11 HUD callback.
+    pub(crate) fn clear_reused_lock(
+        &mut self,
+        id: usize,
+        partner: Option<&mut crate::coop::Partner>,
+    ) {
+        for gauge in std::iter::once(&mut self.lock_gauge).chain(partner.map(|p| &mut p.lock_gauge))
+        {
+            if gauge.pending == Some(id) {
+                gauge.pending = None;
+            }
+            if gauge.target == Some(id) {
+                gauge.target = None;
+                gauge.alpha = 0;
+                gauge.screen = None;
+            }
+        }
+    }
+}
+
 impl LockGauge {
     /// The HUD at priority 11 sees the ID written by the previous player update.
     pub(crate) fn tick(

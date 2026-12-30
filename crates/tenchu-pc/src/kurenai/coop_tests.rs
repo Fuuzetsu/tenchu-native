@@ -2177,6 +2177,25 @@ fn kurenai_disc_coop_edit_before_pair() {
     }
 }
 
+fn lock_targets(closer: usize) -> (World, Vec3, usize, usize) {
+    let mut w = load(0, false);
+    for _ in 0..12 {
+        step(&mut w, &Port::default());
+    }
+    w.mission.game.flags = 0;
+    w.mission.enemy_control = 1;
+    let at = Vec3::new(3487.5, -1300., -1487.5);
+    place_hero(&mut w, closer, at, 0.);
+    place_hero(&mut w, 1 - closer, at + Vec3::X * 130., 0.);
+    let first = w
+        .spawn_actor(0, at - Vec3::Z * 260., 180, &mut || 7)
+        .unwrap();
+    let next = w
+        .spawn_actor(0, at - Vec3::Z * 410., 180, &mut || 7)
+        .unwrap();
+    (w, at, first, next)
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_retired_lock() {
@@ -2188,21 +2207,7 @@ fn kurenai_disc_coop_retired_lock() {
         (0, Some(ActorEdit::Remove)),
         (1, Some(ActorEdit::Defeat)),
     ] {
-        let mut w = load(0, false);
-        for _ in 0..12 {
-            step(&mut w, &Port::default());
-        }
-        w.mission.game.flags = 0;
-        w.mission.enemy_control = 1;
-        let at = Vec3::new(3487.5, -1300., -1487.5);
-        place_hero(&mut w, closer, at, 0.);
-        place_hero(&mut w, 1 - closer, at + Vec3::X * 130., 0.);
-        let first = w
-            .spawn_actor(0, at - Vec3::Z * 260., 180, &mut || 7)
-            .unwrap();
-        let next = w
-            .spawn_actor(0, at - Vec3::Z * 410., 180, &mut || 7)
-            .unwrap();
+        let (mut w, _, first, next) = lock_targets(closer);
         let mut port = Port::default();
         for tick in 0..8 {
             if tick == 4 {

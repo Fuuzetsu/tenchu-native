@@ -436,16 +436,21 @@ impl Roster {
             }
         }
         self.order.retain(|&slot| self.slots[slot].is_some());
+        let first = self.order.len();
         self.update_calls(
             data,
             stage,
             [
                 Some(player),
-                partner.filter(|p| p.visible).map(|p| &p.player),
+                partner.as_deref().filter(|p| p.visible).map(|p| &p.player),
             ],
             m,
             timer,
-        )
+        )?;
+        for &slot in &self.order[first..] {
+            m.clear_reused_lock(0x100 + slot, partner.as_deref_mut());
+        }
+        Ok(())
     }
 
     pub(crate) fn actors_mut(&mut self) -> impl Iterator<Item = &mut Actor> {

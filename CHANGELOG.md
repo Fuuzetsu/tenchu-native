@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Replacing a guard in Kurenai practice clears the old lock-on health
+  bar on both screens. An active lock on a different guard stays visible.
+
 - Kurenai’s **F1 → Player model** lets you swap or hide Rin’s and
   Ayame’s drawn blades separately. The choices stay on this device
   and leave reach, damage and timing unchanged.

@@ -6,6 +6,58 @@ use tenchu_kurenai::{checkpoint::WorldSnapshot, input::SQUARE, world::ActorEdit}
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_reused_lock() -> Result<()> {
+    use tenchu_kurenai::input::R2;
+
+    for released in 0..2 {
+        let (mut w, at, first, next) = super::lock_targets(released);
+        let mut ports = [Port::default(), Port::default()];
+        for field in 0..7 {
+            if field == 4 {
+                w.edit_actor(first, ActorEdit::Remove)?;
+            }
+            if matches!(field, 0 | 5) {
+                w.mission.master.precaution = 17;
+                w.mission.pending_precaution = 17;
+            }
+            for (i, port) in ports.iter_mut().enumerate() {
+                port.update(Pad {
+                    buttons: if field < 4 || i != released { R2 } else { 0 },
+                    ..Default::default()
+                });
+            }
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+        }
+        // Both HUD tasks still show the old lock. Only the player holding
+        // R2 has requested a new target for the next HUD callback.
+        assert!(w.roster.get(first - 0x100).is_none());
+        let p = w.partner.as_ref().unwrap();
+        let gauges = [&w.mission.lock_gauge, &p.lock_gauge];
+        assert_eq!(
+            gauges.map(|g| (g.target, g.alpha, g.life)),
+            [(Some(first), 124, 100.); 2]
+        );
+        let saved = world_state(&w)?;
+        w.restore(saved.decode::<WorldSnapshot>()?)?;
+        let template = active_guard(&w).0;
+        let new = w.spawn_actor(template, at + Vec3::new(80., 0., -420.), 180, &mut || 7)?;
+        assert_eq!(new, first);
+        assert_eq!(w.roster.get(new - 0x100).unwrap().unit.actor.life, 35.);
+        w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+        let p = w.partner.as_ref().unwrap();
+        let locks = [&w.player, &p.player].map(|h| h.lock_target.map(|t| t.id));
+        let gauges = [&w.mission.lock_gauge, &p.lock_gauge].map(|g| (g.target, g.alpha));
+        assert_eq!((locks[released], gauges[released]), (None, (None, 0)));
+        assert_eq!(
+            (locks[1 - released], gauges[1 - released]),
+            (Some(next), (Some(next), 128))
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_actor_edits_at_guard_escape() -> Result<()> {
     for (owner, lead) in [(0, Hero::Ayame), (1, Hero::Rin)] {
         let mut w = party(0, false, 0, lead, true);

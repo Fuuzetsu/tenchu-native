@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Survival retries in Kurenai now return control to a player who was
+  using substitution. A full item list or cleanup during substitution
+  no longer interrupts the return or hides someone else’s item.
+
 - Kurenai traps now vibrate the controller of the player who placed
   them, even if that player is using substitution when they go off.
 

@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai substitutions under item pressure and retry (2026-12-30)
+
+Compare SLPS-25384 and tenchu-kurenai-decomp 8ba3a03,
+src/character/{item_use_substitution,player_substitution,warp}.c,
+src/item/{task_pool,wooden_dummy,wooden_dummy_move,main,delete}.c and
+src/survival/stage_control.c. CmnJob_ItemUseUtusemi keeps a pointer to
+0x2735 until the 0x4000 fade. player_utusemi suspends input until the
+return search finishes and the player task switches back.
+
+Two native extensions can interrupt that lifetime. Shared item pressure
+preserves the other hero’s active dummy through the return search.
+A missing or reassigned task counts as disappeared and its replacement
+receives no fade. With optional supply 36 in Stage Survival, a retry can
+warp a hero before the search runs. Return input control when the warp
+replaces the substitution action. The JP disc fixtures isolate the pool
+and exercise the loss prompt with either lead and either owner.
+
 ## Kurenai delayed hit feedback (2026-12-30)
 
 Checked 8ba3a030 `src/character/{attack_ids,damage_work,enemy_damage_helpers,

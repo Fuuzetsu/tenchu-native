@@ -232,9 +232,26 @@ pub struct Item {
 }
 
 impl Item {
+    fn active_dummy(&self) -> bool {
+        self.code == 0x2735
+            && self.mode == 0
+            && self.state != State::Kill
+            && self.body.flags & 0x4000 == 0
+    }
+
+    pub(crate) fn fade_dummy(&mut self) {
+        if self.draw == Draw::Dummy {
+            self.body.flags |= 0x4000;
+        } else {
+            // A warp can interrupt NinguInit before MokujinMove enters the hit list.
+            self.state = State::Kill;
+        }
+    }
+
     fn attached(&self) -> bool {
         self.state == State::Held
             || self.rope.is_some()
+            || self.active_dummy()
             || self.state == State::Release && matches!(self.code, 0x273a | 0x2748)
     }
 
@@ -291,6 +308,13 @@ impl Manager {
 
     pub fn dummy(&mut self, owner: usize) -> Result<usize> {
         self.allocate(Some(owner), 0x2735)
+    }
+
+    // The slot can be returned to GetItemTask during the three-second
+    // wait. Never follow the old pointer into a different actor's dummy.
+    pub(crate) fn owned_dummy(&mut self, owner: usize, id: usize) -> Option<&mut Item> {
+        self.item_mut(id)
+            .filter(|i| i.owner == Some(owner) && i.active_dummy())
     }
 
     pub fn snorkel(&mut self, owner: usize) -> Result<usize> {
@@ -356,7 +380,7 @@ impl Manager {
         let issuer = self.issuing_actor(owner);
         if let Some(old) = self.items.iter().position(|i| {
             // The other player's action still reads this slot until launch
-            // or cancellation, and throughout a hook or tether pull.
+            // or cancellation, and throughout a hook, tether pull or substitution.
             i.body.flags & 0x29 == 0 && !(i.attached() && self.other_hero(issuer, i))
         }) {
             self.items[old].body.flags |= 8;

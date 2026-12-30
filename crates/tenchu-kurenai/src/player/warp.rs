@@ -153,6 +153,9 @@ impl Player {
         self.actor.stage_position = self.actor.position;
         self.actor.previous_stage_position = self.actor.position;
         if self.actor.action_flags & 0x20040000 == 0 {
+            // A Survival retry or the partner rejoining a scene can replace
+            // action 0x65 before it switches player_utusemi back to player_main.
+            self.finish_substitution(m);
             self.neutral_motion(data, 0, 0)?;
         }
         let c = &mut self.actor;

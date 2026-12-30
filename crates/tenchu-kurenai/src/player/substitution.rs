@@ -74,6 +74,17 @@ impl Player {
         }
     }
 
+    pub(super) fn finish_substitution(&mut self, m: &mut Mission) {
+        if self.substitution.task {
+            self.substitution.task = false;
+            self.weapons
+                .event(Event::Weapon(true), &self.actor, &mut self.model);
+            if let Some(dummy) = m.items.owned_dummy(self.actor.id, self.substitution.dummy) {
+                dummy.fade_dummy();
+            }
+        }
+    }
+
     pub(super) fn substitute(
         &mut self,
         data: &Resources,
@@ -96,7 +107,9 @@ impl Player {
             w.human = source.is_some();
             w.origin = source.map_or(c.stage_position, |o| o.position.with_y(c.stage_position.y));
             w.base = source.map_or(c.rotation.y, |o| o.yaw);
-            w.dummy = m.items.dummy(c.id)?;
+            // GetItemTask returns null when both players exhaust the pool.
+            // A missing task has already disappeared, as after Item_AllDelete.
+            w.dummy = m.items.dummy(c.id).unwrap_or_default();
             c.action_flags &= !0x100;
             w.task = true;
             c.step = 1;
@@ -104,11 +117,10 @@ impl Player {
         let step = self.actor.step;
         match step {
             1 => {
-                let dummy = m
-                    .items
-                    .item(self.substitution.dummy)
-                    .ok_or("Missing Kurenai substitution dummy")?;
-                if dummy.body.flags & 0x10000 != 0 {
+                if m.items
+                    .owned_dummy(self.actor.id, self.substitution.dummy)
+                    .is_none_or(|dummy| dummy.body.flags & 0x10000 != 0)
+                {
                     self.actor.action_flags = 0x100;
                     self.weapons
                         .event(Event::Weapon(false), &self.actor, &mut self.model);
@@ -143,10 +155,9 @@ impl Player {
                 c.life = m.player_life.maximum;
                 c.wound.heal(false);
                 m.player_life.current = c.life;
-                self.substitution.task = false;
-                self.weapons.event(Event::Weapon(true), c, &mut self.model);
-                self.model.render_flags &= !0x80;
                 c.previous_stage_position = self.substitution.destination;
+                self.finish_substitution(m);
+                self.model.render_flags &= !0x80;
                 self.clear_state();
                 self.change_motion(data, 0x49, 0)?;
                 let v = self.substitution.origin - self.substitution.destination;
@@ -154,11 +165,6 @@ impl Player {
                 self.model.set_direction(self.actor.rotation);
                 self.actor.position = self.actor.previous_stage_position;
                 self.model.set_position(self.actor.position);
-                m.items
-                    .item_mut(self.substitution.dummy)
-                    .ok_or("Lost Kurenai substitution dummy")?
-                    .body
-                    .flags |= 0x4000;
                 self.camera_action = 0;
                 m.renew_camera(&self.actor, 0);
                 self.actor.step = 7;

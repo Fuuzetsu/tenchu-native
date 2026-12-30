@@ -14,6 +14,8 @@ mod objects;
 mod rounds;
 #[path = "coop_tests/scoring.rs"]
 mod scoring;
+#[path = "coop_tests/substitution.rs"]
+mod substitution;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;

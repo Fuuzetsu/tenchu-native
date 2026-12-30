@@ -16,10 +16,23 @@ fn curve(direction: Vec3, yaw: f32, bend: &mut f32) -> Vec3 {
 }
 
 impl Item {
-    /// TetubisiReturnPause is the only callback which draws the retracting
-    /// tether. It starts from the displayed head and ignores the flight step.
-    pub(crate) fn display_rope(&self, paused: bool) -> Vec<Vec3> {
-        if !paused || self.state != State::RopeReturn || self.step == 0 {
+    /// The pause callbacks can differ from the last running draw request.
+    pub fn display_rope(&self, world: &crate::world::World) -> Vec<Vec3> {
+        if !world.mission.game.paused {
+            return self.rope_points();
+        }
+        // KaginawaRopeWait switches the pause callback to Run3 before
+        // drawing a final Run2. Run3 starts at the owner's current hand.
+        if self.state == State::HookPull {
+            let poses = &world.mission.combat.poses;
+            let hand = self
+                .owner
+                .and_then(|id| poses.get(&id))
+                .map(|p| p.bones[9].w_axis.truncate());
+            return self.rope_from(hand);
+        }
+        // TetubisiReturnPause starts at the head and ignores the flight step.
+        if self.state != State::RopeReturn || self.step == 0 {
             return self.rope_points();
         }
         if self.interrupted_attachment() {

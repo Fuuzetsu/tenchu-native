@@ -930,6 +930,44 @@ fn kurenai_disc_braided_grapple() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_first_taut_rope() -> Result<()> {
+    use crate::kurenai::coop_tests::traversal::launch_pair;
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let (mut w, _) = launch_pair([0x2710, 0x2713], 114)?;
+    let id = w.player.item.held.unwrap();
+    let item = w.mission.items.item(id).unwrap();
+    assert_ne!(item.body.flags & 0x4000, 0);
+    // Frame the middle of the strip away from either actor and the head,
+    // whose model is also omitted by the original pause callback.
+    let center = (w.player.model.bone_position(9) + item.body.position) * 0.5;
+    let mut g = graphics()?;
+    g.options.hud = false;
+    g.options.network_view = Some(0);
+    g.options.camera = Some(View {
+        eye: center + Vec3::Z * 190.,
+        target: center,
+        ..Default::default()
+    });
+    g.options.focal = 450.;
+    let target = g.gpu.capture_target([768, 576]);
+    for (name, braid) in [("original", false), ("braided", true)] {
+        g.options.grapple = braid;
+        let curved = draw(&mut g, &assets, &w, &target, &format!("hook-wait-{name}"))?;
+        w.mission.game.paused = true;
+        let taut = draw(&mut g, &assets, &w, &target, &format!("hook-taut-{name}"))?;
+        assert!(curved != taut);
+        w.mission.game.paused = false;
+        assert!(curved == draw(&mut g, &assets, &w, &target, "")?);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
 fn kurenai_disc_interrupted_grapple_and_tether() -> Result<()> {
     use crate::kurenai::coop_tests::traversal::launch_pair;
     use glam::Vec3;

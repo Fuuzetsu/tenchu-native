@@ -59,9 +59,7 @@ impl Draw<'_> {
         for item in &manager.items {
             if item.rope.is_some() && !replaced_ropes.contains(&item.id) {
                 self.rope(
-                    item.display_rope(world.mission.game.paused)
-                        .into_iter()
-                        .map(|p| (p, 128)),
+                    item.display_rope(world).into_iter().map(|p| (p, 128)),
                     0,
                     false,
                 );

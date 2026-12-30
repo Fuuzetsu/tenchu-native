@@ -87,6 +87,10 @@ impl Item {
     /// World-space points of the current strip. Drawing can repeat without
     /// advancing the hook or changing the frame count.
     pub fn rope_points(&self) -> Vec<Vec3> {
+        self.rope_from(None)
+    }
+
+    pub(super) fn rope_from(&self, paused_hand: Option<Vec3>) -> Vec<Vec3> {
         let Some(rope) = self
             .rope
             .as_ref()
@@ -97,9 +101,9 @@ impl Item {
         if matches!(self.code, 0x273a | 0x2748) {
             return self.tether_points(rope);
         }
-        let mut point = rope.start;
+        let mut point = paused_hand.unwrap_or(rope.start);
         let mut points = Vec::new();
-        if rope.taut {
+        if rope.taut || paused_hand.is_some() {
             let delta = self.body.position - point;
             let step = normalized(delta) * self.speed;
             let Some(axis) = [1, 0, 2].into_iter().find(|&i| step[i] != 0.) else {
@@ -111,7 +115,7 @@ impl Item {
                 points.push(point);
                 point += step;
             }
-        } else if self.rope.as_ref().unwrap().segments > 1 {
+        } else if rope.segments > 1 {
             let mut base = rope.start;
             let mut speed = rope.acceleration * (rope.travel / 2.);
             let mut offset = Vec2::ZERO;

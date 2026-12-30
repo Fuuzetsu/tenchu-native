@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai hook contact and first taut pause (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/item_use_grappling_hook.c and
+src/item/{grappling_hook,grappling_hook_draw,grappling_hook_hit,
+grappling_hook_launch}.c. When the vertical acceleration reaches
+zero, KaginawaRopeWait installs Run3 as the paused callback and
+issues one final Run2 on the running field. A paused redraw at this
+point starts at current bone 9. Read it from the saved pose without
+advancing the item, for both the source strip and the optional braid.
+
+The episode 7 sliding door fixture preserves the original hit test.
+Surface bit 8 disallows the target during aim. A long cast probes
+again at launch and KaginawaHit_Set retains the new hit even if the
+panel has since closed. At 150 horizontal units or less the hook
+keeps the previous anchor. Both players use the same door group.
+
 ## Kurenai weapon lifetime at cutscene entry (2026-12-30)
 
 Checked 8ba3a030 `src/character/{player_main,weapon}.c`. The weapon

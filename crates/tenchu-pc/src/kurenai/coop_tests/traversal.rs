@@ -10,8 +10,8 @@ use tenchu_kurenai::{
     world::ActorEdit,
 };
 
-fn hook(player: usize, position: Vec3, yaw: f32) -> Result<World> {
-    let mut w = setup(9, true)?;
+fn hook(episode: u8, player: usize, position: Vec3, yaw: f32) -> Result<World> {
+    let mut w = setup(episode, true)?;
     w.mission.enemy_control = 1;
     face(&mut w, player, yaw);
     w.edit_actor(player, ActorEdit::Move(position))?;
@@ -71,7 +71,7 @@ fn kurenai_disc_coop_hook_ledge_during_wall() -> Result<()> {
     // first during aim, then during flight, as each hero in turn.
     for hero in [0, 1] {
         for mount in [40, 110] {
-            let mut w = hook(hero, Vec3::new(1225., -1249.5, -2925.), PI)?;
+            let mut w = hook(9, hero, Vec3::new(1225., -1249.5, -2925.), PI)?;
             let mut ports = [Port::default(), Port::default()];
             for field in 0usize..=170 {
                 let mut pad = Pad::default();
@@ -107,7 +107,7 @@ fn kurenai_disc_coop_hook_ledge_during_wall() -> Result<()> {
 fn kurenai_disc_coop_hook_aim_and_release_at_stone_gate() -> Result<()> {
     for hero in [0, 1] {
         for aim in [true, false] {
-            let mut w = hook(hero, Vec3::new(2600., -1000., -2200.), 0.)?;
+            let mut w = hook(9, hero, Vec3::new(2600., -1000., -2200.), 0.)?;
             let mut ports = [Port::default(), Port::default()];
             let mount = if aim { 40 } else { 90 };
             for field in 0usize..=142 {
@@ -178,7 +178,11 @@ fn kurenai_disc_coop_simultaneous_wall_mount() -> Result<()> {
 }
 
 pub(crate) fn launch_pair(codes: [i16; 2], field: usize) -> Result<(World, [Port; 2])> {
-    let mut w = super::items::item_pair(super::Hero::Rin, codes);
+    launch_as(super::Hero::Rin, codes, field)
+}
+
+fn launch_as(lead: super::Hero, codes: [i16; 2], field: usize) -> Result<(World, [Port; 2])> {
+    let mut w = super::items::item_pair(lead, codes);
     let mut ports = Default::default();
     for t in 0..=field {
         super::items::use_items(&mut w, &mut ports, [t < 60; 2])?;
@@ -251,6 +255,116 @@ fn kurenai_disc_coop_hook_redraw_after_move() -> Result<()> {
             let new = actor(&w, owner).0.item.held.unwrap();
             assert_eq!(w.mission.items.item(new).unwrap().code, 0x2710);
             assert_eq!(views(&w, new), [true; 2]);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_hook_first_taut_pause() -> Result<()> {
+    use super::Hero::{Ayame, Rin};
+    for (lead, owner, field) in [
+        (Rin, 0, 114),
+        (Rin, 1, 99),
+        (Ayame, 0, 114),
+        (Ayame, 1, 100),
+    ] {
+        let (mut w, mut ports) = launch_as(lead, [0x2710; 2], field - 1)?;
+        let id = actor(&w, owner).0.item.held.unwrap();
+        let task = |w: &World| w.mission.items.item(id).unwrap().display_rope(w);
+        // The previous callback is still Run2, including during pause.
+        let previous = task(&w);
+        assert!(previous.len() > 1);
+        w.mission.game.paused = true;
+        assert_eq!(task(&w), previous);
+        w.mission.game.paused = false;
+
+        super::items::use_items(&mut w, &mut ports, [false; 2])?;
+        let hand = actor(&w, owner).0.model.bone_position(9);
+        let item = w.mission.items.item(id).unwrap();
+        assert_ne!(item.body.flags & 0x4000, 0);
+        let target = item.body.position;
+        let curved = task(&w);
+        assert!(curved[0].distance(hand) > 10.);
+        w.mission.game.paused = true;
+        let taut = task(&w);
+        assert_eq!(taut.first(), Some(&hand));
+        let step = (target - hand).normalize() * 30.;
+        for pair in taut.windows(2) {
+            assert!((pair[1] - pair[0]).distance(step) < 0.001);
+        }
+        assert!(taut.last().unwrap().distance(target) <= 30.001);
+        assert_eq!(task(&w), taut);
+        w.mission.game.paused = false;
+        assert_eq!(task(&w), curved);
+        super::items::use_items(&mut w, &mut ports, [false; 2])?;
+        assert_eq!(task(&w)[0], actor(&w, owner).0.model.bone_position(9));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_hook_rechecks_sliding_door_at_launch() -> Result<()> {
+    for hero in [0, 1] {
+        for long in [false, true] {
+            let mut w = hook(7, hero, Vec3::new(13570., -2000., -970.), -FRAC_PI_2)?;
+            let mut ports = [Port::default(), Port::default()];
+            let mut target = Vec3::ZERO;
+            for field in 0..=171 {
+                if field == 55 || field == 78 {
+                    let x = if field == 55 { 13730. } else { 14100. };
+                    face(&mut w, 1 - hero, FRAC_PI_2);
+                    w.edit_actor(1 - hero, ActorEdit::Move(Vec3::new(x, -2000., -970.)))?;
+                }
+                let mut pad = Pad::default();
+                if field < 126 {
+                    pad.buttons = TRIANGLE;
+                }
+                if long && (38..46).contains(&field) {
+                    pad.left = [127, 1];
+                }
+                tick(&mut w, &mut ports, hero, pad, None)?;
+                let p = actor(&w, hero).0;
+                let g = &p.item.grapple;
+                let point = g.anchor.point;
+                let state = (p.actor.action, p.actor.step);
+                // The stage callback toggles the group after the player.
+                assert_eq!(
+                    w.stage.groups[0].flags & 0x10 != 0,
+                    (55..139).contains(&field)
+                );
+                match field {
+                    54 | 55 => {
+                        assert_eq!(p.reticle, Some(false));
+                        assert_eq!((g.anchor.kind, point.x), (0xac, 13670.));
+                    }
+                    56 => assert_eq!(p.reticle, Some(true)),
+                    126 => {
+                        assert_eq!(state, (0x61, 4));
+                        assert_eq!(g.anchor.kind, 0x20);
+                        assert_eq!(point.x > 14000., long);
+                        target = point;
+                    }
+                    139 => assert_eq!(point, target),
+                    145 => {
+                        assert_eq!(state, (0x61, 5));
+                        assert_eq!(g.short, !long);
+                        if long {
+                            // KaginawaHit_Set keeps the new contact even
+                            // when bit 8 would reject it while aiming.
+                            assert_eq!((g.anchor.kind, point.x), (0xac, 13670.));
+                        } else {
+                            assert_eq!(point, target);
+                        }
+                        let item = w.mission.items.item(p.item.held.unwrap()).unwrap();
+                        assert_eq!(item.rope.as_ref().unwrap().target, point);
+                    }
+                    171 => assert_eq!(state, (0x64, 0)),
+                    _ => (),
+                }
+            }
         }
     }
     Ok(())

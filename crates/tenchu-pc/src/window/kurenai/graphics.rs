@@ -941,7 +941,7 @@ impl Graphics {
         if draw_scene && self.options.grapple {
             self.frame.screen_boundary();
             for item in &world.mission.items.items {
-                if item.code == 0x2710 && self.frame.grapple(item.rope_points()) {
+                if item.code == 0x2710 && self.frame.grapple(item.display_rope(world)) {
                     replaced_ropes.push(item.id);
                 }
             }

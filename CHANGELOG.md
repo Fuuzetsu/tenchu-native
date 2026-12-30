@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Pausing as the grappling rope first goes taut in Kurenai now
+  anchors it to the hero’s hand in both views.
+
 - Kurenai ends both heroes’ active weapon strikes as soon as a
   cutscene takes over.
 

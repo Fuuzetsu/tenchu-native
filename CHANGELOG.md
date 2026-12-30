@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Restore the boss's forward jump speed after a dash attack or a rolling
+  shuriken throw in Kurenai Episode 24.
+
 - Keep Kurenai's practice and title buttons visible when both co-op bags are
   shown or the window is short. Skip the retry row until a session is running.
 

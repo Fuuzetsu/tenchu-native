@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai jump selection after a dash or throw (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,
+`src/character/enemy_step.c`, `player_{attack,dash_attack,jump_tekagi}.c`,
+`bs09_rolling.c`, `item_use_dispatch.c` and `enemy_jump_select.c`.
+BS09 can jump from neutral after a dash attack or rolling shuriken.
+The opening step clears movementMotion. The strike clip or item ID
+then replaces it in the short read by Ene_SuperJump. Keep the full item
+ID on the item action and its nonzero low byte in the movement field.
+The episode 24 tests exercise the dash chain against idle Ayame and the
+throw chain when she runs forward and avoids the projectile.
+
 ## Kurenai enemy item follow-ups (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/enemy_main.c`,

@@ -283,13 +283,14 @@ impl Enemy {
             a.actor.action_flags = 2;
             a.actor.action_flags2 |= 8;
             a.change_motion(data, 0x70, 0)?;
-            a.item.code = if a.actor.action == 0x41 {
+            let code = if a.actor.action == 0x41 {
                 0x276b
             } else if a.actor.definition == 13 {
                 0x2742
             } else {
                 0x274d
             };
+            a.set_item_code(code);
             a.actor.command_speed = -15.5;
             a.actor.command_damping = 0.935;
             a.actor.step = 1;

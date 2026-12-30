@@ -70,6 +70,13 @@ impl Player {
         Ok(selected)
     }
 
+    pub(super) fn set_item_code(&mut self, code: i16) {
+        self.item.code = code;
+        // itemCode reuses jumpType. All item IDs have a nonzero low
+        // byte outside the jump profiles, including the pre-roll item.
+        self.move_mode = code as u8;
+    }
+
     pub(super) fn select_item(&mut self, code: i16) -> bool {
         let c = &mut self.actor;
         match code {
@@ -112,9 +119,9 @@ impl Player {
         } else if c.action_flags & 0xa0000008 == 0 {
             self.item.side = 0;
         }
-        self.item.code = code;
-        c.think(6);
-        c.change_action(0x61);
+        self.set_item_code(code);
+        self.actor.think(6);
+        self.actor.change_action(0x61);
         true
     }
 

@@ -1,11 +1,11 @@
-use super::{Control, Hero, Port, World, arena_players, face_opponent};
+use super::{Control, Hero, Pad, Port, World, arena_players, face_opponent};
 use tenchu_assets::Result;
 
 fn super_jump(mut w: World, slot: usize, timer: u16, previous: i32, forward: bool) -> Result<()> {
     let target = usize::from(w.partner.is_some());
     let tick = |w: &mut World| w.tick(&Port::default(), Control::default(), &mut || timer);
-    let mut last = -1;
-    for _ in 0..330 {
+    let mut last = w.roster.get(slot).unwrap().unit.actor.action;
+    for _ in 0..550 {
         tick(&mut w)?;
         let c = &w.roster.get(slot).unwrap().unit.actor;
         if c.action == 0x16 && c.step == 2 {
@@ -58,6 +58,29 @@ fn kurenai_disc_boss_super_jump() -> Result<()> {
     let mut standing = arena_players(25, Hero::Rin, false);
     face_opponent(&mut standing, 0, 0, 370.);
     super_jump(standing, 0, 10, 5, false)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_jump_follow_up() -> Result<()> {
+    // Both BS09 chains start with a step which clears movementMotion.
+    // The dash attack restores a forward jump even after returning to idle.
+    super_jump(arena_players(24, Hero::Ayame, false), 0, 31, 0x34, true)?;
+
+    // Run past the shuriken during the roll to stay in jump range.
+    let mut w = arena_players(24, Hero::Ayame, false);
+    let mut pad = Port::default();
+    for field in 0..197 {
+        pad.update(Pad {
+            left: if field >= 147 { [127, 0] } else { [127; 2] },
+            ..Pad::default()
+        });
+        w.tick(&pad, Control::default(), &mut || 16)?;
+    }
+    let boss = &w.roster.get(0).unwrap().unit;
+    assert_eq!((boss.actor.action, boss.item.code), (0x61, 0x2713));
+    assert_eq!(w.player.actor.life, 100.);
+    super_jump(w, 0, 7, 0x61, true)
 }
 
 #[test]

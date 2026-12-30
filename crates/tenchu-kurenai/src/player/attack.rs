@@ -126,6 +126,8 @@ impl Player {
     }
 
     fn start_attack(&mut self, data: &Resources, motion: i32, blend: i16) -> Result<()> {
+        // Player_Attack_ParamSet writes attackMotion over the prior step's jumpType.
+        self.move_mode = motion as u8;
         self.actor.think(9);
         self.actor.flags |= 0x30000;
         self.actor.action_flags |= 0x10;

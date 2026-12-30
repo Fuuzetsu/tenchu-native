@@ -36,10 +36,10 @@ impl Player {
         }
         self.action_facing = facing;
         self.item.blend = 0;
-        self.item.code = 0x274e;
-        actor.think(6);
-        actor.change_action(0x61);
-        actor.action_flags2 |= 0x10;
+        self.set_item_code(0x274e);
+        self.actor.think(6);
+        self.actor.change_action(0x61);
+        self.actor.action_flags2 |= 0x10;
         true
     }
 

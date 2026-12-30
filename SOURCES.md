@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai controller events received without focus (2026-12-30)
+
+Verified with the existing virtual gamepad in `controls/sdl.rs`. The
+host enables SDL background controller events because winit owns the
+window. `window/kurenai/live.rs` clears active controls on both focus
+transitions. Prior to assignment, a device has no active port to clear,
+so a background Cross and stick deflection accompanied the next fresh
+Circle press. Keep the same physical release state as when returning to
+automatic assignment for unassigned Kurenai devices. No JP pad history,
+format or bindings change.
+
 ## Kurenai automatic controller assignment (2026-12-30)
 
 The automatic device chooser is a host feature. The JP reader in

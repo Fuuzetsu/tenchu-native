@@ -155,15 +155,24 @@ impl Ports {
                     bindings,
                     false,
                 );
-            } else if reading.buttons != 0 || axes_active(&reading.axes, true) {
-                self.previous_holds.insert(device.id, reading);
+            } else {
+                self.defer_holds(device.id, reading);
             }
+        }
+    }
+
+    fn defer_holds(&mut self, id: usize, reading: backend::Reading) {
+        if reading.buttons != 0 || axes_active(&reading.axes, true) {
+            self.previous_holds.insert(id, reading);
         }
     }
 
     // An automatic slot has no Pad yet. Track releases by device, even
     // before a fresh press chooses the slot, and leave other inputs live.
-    pub(super) fn mask_previous_holds(&mut self, event: &mut Event) {
+    pub(super) fn mask_previous_holds(&mut self, event: &mut Event, focused: bool) {
+        if self.ps2 && !focused && !self.pads.iter().any(|p| p.active == Some(event.id)) {
+            self.defer_holds(event.id, event.reading);
+        }
         let Some(held) = self.previous_holds.get_mut(&event.id) else {
             return;
         };

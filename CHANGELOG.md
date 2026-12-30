@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Controllers that receive inputs while Kurenai is in the background now wait for those buttons and sticks to be released when the window regains focus.
+
 - Kurenai ignores held buttons and tilted sticks when assigning a controller to either player automatically. The next fresh input still selects the controller.
 
 - In Kurenai co-op, the final boss now reacts to the aim of the ninja who fired even when he is chasing the other player.

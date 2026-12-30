@@ -571,7 +571,7 @@ impl Controls {
             let mut event = event;
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(ports) = &mut self.xbox {
-                ports.mask_previous_holds(&mut event);
+                ports.mask_previous_holds(&mut event, focused);
                 ports.event(&event, &self.bindings, self.selected_device, focused);
                 if self.editor.open {
                     ports.suppress();

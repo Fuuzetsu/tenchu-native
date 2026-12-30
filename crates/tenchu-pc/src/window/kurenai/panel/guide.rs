@@ -2,7 +2,12 @@ use egui::{Color32, FontId, Rect, pos2, vec2};
 use tenchu_kurenai::menu::Guide;
 
 /// Paint directly so the guide never captures the pointer or gamepad focus.
-pub(super) fn draw(ctx: &egui::Context, hint: Guide, fps: bool) -> Rect {
+pub(super) fn draw(
+    ctx: &egui::Context,
+    hint: Guide,
+    fps: bool,
+    keyboard: Option<&crate::controls::Controls>,
+) -> Rect {
     let painter = ctx.layer_painter(egui::LayerId::background());
     let screen = ctx.screen_rect();
     let compact = screen.height() < 480. || screen.width() < 540.;
@@ -29,7 +34,8 @@ pub(super) fn draw(ctx: &egui::Context, hint: Guide, fps: bool) -> Rect {
     let gap = if compact { 12. } else { 20. };
     // Wrap only between commands so each button stays with its action.
     for &label in hint.controls {
-        let text = painter.layout(label.to_owned(), font.clone(), Color32::WHITE, max);
+        let text = keyboard.map_or_else(|| label.to_owned(), |c| c.kurenai_guide_label(label));
+        let text = painter.layout(text, font.clone(), Color32::WHITE, max);
         if !row.is_empty() && line + gap + text.size().x > max {
             rows.push((line, std::mem::take(&mut row)));
             line = 0.;
@@ -135,6 +141,7 @@ mod tests {
                         ],
                     },
                     true,
+                    Some(&crate::controls::Controls::default()),
                 );
                 assert!(screen.contains_rect(bounds));
                 assert!(!ctx.wants_keyboard_input() && !ctx.wants_pointer_input());

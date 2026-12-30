@@ -96,10 +96,13 @@ own equipment.
 
 ## English menu guide
 
-Turn on **F1 → General → English menu guide** to see the highlighted
-choice and its PS2 controls above the Japanese menus. On the default
-keyboard, Shift confirms with Circle, Space presses Cross and P presses
-Start. On the first visit to Options, press Start to finish setup.
+Select **English menu guide** on the desktop title screen or turn it on
+in **F1 → General**. The guide shows the current choice and its PS2
+controls above the Japanese menus. When player one uses the keyboard
+without a connected pad or touch controls, the prompts include the bound
+keys. By default, **Shift** confirms with Circle, **Space** presses Cross
+and **P** presses Start. On the first visit to Options, press **P** or
+**Start** to finish setup.
 
 The guide follows the title, options, card prompts, character and mission
 selection, both players’ bags, the gallery and extra mode selectors.

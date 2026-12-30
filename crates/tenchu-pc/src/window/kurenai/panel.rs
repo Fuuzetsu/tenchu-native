@@ -81,6 +81,7 @@ impl Panel {
                     ctx,
                     hint,
                     session.settings.show_fps && !session.multiplayer.active(),
+                    (!session.touch.visible(session.settings.touch)).then_some(&session.controls),
                 );
             }
             if session.multiplayer.active() {
@@ -148,6 +149,7 @@ impl Panel {
                     egui::Area::new("kurenai-title".into())
                         .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
                         .show(ctx, |ui| {
+                            ui.set_max_width((ctx.screen_rect().width() - 12.).max(1.));
                             ui.horizontal_wrapped(|ui| {
                                 if ui.button("◀ Return from Darkness").clicked() {
                                     session.destination = Some(super::Destination::Darkness);
@@ -155,7 +157,22 @@ impl Panel {
                                 if ui.button("Shinobi Gaisen ▶").clicked() {
                                     session.destination = Some(super::Destination::Gaisen);
                                 }
+                                if ui.button("Tenchu 2").clicked() {
+                                    session.destination = Some(super::Destination::Tenchu2);
+                                }
                                 if !session.touch.visible(session.settings.touch) {
+                                    if ui
+                                        .add(
+                                            egui::Button::new("English menu guide")
+                                                .selected(session.settings.kurenai_menu_guide),
+                                        )
+                                        .clicked()
+                                    {
+                                        session.edit(settings::overlay::Edit::Change(
+                                            settings::menu::Item::KurenaiMenuGuide,
+                                            1,
+                                        ));
+                                    }
                                     if ui.button("Settings · F1").clicked() {
                                         session.key(super::KeyCode::F1, true);
                                     }

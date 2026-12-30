@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- On the Kurenai desktop title, click **English menu guide** to
+  see the current choice and PS2 buttons. Keyboard prompts follow
+  your bindings. The title also offers a direct Tenchu 2 button.
+
 - Kurenai co-op now releases a lock on a guard who has left your
   area, even while your partner can still target that guard.
 

@@ -91,6 +91,55 @@ impl Controls {
         controls
     }
 
+    fn guide_key(&self, target: Target) -> Option<String> {
+        let keys = self.bindings.0[&target].keys;
+        if keys.contains(&Some(KeyCode::ShiftLeft)) && keys.contains(&Some(KeyCode::ShiftRight)) {
+            return Some("Shift".into());
+        }
+        let key = keys.into_iter().flatten().next()?;
+        Some(format!("{key:?}").trim_start_matches("Key").to_owned())
+    }
+
+    pub(crate) fn kurenai_guide_label(&self, prompt: &str) -> String {
+        use Target::*;
+        if self
+            .xbox
+            .as_ref()
+            .is_some_and(|ports| ports.pads[0].active.is_some())
+        {
+            return prompt.to_owned();
+        }
+        if prompt == "Press Start" {
+            return self
+                .guide_key(Start)
+                .map_or_else(|| prompt.to_owned(), |key| format!("Press {key} (Start)"));
+        }
+        // The action may itself be called Select. Only annotate the button.
+        let Some((button, action)) = prompt.split_once("  ") else {
+            return prompt.to_owned();
+        };
+        let pair = |a, b, join| {
+            self.guide_key(a)
+                .zip(self.guide_key(b))
+                .map(|(a, b)| format!("{a}{join}{b}"))
+        };
+        let binding = match button {
+            "Circle" => self.guide_key(Circle),
+            "Cross" => self.guide_key(Cross),
+            "Triangle" => self.guide_key(Triangle),
+            "Square" => self.guide_key(Square),
+            "Start" => self.guide_key(Start),
+            "Select" => self.guide_key(Select),
+            "L1 / R1" => pair(L1, R1, " / "),
+            "Start or Cross" => pair(Start, Cross, " or "),
+            _ => None,
+        };
+        match binding {
+            Some(key) => format!("{key} ({button})  {action}"),
+            None => prompt.to_owned(),
+        }
+    }
+
     pub(crate) fn kurenai_keyboard_walk(&self) -> bool {
         self.pending_keys as u16 & WALK != 0
             || self
@@ -195,6 +244,37 @@ mod tests {
         };
         c.xbox.as_mut().unwrap().ps2 = true;
         c
+    }
+
+    #[test]
+    fn kurenai_prompts_follow_keyboard_bindings_and_the_first_pad() {
+        let mut c = controls();
+        let start = "Press Start";
+        let select = "Circle  Select";
+        assert_eq!(c.kurenai_guide_label(start), "Press P (Start)");
+        assert_eq!(c.kurenai_guide_label(select), "Shift (Circle)  Select");
+        c.bindings
+            .bind_key(Target::Start, 0, KeyCode::KeyT)
+            .unwrap();
+        c.bindings
+            .bind_key(Target::Circle, 0, KeyCode::KeyY)
+            .unwrap();
+        assert_eq!(c.kurenai_guide_label(start), "Press T (Start)");
+        assert_eq!(
+            c.kurenai_guide_label("Start  Finish setup"),
+            "T (Start)  Finish setup"
+        );
+        assert_eq!(c.kurenai_guide_label(select), "Y (Circle)  Select");
+        assert_eq!(
+            c.kurenai_guide_label("Select  Return to layouts"),
+            "M (Select)  Return to layouts"
+        );
+        c.bindings.0.get_mut(&Target::Start).unwrap().keys = [None; 2];
+        assert_eq!(c.kurenai_guide_label(start), start);
+        c.xbox.as_mut().unwrap().pads[1].active = Some(5);
+        assert_eq!(c.kurenai_guide_label("Cross  Back"), "Space (Cross)  Back");
+        c.xbox.as_mut().unwrap().pads[0].active = Some(3);
+        assert_eq!(c.kurenai_guide_label(select), select);
     }
 
     #[test]

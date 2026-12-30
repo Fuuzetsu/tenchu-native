@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, Continue now takes the second player out of the swimming animation when the team returns to dry land. A deep-water return still lets both players swim.
+
 - Shared scenes at the signs in episode 14 and the spy in episode 16
   now draw the correct room when the second Kurenai player triggers
   them far from the lead.

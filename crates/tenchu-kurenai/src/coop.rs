@@ -5,6 +5,7 @@ mod rooms;
 use crate::{
     Assets, Stage,
     camera::{Camera, Quake},
+    character::Character,
     collision::{Query, Search},
     enemy::{Enemy, Roster},
     ground::Ground,
@@ -111,7 +112,7 @@ impl Partner {
 
 // Try the two sides of the story start, then behind the lead. A narrow
 // start with no unobstructed neighbour can share the authored point.
-fn alongside(stage: &Stage, lead: &Player, radius: f32, route: bool) -> Start {
+fn alongside(stage: &Stage, lead: &Player, radius: f32, route: bool) -> (Start, u8) {
     let p = lead.actor.stage_position;
     let yaw = lead.model.angles.y;
     let (s, c) = sin_cos(yaw);
@@ -127,6 +128,23 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32, route: bool) -> Start {
         player: true,
     };
     let ground = Ground::new(stage);
+    let support = |point: Vec3| {
+        let hits = floor.search(
+            &stage.groups,
+            point - Vec3::Y * 60.,
+            Vec3::Y * 120.,
+            Search::Line,
+        );
+        if let Some(hit) = hits.line {
+            (
+                hit.position.y,
+                ((hit.surface(&stage.groups).flags >> 8) & 7) as u8,
+            )
+        } else {
+            let h = ground.player_altitude(point).height;
+            (h.y, h.attribute.unwrap_or_default() as u8 & 7)
+        }
+    };
     // The STG07 return from gate 92 has a wall behind and on both
     // sides. Try ahead before putting the two bodies in the same place.
     let back = Vec3::new(s, 0., c);
@@ -149,16 +167,8 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32, route: bool) -> Start {
         // even when the partner would spawn on the clear side.
         let near = hits.near;
         let mut point = p + offset;
-        let hits = floor.search(
-            &stage.groups,
-            point - Vec3::Y * 60.,
-            Vec3::Y * 120.,
-            Search::Line,
-        );
-        point.y = hits.line.map_or_else(
-            || ground.player_altitude(point).height.y,
-            |hit| hit.position.y,
-        );
+        let (height, material) = support(point);
+        point.y = height;
         if let Some(hit) = near {
             let mut center = point - Vec3::Y * 80.;
             if hit.distance < radius
@@ -170,16 +180,22 @@ fn alongside(stage: &Stage, lead: &Player, radius: f32, route: bool) -> Start {
             }
         }
         if (point.y - p.y).abs() <= 45. && stage.object_visible(p.into(), point.into()) {
-            return Start {
-                position: point.into(),
-                yaw,
-            };
+            return (
+                Start {
+                    position: point.into(),
+                    yaw,
+                },
+                material,
+            );
         }
     }
-    Start {
-        position: p.into(),
-        yaw,
-    }
+    (
+        Start {
+            position: p.into(),
+            yaw,
+        },
+        support(p).1,
+    )
 }
 
 impl World {
@@ -224,7 +240,7 @@ impl World {
         let hero = data.definition.hero;
         let mut player = Player::new(
             &data,
-            alongside(&self.stage, &self.player, data.definition.radius, false),
+            alongside(&self.stage, &self.player, data.definition.radius, false).0,
         )?;
         player.actor.id = PARTNER;
         player.actor.abilities = unlocked_abilities(hero, 0);
@@ -453,15 +469,24 @@ impl Partner {
             return Ok(());
         }
         self.lamps = None;
-        let point = alongside(
+        let (point, material) = alongside(
             stage,
             lead,
             self.player.actor.body_radius,
             warp == Some(Warp::Rejoin),
         );
+        // DirectAreaWarp preserves swimming. A team Continue can place
+        // this actor on a different surface from the one it left.
+        let kind = if warp == Some(Warp::Direct)
+            && self.player.actor.action_flags & 0x20000000 != 0
+            && !Character::deep_water_at(stage, point.position.into(), material)
+        {
+            Warp::Neutral
+        } else {
+            warp.unwrap_or(Warp::Neutral)
+        };
         self.selected(m, |p, m| {
-            p.player
-                .warp(&p.data, m, point, warp.unwrap_or(Warp::Neutral))?;
+            p.player.warp(&p.data, m, point, kind)?;
             p.player.actor.enter_hit_list(&mut m.combat, true);
             p.player.actor.update_contact(&mut m.combat, true);
             p.player.store_pose(&p.data, m);

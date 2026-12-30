@@ -26,6 +26,8 @@ mod objects;
 mod passages;
 #[path = "coop_tests/pickup.rs"]
 mod pickup;
+#[path = "coop_tests/rescue.rs"]
+mod rescue;
 #[path = "coop_tests/rounds.rs"]
 pub(crate) mod rounds;
 #[path = "coop_tests/scoring.rs"]

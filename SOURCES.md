@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai player two at Continue (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/game/continue.c` and
+`src/character/{warp,water_checks}.c`. DirectAreaWarp preserves swimming
+for a return to the same water. A co-op swimmer can instead rejoin on
+land. Apply the existing Player_DeepWaterCheck at the partner's floor
+height and surface type before preserving the action. EP5 covers both
+death orders and the solo and paired water returns. EP7 checks the
+sloping edge that shares material 15 with the pool.
+
 ## Kurenai remote objective scene rooms (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

@@ -65,17 +65,21 @@ impl Character {
     }
 
     pub fn deep_water(&self, stage: &Stage) -> bool {
-        if stage.attributes[self.ground_type as usize] != 15 {
+        Self::deep_water_at(stage, self.stage_position, self.ground_type)
+    }
+
+    pub(crate) fn deep_water_at(stage: &Stage, point: Vec3, ground_type: u8) -> bool {
+        if stage.attributes[ground_type as usize] != 15 {
             return false;
         }
-        let Some(quad) = Ground::new(stage).quad(self.stage_position) else {
+        let Some(quad) = Ground::new(stage).quad(point) else {
             return false;
         };
         if stage.attributes[quad.attribute as u8 as usize] != 15 {
             return false;
         }
         let (min, max) = quad.extents();
-        (min - max).abs() < 5.0 && self.stage_position.y - max > -30.0
+        (min - max).abs() < 5.0 && point.y - max > -30.0
     }
 
     pub(super) fn swim_walls(&mut self, stage: &Stage, ground: &Ground) {

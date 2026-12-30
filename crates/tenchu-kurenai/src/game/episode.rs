@@ -269,10 +269,12 @@ impl Mission {
         show_hud: bool,
         scripted: bool,
     ) -> Result<bool> {
-        if self.game.continuing
-            || matches!(self.game.screen, Screen::Leaving(_))
-            || player.actor.alive_check() > 1
-        {
+        // directgame waits for the pursuit group at step 200. A pause
+        // choice leaves GameCtrlTask in charge of the release. A failed
+        // pursuit goes through GameCtrlContinueTask and then WaitGameCtrlTask.
+        let waiting = matches!(self.game.screen, Screen::Leaving(_))
+            && (self.game.event_slot.is_none() || self.game.special_end);
+        if self.game.continuing || waiting || player.actor.alive_check() > 1 {
             return Ok(false);
         }
         let players = Players {

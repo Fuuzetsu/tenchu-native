@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Pausing as the pursuit camera starts in Kurenai episode 3 now
+  preserves the shot. Resume, Retry and Item Select wait for it
+  to finish.
+
 - In Kurenai, enemies carry their approach into a running jump.
   Standing jumps and missed quick draws keep the shorter travel.
 

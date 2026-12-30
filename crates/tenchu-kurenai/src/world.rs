@@ -547,6 +547,14 @@ impl World {
                     camera.scripted(),
                 )?;
             }
+            // GameCtrlTask creates the pursuit camera on a paused field.
+            // Its task has no pause handler, so only install the requests.
+            if paused && m.game.event_active && !m.hit_events.is_empty() {
+                camera.script_requests(player, &data.camera, m)?;
+                if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
+                    p.camera.script_requests(&p.player, &p.data.camera, m)?;
+                }
+            }
             if !control.observe_death || !m.game.death_waiting() {
                 m.tick_team_control(stage, data, player, port, partner_dead)?;
             }

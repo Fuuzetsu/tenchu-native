@@ -190,3 +190,132 @@ fn kurenai_disc_story_objective_stealth_and_disclosure() -> Result<()> {
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }
+
+fn pursuit(c: &mut Campaign, coop: bool) -> Result<usize> {
+    let hero = hero(3)?;
+    let mut bag = c.save.loadout(hero);
+    if coop {
+        bag.add_partner(&c.save.loadout(hero.other()));
+    }
+    c.start(
+        Request {
+            episode: 3,
+            hero,
+            ..Default::default()
+        },
+        bag,
+    )?;
+    advance(c, 0, 40)?;
+    let w = c.world_mut().unwrap();
+    w.edit_actor(0, ActorEdit::Move(Vec3::new(12155., -1600., -10850.)))?;
+    w.player.actor.rotation.y = std::f32::consts::FRAC_PI_2;
+    w.player.model.set_direction(w.player.actor.rotation);
+    let mut ports = [Port::default(), Port::default()];
+    // The first scene waits for its BGM pre-roll before accepting Start.
+    for _ in 0..225 {
+        let scene = &c.world().unwrap().story.as_ref().unwrap().director;
+        ports[0].update(Pad {
+            buttons: if scene.phase == tenchu_kurenai::cutscene::Phase::Playing {
+                START
+            } else {
+                0
+            },
+            ..Pad::default()
+        });
+        c.tick(&mut ports, &mut || 7)?;
+    }
+    let w = c.world_mut().unwrap();
+    assert_eq!(w.mission.game.episode_step, 4);
+    let slot = w.mission.game.targets[1].unwrap();
+    let id = w.roster.get(slot).unwrap().unit.actor.id;
+    // Place the two actors outside the event. Let the target's own
+    // movement carry him over the near edge of the rectangle.
+    w.edit_actor(0, ActorEdit::Move(Vec3::new(4300., -1150., -5500.)))?;
+    w.edit_actor(id, ActorEdit::Move(Vec3::new(4300., -1150., -6331.)))?;
+    for _ in 0..20 {
+        advance(c, 0, 1)?;
+        let w = c.world().unwrap();
+        if w.roster.get(slot).unwrap().unit.actor.stage_position.z <= -6340. {
+            assert_eq!(w.mission.game.episode_step, 4);
+            return Ok(slot);
+        }
+    }
+    panic!("Pursuit target did not reach the event")
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_story_paused_pursuit() -> Result<()> {
+    let disc = assets()?;
+    for (coop, line) in [
+        (false, None),
+        (false, Some(0)),
+        (false, Some(1)),
+        (false, Some(2)),
+        (true, Some(0)),
+    ] {
+        let mut c = Campaign::with_disc(Arc::clone(&disc), Storage::volatile(), None, coop)?;
+        let slot = pursuit(&mut c, coop)?;
+        if let Some(line) = line {
+            let w = c.world().unwrap();
+            let view = w.camera.view();
+            let focal = w.camera.focal();
+            let guard = w.roster.get(slot).unwrap().unit.actor.position;
+            advance(&mut c, START, 16)?;
+            let w = c.world().unwrap();
+            let g = &w.mission.game;
+            assert!(g.paused && g.event_active && w.camera.scripted());
+            assert_eq!((g.episode_step, g.judgment), (6, 1));
+            assert_eq!(w.camera.view().eye, view.eye);
+            assert_eq!(w.camera.view().target, view.target);
+            assert_eq!(w.camera.focal(), focal);
+            assert_eq!(w.roster.get(slot).unwrap().unit.actor.position, guard);
+            if let Some(p) = &w.partner {
+                assert!(p.visible && p.camera.scripted());
+            }
+            for _ in 0..line {
+                advance(&mut c, DOWN, 2)?;
+            }
+            advance(&mut c, CIRCLE, 2)?;
+            if line != 0 {
+                advance(&mut c, CIRCLE, 2)?;
+            }
+        } else {
+            advance(&mut c, 0, 2)?;
+        }
+        // Event camera 0 occupies the same fields when resuming, retrying
+        // or returning to item select as in the uninterrupted mission.
+        let w = c.world().unwrap();
+        assert!(!w.mission.game.paused && w.camera.scripted());
+        advance(&mut c, 0, 120)?;
+        assert!(c.world().unwrap().camera.scripted());
+        advance(&mut c, 0, 1)?;
+        let w = c.world().unwrap();
+        assert!(!w.camera.scripted() && w.mission.game.event_active);
+        advance(&mut c, 0, 2)?;
+        let w = c.world().unwrap();
+        let g = &w.mission.game;
+        assert_eq!((g.episode_step, g.judgment), (8, 2));
+        assert!(!g.event_active && g.event_slot.is_none());
+        assert_eq!(
+            w.roster.get(slot).unwrap().unit.actor.position,
+            Vec3::new(4351., -1010., -5945.3)
+        );
+        advance(&mut c, 0, 19)?;
+        match line {
+            Some(1) => {
+                assert!(matches!(c.process, Process::Loading(_)));
+                wait_for_world(&mut c)?;
+                let m = &c.world().unwrap().mission;
+                assert_eq!((m.episode, m.game.judgment), (3, 0));
+            }
+            Some(2) => assert_eq!(c.process.page(), Some(Page::Items)),
+            _ => {
+                let g = &c.world().unwrap().mission.game;
+                assert_eq!(g.screen, Screen::Playing);
+                assert_eq!(g.flags & 1, 0);
+            }
+        }
+    }
+    Ok(())
+}

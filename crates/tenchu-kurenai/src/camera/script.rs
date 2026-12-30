@@ -106,14 +106,12 @@ impl Camera {
         self.script.as_ref().is_some_and(|s| s.actors.is_none())
     }
 
-    pub(super) fn update_script(
+    pub(crate) fn script_requests(
         &mut self,
-        (player, roster): (&Player, &Roster),
+        player: &Player,
         data: &Presets,
-        stage: &Stage,
-        m: &mut Mission,
-        timer: &mut impl FnMut() -> u16,
-    ) -> Result<()> {
+        m: &Mission,
+    ) -> Result<bool> {
         let mut stop = false;
         for event in &m.hit_events {
             match *event {
@@ -163,6 +161,9 @@ impl Camera {
                         .ok_or_else(|| format!("Invalid Kurenai event camera {scene}"))?
                         .clone();
                     self.script = Some(Script {
+                        // Creation can precede the first EvCam tick by a pause.
+                        visible: self.script.as_ref().map_or(self.visible, |s| s.visible),
+                        focal: self.focal(),
                         cuts,
                         auto_finish,
                         event_group: event_group
@@ -187,6 +188,18 @@ impl Camera {
                 _ => (),
             }
         }
+        Ok(stop)
+    }
+
+    pub(super) fn update_script(
+        &mut self,
+        (player, roster): (&Player, &Roster),
+        data: &Presets,
+        stage: &Stage,
+        m: &mut Mission,
+        timer: &mut impl FnMut() -> u16,
+    ) -> Result<()> {
+        let mut stop = self.script_requests(player, data, m)?;
         let actor = |id| roster.actor(Some(id), player);
         if !m.game.event_active
             && m.game.player_pauses == 0

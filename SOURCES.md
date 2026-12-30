@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai pause at the pursuit event (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/game/{control_task,control,episode_events,continue,direct}.c`,
+`src/camera/{event_create,event_lifecycle}.c`,
+`src/task/{dispatch,lifecycle}.c` and `src/pause/{actions,selection}.c`.
+GameCtrlTask also runs as its pause handler. In EP3, Epidode04CtrlProc
+sets the event group and creates the auto-finishing scene 0 camera
+at step 5. Its task waits for unpause. Keep that camera allocated
+until EvCam finishes, then release the target and the group even if
+a pause choice already requested an exit. directgame waits for both
+at step 200 before setting PROCESS_SHUTDOWN. A failed pursuit transfers
+to WaitGameCtrlTask instead of continuing episode control.
+
+The SLPS-25384 fixture positions the hero and target outside the
+trigger after the opening. The target walks across the edge before
+Start. Compare the shot and objective handoff on resume, Retry and
+Item Select with the uninterrupted case.
+
 ## Kurenai enemy jumps after combat movement (2026-12-30)
 
 Read-only `tenchu-kurenai-decomp` 8ba3a03, `include/game_character.h`,

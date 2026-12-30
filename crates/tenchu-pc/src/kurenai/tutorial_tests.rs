@@ -108,11 +108,36 @@ fn areas_and_progress(coop: bool) {
             step(&mut world, CROSS);
             assert!(has_page(&world, lesson.first));
         }
-        if index == 1 {
+        let help = |w: &World, settings: &tenchu_kurenai::save::Settings| {
+            tenchu_kurenai::menu::Guide::game(
+                w,
+                &Default::default(),
+                None,
+                false,
+                false,
+                settings.controls(),
+            )
+            .unwrap()
+        };
+        if index == 0 {
+            let mut settings = tenchu_kurenai::save::Settings::default();
+            assert!(settings.remap(0, 3));
+            let guide = help(&world, &settings);
+            assert!(guide.objective.unwrap().contains("Square to jump"));
+            assert!(guide.controls.contains(&"Cross  Back"));
+        }
+        if index == 1 && coop {
             step(&mut world, START);
         } else {
             for page in 0..lesson.pages {
                 assert!(has_page(&world, lesson.first + page));
+                let guide = help(&world, &Default::default());
+                assert!(guide.selection.ends_with(&format!(
+                    "Page {} of {}",
+                    page + 1,
+                    lesson.pages
+                )));
+                assert!(guide.objective.is_some(), "lesson {index} page {page}");
                 step(&mut world, CIRCLE);
             }
         }

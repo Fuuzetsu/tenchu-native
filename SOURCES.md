@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai training page guidance (2026-12-30)
+
+Read all 61 JP instruction pages in EXTRA.BIN through the tutorial
+directory at SLPS-25384 0x4627b4. The short English tips follow the
+eight page runs of 7, 10, 5, 15, 8, 4, 8 and 4. The printed controller
+diagrams use defaults. Apply the actual player action map to the tip
+only, including the existing F1 action swap and lock preference. The
+selector still takes unmodified Circle, Cross and Start. Compare the
+supplied 8ba3a03 src/tutorial and src/items/{carry_initialize,
+select_control}.c for the L2 cycle and physical D-pad shortcuts.
+
 ## Kurenai co-op marker scenes in episode 14 (2026-12-30)
 
 In `tenchu-kurenai-decomp` 8ba3a03, `src/stage/episode_marker.c`

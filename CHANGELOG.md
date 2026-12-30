@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s English guide explains all 61 training pages. It follows
+  the current PS2 action assignments and shows which button cycles
+  items. The remaining objective counts also fit narrow screens.
+
 - In episode 14 of Kurenai, player two can trigger each sign scene
   while the lead waits near the start. The boss gate now waits for
   the final sign scene to finish.

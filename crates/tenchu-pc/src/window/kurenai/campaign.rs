@@ -358,6 +358,7 @@ impl Campaign {
                 run.result.as_ref(),
                 self.disconnected,
                 online,
+                self.save.settings.controls(),
             ),
             _ => None,
         }

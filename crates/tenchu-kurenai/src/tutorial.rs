@@ -1,6 +1,7 @@
 //! MapManTutorialCtrl and the STG50 lesson tasks. The 7000 and 23000
 //! priority tasks run after the stage controller, even without a renderer.
 mod display;
+mod guide;
 mod leaves;
 mod lessons;
 use crate::{
@@ -215,59 +216,6 @@ impl Tutorial {
 
     pub(crate) fn in_area(&self) -> bool {
         self.status & PLAY != 0 && matches!(self.state, 2 | 3)
-    }
-
-    pub(crate) fn guide(&self) -> Option<crate::menu::Guide> {
-        use crate::menu::Guide;
-        let name = [
-            "Basic controls",
-            "Special movement",
-            "Ninja tools",
-            "Stealth kills",
-            "Combat",
-            "Camera",
-            "Swimming",
-            "Other techniques",
-        ][self.lesson];
-        let number = self.lesson + 1;
-        if self.status & SELECTOR != 0 {
-            return match self.state {
-                6 => Some(Guide::new(
-                    "Resurrection unlocked for both ninjas",
-                    &["Cross  Continue"],
-                )),
-                10 => {
-                    let done = if self.progress.tutorial[self.lesson] == 1 {
-                        "   /   Complete"
-                    } else {
-                        ""
-                    };
-                    Some(Guide::new(
-                        format!("Lesson {number}   /   {name}{done}"),
-                        &[
-                            "Up / Down  Choose",
-                            "Circle  Instructions",
-                            "Cross  Leave training",
-                        ],
-                    ))
-                }
-                _ => None,
-            };
-        }
-        if self.status & EXPLAIN != 0 && self.state == 2 {
-            let pages = self.tables.lessons[self.lesson].pages;
-            let current = self.page + 1;
-            let controls: &[&str] = if current == pages {
-                &["Circle  Practice", "Cross  Back", "Start  Practice"]
-            } else {
-                &["Circle  Next page", "Cross  Back", "Start  Practice"]
-            };
-            return Some(Guide::new(
-                format!("{name}   /   Page {current} of {pages}"),
-                controls,
-            ));
-        }
-        None
     }
 
     pub fn lesson(&self) -> usize {

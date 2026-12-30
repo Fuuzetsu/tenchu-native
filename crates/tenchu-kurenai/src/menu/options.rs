@@ -509,14 +509,19 @@ impl Options {
                 (Page::Memory, 2) => (format!("Auto-save   /   {}", on(s.auto_save)), adjust),
                 (Page::Config, 0..=7) => {
                     let action = [
-                        "Attack", "Grab", "Use item", "Jump", "Crouch", "Lock on", "Look", "Camera",
+                        "Attack",
+                        "Guard / grab",
+                        "Use item",
+                        "Jump",
+                        "Crouch",
+                        "Lock on",
+                        "Look",
+                        "Cycle items",
                     ][self.sub];
                     let button = self
                         .mapping
                         .unwrap_or_else(|| s.controls().mapping.buttons_by_action()[self.sub]);
-                    let name = [
-                        "Square", "Circle", "Triangle", "Cross", "R1", "R2", "L1", "L2",
-                    ][button];
+                    let name = Guide::BUTTONS[button];
                     let controls: &[&str] = if self.mapping.is_some() {
                         &["Left / Right  Button", "Circle  Assign", "Cross  Cancel"]
                     } else {

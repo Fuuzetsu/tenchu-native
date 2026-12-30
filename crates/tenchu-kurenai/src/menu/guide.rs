@@ -38,11 +38,7 @@ fn objective(world: &World) -> Option<String> {
         2 if g.elimination.count != 0 => match g.elimination.alive {
             0 => "The village is clear.",
             1 => "Defeat the last attacker in the village.",
-            left => {
-                return Some(format!(
-                    "Defeat the remaining attackers in the village.   /   {left} left"
-                ));
-            }
+            left => return Some(format!("Defeat all attackers.   /   {left} left")),
         },
         3 if g.episode_step >= 7 => "Head to the meeting place and finish the fight.",
         3 if g.episode_step == 4 => "Follow Juzo. Stay out of sight and keep him in view.",
@@ -51,9 +47,7 @@ fn objective(world: &World) -> Option<String> {
             0 => "All signs turned. Deliver the letter to Zennosuke.",
             1 => "Turn the last sign, then deliver the letter.",
             left => {
-                return Some(format!(
-                    "Turn the signs to mislead the enemy.   /   {left} left"
-                ));
+                return Some(format!("Turn the signs.   /   {left} left"));
             }
         },
         16 if g.judgment >= 2 => OBJECTIVES[17],
@@ -69,6 +63,10 @@ pub struct Guide {
 }
 
 impl Guide {
+    pub(crate) const BUTTONS: [&'static str; 8] = [
+        "Square", "Circle", "Triangle", "Cross", "R1", "R2", "L1", "L2",
+    ];
+
     pub(crate) fn new(selection: impl Into<String>, controls: &'static [&'static str]) -> Self {
         Self {
             selection: selection.into(),
@@ -145,6 +143,7 @@ impl Guide {
         result: Option<&crate::results::RoundResult>,
         disconnected: bool,
         online: bool,
+        mut controls: crate::input::Controls,
     ) -> Option<Self> {
         use crate::{
             game::Screen,
@@ -210,7 +209,11 @@ impl Guide {
                 "Game over",
                 &["Start  Choose items", "Cross  Title"],
             )),
-            Screen::Playing => world.tutorial.as_ref()?.guide(),
+            Screen::Playing => {
+                let tutorial = world.tutorial.as_ref()?;
+                controls.mapping.practice(mission.practice.actions);
+                tutorial.guide(controls)
+            }
             _ => None,
         }
     }

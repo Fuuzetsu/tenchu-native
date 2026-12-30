@@ -258,7 +258,8 @@ fn kurenai_disc_stealth_single() {
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
     let stage = assets.stage(0).unwrap();
     for hero in [Hero::Rin, Hero::Ayame] {
-        for (i, (yaw, height)) in [
+        use tenchu_kurenai::practice::StealthStyle::*;
+        let ordinary = [
             (PI, 0.),
             (0., 0.),
             (-FRAC_PI_2, 0.),
@@ -270,9 +271,23 @@ fn kurenai_disc_stealth_single() {
         ]
         .into_iter()
         .enumerate()
-        {
+        .map(|(i, (yaw, height))| (i, yaw, height, Approach));
+        // Reuse the complete pair, camera, effect and recovery checks
+        // with an approach different from the selected animation.
+        let overrides = [
+            (0, 0., 0., Front),
+            (1, PI, 0., Back),
+            (2, 0., 0., Left),
+            (3, 0., 0., Right),
+            (4, 0., 0., FromAbove),
+            (5, 0., 0., Uneven),
+            (4, 0., 120., Front),
+            (5, 0., 20., Back),
+        ];
+        for (i, yaw, height, style) in ordinary.chain(overrides) {
             let (data, mut p, mut m, mut roster) =
                 fixture(&assets, &stage, hero, &[-Vec3::Z * 140.]);
+            m.practice.actions.stealth_style = style;
             let enemy = &mut roster.get_mut(0).unwrap().unit;
             enemy.actor.rotation.y = yaw;
             enemy.model.set_direction(enemy.actor.rotation);
@@ -281,11 +296,20 @@ fn kurenai_disc_stealth_single() {
             p.actor.stage_position.y -= height;
             p.actor.position = p.actor.stage_position;
             p.model.set_position(p.actor.position);
-            if i == 4 {
+            if height == 120. {
                 p.actor.action_flags |= 4;
             }
             m.stealth.timer = 6;
             assert!(p.start_stealth(&data, &stage, &mut m, &mut || 0));
+            if style != Approach {
+                let credit = match (yaw, height) {
+                    (_, 120.) => 4,
+                    (_, 20.) => 5,
+                    (PI, _) => 0,
+                    _ => 3,
+                };
+                assert_eq!(m.score.stealth_types[credit], 1, "{hero:?} {style:?}");
+            }
             roster.apply_responses(&data, &mut m, 0).unwrap();
             let mut port = Port::default();
             let mut active_frame = None;
@@ -454,6 +478,10 @@ fn kurenai_disc_stealth_double() {
                 let (data, mut p, mut m, mut roster) =
                     fixture(&assets, &stage, hero, &[-Vec3::Z * 140., side * 80.]);
                 let cancel = variant == 3;
+                if cancel {
+                    m.practice.actions.stealth_style =
+                        tenchu_kurenai::practice::StealthStyle::Front;
+                }
                 if jump {
                     p.actor.action_flags |= 4;
                     p.actor.stage_position.y -= 120.;

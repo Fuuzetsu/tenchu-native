@@ -176,6 +176,46 @@ impl Player {
         None
     }
 
+    /// An animation override applies only after the native second
+    /// target search. Jump and uneven-ground contacts already have a
+    /// prescribed landing, so keep the pair selected by the game.
+    pub(super) fn single_style(
+        &self,
+        data: &Resources,
+        stage: &Stage,
+        m: &Mission,
+        first: StealthTarget,
+    ) -> u8 {
+        use crate::practice::StealthStyle::*;
+        if first.technique > 4 {
+            return first.technique;
+        }
+        let (technique, mode) = match m.practice.actions.stealth_style {
+            Approach => return first.technique,
+            Front => return 1,
+            Left => return 2,
+            Right => return 3,
+            Back => return 4,
+            FromAbove => (
+                5,
+                if matches!(data.character(&self.actor).model, 5..=8) {
+                    3
+                } else {
+                    2
+                },
+            ),
+            Uneven => (6, 4),
+        };
+        if let Some(target) = m.combat.target(Some(first.id))
+            && let Some(pose) = m.combat.poses.get(&first.id)
+            && !self.aerial_blocked(stage, data, target, pose, mode)
+        {
+            technique
+        } else {
+            first.technique
+        }
+    }
+
     pub fn second_stealth_target(
         &self,
         stage: &Stage,

@@ -93,7 +93,13 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     assert!(Runtime::Kurenai.pages().contains(&Page::Movement));
     change(&mut s, AnalogWalking, 1)?;
     change(&mut s, WalkThreshold, -2)?;
-    for item in [CircleAction, GuardControls, BackSpecial, AlignAim] {
+    for item in [
+        CircleAction,
+        GuardControls,
+        BackSpecial,
+        AlignAim,
+        StealthChoice,
+    ] {
         change(&mut s, item, 1)?;
     }
     for item in [
@@ -124,6 +130,11 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
     );
     assert!(saved.kurenai_actions.r1_guard && saved.kurenai_actions.back_special);
     assert!(saved.kurenai_actions.align_aim);
+    assert_eq!(
+        saved.kurenai_actions.stealth_style,
+        tenchu_kurenai::practice::StealthStyle::Front
+    );
+    assert_eq!(saved.stealth_choice, Default::default());
     assert_eq!(saved.circle_action, Default::default());
     assert_eq!(saved.rfd_circle_action, Default::default());
     assert!(!saved.rfd_back_special && !saved.back_special);
@@ -133,6 +144,7 @@ fn kurenai_disc_practice_bags_and_switches() -> Result<()> {
         (GuardControls, "On"),
         (BackSpecial, "On"),
         (AlignAim, "On"),
+        (StealthChoice, "Front"),
         (Sheathing, "On"),
         (UnarmedAttacks, "On"),
         (DoubleGuard, "On"),

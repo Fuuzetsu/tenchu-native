@@ -991,15 +991,30 @@ pub fn rows_for(
             (
                 Item::StealthChoice,
                 "Stealth-kill animation",
-                match s.stealth_choice {
-                    tenchu_core::game::executions::StealthChoice::Approach => "By approach",
-                    tenchu_core::game::executions::StealthChoice::Front => "Front",
-                    tenchu_core::game::executions::StealthChoice::Back => "Back",
-                    tenchu_core::game::executions::StealthChoice::Right => "Right",
-                    tenchu_core::game::executions::StealthChoice::Left => "Left",
-                    tenchu_core::game::executions::StealthChoice::Falling => "T2 · From above",
-                    tenchu_core::game::executions::StealthChoice::Crouching => "T2 · Crouch",
-                    tenchu_core::game::executions::StealthChoice::Drawing => "T2 · Draw counter",
+                if let Some(actions) = ps2_actions {
+                    use tenchu_kurenai::practice::StealthStyle::*;
+                    match actions.stealth_style {
+                        Approach => "By approach",
+                        Front => "Front",
+                        Back => "Back",
+                        Right => "Right",
+                        Left => "Left",
+                        FromAbove => "From above",
+                        Uneven => "Uneven ground",
+                    }
+                } else {
+                    match s.stealth_choice {
+                        tenchu_core::game::executions::StealthChoice::Approach => "By approach",
+                        tenchu_core::game::executions::StealthChoice::Front => "Front",
+                        tenchu_core::game::executions::StealthChoice::Back => "Back",
+                        tenchu_core::game::executions::StealthChoice::Right => "Right",
+                        tenchu_core::game::executions::StealthChoice::Left => "Left",
+                        tenchu_core::game::executions::StealthChoice::Falling => "T2 · From above",
+                        tenchu_core::game::executions::StealthChoice::Crouching => "T2 · Crouch",
+                        tenchu_core::game::executions::StealthChoice::Drawing => {
+                            "T2 · Draw counter"
+                        }
+                    }
                 }
                 .into(),
                 "Choose a paired animation for an eligible solo kill. T2 styles require native T2 or Import T2 stealth kills. From above selects the animation on a grounded target. T1 pairs fall back to the approach direction if a T2 style is selected. Native special situations take priority. Overrides disable T1 recording and TRIAL records.",

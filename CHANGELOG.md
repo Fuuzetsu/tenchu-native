@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Movement** lets you choose a stealth-kill animation
+  for either hero. Single kills on level ground use the selected pair
+  while mission scoring follows your approach.
+
 - Fixed Kurenai co-op scoring after a lethal hit from a teammate’s
   shuriken, bomb, mine or fire scroll. It no longer counts as an enemy
   kill or removes the no-kill bonus.

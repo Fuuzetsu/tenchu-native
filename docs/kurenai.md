@@ -515,6 +515,14 @@ their usual weapons. Tilt the left stick fully behind the hero and
 press Square while standing or running. Stealth kills and attacks on
 downed enemies still take priority.
 
+**F1 → Movement → Stealth-kill animation** normally follows your
+approach. For a single kill on level ground, choose Front, Back,
+Right, Left, From above or Uneven ground to play that hero’s paired
+animation. Airborne and uneven-ground attacks and double kills still use
+the game’s selection. The game checks for obstructions before switching
+to a jump animation. Scoring follows the original approach. The setting
+applies to both heroes offline. Changes in F7 last for that run.
+
 In **F1 → Movement**, enable **Mouse camera** and drag with the right
 mouse button to turn the camera or aim. Adjust **Mouse sensitivity** and
 **Invert camera vertical axis** on the same page. Keyboard and stick

@@ -58,25 +58,34 @@ impl Player {
             return false;
         };
         let second = self.second_stealth_target(stage, m, first);
-        let (action, score_type) = if let Some(next) = second {
+        let (action, technique, score_type) = if let Some(next) = second {
             self.move_mode = next.player_motion as u8;
             self.secondary_stealth_target = Some(next.id);
             if first.technique == 5 {
-                (0x59, 11)
+                (0x59, 11, 11)
             } else {
-                (0x57, 10)
+                (0x57, 10, 10)
             }
         } else {
             self.actor.offset_release = 13;
-            match first.technique {
-                1 => (0x4b, 0),
-                2 => (0x4f, 2),
-                3 => (0x51, 1),
-                4 => (0x4d, 3),
-                5 => (0x53, 4),
-                6 => (0x55, 5),
-                _ => unreachable!(),
-            }
+            // glbStelthList0 and Player_Stealth_Check's score table use
+            // different orders. Credit the original approach even when
+            // a practice selection changes the played pair.
+            const PAIRS: [(i32, i16); 6] = [
+                (0x4b, 0),
+                (0x4f, 2),
+                (0x51, 1),
+                (0x4d, 3),
+                (0x53, 4),
+                (0x55, 5),
+            ];
+            let selected = self.single_style(data, stage, m, first);
+            let (action, technique) = PAIRS[usize::from(selected - 1)];
+            (
+                action,
+                technique,
+                PAIRS[usize::from(first.technique - 1)].1 as usize,
+            )
         };
         self.stealth_cancel = None;
         self.model.relax_hands();
@@ -146,7 +155,7 @@ impl Player {
         }
         m.game.shift_locks = m.game.shift_locks.wrapping_add(1);
         m.game.timer_stopped = true;
-        m.stealth.event = Some(KillEvent::new(first.id, action, score_type as i16));
+        m.stealth.event = Some(KillEvent::new(first.id, action, technique));
         true
     }
 }

@@ -260,6 +260,9 @@ impl Runtime {
                 Item::MusicWhilePaused => {
                     "Keep mission music playing during offline F3, F1 and focus pauses. The in-game pause menu, movies and dialogue keep their own timing. Rewinding or loading restores the recorded track position."
                 }
+                Item::StealthChoice => {
+                    "Choose the paired animation for a single stealth kill on level ground. The game still checks reach and cover and scores your approach. Airborne, uneven-ground and double kills keep their own motions."
+                }
                 Item::CircleAction => {
                     "PS2 layout uses the assignments in Kurenai Options. Crouch swaps Circle with the current crouch button. Block / grab moves the guard action to Circle. Menus keep the PS2 buttons."
                 }
@@ -1242,7 +1245,7 @@ impl Runtime {
                 | SheathedSpeed | SheathedVisibility | SheathedDamage | SheathedOneHit
                 | StaySheathed => None,
                 CircleAction | GuardControls | BackSpecial | CameraRelative | AlignAim
-                | MusicWhilePaused => None,
+                | StealthChoice | MusicWhilePaused => None,
                 ReinforcementsPerCall
                 | ReinforcementLimit
                 | RandomReinforcements

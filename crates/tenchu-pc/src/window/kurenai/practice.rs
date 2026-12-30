@@ -283,6 +283,7 @@ impl Session {
                 | GuardControls
                 | BackSpecial
                 | AlignAim
+                | StealthChoice
                 | Sheathing
                 | UnarmedAttacks
                 | DoubleGuard
@@ -406,9 +407,9 @@ impl Session {
                     .ok_or("Start a local mission.")?
                     .set_guard_behavior(self.debug.selected_actor, overrides)?;
             }
-            CircleAction | GuardControls | BackSpecial | AlignAim | Sheathing | UnarmedAttacks
-            | DoubleGuard | GuardDraw | UnarmedGuard | SheathedSpeed | SheathedVisibility
-            | SheathedDamage | SheathedOneHit | StaySheathed => {
+            CircleAction | GuardControls | BackSpecial | AlignAim | StealthChoice | Sheathing
+            | UnarmedAttacks | DoubleGuard | GuardDraw | UnarmedGuard | SheathedSpeed
+            | SheathedVisibility | SheathedDamage | SheathedOneHit | StaySheathed => {
                 let actions = if seeded {
                     &mut self.debug.kurenai.actions
                 } else {
@@ -425,6 +426,18 @@ impl Session {
                     GuardControls => actions.r1_guard = !reset && !actions.r1_guard,
                     BackSpecial => actions.back_special = !reset && !actions.back_special,
                     AlignAim => actions.align_aim = !reset && !actions.align_aim,
+                    StealthChoice => {
+                        use tenchu_kurenai::practice::StealthStyle::*;
+                        actions.stealth_style = if reset {
+                            Approach
+                        } else {
+                            crate::settings::edit::cycle(
+                                actions.stealth_style,
+                                &[Approach, Front, Back, Right, Left, FromAbove, Uneven],
+                                delta,
+                            )
+                        };
+                    }
                     GuardDraw => {
                         actions.sheathing.guard_draw = !reset && !actions.sheathing.guard_draw
                     }
@@ -611,6 +624,7 @@ impl Session {
                         | GuardControls
                         | BackSpecial
                         | AlignAim
+                        | StealthChoice
                         | Sheathing
                         | UnarmedAttacks
                         | DoubleGuard

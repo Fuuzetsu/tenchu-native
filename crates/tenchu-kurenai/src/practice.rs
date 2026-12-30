@@ -25,6 +25,18 @@ pub fn allows(hero: Hero, id: u8) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum StealthStyle {
+    #[default]
+    Approach,
+    Front,
+    Back,
+    Left,
+    Right,
+    FromAbove,
+    Uneven,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Actions {
     pub circle: tenchu_core::input::CircleAction,
@@ -32,6 +44,7 @@ pub struct Actions {
     pub back_special: bool,
     pub align_aim: bool,
     pub sheathing: Sheathing,
+    pub stealth_style: StealthStyle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

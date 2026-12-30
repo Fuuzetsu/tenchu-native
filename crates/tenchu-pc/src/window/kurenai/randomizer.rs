@@ -367,6 +367,24 @@ mod tests {
         assert_eq!(gear[1].2, 10);
         s.start_roll(run)?;
         s.sync_practice(false);
+        use tenchu_kurenai::practice::StealthStyle;
+        s.edit(Edit::Change(Item::StealthChoice, -1));
+        let style = |s: &Session| {
+            s.campaign
+                .world()
+                .unwrap()
+                .mission
+                .practice
+                .actions
+                .stealth_style
+        };
+        assert_eq!(style(&s), StealthStyle::Uneven);
+        assert_eq!(
+            s.store.load()?.kurenai_actions.stealth_style,
+            StealthStyle::Approach
+        );
+        s.edit(Edit::Reset(Item::StealthChoice));
+        assert_eq!(style(&s), StealthStyle::Approach);
         s.edit(Edit::GameplayPreset(4));
         assert!(s.debug.god_mode);
         s.edit(Edit::Change(Item::Reset, 1));

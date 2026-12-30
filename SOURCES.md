@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai optional paired stealth animation (2026-12-30)
+
+Checked 8ba3a03 src/character/player_stealth_{search,check,select_data,
+single}.c. The six glbStelthList0 actions are 4B, 4F, 51, 4D, 53 and
+55 with the adjacent victim actions. The first four are selected by
+relative yaw. Keep the original search and credit it with the source
+score index. A practice override selects only the animation pair and
+its associated camera and event. Use the original obstruction checks
+for the two vertical variants. Preserve native aerial, height-difference
+and two-target cases. The option is separate from T1 and T2 preferences.
+
 The kill credit gate in `life.c` requires the player as damage owner
 and excludes the player as victim. The native co-op equivalent covers
 both heroes on each side, using the `CmnJob_PlayerCheck` control type

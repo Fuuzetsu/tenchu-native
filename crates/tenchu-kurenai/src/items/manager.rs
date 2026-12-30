@@ -411,6 +411,7 @@ struct Update<'a> {
     stage: &'a Stage,
     total_count: u32,
     primary: (Vec3, f32),
+    partner_position: Option<Vec3>,
     hero_hips: &'a [Option<(usize, Vec3)>; 2],
     bs04_alive: bool,
     eye: Vec3,
@@ -884,6 +885,10 @@ impl Mission {
         manager.hit_phase = manager.phase;
         manager.place(data, &self.selection, &mut self.random, timer);
         let primary = (player.actor.stage_position, player.model.rotation.y);
+        let partner_position = partner
+            .as_deref()
+            .filter(|p| p.visible)
+            .map(|p| p.player.actor.stage_position);
         let hero_hips = [Some(&*player), partner.as_deref().map(|p| &p.player)]
             .map(|p| p.map(|p| (p.actor.id, p.model.bone_position(1))));
         let mut break_probe_used = false;
@@ -1050,6 +1055,7 @@ impl Mission {
                     item.code == 0x276d && item.state == State::Release && item.step == 2;
                 let mut ctx = Update {
                     primary,
+                    partner_position,
                     hero_hips: &hero_hips,
                     bs04_alive,
                     incense_change: None,

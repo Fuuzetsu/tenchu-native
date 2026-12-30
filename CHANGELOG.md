@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, a falling partner can still see the lodged lance
+  and its shadow. Interrupting a rotating wall now resets it immediately,
+  including during pause.
+
 - In Kurenai, choose **F1 → Lighting → Preview model shadows** to
   see characters and weapons cast shadows on scenery. Both cameras
   share the movable light. Ending the preview restores your lighting.

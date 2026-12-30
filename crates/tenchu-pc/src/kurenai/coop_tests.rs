@@ -18,6 +18,8 @@ mod rounds;
 mod scoring;
 #[path = "coop_tests/substitution.rs"]
 mod substitution;
+#[path = "coop_tests/traps.rs"]
+mod traps;
 use super::Assets;
 use glam::Vec3;
 use tenchu_assets::kurenai::player::Hero;
@@ -2358,13 +2360,7 @@ fn kurenai_disc_coop_place_guard() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_spear_trap() {
-    use tenchu_kurenai::{
-        input::START,
-        particles::render::{self, Blend, Primitive, Texture},
-        player::View,
-        projection::Projection,
-        world::ActorEdit,
-    };
+    use tenchu_kurenai::{input::START, player::View, projection::Projection, world::ActorEdit};
 
     for ep in [9, 10] {
         let mut w = load(ep, true);
@@ -2428,18 +2424,7 @@ fn kurenai_disc_spear_trap() {
         assert_eq!((model.slot, model.index), (77, 19));
         assert_eq!(model.matrix.w_axis.truncate(), item(&w));
         assert!(!w.item_models(camera.eye, start).any(|i| i.id == spear));
-        let shadow = |viewer| {
-            let mut found = false;
-            render::draw(&w, camera, viewer, |texture, blend, primitive| {
-                if let (Texture::Solid, Blend::Alpha, Primitive::Quad(v)) =
-                    (texture, blend, primitive)
-                    && v.iter().all(|p| p.color == [0, 0, 0, 32])
-                {
-                    found = true;
-                }
-            });
-            found
-        };
+        let shadow = |viewer| traps::spear_shadow(&w, camera, viewer, 32);
         assert!(shadow(pos) && !shadow(start));
         step(&mut w, &idle);
         let runner_state = w.mission.combat.object(Some(runner)).unwrap();

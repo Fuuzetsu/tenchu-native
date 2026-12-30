@@ -27,7 +27,9 @@ impl Manager {
 }
 
 fn occupied(ctx: &Update, inside: impl Fn(Vec3) -> bool) -> bool {
-    inside(ctx.primary.0) || ctx.combat.players[1].is_some_and(|other| inside(other.stage_position))
+    // TrapRance_Move reads stagePosition even after the abyss check
+    // has removed a falling hero from the combat list.
+    inside(ctx.primary.0) || ctx.partner_position.is_some_and(inside)
 }
 
 pub(super) fn in_view(p: Vec3) -> bool {

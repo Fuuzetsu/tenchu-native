@@ -299,6 +299,11 @@ fn kurenai_disc_coop_stone_gate() -> Result<()> {
             // A distant wall rider rejoins at the gate after the scene.
             // Neither player will see the old wall to tick it to completion.
             start_wall(&mut w, 1, Vec3::new(4820., -2000., -1300.))?;
+            for _ in 0..46 {
+                step(&mut w, &Port::default());
+            }
+            let wall = w.objects.models.iter().find(|m| m.model == 12).unwrap();
+            assert!(wall.matrix.z_axis.z.abs() < 0.1);
             assert_eq!(w.streaming.gimmicks, 0x40000000);
             assert!(w.partner.as_ref().unwrap().camera.scripted());
             w.edit_actor(0, ActorEdit::Move(plate))?;

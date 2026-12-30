@@ -56,6 +56,16 @@ impl super::Objects {
         };
         stream.gimmicks &= !0x100;
         wall.reset(stream);
+        // A move between fields can be followed by a redraw or a
+        // checkpoint before the next priority 7000 display request.
+        let pivot = Vec3::from(wall.data.pivot);
+        if let Some(request) = self
+            .models
+            .iter_mut()
+            .find(|m| m.model == wall.data.model && m.matrix.w_axis.truncate() == pivot)
+        {
+            *request = wall.instance();
+        }
         true
     }
 }

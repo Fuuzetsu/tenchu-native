@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai trap occupancy and wall interruption (2026-12-30)
+
+Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/character/{abyss_check,enemy_abyss,rotate,player_attachment}.c,
+src/stage/{pitfall,pitfall_setup,pitfall_regions,rotating_wall,
+rotating_wall_setup,event_stage03}.c, src/camera/{event_create,
+event_main,event_lifecycle}.c and src/item/trap_lance_move.c.
+TrapRance_Move reads the player stage position directly for rearming,
+firing and requesting the model with its shadow. A pit fall removes the
+hero from the hit list before camera action 22. Apply the same position
+lookup to the visible co-op partner until that hero leaves play.
+
+RotWallObjectDisp switches shots on turn frame 22 of 45. BIN/EC.BIN
+has four shot pairs for these walls. Shot 1 holds and shots 2 through
+8 decelerate over 60 fields. The first stage 3 crossing can delay
+the camera until the bank is loaded. On the port's extra cancellation
+paths for relocation or hiding the partner, reset the last submitted
+wall transform as well as the live turn. This keeps stopped redraws
+and checkpoints consistent with the pose after KillEventCamera.
+
 ## Kurenai movable light and shadow preview (2026-12-30)
 
 The shared PC shadow preview uses Kurenai's existing native character

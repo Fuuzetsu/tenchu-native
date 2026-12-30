@@ -378,6 +378,12 @@ yaw on escape. Otherwise it offsets the thrower's object yaw by the next
 random angle. Compared an episode 9 thrower going to sleep and retiring
 before or after impact while the other hero faces a different direction.
 
+For staggered co-op deaths, both player callbacks can reach
+EneMst_CallWinPoseCut on different fields. Share the boss pose and
+keep the two subsequent camera 41 requests. Restored JP practice
+fixtures cover a one-field gap in the episode 21 sweep and two
+distinct throws in episode 27, with either hero falling first.
+
 ## Kurenai co-op water passages (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

@@ -179,3 +179,54 @@ fn kurenai_disc_coop_boss_victory_and_interruption() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_staggered_boss_loss() -> Result<()> {
+    for episode in [21, 27] {
+        for first in 0..2 {
+            let second = 1 - first;
+            let mut w = arena(episode);
+            face_opponent(&mut w, first, 0, 128.);
+            face_opponent(&mut w, second, usize::from(episode == 27), 128.);
+            w.player.actor.life = 1.;
+            w.partner.as_mut().unwrap().player.actor.life = 1.;
+            let boss = &mut w.roster.get_mut(0).unwrap().unit.actor;
+            boss.target = Some(first);
+            let (pose, restore, loss) = if episode == 21 {
+                boss.change_action(0x35);
+                (273, 273, 543)
+            } else {
+                w.roster.get_mut(1).unwrap().unit.actor.target = Some(second);
+                (257, 447, 451)
+            };
+            let mut poses = Vec::new();
+            let mut returns = Vec::new();
+            for t in 0..=loss {
+                if episode == 21 && t == 30 {
+                    // One sweep catches the second hero a field later.
+                    let heroes = [&mut w.player, &mut w.partner.as_mut().unwrap().player];
+                    heroes[second].actor.damage.invulnerable = 2;
+                }
+                w.tick(&Port::default(), Control::default(), &mut || 7)?;
+                poses.extend(shots(&w, 42).into_iter().map(|id| (t, id)));
+                returns.extend(shots(&w, 41).into_iter().map(|id| (t, id)));
+                if t == restore {
+                    // The second callback can arrive during the pose or
+                    // after the first hero has left the shared view.
+                    let save = world_state(&w)?;
+                    w.restore(save.decode::<WorldSnapshot>()?)?;
+                }
+            }
+            assert_eq!(poses, [(pose, 0x100)]);
+            if episode == 21 {
+                assert_eq!(returns, [(542, 0), (542, 1)]);
+            } else {
+                assert_eq!(returns, [(436, first), (450, second)]);
+            }
+            assert_eq!(w.mission.game.episode_step, 700);
+            assert!(w.camera.scripted() && w.partner.as_ref().unwrap().camera.scripted());
+        }
+    }
+    Ok(())
+}

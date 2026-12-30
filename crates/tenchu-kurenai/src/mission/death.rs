@@ -44,6 +44,15 @@ impl Mission {
     }
 
     pub(crate) fn call_win_pose(&mut self, c: &Character, cutscene_status: u32) {
+        // Both death callbacks wait for the same boss. The other player
+        // may still be watching the pose or have reached camera 41 already.
+        if cutscene_status & 4 != 0
+            && let Some(other) = self.combat.damage_owner(self.combat.player_owners()[1])
+            && other.life < 1.
+            && (self.enemies.win_pose.is_some() || other.action_flags & 0x20 != 0)
+        {
+            return;
+        }
         self.enemy_control |= 8;
         self.enemies.win_pose = if cutscene_status & 4 != 0 {
             self.current_boss().map(|o| o.id)

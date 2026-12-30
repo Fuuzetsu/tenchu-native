@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, a hero can keep swimming, using a snorkel, or
+  crawling while the other turns a revolving wall. Loading a new area
+  still pauses both heroes.
+
 - Fixed black patches on Kurenai scenery near the edge of the screen
   on OpenGL, including the bridge in episode 3.
 

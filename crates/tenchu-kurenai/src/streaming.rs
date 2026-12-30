@@ -324,8 +324,10 @@ impl Streaming {
         if self.gimmicks & 0x40000000 != 0
             && other
             && flags & 9 == 9
-            && (matches!(actor.action, 0x13..=0x1b | 0x3a | 0x5f | 0x60 | 0x64 | 0x66)
-                || actor.action == 0x61 && player.item.code == 0x2710)
+            && (matches!(
+                actor.action,
+                8..=10 | 12 | 0x13..=0x1b | 0x3a | 0x5b | 0x5c | 0x5f | 0x60 | 0x64 | 0x66
+            ) || actor.action == 0x61 && player.item.code == 0x2710)
             && !self.shared_map_control(m)
         {
             flags & !1

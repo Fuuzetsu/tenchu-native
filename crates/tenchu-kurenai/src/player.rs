@@ -608,11 +608,20 @@ impl Player {
         self.actor.movement.z -= speed * cos;
     }
 
-    fn read_input(&mut self, port: &Port, control: Control) {
+    fn read_input(&mut self, port: &Port, control: Control, remote_turn: bool) {
+        use crate::input::{CROSS, DOWN, LEFT, R1, RIGHT, UP};
+
         let c = &mut self.actor;
+        // Only the other player's wall turn can lift this pad's map lock.
+        // Keep the crawler low through the exit and let a swimmer keep
+        // breathing or moving without opening normal combat or item input.
+        let mut pad = control.pad;
+        if remote_turn && matches!(c.action, 8..=10 | 12) {
+            pad.toggle_lock = false;
+        }
         self.input.update(
             port,
-            control.pad,
+            pad,
             Restrictions {
                 disabled: control.game_flags & (1 << control.port) != 0,
                 direct_camera: control.view.direct,
@@ -620,6 +629,18 @@ impl Player {
                 disable_attack: !self.crawl.task && c.status & 0x10 != 0,
             },
         );
+        if remote_turn {
+            match c.action {
+                8 | 9 => {
+                    self.input.buttons.disable(!R1);
+                    self.input.axes = [4; 4];
+                    self.input.level = 0;
+                }
+                10 | 12 => self.input.buttons.disable(!(UP | DOWN | LEFT | RIGHT | R1)),
+                0x5b | 0x5c => self.input.buttons.disable(!(CROSS | R1 | R2 | L1)),
+                _ => (),
+            }
+        }
         if self.input.lock_on {
             c.action_flags2 |= 0x1000000000;
         } else {
@@ -813,7 +834,8 @@ impl Player {
             c.movement = Vec3::ZERO;
             c.rotation = self.model.rotation;
         } else {
-            self.read_input(port, control);
+            let remote_turn = mission.game.flags & !control.game_flags & 1 != 0;
+            self.read_input(port, control, remote_turn);
             self.actor.tick_wound(mission, &mut self.input.buttons);
         }
         self.actor.recover();

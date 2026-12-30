@@ -1,5 +1,24 @@
 # Source provenance
 
+## Kurenai crawl and swim input during a co-op wall turn (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+src/stage/{rotating_wall,event_stage03,player_queries}.c,
+src/character/{player_crawl,player_crawl_checks,player_crawl_action,
+player_squat_move,player_swim_neutral,player_swim_normal,
+collision_swim_wall,water_checks}.c. Original map control clears
+buttons and analog level. The crawl task needs held movement through
+the exit, and Player_SwimNtrl leaves the submerged state when R1 clears.
+
+Co-op policy applies only to the non-rider during an independent wall
+turn. Reuse its existing local control and camera exception. Filter
+the mapped buttons for tunnel movement, holding crouch through the
+exit, and swimming. Keep combat and item commands masked. A shared
+gate read, route load or scene retains the original input lock. The
+episode 7/8 fixtures compare both gate visits with the same held input,
+then swim into the bank. Episodes 9/10 use the two entrances near
+x 3100 and the simultaneous wall at x 4875.
+
 ## Kurenai clipped vertex colors on OpenGL (2026-12-30)
 
 See Kurenai vertex colors and primitive suppression below for the

@@ -100,6 +100,11 @@ operation and **Cross** tries again. The guide starts off and stays
 local to your device. Artwork, movies, voices and subtitles remain
 in Japanese.
 
+Highlight an unlocked mission to read its objective. During play, press
+Start to check the objective again. The pause guide counts the attackers
+left in the village and the signs left to turn in the mountain pass. Both
+players see the same progress in co-op.
+
 In missions, the guide appears for pause and confirmation menus,
 Continue, Game Over and results. It also follows the eight training
 lessons and shows the page number and practice controls. Press Start

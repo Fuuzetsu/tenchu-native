@@ -145,6 +145,12 @@ fn open_story(c: &mut Campaign, episode: u8, difficulty: i16) -> Result<()> {
         ports[0].digital.pressed = if difficulty == 0 { L1 } else { R1 };
         c.tick(&mut ports, &mut || 7)?;
     }
+    let hint = c.menu_guide(false).unwrap();
+    assert!(
+        hint.objective.is_some(),
+        "episode {episode} – {}",
+        hint.selection
+    );
     ports[0].digital.pressed = CIRCLE;
     for _ in 0..70 {
         c.tick(&mut ports, &mut || 7)?;

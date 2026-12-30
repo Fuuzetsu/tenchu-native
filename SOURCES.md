@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai English objectives (2026-12-30)
+
+The Japanese SLPS-25384 table at 0x2b3150 selects eight lines by episode.
+Read the three instruction rows through Assets::messages and the GTEX
+glyphs used by the pause screen. The English guide summarizes each
+mission and keeps locked branches hidden. Live prompts use the existing
+mission state. Compare 8ba3a03 in tenchu-kurenai-decomp, src/episode,
+src/stage and src/pause, including the elimination count, pursuit event,
+three opponents, marker turns and contact with the Beniya spy. No edits
+to the disc scripts, player controls or saved progress.
+
 ## Kurenai menu help in network rooms (2026-12-30)
 
 The host assigns Japanese control port zero to the first network player.

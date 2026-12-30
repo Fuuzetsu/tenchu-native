@@ -416,6 +416,6 @@ impl Missions {
             }
             _ => return None,
         };
-        Some(Guide::new(label, controls).locked(self.max_layout < i16::from(r.layout)))
+        Some(Guide::new(label, controls).mission(r.episode, self.max_layout < i16::from(r.layout)))
     }
 }

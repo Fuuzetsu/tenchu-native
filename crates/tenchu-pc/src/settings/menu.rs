@@ -3566,7 +3566,7 @@ pub fn rows_for(
             Item::KurenaiMenuGuide,
             "English menu guide",
             on(s.kurenai_menu_guide),
-            "Show the highlighted choice and its PS2 buttons in English above the Japanese menus. The disc artwork, controls and dialogue stay unchanged.",
+            "Show the current choice and PS2 buttons in English. Read mission objectives at Mission Select and during pause. The Japanese artwork, dialogue and controls stay unchanged.",
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {

@@ -505,3 +505,54 @@ fn kurenai_disc_gallery_playhouse_handoff() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_menu_guide_objectives() -> Result<()> {
+    let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, true)?;
+    c.save.settings.show_initial_mission_select = false;
+    c.save.game.missions[2].available = 0;
+    c.process = Process::Menu(Box::new(Menu::missions(Request::default())));
+    c.load_art()?;
+    let mut ports = [Port::default(), Port::default()];
+    for _ in 0..60 {
+        c.tick(&mut ports, &mut || 7)?;
+    }
+    assert!(c.menu_guide(false).unwrap().objective.is_some());
+    ports[0].menu_repeat = DOWN;
+    c.tick(&mut ports, &mut || 7)?;
+    let locked = c.menu_guide(false).unwrap();
+    assert!(locked.selection.contains("Locked") && locked.objective.is_none());
+    c.tick(&mut ports, &mut || 7)?;
+    assert!(
+        c.menu_guide(false)
+            .unwrap()
+            .objective
+            .unwrap()
+            .contains("attacker")
+    );
+
+    for episode in [2, 14, 23] {
+        c.launch(Request::quick(episode, 0, None)?, true)?;
+        inventory::ready(&mut c)?;
+        let Process::Game(run) = &mut c.process else {
+            unreachable!()
+        };
+        let w = &mut run.world;
+        w.mission.game.paused = true;
+        run.pause.tick(w, &Port::default(), true);
+        let expected = match episode {
+            2 => Some(w.mission.game.elimination.alive),
+            14 => Some(usize::from(w.streaming.markers_left)),
+            _ => None,
+        };
+        let hint = c.menu_guide(false).unwrap();
+        if let Some(count) = expected {
+            assert!(count > 1);
+            assert!(hint.objective.unwrap().contains(&format!("{count} left")));
+        } else {
+            assert_eq!(hint.objective, None);
+        }
+    }
+    Ok(())
+}

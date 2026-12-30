@@ -352,7 +352,11 @@ fn control_mission(games: &mut [Session; 2]) -> Result<()> {
         tap(&mut games[slot], key);
         advance(games, 16)?;
         for s in &*games {
-            assert_eq!(s.selection_guide().unwrap().selection, choice);
+            let hint = s.selection_guide().unwrap();
+            assert_eq!(hint.selection, choice);
+            if choice == "Resume" {
+                assert!(hint.objective.unwrap().contains("mansion"));
+            }
         }
         Ok(())
     };

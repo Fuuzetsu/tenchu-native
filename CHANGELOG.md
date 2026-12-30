@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The optional Kurenai English menu guide shows objectives for all
+  18 episodes at Mission Select and on pause. It tracks remaining
+  attackers and signs during the two counting objectives.
+
 - The Kurenai English menu guide works in active network rooms. Player
   two can see player one’s selection, and exits that end the session
   show when both players will return to the lobby.

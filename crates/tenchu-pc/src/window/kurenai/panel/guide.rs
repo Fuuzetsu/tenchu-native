@@ -20,6 +20,12 @@ pub(super) fn draw(ctx: &egui::Context, hint: Guide, fps: bool) -> Rect {
     let mut row = Vec::new();
     let mut line = 0.;
     let font = FontId::proportional(if compact { 13. } else { 15. });
+    let objective = hint.objective.map(|text| {
+        let text = painter.layout(text, font.clone(), Color32::from_rgb(239, 226, 205), max);
+        width = width.max(text.size().x);
+        height += text.size().y + 3.;
+        text
+    });
     let gap = if compact { 12. } else { 20. };
     // Wrap only between commands so each button stays with its action.
     for &label in hint.controls {
@@ -56,6 +62,11 @@ pub(super) fn draw(ctx: &egui::Context, hint: Guide, fps: bool) -> Rect {
     let title_pos = pos2(center - title.size().x * 0.5, y);
     y += title.size().y + 3.;
     painter.galley(title_pos, title, gold);
+    if let Some(text) = objective {
+        let pos = pos2(center - text.size().x * 0.5, y);
+        y += text.size().y + 3.;
+        painter.galley(pos, text, Color32::WHITE);
+    }
     for (line, words) in rows {
         let mut x = center - line * 0.5;
         let next = y + words[0].size().y + 3.;
@@ -113,8 +124,8 @@ mod tests {
                 let bounds = draw(
                     ctx,
                     Guide {
-                        selection: "Mission 12B   /   Rin   /   Normal   /   Layout 3   /   Locked"
-                            .into(),
+                        selection: "Mission 12B   /   Rin   /   Normal   /   Layout 3".into(),
+                        objective: Some("Defeat Juzo of the Kuroya.".into()),
                         controls: &[
                             "Left / Right  Mission",
                             "Up / Down  Episode",

@@ -208,6 +208,9 @@ fn kurenai_disc_story_coop_pause_restart_and_item_select() -> Result<()> {
             }
             let choice = c.menu_guide(false).unwrap();
             let online = c.menu_guide(true).unwrap();
+            let destination = if episode == 0 { "mansion" } else { "Mimizuku" };
+            assert!(choice.objective.as_deref().unwrap().contains(destination));
+            assert_eq!(choice.objective, online.objective);
             assert_eq!(
                 online.selection,
                 if line == 1 {
@@ -229,6 +232,7 @@ fn kurenai_disc_story_coop_pause_restart_and_item_select() -> Result<()> {
             c.tick(&mut ports, &mut || 7)?;
             let prompt = c.menu_guide(false).unwrap();
             assert_eq!(prompt.selection, format!("{}?", choice.selection));
+            assert!(prompt.objective.is_none());
             assert_eq!(prompt.controls, ["Circle  Yes", "Cross  No"]);
             c.tick(&mut ports, &mut || 7)?;
             ports[0].digital.pressed = 0;

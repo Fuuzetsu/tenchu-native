@@ -1,9 +1,70 @@
 //! Optional English navigation help. Read the active controls from the same
 //! state that receives the next field, including both item bags in co-op.
 use super::{Hero, Menu, Save, State};
+use crate::{mission::GameMode, world::World};
+
+// Short English readings of the three lines below each JP pause heading.
+const OBJECTIVES: [&str; 18] = [
+    "Reach the mansion at the back of the ninja village.",
+    "Escape the village. Swim across the water to the docks.",
+    "Defeat every attacker before leaving the village.",
+    "Find Juzo and follow him without being seen.",
+    "Find the meeting beyond the main gate. Spare the townspeople.",
+    "Follow the current to the bandit chief beyond the falls.",
+    "Escape the cave. Watch for the beast and dead ends.",
+    "Search the estate for Nasu. There is more than one way in.",
+    "Reach Nasu without being seen. Look for another way in.",
+    "Recover the bell from the Kuroya. Hug the walls to find a passage.",
+    "Recover the bell from the Kuroya. Check the map for a passage.",
+    "Deliver the secret message to Mimizuku. Watch for wild animals.",
+    "Hurry to Rin. Stay alert in the first fight.",
+    "Cross the broken trail and deliver the letter to Zennosuke.",
+    "Turn the signs to mislead the enemy, then deliver the letter.",
+    "Head to the theater and defeat the Kuroya.",
+    "Meet the spy, then go after Juzo.",
+    "Defeat Juzo of the Kuroya.",
+];
+
+fn objective(world: &World) -> Option<String> {
+    let m = &world.mission;
+    if !matches!(
+        m.mode,
+        GameMode::Story | GameMode::AllMissions | GameMode::Direct
+    ) {
+        return None;
+    }
+    let g = &m.game;
+    let text = match m.episode {
+        2 if g.elimination.count != 0 => match g.elimination.alive {
+            0 => "The village is clear.",
+            1 => "Defeat the last attacker in the village.",
+            left => {
+                return Some(format!(
+                    "Defeat the remaining attackers in the village.   /   {left} left"
+                ));
+            }
+        },
+        3 if g.episode_step >= 7 => "Head to the meeting place and finish the fight.",
+        3 if g.episode_step == 4 => "Follow Juzo. Stay out of sight and keep him in view.",
+        12 if g.episode_step >= 100 => "Hurry to Rin.",
+        14 => match world.streaming.markers_left {
+            0 => "All signs turned. Deliver the letter to Zennosuke.",
+            1 => "Turn the last sign, then deliver the letter.",
+            left => {
+                return Some(format!(
+                    "Turn the signs to mislead the enemy.   /   {left} left"
+                ));
+            }
+        },
+        16 if g.judgment >= 2 => OBJECTIVES[17],
+        episode => *OBJECTIVES.get(episode as usize)?,
+    };
+    Some(text.to_owned())
+}
 
 pub struct Guide {
     pub selection: String,
+    pub objective: Option<String>,
     pub controls: &'static [&'static str],
 }
 
@@ -11,6 +72,7 @@ impl Guide {
     pub(crate) fn new(selection: impl Into<String>, controls: &'static [&'static str]) -> Self {
         Self {
             selection: selection.into(),
+            objective: None,
             controls,
         }
     }
@@ -24,6 +86,15 @@ impl Guide {
             format!("Choose a ninja   /   {hero:?}"),
             &["Left / Right  Choose", "Circle  Confirm", "Cross  Back"],
         )
+    }
+
+    pub(super) fn mission(mut self, episode: u8, locked: bool) -> Self {
+        if !locked {
+            self.objective = OBJECTIVES
+                .get(usize::from(episode))
+                .map(|s| (*s).to_owned());
+        }
+        self.locked(locked)
     }
 
     pub(super) fn locked(mut self, locked: bool) -> Self {
@@ -69,7 +140,7 @@ impl Guide {
     }
 
     pub fn game(
-        world: &crate::world::World,
+        world: &World,
         pause: &crate::pause::Pause,
         result: Option<&crate::results::RoundResult>,
         disconnected: bool,
@@ -104,10 +175,12 @@ impl Guide {
             return Some(if pause.confirming {
                 Self::prompt(&format!("{label}?"))
             } else {
-                Self::new(
+                let mut guide = Self::new(
                     label,
                     &["Up / Down  Choose", "Circle  Select", "Start  Resume"],
-                )
+                );
+                guide.objective = objective(world);
+                guide
             });
         }
         if let Some(result) = result {

@@ -4,6 +4,8 @@
 mod input;
 #[path = "story_tests/inventory.rs"]
 mod inventory;
+#[path = "story_tests/objectives.rs"]
+mod objectives;
 #[path = "story_tests/racks.rs"]
 mod racks;
 use super::*;

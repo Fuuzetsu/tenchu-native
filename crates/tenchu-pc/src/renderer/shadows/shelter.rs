@@ -187,7 +187,7 @@ impl Shelter {
         if !sky_shadows || frame.strength == 0. {
             frame.settings.directional.intensity = 0;
         }
-        if daylight.is_some() && points.as_ref().is_some_and(|p| p.shelter) {
+        if points.as_ref().is_some_and(|p| p.shelter) {
             frame.shelter(&lighting);
         }
         let lights = if let Some(points) = points {

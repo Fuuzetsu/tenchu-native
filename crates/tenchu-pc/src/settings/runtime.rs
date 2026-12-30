@@ -61,6 +61,9 @@ impl Runtime {
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
         if self == Self::Kurenai {
             return match item {
+                Item::WeaponReflections => {
+                    "Reflect the sky and nearby lights on drawn swords and other blades. Requires textures and shading. Indoor lighting keeps sky reflections out of covered areas. Zero keeps only the original moving shine."
+                }
                 Item::HeroModels => {
                     "Refine nearby Rin and Ayame outfits twice, including in split-screen and story scenes. Keeps the original animation, faces, weapons and clothing motion. Overrides Character surfaces and Character contours for heroes."
                 }
@@ -1289,7 +1292,8 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
-                HeroModels | CharacterRefinement | ModelDetail | SmoothModels => None,
+                HeroModels | CharacterRefinement | ModelDetail | SmoothModels
+                | WeaponReflections => None,
                 SkyTint
                 | DirectionalIntensity
                 | DirectionalColor

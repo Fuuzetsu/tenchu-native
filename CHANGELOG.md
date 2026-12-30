@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Metal weapon reflections** adds sky and lamp highlights to Kurenai
+  blades and weapon tips in both views. Modern High and Ultra enable it.
+
 - Kurenai’s **Corpse blood smears** option leaves a short trail when a
   fallen body slides through retained blood. The trail stops on lifting.
 

@@ -672,6 +672,7 @@ fn sheltered_mist(gpu: &mut super::gpu::Gpu) -> Result<()> {
                 gpu::Frame {
                     lists: Some(gpu::DrawLists {
                         mist: Some(&surface),
+                        blades: None,
                         mesh: &mesh,
                         actors: 0..0,
                         camouflage: &[],

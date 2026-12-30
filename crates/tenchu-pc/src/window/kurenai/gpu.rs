@@ -175,10 +175,10 @@ pub(super) struct Focus {
 
 // Keep the host clip matrix first. Ordinary SMP strips additionally use
 // the four raw GS projection columns before conversion to viewport space.
-pub(super) type Uniforms = [[f32; 4]; 17];
+pub(super) type Uniforms = [[f32; 4]; 18];
 
 pub(super) const SCREEN: Uniforms = {
-    let mut view = [[0.; 4]; 17];
+    let mut view = [[0.; 4]; 18];
     view[6][0] = 1.;
     view
 };
@@ -212,6 +212,7 @@ pub(super) struct DrawLists<'a> {
     pub sprites: Range<usize>,
     pub captures: &'a [(usize, Capture)],
     pub mist: Option<&'a WeatherSurface>,
+    pub blades: Option<&'a WeatherSurface>,
 }
 
 pub(super) struct Water<'a> {
@@ -1769,12 +1770,12 @@ impl Gpu {
             mesh.bind(&mut pass);
             let mut next = lists.actors.start;
             for actor in lists.camouflage {
-                self.batch(&mut pass, mesh, next..actor.start);
+                self.actor_batch(&mut pass, mesh, next..actor.start, lists.blades);
                 drop(pass);
                 pass = self.camouflage(&mut encoder, &frame, mesh, actor.clone());
                 next = actor.end;
             }
-            self.batch(&mut pass, mesh, next..lists.actors.end);
+            self.actor_batch(&mut pass, mesh, next..lists.actors.end, lists.blades);
         }
         // Submit each wet model at its own position in the display list,
         // with the geometry on either side kept in its original order.
@@ -1943,7 +1944,17 @@ impl Gpu {
     }
 
     pub(super) fn batch(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
-        self.draw_batches(pass, mesh, range, self.scene_pipelines(), None);
+        self.draw_batches(pass, mesh, range, self.scene_pipelines(), None, None);
+    }
+
+    pub(super) fn actor_batch(
+        &self,
+        pass: &mut w::RenderPass<'_>,
+        mesh: &Mesh,
+        range: Range<usize>,
+        blades: Option<&WeatherSurface>,
+    ) {
+        self.draw_batches(pass, mesh, range, self.scene_pipelines(), None, blades);
     }
 
     pub(super) fn stage_batch(
@@ -1953,11 +1964,11 @@ impl Gpu {
         range: Range<usize>,
         weather: Option<&WeatherSurface>,
     ) {
-        self.draw_batches(pass, mesh, range, self.scene_pipelines(), weather);
+        self.draw_batches(pass, mesh, range, self.scene_pipelines(), weather, None);
     }
 
     pub(super) fn overlay(&self, pass: &mut w::RenderPass<'_>, mesh: &Mesh, range: Range<usize>) {
-        self.draw_batches(pass, mesh, range, &self.pipelines, None);
+        self.draw_batches(pass, mesh, range, &self.pipelines, None, None);
     }
 
     fn primitive(
@@ -2007,6 +2018,7 @@ impl Gpu {
         range: Range<usize>,
         pipelines: &Pipelines,
         weather: Option<&WeatherSurface>,
+        blades: Option<&WeatherSurface>,
     ) {
         let mut bound = (false, false);
         for batch in &mesh.batches[range] {
@@ -2028,7 +2040,12 @@ impl Gpu {
             }
             pass.set_bind_group(1, &texture.binding, &[]);
             let height = texture.height.as_ref().filter(|_| self.use_relief);
-            if let Some(weather) = weather.filter(|_| batch.mode == Mode::Opaque) {
+            if let Some(blades) = blades.filter(|_| batch.blade) {
+                debug_assert!(batch.mode == Mode::Weapon);
+                pass.set_bind_group(2, &texture.binding, &[]);
+                blades.bind_blade(pass);
+                pass.draw_indexed(batch.indices.clone(), 0, 0..1);
+            } else if let Some(weather) = weather.filter(|_| batch.mode == Mode::Opaque) {
                 pass.set_bind_group(2, height.unwrap_or(&texture.binding), &[]);
                 weather.bind(pass, height.is_some());
                 pass.draw_indexed(batch.indices.clone(), 0, 0..1);

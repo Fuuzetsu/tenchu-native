@@ -30,6 +30,13 @@ enum Key {
     Prop(u32, bool),
 }
 
+/// Slot 77's second page also covers gloves, a bowstring and metal
+/// fittings. Only these models use it for the blade or projecting tips.
+pub(super) fn blade(kind: u16, texture: Option<usize>) -> bool {
+    texture == Some(1)
+        && matches!(kind, 1 | 2 | 4 | 7..=11 | 14 | 15 | 17..=19 | 21..=23 | 33 | 34 | 36)
+}
+
 struct Part {
     base: usize,
     skin: Skin,
@@ -160,7 +167,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
 
     fn rigid(&mut self, key: Key, matrix: Mat4, light: &ModelLighting, tint: [f32; 4]) {
         if let Some(part) = &self.actors.objects[&key] {
-            let blade = (part.skin.texture_slots > 1
+            let highlight = (part.skin.texture_slots > 1
                 && matches!(key,Key::Weapon(kind) if kind!=13))
             .then(|| {
                 self.materials.weapon(
@@ -179,15 +186,16 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
                         }
                     }
                 }
+                let metal = matches!(key, Key::Weapon(kind) if blade(kind, mat.texture));
                 let mut base = part.base;
-                if let Some(image) = blade
+                if let Some(image) = highlight
                     && mat.texture == Some(1)
                 {
                     base = image;
                     mat.texture = Some(0);
                 }
                 self.mesh
-                    .model_triangle(&self.model_view, base, light, mat, tri)
+                    .model_triangle(&self.model_view, base, light, mat, tri, metal)
             };
             if self.grapple == Some(key) {
                 let head = self
@@ -251,7 +259,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             |body, emit| self.actors.bodies.draw(id, body, emit),
             |mat, tri| {
                 self.mesh
-                    .model_triangle(&self.model_view, base, &light, mat, tri);
+                    .model_triangle(&self.model_view, base, &light, mat, tri, false);
             },
         );
         if let Some(start) = start {
@@ -464,7 +472,7 @@ impl Actors {
             // _modelDataDisplayCloth uses lights 0, 0, 1 at the eye.
             let light = environment.material(false).model_lighting(eye, eye, &[]);
             world.objects.cloth.draw(&environment.cloth, |i, mat, tri| {
-                mesh.model_triangle(&model_view, self.cloth[i], &light, mat, tri)
+                mesh.model_triangle(&model_view, self.cloth[i], &light, mat, tri, false)
             });
         }
         let mut drawing = Drawing {

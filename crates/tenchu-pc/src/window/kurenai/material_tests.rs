@@ -246,6 +246,7 @@ fn test_water(gpu: &mut Gpu) -> Result<()> {
         gpu::Frame {
             lists: Some(gpu::DrawLists {
                 mist: None,
+                blades: None,
                 mesh: &mesh,
                 actors: 0..0,
                 camouflage: &[],

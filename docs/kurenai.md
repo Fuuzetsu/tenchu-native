@@ -629,6 +629,12 @@ deadzone and vertical inversion settings on this page apply to the orbit
 camera and are shared with other games. The PS2 gameplay camera keeps
 its own stick response. Press **F2** to return to it.
 
+In **F1 → Persistent effects**, set **Metal weapon reflections** from
+0 to 200% with textures and shading enabled. On 19 weapon models the
+blade or tip catches light from the sky and nearby lamps. Each camera
+sees its own highlights. Modern High uses 65% and Ultra uses 100%.
+At zero the original moving shine remains.
+
 In **F1 → Time of day**, enable **Sun / moon cycle** with shading on.
 **Start time** sets the sky at mission start. Set **Time lapse** to zero
 to hold that time, or choose how many minutes pass per second. Changing

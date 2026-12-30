@@ -14,7 +14,9 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
     var surface = n * inverseSqrt(max(dot(n,n), 1e-7));
     if dot(surface, point) > 0. { surface = -surface; }
     var normal = surface;
-    let outdoors = sky_exposure(world);
+    // A blade-only shelter map must leave baked stage colors alone.
+    var outdoors = 1.;
+    if view.sky_cycle > 0. { outdoors = sky_exposure(world); }
     var adjusted = in;
     // Several SMP materials use grayscale textures and keep the leaf
     // or timber hue entirely in RGB. Lift the baked shade, retain hue,
@@ -47,6 +49,36 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
 
 @fragment fn weather_detail(in: Surface) -> @location(0) vec4f {
     return weather_material(in, true);
+}
+
+// Keep the GS packet's original texture, moving highlight, alpha test
+// and silhouette. Derivatives recover the two sides of each blade
+// after the mounted pose, legacy clipping and GS projection.
+@fragment fn blade(in: Surface) -> @location(0) vec4f {
+    let point = in.point * 10.;
+    let world = point + weather_eye();
+    let n = cross(dpdy(point), dpdx(point));
+    let face = n * inverseSqrt(max(dot(n,n), 1e-7));
+    let eye = normalize(-point);
+    let normal = select(-face, face, dot(face, eye) > 0.);
+    let base = sample_color(Output(in.clip, in.uv, in.color, in.cutoff, 1.));
+    if base.a < in.cutoff { discard; }
+
+    let ray = reflect(-eye, normal);
+    let sky = sky_gradient(ray, weather_day(), pow(view.fog.rgb, vec3f(2.2)));
+    var radiance = sky_weather(sky, ray, weather_day(), lighting.rain.y, lighting.source.z, blizzard_enabled());
+    // With neither a manual sun nor the cycle, use the disc's model
+    // light. Its position and point attenuation match surface relief.
+    if view.static_key > 0. {
+        let delta = view.key_light.xyz - in.point;
+        let distance = max(length(delta), .001);
+        let reach = select(1., min(1., view.key_light.w / distance), view.key_light.w >= 0.);
+        let shine = pow(max(0., dot(ray, delta / distance)), 48.);
+        radiance += vec3f(shine * view.static_key * reach * reach);
+    }
+    let rgb = exposed_metal(world, base.rgb, normal, normal, eye, radiance,
+        view.weapon_reflections, false, sky_exposure(world));
+    return vec4f(rgb, base.a);
 }
 
 // Undo the GS XYW mapping with the current camera, including any

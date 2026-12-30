@@ -1,4 +1,4 @@
-//! Optional lighting, wetness and snow on the opaque stage pass.
+//! Optional lighting on the opaque stage pass and mounted blade materials.
 //! Allocate no pipelines or depth maps on the original path.
 use super::{Gpu, Mode, Vertex, w};
 use crate::{renderer::shelter, settings::Weather, visuals::weather::SurfaceWeather};
@@ -11,7 +11,7 @@ pub(in crate::window::kurenai::graphics) struct WeatherSurface {
 }
 
 struct Pipelines {
-    materials: [w::RenderPipeline; 2],
+    materials: [w::RenderPipeline; 3],
     mist: w::RenderPipeline,
 }
 
@@ -67,7 +67,8 @@ impl WeatherSurface {
                 bind_group_layouts: &[&globals, &gpu.images, &gpu.images, cover.layout()],
                 push_constant_ranges: &[],
             });
-        let materials = ["weather_plain", "weather_detail"].map(|name| {
+        let materials = ["weather_plain", "weather_detail", "blade"].map(|name| {
+            let blade = name == "blade";
             gpu.device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(name),
                 layout: Some(&layout),
@@ -85,11 +86,16 @@ impl WeatherSurface {
                     module: &shader,
                     entry_point: Some(name),
                     targets: &[Some(w::ColorTargetState {
-                        format: gpu.format, blend: None, write_mask: w::ColorWrites::ALL,
+                        format: gpu.format,
+                        blend: if blade { Mode::Weapon.blend() } else { None },
+                        write_mask: w::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: Default::default(),
+                primitive: w::PrimitiveState {
+                    cull_mode: blade.then_some(w::Face::Back),
+                    ..Default::default()
+                },
                 depth_stencil: Some(w::DepthStencilState {
                     format: w::TextureFormat::Depth32Float, depth_write_enabled: true,
                     depth_compare: w::CompareFunction::Greater,
@@ -171,6 +177,11 @@ impl WeatherSurface {
             settings,
             points,
         )
+    }
+
+    pub(super) fn bind_blade(&self, pass: &mut w::RenderPass<'_>) {
+        pass.set_bind_group(3, self.shelter.binding(), &[]);
+        pass.set_pipeline(&self.pipelines.materials[2]);
     }
 
     pub(super) fn bind(&self, pass: &mut w::RenderPass<'_>, detail: bool) {

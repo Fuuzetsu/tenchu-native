@@ -29,6 +29,7 @@ pub(super) struct Batch {
     pub fringe: bool,
     pub full_alpha: bool,
     pub water: Kind,
+    pub blade: bool,
     pub clamp: bool,
     pub indices: Range<u32>,
 }
@@ -322,6 +323,7 @@ impl Mesh {
                 fringe: false,
                 full_alpha: false,
                 water: Kind::Off,
+                blade: false,
             });
         }
     }
@@ -333,6 +335,7 @@ impl Mesh {
         lighting: &ModelLighting,
         mat: skin::Material,
         mut tri: [skin::Vertex; 3],
+        blade: bool,
     ) {
         let Some(packet) = view.packet(mat, &tri) else {
             return;
@@ -351,7 +354,7 @@ impl Mesh {
                 tri.swap(0, 1);
             }
         }
-        self.triangle(base, lighting, mat, tri);
+        self.triangle(base, lighting, mat, tri, blade);
     }
 
     pub fn triangle(
@@ -360,6 +363,7 @@ impl Mesh {
         lighting: &ModelLighting,
         mat: skin::Material,
         tri: [skin::Vertex; 3],
+        blade: bool,
     ) {
         let offset = self.vertices.len() as u32;
         let start = self.indices.len() as u32;
@@ -393,7 +397,7 @@ impl Mesh {
         });
         if self.batches.len() > self.merge_from
             && let Some(last) = self.batches.last_mut()
-            && (last.image, last.mode, last.fringe) == (image, mode, fringe)
+            && (last.image, last.mode, last.fringe, last.blade) == (image, mode, fringe, blade)
         {
             last.indices.end += 3;
         } else {
@@ -404,6 +408,7 @@ impl Mesh {
                 fringe,
                 full_alpha: false,
                 water: Kind::Off,
+                blade,
                 indices: start..start + 3,
             });
         }
@@ -444,6 +449,7 @@ impl Mesh {
             fringe: false,
             full_alpha: false,
             water: Kind::Off,
+            blade: false,
             indices: start..start + 6,
         });
     }
@@ -513,6 +519,7 @@ impl Mesh {
                 fringe: false,
                 full_alpha: false,
                 water: Kind::Off,
+                blade: false,
                 indices: start..end,
             });
         }
@@ -617,6 +624,7 @@ impl Mesh {
             fringe: false,
             full_alpha: false,
             water: Kind::Off,
+            blade: false,
             indices: start..self.indices.len() as u32,
         });
     }

@@ -167,6 +167,7 @@ fn kurenai_depth_fog_uses_last_z_writer_before_screen_sprites() -> Result<()> {
                 gpu::Frame {
                     lists: Some(gpu::DrawLists {
                         mist: None,
+                        blades: None,
                         mesh: &mesh,
                         actors: 0..0,
                         camouflage: &[],

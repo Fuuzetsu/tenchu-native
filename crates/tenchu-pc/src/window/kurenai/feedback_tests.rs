@@ -64,6 +64,7 @@ fn kurenai_feedback_samples_prior_effects_in_each_camera() -> Result<()> {
                 gpu::Frame {
                     lists: Some(gpu::DrawLists {
                         mist: None,
+                        blades: None,
                         mesh: &mesh,
                         captures: &captures,
                         actors: 0..0,
@@ -152,7 +153,7 @@ fn surface(
         ..Default::default()
     });
     for strip in [[0, 1, 2], [2, 1, 3]] {
-        mesh.triangle(0, &light, mat, strip.map(|i| vertices[i]));
+        mesh.triangle(0, &light, mat, strip.map(|i| vertices[i]), false);
     }
 }
 
@@ -267,6 +268,7 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
                 ..skin
             },
             tri.map(|i| plane[i]),
+            false,
         );
     }
     mesh.upload(&gpu);
@@ -299,7 +301,7 @@ fn kurenai_actor_depth_and_rigid_rgb() -> Result<()> {
             ..Default::default()
         });
         for tri in [[0, 1, 2], [2, 1, 3]] {
-            mesh.model_triangle(&camera, 0, &light, mat, tri.map(|i| plane[i]));
+            mesh.model_triangle(&camera, 0, &light, mat, tri.map(|i| plane[i]), false);
         }
     }
     mesh.upload(&gpu);
@@ -364,6 +366,7 @@ fn test_camouflage(gpu: &mut Gpu) -> Result<()> {
         gpu::Frame {
             lists: Some(gpu::DrawLists {
                 mist: None,
+                blades: None,
                 mesh: &mesh,
                 actors: 0..mesh.batches.len(),
                 camouflage: std::slice::from_ref(&range),

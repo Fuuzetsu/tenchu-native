@@ -942,6 +942,7 @@ impl Session {
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
             lighting: g.lighting.clone(),
+            weapon_reflections: g.weapon_reflections,
             sky: g.sky.clone(),
             motion: g.motion.clone(),
             weather: g.weather.clone(),
@@ -1232,6 +1233,16 @@ mod tests {
         assert!(!s.options().motion.actors());
         s.settings.retro = false;
         assert_eq!(s.options().motion, m);
+        s.panel.select_page(settings::menu::Page::PersistentEffects);
+        assert!(s.rows().iter().any(|r| r.item == Item::WeaponReflections));
+        s.apply_edit(Edit::Change(Item::WeaponReflections, 1))?;
+        let amount = s.options().weapon_reflections;
+        assert!(amount > 0);
+        s.settings.retro = true;
+        assert_eq!(s.options().weapon_reflections, 0);
+        s.settings.retro = false;
+        assert_eq!(s.options().weapon_reflections, amount);
+        s.apply_edit(Edit::Reset(Item::WeaponReflections))?;
         s.panel.select_page(settings::menu::Page::Sky);
         assert!(
             s.rows()

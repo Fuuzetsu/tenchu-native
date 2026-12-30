@@ -1,5 +1,29 @@
 # Source provenance
 
+## Kurenai optional weapon reflections (2026-12-30)
+
+Checked SLPS-25384 WeaponTable (0x34ff80), slot 77 TgKP geometry
+and texture coordinates against tenchu-kurenai-decomp 8ba3a03
+src/character/{weapon_data,weapon_create,weapon_modelled}.c.
+Each of the 38 rows names its own model. Five have no drawable mesh.
+weaponTask replaces texturePacket[2] except on kind 13. Preserve this
+moving GS highlight. On 19 models the corresponding second page
+isolates blades and projecting tips, 982 source triangles before
+clipping. Use their original mount, packet projection and alpha test.
+Exclude handles, the bowstring, gloves, small fittings and ambiguous
+materials. Rin uses kind 1, Ayame uses a pair of kind 2 mounts.
+
+The F1 overlay reuses tenchu-pc renderer/weather.wgsl and the shadow
+queries in renderer/lighting.wgsl. Reconstruct each facet in world
+space from GS XYQ, with a separate eye vector for each view. Reflect
+the fog horizon and the shared sky gradient, using the scalar stage
+key already used for surface relief unless the optional directional
+light or time cycle replaces it. Indoor lighting uses the BOH cover
+map for ambient sky. The existing sun and lamp maps test the opaque
+SMP materials including cutouts. Moving actors and props do not cast
+new shadows and there are no scene mirror images. No changes to
+character lighting slots, weapon tasks, RNG or stage clocks.
+
 ## Kurenai retained blood under moving bodies (2026-12-30)
 
 Compare tenchu-kurenai-decomp 8ba3a03 `src/character/player_carry_corpse.c`

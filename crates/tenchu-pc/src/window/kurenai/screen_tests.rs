@@ -11,7 +11,7 @@ fn graphics() -> Result<Graphics> {
     })
 }
 
-fn draw(
+pub(super) fn draw(
     g: &mut Graphics,
     assets: &Assets<impl ReadAt>,
     world: &World,
@@ -190,7 +190,7 @@ fn kurenai_disc_hud_and_cinema_priority() -> Result<()> {
     Ok(())
 }
 
-fn coop() -> Result<(Graphics, Assets<crate::source::DiscSource>, World)> {
+pub(super) fn coop() -> Result<(Graphics, Assets<crate::source::DiscSource>, World)> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let save = Save::default();

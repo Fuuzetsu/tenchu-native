@@ -30,6 +30,7 @@ pub(super) struct Atmosphere {
     roofs: [Option<Roofs>; 2],
     surface: Option<WeatherSurface>,
     active: bool,
+    blades: bool,
     snow: f32,
     haze: bool,
 }
@@ -152,6 +153,7 @@ impl Atmosphere {
         options: &Options,
     ) -> Vec<crate::renderer::shelter::PointFace> {
         self.active = false;
+        self.blades = false;
         self.haze = false;
         if world.mission.game.hidden || options.collision_only {
             return Vec::new();
@@ -165,7 +167,8 @@ impl Atmosphere {
         let lit = options.shading && (options.lighting.enabled || daylight.is_some());
         self.active = lit || sample.wet + sample.puddles + sample.snow > 0.;
         self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
-        if !self.active && !self.haze {
+        self.blades = options.shading && options.textures && options.weapon_reflections > 0;
+        if !self.uses_projection() {
             return Vec::new();
         }
         let surface = self
@@ -190,7 +193,7 @@ impl Atmosphere {
             second.map(|v| (v.1, v.2)),
         );
         let mut lighting = options.lighting.clone();
-        if !options.scene_sky(world) {
+        if !lighting.enabled || !options.scene_sky(world) {
             lighting.directional.intensity = 0;
             lighting.sky_tint = 0;
         }
@@ -200,10 +203,10 @@ impl Atmosphere {
             second.map(|v| v.0),
             sample,
             &options.weather,
-            lit.then_some(crate::renderer::shelter::Points {
+            (lit || self.blades).then_some(crate::renderer::shelter::Points {
                 settings: &lighting,
                 daylight,
-                shelter: options.sky.rfd_shelter,
+                shelter: options.sky.rfd_shelter && (daylight.is_some() || self.blades),
                 lights: &lights,
                 time: super::gpu::water_time(world),
                 clip: (first.1, second.map(|v| v.1)),
@@ -225,7 +228,11 @@ impl Atmosphere {
     }
 
     pub(super) fn uses_projection(&self) -> bool {
-        self.active || self.haze
+        self.active || self.haze || self.blades
+    }
+
+    pub(super) fn blades(&self) -> Option<&WeatherSurface> {
+        self.surface.as_ref().filter(|_| self.blades)
     }
 
     pub(super) fn mist(&self) -> Option<&WeatherSurface> {

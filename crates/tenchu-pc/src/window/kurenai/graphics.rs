@@ -5,6 +5,9 @@ mod aspect;
 pub(super) use aspect::Aspect;
 #[path = "actors.rs"]
 mod actors;
+#[cfg(test)]
+#[path = "blade_tests.rs"]
+mod blade_tests;
 #[path = "body.rs"]
 mod body;
 pub(super) use body::Detail;
@@ -100,6 +103,7 @@ pub(super) struct Options {
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub lighting: crate::settings::Lighting,
+    pub weapon_reflections: u16,
     pub sky: crate::settings::Sky,
     pub motion: crate::settings::Motion,
     pub weather: crate::settings::Weather,
@@ -141,6 +145,7 @@ impl Default for Options {
             exposure: 1.,
             post: Default::default(),
             lighting: Default::default(),
+            weapon_reflections: 0,
             sky: Default::default(),
             motion: Default::default(),
             weather: Default::default(),
@@ -438,8 +443,14 @@ impl Graphics {
                     view.eye,
                     view.focal_length,
                     |mat, tri| {
-                        self.frame
-                            .model_triangle(&model_view, base, &actor.lighting, mat, tri)
+                        self.frame.model_triangle(
+                            &model_view,
+                            base,
+                            &actor.lighting,
+                            mat,
+                            tri,
+                            false,
+                        )
                     },
                 );
             }
@@ -827,6 +838,16 @@ impl Graphics {
             glam::Vec3::from(rx).extend(0.).to_array(),
             glam::Vec3::from(ry).extend(0.).to_array(),
             glam::Vec3::from(rz).extend(0.).to_array(),
+            [
+                f32::from(self.options.weapon_reflections) / 100.,
+                f32::from(daylight.is_some()),
+                if self.options.debug_light.is_none() {
+                    strength
+                } else {
+                    0.
+                },
+                0.,
+            ],
         ];
         self.frame.clear();
         if draw_scene {
@@ -1105,6 +1126,7 @@ impl Graphics {
                 lists: Some(gpu::DrawLists {
                     mesh: &self.frame,
                     mist: stage.weather.mist(),
+                    blades: stage.weather.blades(),
                     captures: &captures,
                     actors: actors..cloth,
                     camouflage: if draw_scene {
@@ -1147,7 +1169,12 @@ impl Graphics {
                     // At the group-4 marker, effectClothDisplay runs
                     // immediately before shadowListDiaplay.
                     self.frame.bind(pass);
-                    gpu.batch(pass, &self.frame, background..actors);
+                    gpu.actor_batch(
+                        pass,
+                        &self.frame,
+                        background..actors,
+                        stage.weather.blades(),
+                    );
                     gpu.batch(pass, &self.frame, cloth..effects);
                 }
                 visible

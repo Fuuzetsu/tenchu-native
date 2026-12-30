@@ -26,8 +26,12 @@ pub struct SecondTarget {
     pub second_motion: i32,
 }
 
-fn candidates(m: &Mission, exclude: u64) -> impl Iterator<Item = (&Opponent, &Pose)> {
-    m.combat.targets.iter().filter_map(move |t| {
+fn candidates(
+    m: &Mission,
+    player: usize,
+    exclude: u64,
+) -> impl Iterator<Item = (&Opponent, &Pose)> {
+    m.combat.targets_for(player).filter_map(move |t| {
         if t.life < 1.
             || !(1000..5100).contains(&t.category)
             || t.action_flags & exclude != 0
@@ -97,7 +101,7 @@ impl Player {
         }
         let mut floor = c.stage_position.y;
         let mut landing = false;
-        for (t, pose) in candidates(m, 0x1000001e224) {
+        for (t, pose) in candidates(m, c.id, 0x1000001e224) {
             let d = c.stage_position - t.stage_position;
             let airborne = c.action_flags & 4 != 0;
             if !(if airborne {
@@ -230,7 +234,7 @@ impl Player {
         position.y = first.floor;
         let d = c.stage_position - m.combat.object(Some(first.id))?.stage_position;
         let facing = wrap(crate::math::atan2(d.x, d.z));
-        for (t, pose) in candidates(m, 0x1000000e224) {
+        for (t, pose) in candidates(m, self.actor.id, 0x1000000e224) {
             let d = position - t.stage_position;
             if t.id == first.id
                 || d.y.abs() >= 10.

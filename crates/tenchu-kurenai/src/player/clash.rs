@@ -38,7 +38,7 @@ impl Player {
             return false;
         }
         for i in 0..m.combat.targets.len() {
-            if m.combat.pair_claimed(i) {
+            if m.combat.pair_unavailable(c.id, i) {
                 continue;
             }
             let t = &mut m.combat.targets[i];

@@ -783,7 +783,7 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         control.game_flags |= mission.game.flags;
-        self.tick_actor(data, stage, (port, control), None, mission, timer)?;
+        self.tick_actor(data, stage, (port, control), mission, timer)?;
         self.check_bow(data)?;
         self.weapons
             .update_owner(&self.actor, &self.model, &data.weapons, mission.total_count);
@@ -821,7 +821,6 @@ impl Player {
         data: &Resources,
         stage: &Stage,
         (port, mut control): (&Port, Control),
-        rooms: Option<&crate::coop::RoomHolds>,
         mission: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -887,7 +886,7 @@ impl Player {
             self.command_check(data, port, control);
         }
         if !crawling && !substituting {
-            self.lock_on(mission, rooms);
+            self.lock_on(mission);
         }
         if self.stealth_cancel != Some(self.actor.action) {
             self.stealth_cancel = None;
@@ -917,7 +916,7 @@ impl Player {
             0x39 => self.hide_run(data, stage, mission, timer)?,
             0x3b => self.search_or_whistle(data, mission, timer)?,
             0x3d if data.definition.hero == Hero::Rin => self.aerial_attack(data)?,
-            0x3d => self.arcana(data, combat, rooms)?,
+            0x3d => self.arcana(data, combat)?,
             _ if self.stealth_cancel.is_some() => self.cancel_stealth(data, stage, mission)?,
             0x4b | 0x4d | 0x4f | 0x51 | 0x53 | 0x55 => self.single_stealth(data, mission)?,
             0x57 | 0x59 => self.double_stealth(data, mission)?,

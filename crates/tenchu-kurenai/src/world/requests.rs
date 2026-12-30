@@ -242,13 +242,12 @@ impl World {
             .partner
             .as_deref()
             .and_then(|p| p.projection(&self.mission));
-        let (mut partner, lamps, holds) = match self.partner.as_deref_mut() {
+        let (mut partner, lamps) = match self.partner.as_deref_mut() {
             Some(p) => (
                 Some((p.archive(), &mut p.player)),
                 p.lamps.as_deref().filter(|_| second.is_some()),
-                second.map(|_| &p.holds),
             ),
-            None => (None, None, None),
+            None => (None, None),
         };
         let m = &mut self.mission;
         let scene = m.game.cutscene_status & 1 != 0;
@@ -327,7 +326,7 @@ impl World {
             };
             let member = matches!(ambient, Ambient::Scene(_));
             let requested = !model.skipped_request;
-            let viewers = holds.map_or([true; 2], |h| h.cameras(owner));
+            let viewers = second.map_or([true; 2], |_| m.combat.rooms.cameras(owner));
             let selected = if paused || hidden {
                 None
             } else {

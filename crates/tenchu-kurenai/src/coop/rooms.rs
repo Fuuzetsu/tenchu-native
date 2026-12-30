@@ -23,9 +23,10 @@ impl RoomHolds {
     /// A guard in only one room still has a shared hit-list entry.
     /// Player searches see their own room at the previous enemy task.
     pub(crate) fn can_target(&self, player: usize, target: usize) -> bool {
-        target.checked_sub(0x100).is_none_or(|slot| {
-            self.cameras(SkinActor::Enemy(slot))[usize::from(player == super::PARTNER)]
-        })
+        player > super::PARTNER
+            || target.checked_sub(0x100).is_none_or(|slot| {
+                self.cameras(SkinActor::Enemy(slot))[usize::from(player == super::PARTNER)]
+            })
     }
 
     pub(crate) fn cameras(&self, actor: SkinActor) -> [bool; 2] {
@@ -49,10 +50,10 @@ impl Partner {
         stage: &Stage,
         roster: &Roster,
         lead: &Player,
-        m: &Mission,
+        m: &mut Mission,
     ) {
         if !self.separate_view(m) || m.practice.keep_active {
-            self.holds.0.clear();
+            m.combat.rooms.0.clear();
             return;
         }
         let heroes = [&lead.actor, &self.player.actor];
@@ -77,7 +78,7 @@ impl Partner {
         };
         let slots = std::iter::once(roster.semimaru.as_deref())
             .chain((0..roster.slot_count()).map(|slot| roster.get(slot)));
-        let rows = &mut self.holds.0;
+        let rows = &mut m.combat.rooms.0;
         rows.resize(roster.slot_count() + 1, [0; 2]);
         for (row, slot) in rows.iter_mut().zip(slots) {
             *row = slot.map_or([0; 2], |e| update(e, *row));
@@ -92,8 +93,8 @@ impl World {
     /// The actor task's shared gates still take precedence. Each room's
     /// hold only narrows the cameras eligible for a submitted model.
     pub fn skin_in_room(&self, actor: SkinActor, viewer: usize) -> bool {
-        self.partner
-            .as_deref()
-            .is_none_or(|p| !p.separate_view(&self.mission) || p.holds.cameras(actor)[viewer])
+        self.partner.as_deref().is_none_or(|p| {
+            !p.separate_view(&self.mission) || self.mission.combat.rooms.cameras(actor)[viewer]
+        })
     }
 }

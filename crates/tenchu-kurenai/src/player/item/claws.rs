@@ -46,7 +46,7 @@ impl Player {
     fn claw_target(&self, combat: &Combat) -> Option<Vec3> {
         let facing = wrap(self.actor.rotation.y + PI);
         // The kick takes the first accepted hit-list entry, without ranking it.
-        let target = combat.targets.iter().find(|t| {
+        let target = combat.targets_for(self.actor.id).find(|t| {
             if lock::check(&self.actor, t, 360000.).is_none() {
                 return false;
             }

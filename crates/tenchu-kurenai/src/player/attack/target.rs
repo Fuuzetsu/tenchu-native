@@ -17,7 +17,7 @@ impl Player {
         }
         let origin = c.position + Vec3::Y * (c.height * 0.5);
         let mut best = f32::INFINITY;
-        for t in &combat.targets {
+        for t in combat.targets_for(c.id) {
             if (!opening && retained != Some(t.id))
                 || t.id == c.id
                 || t.definition == 0x33
@@ -75,7 +75,7 @@ impl Player {
         }
         let radius = 240.0 + c.radius;
         let mut nearest = 0.0;
-        for target in &combat.targets {
+        for target in combat.targets_for(c.id) {
             if !matches!(target.category,1000..10000|1..4) {
                 continue;
             }
@@ -182,7 +182,7 @@ impl Player {
         }
         let c = &self.actor;
         let radius = 35.0 + c.radius;
-        for target in &combat.targets {
+        for target in combat.targets_for(c.id) {
             if !(1000..10000).contains(&target.category)
                 || target.action_flags & 0x10000 == 0
                 || target.life < 1.0

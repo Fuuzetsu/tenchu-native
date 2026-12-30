@@ -59,19 +59,16 @@ impl Player {
         self.input.lock_on = false;
     }
 
-    pub(super) fn lock_on(&mut self, m: &mut Mission, rooms: Option<&crate::coop::RoomHolds>) {
-        let active = |id| rooms.is_none_or(|r| r.can_target(self.actor.id, id));
+    pub(super) fn lock_on(&mut self, m: &mut Mission) {
         let held = self.input.buttons.held & R2 != 0;
         let target = if let Some(t) = self.lock_target {
             m.lock_gauge.pending = Some(t.id);
-            m.combat
-                .object(Some(t.id))
-                .filter(|o| held && active(o.id) && check(&self.actor, o, 810000.).is_some())
+            m.combat.object(Some(t.id)).filter(|o| {
+                held && m.combat.rooms.can_target(self.actor.id, o.id)
+                    && check(&self.actor, o, 810000.).is_some()
+            })
         } else if held && self.actor.action_flags & 4 == 0 && m.master.precaution == 17 {
-            acquire(
-                &self.actor,
-                m.combat.targets.iter().filter(|o| active(o.id)),
-            )
+            acquire(&self.actor, m.combat.targets_for(self.actor.id))
         } else {
             None
         };

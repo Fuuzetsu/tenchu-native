@@ -781,3 +781,93 @@ fn kurenai_disc_arcana_room_targets() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_swing_and_stealth() -> Result<()> {
+    use super::traps::{actor, advance, face};
+    use tenchu_kurenai::{
+        input::SQUARE,
+        world::{ActorEdit, SkinActor},
+    };
+
+    // Layout 2 has a guard just beyond the block boundary at each point.
+    // Slot 7 can turn the opening swing. Slots 13 and 12 are in kill range.
+    for (ep, slot, outside) in [
+        (0, 7, Vec3::new(5900., -1802., -11370.)),
+        (9, 13, Vec3::new(5040., -1999., -1790.)),
+        (17, 12, Vec3::new(2580., -1100., -4800.)),
+    ] {
+        let mut solo = Vec::new();
+        for (seat, coop) in [(0, false), (0, true), (1, true)] {
+            let hero = Hero::for_episode(ep).unwrap();
+            let mut w = party(
+                ep,
+                false,
+                1,
+                if seat == 0 { hero } else { hero.other() },
+                coop,
+            );
+            let mut pad = Port::default();
+            for _ in 0..6 {
+                advance(&mut w, seat, &pad)?;
+            }
+            w.mission.game.flags = 0;
+            w.mission.enemy_control |= 1;
+            w.mission.game.requests.clear();
+            w.mission.hit_events.clear();
+            let guard = w.roster.get(slot).unwrap().unit.actor.stage_position;
+            let delta = outside - guard;
+            w.edit_actor(seat, ActorEdit::Move(outside))?;
+            if coop {
+                w.edit_actor(1 - seat, ActorEdit::Move(guard - delta.normalize() * 185.))?;
+            }
+            for _ in 0..18 {
+                advance(&mut w, seat, &pad)?;
+            }
+            let yaw = delta.x.atan2(delta.z) + 0.6;
+            face(&mut w, seat, yaw);
+            let id = 0x100 + slot;
+            assert_eq!(w.mission.combat.target(Some(id)).is_some(), coop);
+            if coop {
+                assert!(!w.skin_in_room(SkinActor::Enemy(slot), seat));
+                assert!(w.skin_in_room(SkinActor::Enemy(slot), 1 - seat));
+                w.restore(world_state(&w)?.decode()?)?;
+            }
+            let (player, data) = if seat == 0 {
+                (&w.player, &w.data)
+            } else {
+                let p = w.partner.as_ref().unwrap();
+                (&p.player, &p.data)
+            };
+            assert!(player.stealth_target(data, &w.stage, &w.mission).is_none());
+            for field in 0..=25 {
+                pad.update(Pad {
+                    buttons: if field == 0 { SQUARE } else { 0 },
+                    ..Default::default()
+                });
+                advance(&mut w, seat, &pad)?;
+                let p = actor(&w, seat).0;
+                let victim = &w.roster.get(slot).unwrap().unit.actor;
+                let state = (
+                    p.actor.action,
+                    p.attack.target,
+                    p.actor.position,
+                    p.actor.rotation.y,
+                    victim.life,
+                );
+                if field == 4 {
+                    assert_eq!((state.0, state.1), (0x33, None));
+                    assert!((state.3 - yaw).abs() < 0.001);
+                }
+                if coop {
+                    assert_eq!(state, solo[field], "episode {ep} seat {seat} field {field}");
+                } else {
+                    solo.push(state);
+                }
+            }
+            assert!(w.skin_in_room(SkinActor::Enemy(slot), seat));
+        }
+    }
+    Ok(())
+}

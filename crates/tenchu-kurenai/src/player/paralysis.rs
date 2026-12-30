@@ -47,7 +47,7 @@ impl Player {
 
     fn paralysis_target(&self, stage: &Stage, m: &Mission) -> Option<usize> {
         let c = &self.actor;
-        m.combat.targets.iter().find_map(|t| {
+        m.combat.targets_for(c.id).find_map(|t| {
             if t.life < 1.
                 || !(100..5100).contains(&t.category)
                 || t.action_flags & 0x5000001e224 != 0

@@ -1,5 +1,26 @@
 # Source provenance
 
+## Kurenai co-op attack and technique searches (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_activity,player_attack_search,player_attack_search_sub,attack_target_checks,target,target_checks}.c`
+and `src/character/{player_stealth_check,player_stealth_search,player_paralysis_check,offset_checks,weapon_clash,player_tekagi_target,rope_snare_hit}.c`.
+Each selector sees enemies linked at its callback. The single-player list
+loses an inactive guard even if one swing would take the player back into
+range. Co-op keeps the guard alive for the other player. Keep the room
+counts with the combat list and apply them on acquisition by actor ID.
+The checkpoint still encodes them in the same partner record. Searches
+retain their own iteration order, tests and early exits. Target pointers
+for active paired actions are separate.
+
+In SLPS-25384 layout 2, Episode 0 slot 7 could pull the opening attack off
+course, and Episode 9 slot 13 and Episode 17 slot 12 could immediately
+receive stealth kills. With the attacker outside the block, Square now
+opens action 0x33. Compared the first 26 fields for solo and both seats
+after a reload with the other hero in the guard's block. A separate local
+placement sweep compared fields 4 and 25 at 29 valid positions across
+the story layouts. These checks isolate attacks with guard AI paused.
+
 ## Kurenai guard sight during a co-op approach (2026-12-30)
 
 Checked the supplied `tenchu-kurenai-decomp` 8ba3a030,

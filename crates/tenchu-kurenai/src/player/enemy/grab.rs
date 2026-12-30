@@ -88,7 +88,7 @@ impl Actor {
             return Ok(false);
         }
         for index in 0..m.combat.targets.len() {
-            if m.combat.pair_claimed(index) {
+            if m.combat.pair_unavailable(self.actor.id, index) {
                 continue;
             }
             let t = m.combat.targets[index];

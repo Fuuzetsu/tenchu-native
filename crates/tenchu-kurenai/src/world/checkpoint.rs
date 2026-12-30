@@ -317,9 +317,10 @@ impl World {
         out.value(&self.sound_view)?;
         out.value(&self.mission)?;
         out.value(&self.player)?;
+        let holds = &self.mission.combat.rooms;
         let partner = match &self.partner {
             None => PartnerState::Solo,
-            Some(p) if !p.holds.shared() => PartnerState::Rooms(p, p.lamps.as_ref(), &p.holds),
+            Some(p) if !holds.shared() => PartnerState::Rooms(p, p.lamps.as_ref(), holds),
             Some(p) => match &p.lamps {
                 Some(lights) => PartnerState::Separate(p, lights),
                 None => PartnerState::Shared(p),
@@ -407,7 +408,8 @@ impl World {
         if let (Some(s), Some(w)) = (&mut state.story, &mut self.story) {
             swap(&mut s.director.program, &mut w.director.program);
         }
-        if let (Some(active), Some(snapshot)) = (&mut self.partner, state.partner) {
+        if let (Some(active), Some(mut snapshot)) = (&mut self.partner, state.partner) {
+            state.mission.combat.rooms = std::mem::take(&mut snapshot.holds);
             active.restore(*snapshot);
         }
         if let (Some(active), Some(snapshot)) = (&mut self.tutorial, state.tutorial) {

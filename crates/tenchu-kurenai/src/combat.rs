@@ -34,6 +34,9 @@ pub struct Combat {
     pub attack_id: u16,
     pub power_up: u8,
     pub targets: Vec<Opponent>,
+    // The checkpoint stores divergent activity counts in the partner record.
+    #[serde(skip)]
+    pub(crate) rooms: crate::coop::RoomHolds,
     pub poses: BTreeMap<usize, Pose>,
     pub players: [Option<Opponent>; 2],
     pub breakables: Vec<Opponent>,
@@ -55,6 +58,7 @@ impl Default for Combat {
             power_up: 0,
             players: [None; 2],
             targets: Vec::new(),
+            rooms: Default::default(),
             poses: BTreeMap::new(),
             breakables: Vec::new(),
             spikes: Vec::new(),
@@ -112,11 +116,21 @@ impl Opponent {
 }
 
 impl Combat {
+    /// Restrict acquisition to the enemies the hero would see on the
+    /// single-player hit list. Existing links still address the shared list.
+    pub(crate) fn targets_for(&self, player: usize) -> impl Iterator<Item = &Opponent> {
+        self.targets
+            .iter()
+            .filter(move |t| self.rooms.can_target(player, t.id))
+    }
+
     /// The first co-op callback can change a guard's action a field before
     /// either actor installs its offset link. Do not let a second selector
     /// replace the pair or write its escape lock during that interval.
-    pub(crate) fn pair_claimed(&self, index: usize) -> bool {
-        self.players[1].is_some() && matches!(self.targets[index].action, 0x42..=0x47 | 0x4a)
+    pub(crate) fn pair_unavailable(&self, player: usize, index: usize) -> bool {
+        let t = &self.targets[index];
+        !self.rooms.can_target(player, t.id)
+            || self.players[1].is_some() && matches!(t.action, 0x42..=0x47 | 0x4a)
     }
 
     pub fn near_target(&self, position: Vec3, mut range_squared: f32) -> Option<&Opponent> {

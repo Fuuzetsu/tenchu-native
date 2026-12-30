@@ -9,12 +9,12 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::Result;
 
-fn in_sight(combat: &Combat, stage: &Stage, view: View, origin: Vec3) -> bool {
+fn in_sight(combat: &Combat, player: usize, stage: &Stage, view: View, origin: Vec3) -> bool {
     let (target, obstruction) = sight_hit(stage, view, 2000.);
     let distance = obstruction.unwrap_or(800.).min(800.);
     let direction = normalized(target - origin);
     let reach = distance + 20. - 5.;
-    for enemy in &combat.targets {
+    for enemy in combat.targets_for(player) {
         if !(1000..10000).contains(&enemy.category) {
             continue;
         }
@@ -224,6 +224,7 @@ impl Player {
         if self.camera_action == 0x25 {
             self.reticle = Some(in_sight(
                 &m.combat,
+                self.actor.id,
                 stage,
                 view,
                 self.model.bone_position(9),

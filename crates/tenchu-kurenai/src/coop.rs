@@ -53,8 +53,6 @@ pub struct Partner {
     shuriken_facing_y: f32,
     #[serde(skip)]
     pub(crate) lamps: Option<Box<RoomLights>>,
-    #[serde(skip)]
-    pub(crate) holds: RoomHolds,
 }
 
 #[derive(serde::Deserialize)]
@@ -93,7 +91,6 @@ impl Partner {
         self.quake = state.quake;
         self.fog = state.fog;
         self.lamps = state.lamps;
-        self.holds = state.holds;
         self.hud.restore(state.hud);
         self.player_life = state.player_life;
         self.enemy_distance = state.enemy_distance;
@@ -262,7 +259,6 @@ impl World {
             quake: Default::default(),
             fog: self.display.fog,
             lamps: None,
-            holds: RoomHolds::default(),
             player_life: Default::default(),
             enemy_distance: 0.,
             stealth: Default::default(),
@@ -435,9 +431,8 @@ impl Partner {
         control.game_flags |= stream.player_flags(m, &self.player);
         self.selected(m, |p, m| {
             let first = m.hit_events.len();
-            let rooms = p.separate_view(m).then_some(&p.holds);
             p.player
-                .tick_actor(&p.data, stage, (port, control), rooms, m, timer)?;
+                .tick_actor(&p.data, stage, (port, control), m, timer)?;
             if let Some(point) = stream.partner_passage(stage, m, &p.player) {
                 p.player.warp(&p.data, m, point, Warp::Passage)?;
             }

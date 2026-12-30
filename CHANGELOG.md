@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now checks the attacking player’s room for stealth
+  prompts, takedowns, normal swings, grabs and weapon targeting. A guard
+  active only for the other player can no longer redirect an attack.
+
 - Guards in Kurenai co-op now keep watching the player they spotted.
   Approaching from behind no longer inherits the other player’s detection.
 

@@ -1,4 +1,27 @@
-use super::{Character, Combat, Hit, Item, State, Update, Vec3};
+use super::{Character, Combat, Hit, Item, Manager, State, Update, Vec3};
+
+impl Manager {
+    pub(crate) fn reserved_pickup(&mut self, c: &Character, id: usize) -> Option<&mut Item> {
+        self.item_mut(id).filter(|i| {
+            i.owner == Some(c.id)
+                && i.user_action == c.action
+                && i.body.flags & 0x20 != 0
+                && i.state != State::Kill
+        })
+    }
+
+    // DropWeapon_Run can release the task before Player_GetItemSet.
+    // DelItemTask leaves the weapon category and taker in that free slot
+    // until GetItemTask allocates it again.
+    pub(crate) fn retired_weapon(&self, owner: usize, id: usize) -> Option<i16> {
+        self.free
+            .iter()
+            .find(|slot| {
+                slot.id == id && slot.owner == Some(owner) && matches!(slot.code, 0x2765..=0x2767)
+            })
+            .map(|slot| slot.code)
+    }
+}
 
 impl Item {
     pub(super) fn drop_set(&mut self, ctx: &mut Update) {

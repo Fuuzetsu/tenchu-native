@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now finishes picking up a dropped bow or polearm when its
+  owner disappears. Interrupted pickups and guards reaching for rice
+  leave another player’s new item alone.
+
 - **Distant sliding doors** in Kurenai keeps the doors visible when
   exploring a whole stage with F2 and **Always load all areas**.
 

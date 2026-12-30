@@ -1,5 +1,22 @@
 # Source provenance
 
+## Kurenai pickup reservations and retired weapons (2026-12-30)
+
+Checked SLPS-25384 against tenchu-kurenai-decomp 8ba3a03,
+src/character/{item_acquire,player_item_actions,player_item_pickup,
+enemy_eat}.c, src/item/{drop_weapon,drop_weapon_lock,pickup_control,
+task_pool}.c and src/items/{carry_counts,rack_return}.c. The 0x20 lock
+records the taker and action at contact. The inventory update follows
+at motion index 28. DelItemTask unlinks the corpse weapon and preserves
+the category and taker in the free slot. Once another item takes that
+slot the original claimant can no longer collect or destroy its contents.
+
+The JP fixtures cover both players touching the same weapon, removing
+its source during the pickup, restoring the checkpoint and returning
+the item to one rack. A partner aiming a shuriken can reuse that slot,
+or the slot of a guard's meal after the ten-field item purge. Check the
+rice reservation at both enemyEat callbacks and preserve poison timing.
+
 ## Kurenai sliding doors in the full-stage camera (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

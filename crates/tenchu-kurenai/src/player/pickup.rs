@@ -104,12 +104,15 @@ impl Player {
         let c = &mut self.actor;
         let primary = c.control_type == 0;
         m.hit_events.push(c.sound_event(0x51));
-        let item = self
-            .item
-            .held
-            .take()
-            .and_then(|id| m.items.item_mut(id))
-            .ok_or("Missing Kurenai pickup")?;
+        let Some(id) = self.item.held.take() else {
+            return Ok(());
+        };
+        let Some(item) = m.items.reserved_pickup(c, id) else {
+            if primary && let Some(code) = m.items.retired_weapon(c.id, id) {
+                c.receive_item(code, 1, false, &mut m.selection);
+            }
+            return Ok(());
+        };
         item.body.flags |= 8;
         if primary && let Some(level) = scroll(item.code) {
             m.score.scroll((level - 1) as usize);
@@ -251,7 +254,9 @@ impl crate::enemy::Enemy {
                 a.actor.step = 1;
             }
             1 if a.model.index >= 50 => {
-                if let Some(item) = a.item.held.and_then(|id| m.items.item_mut(id)) {
+                if let Some(id) = a.item.held
+                    && let Some(item) = m.items.reserved_pickup(&a.actor, id)
+                {
                     item.take_rice(&a.actor);
                 }
                 a.events.push(super::Event::AnimateShape {
@@ -262,7 +267,11 @@ impl crate::enemy::Enemy {
             }
             2 | 3 => {
                 if a.actor.step == 2 && a.model.index >= 160 {
-                    a.kill_held(m);
+                    if let Some(id) = a.item.held.take()
+                        && let Some(item) = m.items.reserved_pickup(&a.actor, id)
+                    {
+                        item.body.flags |= 8;
+                    }
                     let seconds = if m.random.integer(3, timer()) == 1 {
                         4
                     } else {

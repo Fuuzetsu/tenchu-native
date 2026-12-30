@@ -20,6 +20,14 @@ impl RoomHolds {
         self.0.is_empty()
     }
 
+    /// The player task checks the last enemy task's 0x4000 flag.
+    /// A guard in only one room still has a shared hit-list entry.
+    pub(crate) fn can_lock(&self, player: usize, target: usize) -> bool {
+        target.checked_sub(0x100).is_none_or(|slot| {
+            self.cameras(SkinActor::Enemy(slot))[usize::from(player == super::PARTNER)]
+        })
+    }
+
     pub(crate) fn cameras(&self, actor: SkinActor) -> [bool; 2] {
         let index = match actor {
             SkinActor::Semimaru => 0,

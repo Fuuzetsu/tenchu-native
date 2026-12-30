@@ -26,7 +26,10 @@ pub(super) fn check(actor: &Character, target: &Opponent, maximum: f32) -> Optio
     (delta.y.abs() <= 300. && square <= maximum).then_some(square)
 }
 
-fn acquire<'a>(actor: &Character, targets: &'a [Opponent]) -> Option<&'a Opponent> {
+fn acquire<'a>(
+    actor: &Character,
+    targets: impl IntoIterator<Item = &'a Opponent>,
+) -> Option<&'a Opponent> {
     let mut nearest = [None; 3];
     let mut ranges = [360000.; 3];
     for target in targets {
@@ -56,15 +59,19 @@ impl Player {
         self.input.lock_on = false;
     }
 
-    pub(super) fn lock_on(&mut self, m: &mut Mission) {
+    pub(super) fn lock_on(&mut self, m: &mut Mission, rooms: Option<&crate::coop::RoomHolds>) {
+        let active = |id| rooms.is_none_or(|r| r.can_lock(self.actor.id, id));
         let held = self.input.buttons.held & R2 != 0;
         let target = if let Some(t) = self.lock_target {
             m.lock_gauge.pending = Some(t.id);
             m.combat
                 .object(Some(t.id))
-                .filter(|o| held && check(&self.actor, o, 810000.).is_some())
+                .filter(|o| held && active(o.id) && check(&self.actor, o, 810000.).is_some())
         } else if held && self.actor.action_flags & 4 == 0 && m.master.precaution == 17 {
-            acquire(&self.actor, &m.combat.targets)
+            acquire(
+                &self.actor,
+                m.combat.targets.iter().filter(|o| active(o.id)),
+            )
         } else {
             None
         };

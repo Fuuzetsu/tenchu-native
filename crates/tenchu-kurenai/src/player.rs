@@ -783,7 +783,7 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         control.game_flags |= mission.game.flags;
-        self.tick_actor(data, stage, port, control, mission, timer)?;
+        self.tick_actor(data, stage, (port, control), None, mission, timer)?;
         self.check_bow(data)?;
         self.weapons
             .update_owner(&self.actor, &self.model, &data.weapons, mission.total_count);
@@ -820,8 +820,8 @@ impl Player {
         &mut self,
         data: &Resources,
         stage: &Stage,
-        port: &Port,
-        mut control: Control,
+        (port, mut control): (&Port, Control),
+        rooms: Option<&crate::coop::RoomHolds>,
         mission: &mut crate::mission::Mission,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
@@ -887,7 +887,7 @@ impl Player {
             self.command_check(data, port, control);
         }
         if !crawling && !substituting {
-            self.lock_on(mission);
+            self.lock_on(mission, rooms);
         }
         if self.stealth_cancel != Some(self.actor.action) {
             self.stealth_cancel = None;

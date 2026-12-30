@@ -596,3 +596,96 @@ fn kurenai_disc_rin_aerial_ledge_and_water() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_guard_room_lock() -> Result<()> {
+    use crate::kurenai::checkpoint_tests::compare;
+    use tenchu_kurenai::{
+        input::R2,
+        world::{ActorEdit, SkinActor},
+    };
+
+    let lock = |w: &World, i: usize| {
+        let (unit, gauge) = if i == 0 {
+            (&w.player, &w.mission.lock_gauge)
+        } else {
+            let p = w.partner.as_deref().unwrap();
+            (&p.player, &p.lock_gauge)
+        };
+        (unit.lock_target.map(|t| t.id), gauge.alpha)
+    };
+    let alert = |w: &mut World| {
+        w.mission.master.precaution = 17;
+        w.mission.pending_precaution = 17;
+    };
+    let held = |w: &mut World, pads: &mut [Port; 2]| {
+        for pad in &mut *pads {
+            pad.update(Pad {
+                buttons: R2,
+                ..Default::default()
+            });
+        }
+        tick(w, pads, 7)
+    };
+    let guard = Some(0x100 + 18);
+    let mut solo = leave_guard_room(false, 0)?;
+    alert(&mut solo);
+    let mut schedule = Vec::new();
+    let mut pads = Default::default();
+    for _ in 0..45 {
+        held(&mut solo, &mut pads)?;
+        schedule.push(lock(&solo, 0));
+    }
+    // The guard's ten-field hold ends after the eleventh player
+    // callback. The HUD sees the final pointer one field after release.
+    assert_eq!(schedule[10], (guard, 128));
+    assert_eq!(schedule[11], (None, 128));
+    assert_eq!(schedule[12], (None, 128));
+    assert_eq!(schedule[13], (None, 124));
+    assert_eq!(schedule[43], (None, 4));
+    assert_eq!(schedule[44], (None, 0));
+    for moved in 0..2 {
+        let mut w = split_guard_room(moved)?;
+        let mut pads = Default::default();
+        // The other hero entered the guard's room on the same field.
+        // Their player callback still sees the preceding inactive field.
+        let mut incoming = (None, 0);
+        for &expected in &schedule[..11] {
+            alert(&mut w);
+            held(&mut w, &mut pads)?;
+            assert_eq!(lock(&w, moved), expected);
+            assert_eq!(lock(&w, 1 - moved), incoming);
+            incoming = expected;
+        }
+        assert!(!w.skin_in_room(SkinActor::Enemy(18), moved));
+        assert!(w.skin_in_room(SkinActor::Enemy(18), 1 - moved));
+        let boundary = world_state(&w)?;
+        let resume = |w: &mut World| -> Result<()> {
+            let mut pads = pads.clone();
+            for &expected in &schedule[11..] {
+                // Stay in acquisition range and make this target eligible
+                // again every field, other than the room condition.
+                alert(w);
+                held(w, &mut pads)?;
+                assert_eq!(lock(w, moved), expected);
+                assert_eq!(lock(w, 1 - moved), (guard, 128));
+            }
+            Ok(())
+        };
+        resume(&mut w)?;
+        let faded = world_state(&w)?;
+        w.restore(boundary.decode()?)?;
+        resume(&mut w)?;
+        compare(&w, &faded, 14, 45)?;
+
+        // Re-entry is also sampled by the guard after both players.
+        w.edit_actor(moved, ActorEdit::Move(INSIDE + Vec3::X * 90.))?;
+        for expected in [None, guard] {
+            alert(&mut w);
+            held(&mut w, &mut pads)?;
+            assert_eq!(lock(&w, moved).0, expected);
+        }
+    }
+    Ok(())
+}

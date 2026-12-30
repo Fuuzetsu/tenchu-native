@@ -435,8 +435,9 @@ impl Partner {
         control.game_flags |= stream.player_flags(m, &self.player);
         self.selected(m, |p, m| {
             let first = m.hit_events.len();
+            let rooms = p.separate_view(m).then_some(&p.holds);
             p.player
-                .tick_actor(&p.data, stage, port, control, m, timer)?;
+                .tick_actor(&p.data, stage, (port, control), rooms, m, timer)?;
             if let Some(point) = stream.partner_passage(stage, m, &p.player) {
                 p.player.warp(&p.data, m, point, Warp::Passage)?;
             }

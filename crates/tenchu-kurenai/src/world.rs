@@ -465,7 +465,11 @@ impl World {
                 {
                     story.cast.tick_player(player, data, &story.director, m)?;
                 } else if m.game.player_pauses == 0 {
-                    player.tick_actor(data, stage, port, control, m, timer)?;
+                    let rooms = partner
+                        .as_deref()
+                        .filter(|p| p.separate_view(m))
+                        .map(|p| &p.holds);
+                    player.tick_actor(data, stage, (port, control), rooms, m, timer)?;
                     if m.game.cutscene_status & 1 != 0
                         && let Some(story) = story
                     {

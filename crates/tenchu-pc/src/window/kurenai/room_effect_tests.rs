@@ -112,3 +112,42 @@ fn kurenai_disc_room_effects() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_guard_room_lock_views() -> Result<()> {
+    use crate::kurenai::coop_tests::areas::split_guard_room;
+    use tenchu_kurenai::input::R2;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    for moved in 0..2 {
+        let mut w = split_guard_room(moved)?;
+        w.mission.game.hidden = false;
+        w.mission.game.fade.alpha = 0.;
+        w.mission.master.precaution = 17;
+        w.mission.pending_precaution = 17;
+        let mut port = Port::default();
+        for _ in 0..50 {
+            port.update(Pad {
+                buttons: R2,
+                ..Default::default()
+            });
+            w.tick_coop([&port; 2], Default::default(), &mut || 7)?;
+        }
+        let scene = draw(&mut g, &assets, &w, &target, &format!("room-lock-{moved}"))?;
+        check_views(&mut g, &assets, &w, &Default::default(), &scene)?;
+        for gauge in [
+            &mut w.mission.lock_gauge,
+            &mut w.partner.as_mut().unwrap().lock_gauge,
+        ] {
+            gauge.alpha = 0;
+        }
+        let hidden = draw(&mut g, &assets, &w, &target, "")?;
+        let diff = changed(&scene, &hidden);
+        assert_eq!(diff[moved], 0, "{moved} {diff:?}");
+        assert!(diff[1 - moved] > 300, "{moved} {diff:?}");
+    }
+    Ok(())
+}

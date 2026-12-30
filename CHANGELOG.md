@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now releases a lock on a guard who has left your
+  area, even while your partner can still target that guard.
+
 - Pausing as the pursuit camera starts in Kurenai episode 3 now
   preserves the shot. Resume, Retry and Item Select wait for it
   to finish.

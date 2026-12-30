@@ -1,5 +1,27 @@
 # Source provenance
 
+## Kurenai R2 targets after crossing a room boundary (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/character/{enemy_activity,target,target_checks,player_main}.c` and
+`src/hud/{lockon_task,lockon_draw}.c`. CmnJob_LockOnTargetCheck rejects
+an enemy with flag 0x4000 both on acquisition and retention. The
+player task runs before enemyIsActive. It writes the last target to
+the HUD even when that check drops the lock. The priority 11 task
+consumes that pointer next field and fades by four on later fields.
+
+Co-op adaptation. A guard in the partner's area can remain on the
+shared hit list. Consult the previous field's guard room hold when
+each hero runs R2. Keep the ordinary distance, sector and alert tests,
+the paired-action exceptions and one shared enemy task. Do not apply
+this test to the free camera, enemy AI or other target searches.
+The episode 14 slot 18 fixture compares solo and both hero orders
+at a 500.63-unit separation. The guard leaves the remote view on
+field 11, the lock ends on 12 and the gauge fades on fields 14–45.
+Repeated acquisition while absent, returning to the room, restoring
+at the boundary and both local network views are checked separately.
+The existing room state suffices for rewind and playback.
+
 ## Kurenai pause at the pursuit event (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

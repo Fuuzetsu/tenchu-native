@@ -2,7 +2,7 @@
 //! the JP selection tables, and both have armor over a gallery outfit.
 use super::*;
 
-fn armor_bags(c: &mut Campaign, lead: Hero) -> Loadout {
+pub(super) fn armor_bags(c: &mut Campaign, lead: Hero) -> Loadout {
     for (id, outfit) in [1, 3].into_iter().enumerate() {
         let profile = &mut c.save.game.characters[id];
         profile.costumes[outfit] = 1;
@@ -30,7 +30,7 @@ fn armor_bags(c: &mut Campaign, lead: Hero) -> Loadout {
     bag
 }
 
-fn ready(c: &mut Campaign) -> Result<()> {
+pub(super) fn ready(c: &mut Campaign) -> Result<()> {
     // Isolate the active mission from its opening scene.
     let w = c.world_mut().unwrap();
     w.story = None;

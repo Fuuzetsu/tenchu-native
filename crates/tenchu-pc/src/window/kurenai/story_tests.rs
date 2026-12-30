@@ -2,6 +2,8 @@
 //! and drive the ending scenes from the final story battle's handoff.
 #[path = "story_tests/inventory.rs"]
 mod inventory;
+#[path = "story_tests/racks.rs"]
+mod racks;
 use super::*;
 use std::fs;
 use tenchu_kurenai::{

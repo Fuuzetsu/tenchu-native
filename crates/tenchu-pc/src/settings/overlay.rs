@@ -995,6 +995,7 @@ fn widget(
             "Botanical",
             "Botanical dense",
         ]),
+        Item::KurenaiWeapon(_) => strings(&super::menu::KURENAI_WEAPONS.map(|(_, label)| label)),
         Item::KurenaiBody(_) => strings(&super::menu::KURENAI_BODIES.map(|(_, label)| label)),
         Item::KurenaiSplit => strings(&super::KurenaiSplit::ALL.map(super::KurenaiSplit::label)),
         Item::WeatherQuality => strings(&["Low", "Medium", "High"]),

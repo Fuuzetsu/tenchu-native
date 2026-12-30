@@ -82,18 +82,12 @@ fn side(mount: &Mount, center: f32, distance: f32) -> Option<(View, f32)> {
     ))
 }
 
-#[test]
-#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
-fn kurenai_disc_blade_views() -> Result<()> {
-    let (mut g, assets, mut w) = coop()?;
+fn draw_swords(w: &mut World) -> Result<()> {
     w.edit_actor(
         w.partner.as_ref().unwrap().player.actor.id,
         tenchu_kurenai::world::ActorEdit::Move(Vec3::new(16950., -1000., -8650.)),
     )?;
-    super::weather_tests::step(&mut w)?;
-    let target = g.gpu.capture_target([1280, 480]);
-    let view = |g: &mut Graphics, w: &World, name| draw(g, &assets, w, &target, name);
-    g.options.hud = false;
+    super::weather_tests::step(w)?;
     for unit in [
         &mut w.player,
         &mut w.partner.as_mut().unwrap().player,
@@ -107,6 +101,77 @@ fn kurenai_disc_blade_views() -> Result<()> {
         unit.weapons
             .update(&unit.model, &w.data.weapons, w.mission.total_count);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_blade_choices() -> Result<()> {
+    let (mut g, assets, mut w) = coop()?;
+    draw_swords(&mut w)?;
+    let target = g.gpu.capture_target([1280, 480]);
+    let view = |g: &mut Graphics, w: &World, name| draw(g, &assets, w, &target, name);
+    let before = checkpoint(&w)?.bytes()?;
+    let ayame = &w.player.weapons;
+    let rin = &w.partner.as_ref().unwrap().player.weapons;
+    g.options.hud = false;
+    g.options.cinematic = [
+        side(&ayame.primary, 17., -85.),
+        side(&rin.primary, -30., -120.),
+    ];
+    let original = view(&mut g, &w, "blade-equipped")?;
+    g.options.weapon_models = [Some(1), Some(2)];
+    assert!(original == view(&mut g, &w, "")?);
+    g.options.weapon_models = [Some(2), Some(1)];
+    let swapped = view(&mut g, &w, "blade-swapped")?;
+    let diff = changed(&original, &swapped);
+    assert!(diff.iter().all(|&v| v > 400), "{diff:?}");
+    screen_tests::check_views(&mut g, &assets, &w, &Default::default(), &swapped)?;
+    g.options.weapon_models = [Some(0), Some(0)];
+    let hidden = view(&mut g, &w, "blade-hidden")?;
+    for (choice, _) in crate::settings::menu::KURENAI_WEAPONS {
+        let Some(kind @ 1..) = choice else { continue };
+        let d = &w.data.weapons[kind as usize];
+        assert_eq!(d.start, [0.; 3]);
+        assert_eq!(&d.end[..2], &[0.; 2]);
+        assert!(d.end[2].abs() >= 30.);
+        g.options.weapon_models = [choice; 2];
+        let diff = changed(&hidden, &view(&mut g, &w, "")?);
+        assert!(diff.iter().all(|&v| v > 400), "{kind}: {diff:?}");
+    }
+    let guard = &w.roster.get(6).unwrap().unit.weapons;
+    g.options.cinematic = [
+        side(&guard.primary, -20., -95.),
+        side(ayame.secondary.as_ref().unwrap(), 17., 85.),
+    ];
+    g.options.weapon_models = [None; 2];
+    let original = view(&mut g, &w, "")?;
+    g.options.weapon_models = [None, Some(33)];
+    let diff = changed(&original, &view(&mut g, &w, "blade-offhand")?);
+    assert!(diff[0] == 0 && diff[1] > 400, "{diff:?}");
+    assert!(before == checkpoint(&w)?.bytes()?);
+
+    // A temporary spear has priority over the cosmetic choice.
+    w.player.weapons.equip(19)?;
+    w.player
+        .weapons
+        .update(&w.player.model, &w.data.weapons, w.mission.total_count);
+    g.options.cinematic[0] = side(&w.player.weapons.primary, -130., -135.);
+    g.options.weapon_models = [None; 2];
+    let spear = view(&mut g, &w, "")?;
+    g.options.weapon_models[1] = Some(0);
+    assert!(spear == view(&mut g, &w, "")?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_blade_views() -> Result<()> {
+    let (mut g, assets, mut w) = coop()?;
+    draw_swords(&mut w)?;
+    let target = g.gpu.capture_target([1280, 480]);
+    let view = |g: &mut Graphics, w: &World, name| draw(g, &assets, w, &target, name);
+    g.options.hud = false;
     let ayame = &w.player.weapons;
     let rin = &w.partner.as_ref().unwrap().player.weapons;
     assert_eq!((ayame.primary.kind, rin.primary.kind), (2, 1));

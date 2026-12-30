@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai local weapon selection (2026-12-30)
+
+Checked the JP WeaponTable at 0x34ff80 against models in slot 77, the
+grips in 8ba3a03 src/character/item_use_weapons.c and the local transforms
+in weaponMake. The 13 distinct hand blades use the grip origin and a
+signed Z tip. Kinds 2 and 4 have identical geometry. Keep 4 and other
+special equipment on their own draw path. Use the selected blade in the
+render and light passes only, turning its grip through half a turn when
+the signs differ. Stains follow the original hand. No changes to the
+sweep, collision, trail, inventory or scene tracks. F8 and the default
+presets retain the equipped model.
+
 ## Kurenai Playhouse entry and return (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03 `src/menu/extras_{create,cutscene}.c`,

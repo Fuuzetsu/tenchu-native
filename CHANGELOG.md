@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Player model** lets you swap or hide Rin’s and
+  Ayame’s drawn blades separately. The choices stay on this device
+  and leave reach, damage and timing unchanged.
+
 - Kurenai Playhouse now checks player one’s held L2 when starting a
   scene and restores the gallery music as the selector returns.
 

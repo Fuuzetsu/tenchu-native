@@ -86,6 +86,7 @@ struct Drawing<'a, S> {
     queue: Vec<((u8, u16), Packet<'a>)>,
     margin: f32,
     grapple: Option<Key>,
+    weapon_models: [Option<u16>; 2],
     motion: &'a crate::settings::Motion,
     springs: &'a super::super::pack_motion::Frame,
     blood: &'a crate::settings::Blood,
@@ -384,7 +385,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             },
         ));
         let mut sources = None;
-        for (mount, matrix) in actor.mounts() {
+        for (mount, kind, matrix) in actor.mounts(self.world, self.weapon_models) {
             let sources =
                 *sources.get_or_insert_with(|| self.sources(model.weapon_lights, material, point));
             let origin = matrix.w_axis.truncate().into();
@@ -394,7 +395,7 @@ impl<'a, S: ReadAt> Drawing<'a, S> {
             }
             self.request(
                 RigidGroup::Mounted,
-                Key::Weapon(mount.kind),
+                Key::Weapon(kind),
                 matrix,
                 light,
                 [1.; 4],
@@ -479,7 +480,7 @@ impl Actors {
         world: &World,
         poses: &super::super::interpolation::Poses,
         (mesh, light): (&mut Mesh, Light),
-        motion: &crate::settings::Motion,
+        options: &super::Options,
     ) -> Result<()> {
         if world.mission.game.fade.models_hidden() {
             return Ok(());
@@ -518,7 +519,7 @@ impl Actors {
                 &pose,
                 eye,
                 450.,
-                secondary(world, motion, model),
+                secondary(world, &options.motion, model),
                 |mat, tri| emit(base, mat, tri),
             );
             let knuckles = request
@@ -527,8 +528,8 @@ impl Actors {
                 .flatten()
                 .map(|matrix| (Key::Knuckle, matrix));
             let mounts = request
-                .mounts()
-                .map(|(mount, matrix)| (Key::Weapon(mount.kind), matrix));
+                .mounts(world, options.weapon_models)
+                .map(|(_, kind, matrix)| (Key::Weapon(kind), matrix));
             for (key, matrix) in knuckles.chain(mounts) {
                 if let Some(part) = self.part(gpu, assets, world.stage.episode, key)? {
                     skin::draw_weapon(&part.skin, matrix, |mat, tri| emit(part.base, mat, tri));
@@ -610,6 +611,7 @@ impl Actors {
                 .legacy
                 .filter(|_| options.grapple)
                 .map(|(slot, index)| Key::Item(slot, index)),
+            weapon_models: options.weapon_models,
             motion: &options.motion,
             springs: &poses.springs,
             blood: &options.blood,

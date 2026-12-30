@@ -1,6 +1,6 @@
 //! Resolve the same actor, pose and mounted parts for both the eye and the light.
 use super::{Model, Player, SkinActor, Track, Weapons, World};
-use crate::window::kurenai::interpolation::Poses;
+use crate::window::kurenai::{interpolation::Poses, wardrobe};
 use glam::{Mat4, Vec3};
 use std::borrow::Cow;
 use tenchu_kurenai::combat::weapon::Mount;
@@ -94,18 +94,42 @@ impl<'a> Character<'a> {
         self.weapons?.knuckles(self.model, cutscene_status)
     }
 
-    pub fn mounts(&self) -> impl Iterator<Item = (&'a Mount, Mat4)> + '_ {
+    pub fn mounts(
+        &self,
+        world: &World,
+        choices: [Option<u16>; 2],
+    ) -> impl Iterator<Item = (&'a Mount, u16, Mat4)> + '_ {
+        let replacement = self
+            .owner
+            .and_then(|owner| wardrobe::hero(world, owner))
+            .and_then(|hero| choices[hero as usize])
+            .and_then(|id| world.data.weapons.get(id as usize).map(|d| (id, d.end[2])));
         self.weapons
             .into_iter()
             .flat_map(|w| w.secondary.iter().chain(std::iter::once(&w.primary)))
             .filter(|mount| mount.visible || self.drawn == Some(true))
-            .map(|mount| {
-                let matrix = if self.interpolated {
+            .filter_map(move |mount| {
+                let mut matrix = if self.interpolated {
                     mount.matrix_for(self.model)
                 } else {
                     mount.matrix
                 };
-                (mount, matrix)
+                let mut kind = mount.kind;
+                if matches!(kind, 1 | 2)
+                    && let Some((id, tip)) = replacement
+                {
+                    if id == 0 {
+                        return None;
+                    }
+                    // Rin draws along -Z, Ayame along +Z. Turn opposite
+                    // grips around the hand without reflecting the mesh.
+                    if (kind == 1) != (tip < 0.) {
+                        matrix.x_axis = -matrix.x_axis;
+                        matrix.z_axis = -matrix.z_axis;
+                    }
+                    kind = id;
+                }
+                Some((mount, kind, matrix))
             })
     }
 }

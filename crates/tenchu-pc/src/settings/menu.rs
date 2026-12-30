@@ -385,6 +385,7 @@ pub enum Item {
     KurenaiWidescreen,
     KurenaiSplit,
     KurenaiBody(usize),
+    KurenaiWeapon(usize),
     KurenaiAllAreas,
     KurenaiHudSize,
     KurenaiPlayer,
@@ -492,6 +493,26 @@ pub(crate) const KURENAI_BODIES: [(Option<u16>, &str); 9] = [
     (Some(7), "Ayame · Armor"),
     (Some(8), "Ayame · Alternate 2"),
     (Some(9), "Ayame · Alternate 3"),
+];
+
+// Japanese weapon kinds with the grip at the origin and the blade on Z.
+// Kind 4 duplicates 2. Bows, spears and wrist mounts use different grips.
+pub(crate) const KURENAI_WEAPONS: [(Option<u16>, &str); 15] = [
+    (None, "Equipped weapon"),
+    (Some(0), "Hidden"),
+    (Some(1), "Rin’s sword"),
+    (Some(2), "Ayame’s short blade"),
+    (Some(17), "Dagger"),
+    (Some(23), "Short blade"),
+    (Some(33), "Tasseled blade"),
+    (Some(34), "Short sword"),
+    (Some(9), "Long sword"),
+    (Some(10), "Curved sword"),
+    (Some(11), "Curved sword with guard"),
+    (Some(14), "Cane sword"),
+    (Some(15), "Straight sword"),
+    (Some(18), "Long katana"),
+    (Some(21), "Katana"),
 ];
 
 pub(crate) fn kurenai_outfits(
@@ -2084,12 +2105,42 @@ pub fn rows_for(
             ),
         ],
         Page::PlayerModel if runtime == super::runtime::Runtime::Kurenai => {
-            ["Rin model", "Ayame model"].into_iter().enumerate().map(|(index, label)| {
-                let body = KURENAI_BODIES.iter().find(|(id, _)| *id == s.kurenai_bodies[index])
-                    .unwrap_or(&KURENAI_BODIES[0]);
-                (Item::KurenaiBody(index), label, body.1.into(),
-                    "Change this hero’s appearance during play on this device. Skills, weapons, armor protection and story scenes still follow the game. F8 shows the equipped outfit.")
-            }).collect()
+            let choice = |items: &[(Option<u16>, &str)], selected| {
+                items
+                    .iter()
+                    .find(|(id, _)| *id == selected)
+                    .unwrap_or(&items[0])
+                    .1
+                    .to_owned()
+            };
+            let body = "Change the local player model. Moves, armor protection, disguises and story scenes follow the game. F8 shows the equipped outfit.";
+            let weapon = "Change or hide drawn blades on this device. Ayame uses the same model in both hands. Reach, damage and trails follow the equipped weapon. F8 restores its appearance.";
+            vec![
+                (
+                    Item::KurenaiBody(0),
+                    "Rin model",
+                    choice(&KURENAI_BODIES, s.kurenai_bodies[0]),
+                    body,
+                ),
+                (
+                    Item::KurenaiBody(1),
+                    "Ayame model",
+                    choice(&KURENAI_BODIES, s.kurenai_bodies[1]),
+                    body,
+                ),
+                (
+                    Item::KurenaiWeapon(0),
+                    "Rin weapon",
+                    choice(&KURENAI_WEAPONS, s.kurenai_weapons[0]),
+                    weapon,
+                ),
+                (
+                    Item::KurenaiWeapon(1),
+                    "Ayame weapons",
+                    choice(&KURENAI_WEAPONS, s.kurenai_weapons[1]),
+                    weapon,
+                ),
+            ]
         }
         Page::PlayerModel if xbox => {
             let body = "Choose a body from a connected disc. The change appears on the next game tick. Moves, weapons and hit detection stay with the player. Retro shows the original body.";

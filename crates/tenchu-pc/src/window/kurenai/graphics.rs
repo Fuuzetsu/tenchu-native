@@ -113,6 +113,7 @@ pub(super) struct Options {
     pub post: crate::settings::Post,
     pub lighting: crate::settings::Lighting,
     pub weapon_reflections: u16,
+    pub weapon_models: [Option<u16>; 2],
     pub sky: crate::settings::Sky,
     pub motion: crate::settings::Motion,
     pub weather: crate::settings::Weather,
@@ -157,6 +158,7 @@ impl Default for Options {
             post: Default::default(),
             lighting: Default::default(),
             weapon_reflections: 0,
+            weapon_models: [None; 2],
             sky: Default::default(),
             motion: Default::default(),
             weather: Default::default(),
@@ -656,7 +658,7 @@ impl Graphics {
                         world,
                         &self.poses,
                         (&mut casters.models, light),
-                        &self.options.motion,
+                        &self.options,
                     )?;
                     casters.models.upload(&self.gpu);
                 }

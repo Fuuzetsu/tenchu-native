@@ -853,9 +853,15 @@ The choice follows the hero if you swap the lead. It applies on this
 device in solo play, local co-op and network rooms. **F8** shows the
 equipped outfit. Story scenes and disguises keep their own models.
 
-These choices change appearance only. The hero keeps their moves,
-weapons, voice and armor protection. To try armor with its damage
-reduction, use **F6** or equip it in the game.
+On the same page, **Rin weapon** and **Ayame weapons** let you hide
+drawn blades or choose one of 13 sword and dagger models. Ayame uses
+the selected blade in both hands. The stowed weapon stays with the
+outfit. Special equipment such as the bow and spear keeps its own model.
+
+These choices change appearance only. A longer sword has the same reach,
+damage and trail as the equipped blade. Moves, voices and armor protection
+also stay the same. To try armor with its damage reduction, use **F6**
+or equip it in the game. **F8** shows the original blades and outfit.
 
 In **F1 → Model refinement**, enable **High-detail heroes** to smooth
 nearby Rin and Ayame outfits. Choose **Character surfaces** for other

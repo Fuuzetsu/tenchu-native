@@ -1025,6 +1025,7 @@ impl Session {
             post: g.post,
             lighting: g.lighting.clone(),
             weapon_reflections: g.weapon_reflections,
+            weapon_models: s.kurenai_weapons,
             sky: g.sky.clone(),
             motion: g.motion.clone(),
             weather: g.weather.clone(),

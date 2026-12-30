@@ -28,17 +28,32 @@ pub(super) struct Look {
 
 pub(super) const PLAYERS: [SkinActor; 2] = [SkinActor::Player, SkinActor::Partner];
 
+// Only live playable heroes can use local models. Scripted actors and
+// Henge keep their own equipment even if the base weapon happens to match.
+pub(super) fn hero(world: &World, owner: usize) -> Option<tenchu_assets::kurenai::player::Hero> {
+    if world.mission.game.cutscene_status & 1 != 0 {
+        return None;
+    }
+    let (player, data) = match owner {
+        0 => (&world.player, &world.data),
+        1 => {
+            let p = world.partner.as_deref()?;
+            (&p.player, &p.data)
+        }
+        _ => return None,
+    };
+    (player.actor.model_resource == data.definition.model).then_some(data.definition.hero)
+}
+
 fn selected<'a>(world: &'a World, index: usize, settings: &Settings) -> Option<(u16, &'a Model)> {
-    let (player, data, equipped) = if index == 0 {
-        (&world.player, &world.data, world.display.player_archive)
+    let id = settings.kurenai_bodies[hero(world, index)? as usize]?;
+    let (model, equipped) = if index == 0 {
+        (&world.player.model, world.display.player_archive)
     } else {
         let p = world.partner.as_deref()?;
-        (&p.player, &p.data, p.archive())
+        (&p.player.model, p.archive())
     };
-    let id = settings.kurenai_bodies[data.definition.hero as usize]?;
-    // Henge and scripted model changes take priority.
-    (player.actor.model_resource == data.definition.model && id != equipped)
-        .then_some((id, &player.model))
+    (id != equipped).then_some((id, model))
 }
 
 impl Wardrobe {
@@ -163,18 +178,33 @@ fn kurenai_body_settings_follow_the_hero() {
         &Default::default(),
         false,
     );
-    assert_eq!(rows.len(), 2);
+    assert_eq!(rows.len(), 4);
     assert_eq!(rows[0].value, "Ayame · Alternate 3");
     assert_eq!(rows[1].value, "Rin · Original");
+    assert_eq!(rows[2].value, "Equipped weapon");
+    assert!(rows[3].item == Item::KurenaiWeapon(1));
+    assert!(
+        Runtime::Darkness
+            .unavailable(Item::KurenaiWeapon(0))
+            .is_some()
+    );
+    assert!(Item::KurenaiWeapon(0).change_setting(&mut s, -1));
+    assert!(Item::KurenaiWeapon(1).change_setting(&mut s, 1));
     s.set_visual_preset(crate::settings::presets::MODERN_HIGH);
     let mut s: Settings = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
     assert_eq!(s.kurenai_bodies, [Some(9), Some(0)]);
+    assert_eq!(s.kurenai_weapons, [Some(21), Some(0)]);
     s.retro = true;
     assert_eq!(s.rendering().kurenai_bodies, [None; 2]);
+    assert_eq!(s.rendering().kurenai_weapons, [None; 2]);
     s.retro = false;
+    assert!(Item::KurenaiWeapon(0).reset_setting(&mut s));
+    assert_eq!(s.kurenai_weapons, [None, Some(0)]);
+    s.kurenai_weapons = [Some(20), Some(99)];
     assert!(Item::KurenaiBody(1).reset_setting(&mut s));
     assert_eq!(s.kurenai_bodies, [Some(9), None]);
     s.kurenai_bodies = [Some(3), Some(77)];
     s.validate();
     assert_eq!(s.kurenai_bodies, [None; 2]);
+    assert_eq!(s.kurenai_weapons, [None; 2]);
 }

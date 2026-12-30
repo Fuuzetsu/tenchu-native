@@ -427,3 +427,99 @@ fn kurenai_disc_partner_gate_fade() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_coop_stage_cloth() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    for index in 0..2 {
+        // Isolate the two masks on opposite sides of the STG03 wall.
+        // The first placement exposes the back of the gate in the camera.
+        let mut points = [
+            Vec3::new(7413., -970., -9680.),
+            Vec3::new(6713., -1500., -12130.),
+        ];
+        points.swap(0, index);
+        let mut w = standing_pair(7, points, 0.)?;
+        w.mission.enemy_control = 1;
+        let mut pad = Port::default();
+        for _ in 0..24 {
+            pad.update(Pad {
+                right: [127, 255],
+                ..Default::default()
+            });
+            tick(&mut w, index, &pad)?;
+        }
+        let state = checkpoint(&w)?;
+        let split = draw(&mut g, &assets, &w, &target, &format!("panels-{index}"))?;
+        check_views(&mut g, &assets, &w, &Default::default(), &split)?;
+        assert!(state.bytes()? == checkpoint(&w)?.bytes()?);
+        // Remove just SSP panel group 1. It hangs in the far courtyard
+        // seen in the local view and has no supports in the opposite room.
+        let mask = std::mem::take(&mut w.display.environment.cloth[1].visibility);
+        assert_eq!(mask, 8);
+        let empty = draw(&mut g, &assets, &w, &target, "")?;
+        let delta = changed(&split, &empty);
+        w.display.environment.cloth[1].visibility = mask;
+        w.restore(state.decode()?)?;
+        assert!(split == draw(&mut g, &assets, &w, &target, "")?);
+        assert_eq!(delta[index], 0, "{delta:?}");
+        assert!(delta[1 - index] > 100, "{delta:?}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_cloth_across_passage() -> Result<()> {
+    use tenchu_kurenai::{input::R1, particles::render::Room};
+
+    let gate = Vec3::new(7720., -1899., -15150.);
+    let tunnel = Vec3::new(9950., -1400., -15260.);
+    let delta = tunnel - gate;
+    let angle = std::f32::consts::PI - delta.x.atan2(delta.z);
+    for rider in 0..2 {
+        let mut points = [tunnel, gate];
+        points.swap(0, rider);
+        let mut w = standing_pair(15, points, angle)?;
+        let counts = |w: &World, camera, preview| {
+            let room = Room {
+                camera,
+                preview,
+                ..Default::default()
+            };
+            let mut triangles = [0; 5];
+            w.objects.cloth.draw_in(
+                &w.display.environment.cloth,
+                room.stage_areas(w),
+                |i, _, _| triangles[i] += 1,
+            );
+            triangles
+        };
+        assert_eq!(counts(&w, rider, true), [0; 5]);
+        let mut pad = Port::default();
+        for _ in 0..36 {
+            pad.update(Pad {
+                buttons: R1,
+                left: [127, 1],
+                ..Default::default()
+            });
+            tick(&mut w, rider, &pad)?;
+        }
+        let exit = Vec3::from(w.streaming.plan.routes[1].warp.position);
+        assert_eq!(owner(&mut w, rider).actor.position, exit);
+        // STG07's two active groups have 3 and 7 pairs of strips.
+        // Stay on the far side while the gate camera remains outside.
+        for paused in [false, true] {
+            w.mission.game.paused = paused;
+            tick(&mut w, rider, &pad)?;
+            assert_eq!(counts(&w, rider, false), [42, 98, 0, 0, 0]);
+            assert_eq!(counts(&w, 1 - rider, false), [0; 5]);
+            assert_eq!(counts(&w, 1 - rider, true), [42, 98, 0, 0, 0]);
+        }
+    }
+    Ok(())
+}

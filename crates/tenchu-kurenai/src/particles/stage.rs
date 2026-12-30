@@ -3,7 +3,11 @@
 mod game_over;
 mod layers;
 use super::{Particle, Recipe, Step, Vec3, render};
-use crate::{random::Random, world::Display};
+use crate::{
+    coop::Partner,
+    random::Random,
+    world::{Display, World},
+};
 use tenchu_assets::kurenai::scenery::{Environment, Light};
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -41,22 +45,29 @@ struct Cycle {
 }
 
 impl render::Room {
+    fn split_areas(self, world: &World) -> Option<(u32, &Partner)> {
+        let partner = world
+            .partner
+            .as_deref()
+            .filter(|p| !self.preview && p.separate_view(&world.mission))?;
+        Some((world.objects.areas[self.camera], partner))
+    }
+
+    /// MapManDispTask samples the area before movement. The shared
+    /// camera and the full stage preview keep every active group.
+    pub fn stage_areas(self, world: &World) -> u32 {
+        self.split_areas(world).map_or(u32::MAX, |(areas, _)| areas)
+    }
+
     /// Keep each split-screen camera's SSP groups while both sets of
     /// active emitters advance together. The stage task samples these
     /// masks before subsequent movement and the paused lamp list holds.
-    pub fn stage_frames(
-        self,
-        world: &crate::world::World,
-    ) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
+    pub fn stage_frames(self, world: &World) -> impl Iterator<Item = (u16, Vec3, &[Particle])> {
         let env = &world.display.environment;
         let mut areas = u32::MAX;
         let mut lamps = [u64::MAX; 3];
-        if let Some(p) = world
-            .partner
-            .as_deref()
-            .filter(|p| !self.preview && p.separate_view(&world.mission))
-        {
-            areas = world.objects.areas[self.camera];
+        if let Some((mask, p)) = self.split_areas(world) {
+            areas = mask;
             if let Some(second) = p.room_lights() {
                 lamps = lamp_slots(&world.display.lights, second, self.camera);
             }

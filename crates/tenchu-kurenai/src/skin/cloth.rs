@@ -323,13 +323,21 @@ impl StageCloth {
         }
     }
 
-    pub fn draw(
+    pub fn draw(&self, data: &[BackgroundCloth], emit: impl FnMut(usize, Material, [Vertex; 3])) {
+        self.draw_in(data, u32::MAX, emit);
+    }
+
+    /// BgClothDispTask tests each SSP visibility bit before requesting
+    /// its strips. Both views share one simulation of the active panels.
+    pub fn draw_in(
         &self,
         data: &[BackgroundCloth],
+        areas: u32,
         mut emit: impl FnMut(usize, Material, [Vertex; 3]),
     ) {
+        let mask = self.mask & areas;
         for (i, (state, entry)) in self.entries.iter().zip(data).enumerate() {
-            if entry.visibility & self.mask != 0 {
+            if entry.visibility & mask != 0 {
                 // BGCLTH is submitted in Path2Group0Env, before ZbuffNormal.
                 let mut material = Material::new(entry.cloth.texture, 0, 0x25c, false, true);
                 material.alpha_test = 2;
@@ -400,7 +408,8 @@ mod tests {
         m.total_count += 1;
         state.tick(&data, 4, &wind, &mut m, &mut || panic!());
         let mut triangles = 0;
-        state.draw(&data, |_, _, tri| {
+        state.draw_in(&data, 2, |_, _, _| panic!());
+        state.draw_in(&data, 4, |_, _, tri| {
             if triangles == 0 {
                 assert_eq!(tri[0].position, Vec3::ZERO);
                 assert_eq!(tri[1].position, Vec3::X * 30.);

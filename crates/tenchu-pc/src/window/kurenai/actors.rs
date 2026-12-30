@@ -25,6 +25,7 @@ use tenchu_kurenai::{
     combat::weapon::Weapons,
     cutscene::cast::Track,
     motion::Model,
+    particles::render::Room,
     player::Player,
     projection::Projection,
     skin::{self, RigidGroup},
@@ -551,13 +552,7 @@ impl Actors {
             Option<super::sky::ActorSky<'_>>,
             Option<&Spray>,
         ),
-        (view, viewer, depth, preview, visible): (
-            Projection,
-            Vec3,
-            f32,
-            bool,
-            impl Fn(SkinActor) -> bool,
-        ),
+        (view, viewer, depth, room): (Projection, Vec3, f32, Room),
         options: &super::Options,
     ) -> Result<()> {
         let environment = &world.display.environment;
@@ -581,10 +576,11 @@ impl Actors {
         });
         self.bodies.configure(options.detail);
         self.shadows.clear();
+        let visible = |actor| room.includes(world, actor);
         if options.shadows {
             world.draw_shadows_with(
                 view,
-                &visible,
+                visible,
                 |actor| (poses.model(actor), poses.replacement(actor)),
                 |operation, triangle| self.shadows.shadow(operation, triangle),
             );
@@ -602,16 +598,20 @@ impl Actors {
             let eye = view.eye.to_array();
             // _modelDataDisplayCloth uses lights 0, 0, 1 at the eye.
             let light = environment.material(false).model_lighting(eye, eye, &[]);
-            world.objects.cloth.draw(&environment.cloth, |i, mat, tri| {
-                mesh.model_triangle(
-                    &model_view,
-                    self.cloth[i],
-                    &light,
-                    mat,
-                    tri,
-                    Default::default(),
-                )
-            });
+            world.objects.cloth.draw_in(
+                &environment.cloth,
+                room.stage_areas(world),
+                |i, mat, tri| {
+                    mesh.model_triangle(
+                        &model_view,
+                        self.cloth[i],
+                        &light,
+                        mat,
+                        tri,
+                        Default::default(),
+                    )
+                },
+            );
         }
         let mut drawing = Drawing {
             queue: Vec::new(),
@@ -642,7 +642,7 @@ impl Actors {
             mesh,
             materials,
         };
-        let distant = preview && options.distant_doors;
+        let distant = room.preview && options.distant_doors;
         for instance in world
             .objects
             .display_models(&world.stage, &world.mission, distant)

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai split screen, draw hanging cloth only in the areas visible
+  to each camera.
+
 - Match Kurenai’s original input and music timing when opening Gallery,
   All Missions, Survival and Boss Practice.
 

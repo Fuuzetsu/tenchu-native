@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai stage cloth on separated cameras (2026-12-30)
+
+Compared SLPS-25384 and tenchu-kurenai-decomp 8ba3a03
+`src/stage/{display,cloth_task}.c` and `src/model/cloth_request.c`.
+MapManDispTask reads stageVisibility for the player's block into
+glbStageDispFlag. BgClothDispTask checks each SSP entry against that
+flag before submitting the hanging, including from the pause handler.
+The source has one view. The co-op extension keeps a single update
+for each active strip and tests each view's sampled mask at submission,
+as for stage emitters. Shared scenes and all-areas preview retain the
+whole active set.
+
+In episode 15, crawling through STG07 passage 1 activates area 0x18
+while the hero by the front gate stays in area 0x07. The rider's two
+groups contribute 42 and 98 triangles. The gate wall already hides
+the extra strips at the tested camera angle. A separate isolated
+camera behind STG03's wall exposes 36 panel pairs from area 0x08
+against the sky in the 0x06 view. That placement checks draw
+eligibility only. It does not establish a route through the wall.
+
 ## Kurenai All Missions and extra mode selectors (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

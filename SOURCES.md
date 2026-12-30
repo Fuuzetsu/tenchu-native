@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai aerial throw across a pit (2026-12-30)
+
+Read-only `tenchu-kurenai-decomp` 8ba3a03, `src/character/abyss_check.c`,
+`enemy_abyss.c`, `player_main.c`, `enemy_main.c`, `pl00_aerial_attack.c`,
+`pl00_aerial_pair.c` and `enemy_offset_release.c`. The abyss check removes
+the hit entry. The two throw callbacks still compare the live partner's
+action and model translation, including the 60-unit release cutoff. Rin's
+motion 143 finishes independently of the victim. The JP episode 5 fixtures
+use the full four-press attack, a one-unit hit boundary, both roots
+crossing pit 51 a field apart, Continue and a deep-water landing.
+
 ## Kurenai English objectives (2026-12-30)
 
 The Japanese SLPS-25384 table at 0x2b3150 selects eight lines by episode.

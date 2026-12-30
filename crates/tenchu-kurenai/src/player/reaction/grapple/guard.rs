@@ -66,10 +66,6 @@ impl Player {
     ) -> Result<()> {
         let c = &self.actor;
         let id = c.damage.target.ok_or("Missing Kurenai throw target")?;
-        let target = m
-            .combat
-            .partner(id)
-            .ok_or("Missing Kurenai throw target state")?;
         if c.action == 0x44 && c.alternate_grab {
             return self.boss_strike(data, m, id, 9);
         }
@@ -88,6 +84,10 @@ impl Player {
                 return self.boss_strike(data, m, id, c.definition);
             }
         }
+        let target = m
+            .combat
+            .partner(id)
+            .ok_or("Missing Kurenai throw target state")?;
         let (motion, blend, expected) = match (action, c.definition) {
             (0x42, 2 | 5 | 6 | 10) => (186, 0, 0x43),
             (0x42, 3 | 4 | 7 | 15..=31 | 35..=37 | 55..=57) => (186, 4, 0x43),

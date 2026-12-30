@@ -414,3 +414,153 @@ fn kurenai_disc_guard_room_independent_holds() -> Result<()> {
     }
     Ok(())
 }
+
+fn launch(rider: usize, at: Vec3, distance: f32) -> Result<(World, usize)> {
+    use tenchu_kurenai::{input::SQUARE, world::ActorEdit};
+
+    let first = if rider == 0 { Hero::Rin } else { Hero::Ayame };
+    let mut w = party(5, false, 0, first, rider == 1);
+    let mut pads = [Port::default(), Port::default()];
+    for _ in 0..20 {
+        tick(&mut w, &pads, 7)?;
+    }
+    w.mission.game.flags = 0;
+    w.mission.enemy_control |= 1;
+    w.edit_actor(rider, ActorEdit::Move(at))?;
+    place_hero(&mut w, rider, at, 0.);
+    let (template, _) = w
+        .actor_templates()
+        .find(|(_, d)| (1000..5100).contains(&d.category))
+        .unwrap();
+    let id = w.spawn_actor(template, at - distance * Vec3::Z, 0, &mut || 7)?;
+    let c = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+    c.flags |= 0x8000;
+    c.change_action(1);
+    c.guard.enabled = false;
+    c.update_contact(&mut w.mission.combat, false);
+    let rin = if rider == 0 {
+        &mut w.player
+    } else {
+        &mut w.partner.as_mut().unwrap().player
+    };
+    rin.actor.abilities |= 1;
+    // The back input branches from the second slash into the launcher.
+    for t in 0..=119 {
+        pads[rider].update(Pad {
+            buttons: if matches!(t, 0 | 12 | 32 | 63) {
+                SQUARE
+            } else {
+                0
+            },
+            left: if (26..50).contains(&t) {
+                [127, 255]
+            } else {
+                [127; 2]
+            },
+            ..Default::default()
+        });
+        tick(&mut w, &pads, 7)?;
+    }
+    Ok((w, id))
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rin_aerial_pit_pair() -> Result<()> {
+    use super::traps::actor;
+    use tenchu_kurenai::game::Screen;
+
+    // Pit 51. The victim crosses the limit one field before the attacker.
+    for rider in [0, 1] {
+        let (mut w, id) = launch(rider, Vec3::new(7138., -1600., -4012.), 120.)?;
+        w.mission.difficulty = 0;
+        let mut pads = [Port::default(), Port::default()];
+        for t in 120..=412 {
+            if w.mission.game.screen == Screen::Continue && w.mission.game.prompt_alpha >= 128. {
+                pads[0].update(Pad {
+                    buttons: CIRCLE,
+                    ..Default::default()
+                });
+            }
+            tick(&mut w, &pads, 7)?;
+            let rin = &actor(&w, rider).0.actor;
+            let guard = &w.roster.get(id - 0x100).unwrap().unit.actor;
+            let combat = &w.mission.combat;
+            match t {
+                179..=181 => {
+                    assert_eq!(
+                        (rin.action, rin.step, guard.action, guard.step),
+                        (0x44, 3, 0x45, 2)
+                    );
+                    assert!(guard.pitfall && combat.object(Some(id)).is_none());
+                    assert_eq!(rin.pitfall, t >= 180);
+                    assert_eq!(combat.players[rider].is_none(), t >= 180);
+                    assert!(
+                        (combat.poses[&id].translation.y - combat.poses[&rider].translation.y)
+                            .abs()
+                            <= 60.
+                    );
+                    if t == 179 {
+                        w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+                    }
+                }
+                222 => assert_eq!((rin.life, guard.life), (0., 0.)),
+                304 => assert_eq!(w.mission.game.screen, Screen::Continue),
+                412 => {
+                    assert_eq!(w.mission.game.screen, Screen::Playing);
+                    assert_eq!(
+                        (rin.action, rin.pitfall, rin.offset_partner),
+                        (1, false, None)
+                    );
+                    assert!(combat.players[rider].is_some());
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_rin_aerial_ledge_and_water() -> Result<()> {
+    // One unit farther inland the victim lands first. More than 60 units
+    // of height difference releases Rin into her airborne damage motion.
+    let (mut w, id) = launch(0, Vec3::new(7138., -1600., -4011.), 120.)?;
+    let idle = Default::default();
+    for _ in 120..=171 {
+        tick(&mut w, &idle, 7)?;
+    }
+    let c = &w.roster.get(id - 0x100).unwrap().unit.actor;
+    assert_eq!(
+        (w.player.actor.action, c.motion, c.pitfall),
+        (0x2c, 144, false)
+    );
+    assert!(w.player.actor.position.y - c.position.y > 60.);
+
+    // Deep water interrupts both callbacks, a field apart.
+    let (mut w, id) = launch(0, Vec3::new(4238., -1100., -2598.), 120.)?;
+    for t in 120..=449 {
+        tick(&mut w, &idle, 7)?;
+        let rin = &w.player.actor;
+        let guard = &w.roster.get(id - 0x100).unwrap().unit.actor;
+        match t {
+            174 => assert_eq!((rin.action, guard.action), (0x44, 0x45)),
+            175 => assert_eq!((rin.action, guard.action), (0x44, 0x5e)),
+            176 => assert_eq!((rin.action, guard.action), (0x5b, 0x5e)),
+            449 => {
+                assert_eq!((rin.action, rin.life, guard.life), (0x5b, 100., 0.));
+                assert!(!rin.pitfall && !guard.pitfall);
+            }
+            _ => {}
+        }
+    }
+
+    for (distance, expected) in [(351., (0x44, 0x45)), (352., (0x3d, 1))] {
+        let (w, id) = launch(0, Vec3::new(7138., -1600., -3868.), distance)?;
+        let c = &w.roster.get(id - 0x100).unwrap().unit.actor;
+        assert_eq!((w.player.actor.action, c.action), expected);
+        assert_eq!(c.life == c.maximum_life, distance == 352.);
+    }
+    Ok(())
+}

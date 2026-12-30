@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Rin’s aerial throw in Kurenai no longer stops the game when she or
+  her target falls into a pit during the move. This fixes solo play and
+  both co-op roles.
+
 - The optional Kurenai English menu guide shows objectives for all
   18 episodes at Mission Select and on pause. It tracks remaining
   attackers and signs during the two counting objectives.

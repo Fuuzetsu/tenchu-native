@@ -97,8 +97,9 @@ impl Campaign {
         out.value(&run.result)?;
         out.value(&run.story_after_tutorial)?;
         out.value(pads)?;
-        let tracks = (Tracks::active(&settings.graphics.weather) && !run.tracks.empty())
-            .then_some(&run.tracks);
+        let tracks = (Tracks::active(&settings.graphics.weather) && !run.tracks.empty()
+            || !run.tracks.stains.empty())
+        .then_some(&run.tracks);
         let visuals = serde_json::to_string(&Visuals(
             &settings.graphics,
             settings.retro,
@@ -232,7 +233,7 @@ fn kurenai_disc_snow_recording() -> Result<()> {
             }),
         );
         c.tick(&mut pads.ports, &mut || 7)?;
-        c.advance_tracks(&snow.graphics.weather);
+        c.advance_tracks(&snow.graphics);
         Ok(())
     };
     for _ in 0..100 {
@@ -264,5 +265,96 @@ fn kurenai_disc_snow_recording() -> Result<()> {
             assert!(bytes == data);
         }
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_retained_floor_marks() -> Result<()> {
+    use crate::settings::Settings;
+    use tenchu_kurenai::{input::Port, player::Control};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut c = Campaign::open(assets, Storage::volatile(), Some((3, 0)), true)?;
+    let mut s = Settings::default();
+    s.graphics.blood.retain_original = true;
+    let w = c.world_mut().unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    w.mission.particles.no_blood = false;
+    let step = |c: &mut Campaign, settings: &Settings| -> Result<()> {
+        c.world_mut().unwrap().tick_coop(
+            [&Port::default(); 2],
+            [Control::default(); 2],
+            &mut || 7,
+        )?;
+        c.advance_tracks(&settings.graphics);
+        Ok(())
+    };
+    let snapshot = |c: &Campaign| c.checkpoint(&Pads::default(), &s, &mut Recorder::default());
+    let count = |c: &Campaign, settings: &Settings| {
+        let Process::Game(run) = &c.process else {
+            unreachable!()
+        };
+        run.tracks.stains.visible(&settings.graphics.blood).count()
+    };
+    for _ in 0..90 {
+        step(&mut c, &s)?;
+    }
+    assert!(
+        c.decode_checkpoint(&snapshot(&c)?.bytes()?)?
+            .graphics
+            .5
+            .is_none()
+    );
+    let victim = &mut c
+        .world_mut()
+        .unwrap()
+        .partner
+        .as_mut()
+        .unwrap()
+        .player
+        .actor;
+    victim.life = 0.;
+    victim.change_action(0x20);
+    for _ in 0..225 {
+        step(&mut c, &s)?;
+    }
+    // One mark from the hit, then four ground contacts for the pool.
+    assert_eq!(count(&c, &s), 5);
+    let point = snapshot(&c)?;
+    assert!(c.decode_checkpoint(&point.bytes()?)?.graphics.5.is_some());
+    c.clear_blood();
+    step(&mut c, &s)?;
+    assert_eq!(count(&c, &s), 0);
+    assert_eq!(
+        tenchu_kurenai::particles::render::stains(c.world().unwrap()).count(),
+        5
+    );
+
+    c.restore(point.decode()?, false, true)?;
+    assert!(snapshot(&c)?.bytes()? == point.bytes()?);
+    let mut limited = s.clone();
+    limited.graphics.blood.marks = 2;
+    step(&mut c, &limited)?;
+    assert_eq!(count(&c, &s), 2);
+    c.restore(point.decode()?, false, true)?;
+    let mut timed = s.clone();
+    timed.graphics.blood.retain_original = false;
+    timed.graphics.blood.fade_seconds = 1;
+    for _ in 0..65 {
+        step(&mut c, &timed)?;
+    }
+    assert_eq!(count(&c, &timed), 0);
+    c.restore(point.decode()?, false, true)?;
+    c.world_mut()
+        .unwrap()
+        .mission
+        .particles
+        .kill_practice_blood();
+    step(&mut c, &s)?;
+    assert_eq!(count(&c, &s), 0);
     Ok(())
 }

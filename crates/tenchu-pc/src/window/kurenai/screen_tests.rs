@@ -18,11 +18,22 @@ fn draw(
     target: &wgpu::Texture,
     review: &str,
 ) -> Result<Vec<u8>> {
+    draw_tracks(g, assets, world, target, review, None)
+}
+
+fn draw_tracks(
+    g: &mut Graphics,
+    assets: &Assets<impl ReadAt>,
+    world: &World,
+    target: &wgpu::Texture,
+    review: &str,
+    tracks: Option<&super::super::tracks::Tracks>,
+) -> Result<Vec<u8>> {
     g.play(
         assets,
         world,
         Interface {
-            tracks: None,
+            tracks,
             pause: &Default::default(),
             subtitles: false,
             result: None,
@@ -476,11 +487,16 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         Item::BloodDeath,
         Item::BloodAmount,
         Item::BloodDeathSize,
+        Item::BloodRetain,
+        Item::BloodFadeSeconds,
+        Item::BloodMarks,
+        Item::BloodMemory,
+        Item::ClearBlood,
     ] {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    assert!(rows.iter().all(|row| row.item != Item::BloodRetain));
+    assert!(rows.iter().all(|row| row.item != Item::BloodConform));
     for preset in [MODERN_HIGH, MODERN_ULTRA] {
         settings.graphics.set_preset(preset);
         assert!(settings.rendering().graphics.models.heroes);
@@ -590,7 +606,40 @@ fn kurenai_disc_blood_layers() -> Result<()> {
     assert!(hidden == draw(&mut g, &assets, &w, &target, "")?);
     g.options.blood = Default::default();
     assert!(original == draw(&mut g, &assets, &w, &target, "")?);
+    g.options.blood.retain_original = true;
+    let mut tracks = super::super::tracks::Tracks::default();
+    tracks.stains.advance(&w, &g.options.blood);
+    assert_eq!(
+        tracks
+            .stains
+            .visible(&g.options.blood)
+            .filter(|(m, _)| m.pool)
+            .count(),
+        4
+    );
+    let retained = draw_tracks(
+        &mut g,
+        &assets,
+        &w,
+        &target,
+        "blood-retained",
+        Some(&tracks),
+    )?;
+    different(&retained, &off);
     assert!(state == snapshot()?);
+
+    // The JP task owns a finite pool ring. The retired sample must draw
+    // in both views without adding another particle task or hit event.
+    w.mission
+        .particles
+        .tasks
+        .retain(|t| !matches!(t,Task::Animation(a) if a.kind == 281));
+    let retired = draw_tracks(&mut g, &assets, &w, &target, "blood-retired", Some(&tracks))?;
+    assert!(retired == retained);
+    tracks.stains.clear();
+    let cleared = draw_tracks(&mut g, &assets, &w, &target, "blood-cleared", Some(&tracks))?;
+    g.options.blood.ground = BloodStyle::Off;
+    assert!(cleared == draw(&mut g, &assets, &w, &target, "")?);
     Ok(())
 }
 

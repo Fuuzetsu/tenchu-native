@@ -4,6 +4,7 @@ mod campaign;
 mod graphics;
 mod interpolation;
 mod live;
+mod stains;
 mod tracks;
 pub(super) use live::Application;
 #[cfg(not(target_os = "android"))]

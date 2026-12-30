@@ -90,7 +90,22 @@ impl Runtime {
                     "Choose Off, Original, Original HD for smoother edges, or Modern for softer colored spray. Includes blade trails from hits and story bursts."
                 }
                 Item::BloodGround => {
-                    "Change the floor marks left by a hit. The game still places the marks and controls their lifetime."
+                    "Change the floor marks left by a hit. Modern keeps settled marks. Original and Original HD use the game’s timing unless you change retention or fade."
+                }
+                Item::BloodRetain => {
+                    "Keep Original or Original HD floor marks and death pools after the game reuses their slots. Both views share one history."
+                }
+                Item::BloodFadeSeconds => {
+                    "Set how long each Original or Original HD ground mark remains visible. It fades over the final second. Retain original blood takes priority."
+                }
+                Item::BloodMarks => {
+                    "Limit the number of stored ground marks. Each death pool uses four marks. Zero removes this limit."
+                }
+                Item::BloodMemory => {
+                    "Limit storage for ground marks in MiB. Old marks disappear first. Zero removes the memory limit."
+                }
+                Item::ClearBlood => {
+                    "Clear retained floor marks and pools for both players. Leaves health, bleeding and active hit spray unchanged."
                 }
                 Item::BloodDeath => {
                     "Choose how the four parts of a death pool are drawn after landing. Off hides the pool."
@@ -1198,7 +1213,8 @@ impl Runtime {
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
                 | WaterFoam | WaterSpray | WaterDetail => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
-                | BloodDeathSize => None,
+                | BloodDeathSize | BloodRetain | BloodFadeSeconds | BloodMarks | BloodMemory
+                | ClearBlood => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | SnowCover | SnowDrift | Footprints | FootprintSeconds | ClearFootprints

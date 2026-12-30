@@ -75,6 +75,10 @@ impl Mission {
 }
 
 impl Effects {
+    pub fn keep_stains(&self) -> bool {
+        !self.no_blood && !self.blood.practice_reset
+    }
+
     pub fn kill_practice_blood(&mut self) {
         self.blood.practice_reset = true;
     }

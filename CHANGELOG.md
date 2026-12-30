@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s **F1 → Persistent effects** can retain floor marks and pools
+  in both views. Set a fade time, count limit or memory budget and clear
+  the marks during play. Save states and rewind preserve the history.
+
 - Fixed two Kurenai Options crashes when an imported save has
   an incomplete button layout or an out-of-range volume.
 

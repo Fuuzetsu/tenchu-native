@@ -75,10 +75,36 @@ impl Overlay {
         view: Projection,
         viewer: glam::Vec3,
         camera: usize,
-        (precipitation, blood, replaced_ropes): (bool, &crate::settings::Blood, &[usize]),
+        (precipitation, blood, replaced_ropes, tracks): (
+            bool,
+            &crate::settings::Blood,
+            &[usize],
+            Option<&super::super::tracks::Tracks>,
+        ),
     ) -> Vec<(usize, Capture)> {
         let mut captures = Vec::new();
         let mut sampling = false;
+        let stains = tracks
+            .map(|t| &t.stains)
+            .filter(|_| !world.mission.particles.no_blood);
+        let pool_scale = f32::from(blood.death_size) / 100.;
+        if let Some(s) = stains {
+            for (stamp, alpha) in s.visible(blood) {
+                stamp.draw(
+                    world,
+                    view,
+                    pool_scale,
+                    alpha,
+                    |layer, texture, blend, primitive| {
+                        if let Texture::Page(page) = texture
+                            && let Some(p) = self.pages.get(&page)
+                        {
+                            mesh.layered_effect(p.scene, blend, primitive, layer, blood);
+                        }
+                    },
+                );
+            }
+        }
         render::draw_layers(
             world,
             view,
@@ -86,10 +112,13 @@ impl Overlay {
             camera,
             render::LayerOptions {
                 precipitation,
-                pool_scale: f32::from(blood.death_size) / 100.,
+                pool_scale,
                 replaced_ropes,
             },
             |layer, texture, blend, primitive| {
+                if stains.is_some_and(|s| s.replaces(layer, blood)) {
+                    return;
+                }
                 let active = matches!(texture, Texture::Framebuffer | Texture::Distortion { .. });
                 if sampling && !active {
                     mesh.screen_boundary();

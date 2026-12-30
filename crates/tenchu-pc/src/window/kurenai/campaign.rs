@@ -948,9 +948,16 @@ impl Campaign {
         self.audio.tick_after_tasks(&self.assets, pause, paused)
     }
 
-    pub fn advance_tracks(&mut self, settings: &crate::settings::Weather) {
+    pub fn advance_tracks(&mut self, settings: &crate::settings::Graphics) {
         if let Process::Game(run) = &mut self.process {
-            run.tracks.advance(&run.world, settings);
+            run.tracks.advance(&run.world, &settings.weather);
+            run.tracks.stains.advance(&run.world, &settings.blood);
+        }
+    }
+
+    pub fn clear_blood(&mut self) {
+        if let Process::Game(run) = &mut self.process {
+            run.tracks.stains.clear();
         }
     }
 

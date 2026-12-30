@@ -8,6 +8,8 @@ mod arrow;
 mod burning;
 mod cloth;
 pub use cloth::cloth;
+mod stain;
+pub use stain::{Stain, stains};
 mod explosion;
 mod fireworks;
 mod framebuffer;

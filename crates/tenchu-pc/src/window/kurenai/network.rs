@@ -216,8 +216,7 @@ impl Session {
             self.motion.capture(&self.campaign, &self.settings);
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
             self.cinematic.advance(&self.campaign, &self.settings);
-            self.campaign
-                .advance_tracks(&self.settings.graphics.weather);
+            self.campaign.advance_tracks(&self.settings.graphics);
             let done = self.campaign.world().is_none();
             let digest = (check && !done)
                 .then(|| checksum(&self.campaign, &self.pads))

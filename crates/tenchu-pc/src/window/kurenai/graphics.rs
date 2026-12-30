@@ -862,7 +862,7 @@ impl Graphics {
                 view,
                 player.into(),
                 index,
-                (!replace, &self.options.blood, &replaced_ropes),
+                (!replace, &self.options.blood, &replaced_ropes, ui.tracks),
             );
             impacts::draw(&mut self.frame, world, view, aspect, &self.options.effects);
             stage.projected.spray(

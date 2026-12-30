@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai retained floor effects (2026-12-30)
+
+Checked 8ba3a03 `src/particle/{wall_blood,ground_effect,kill_blood,
+animation_position,animation_delay,animation_end}.c`. SSP 126 places
+one floor mark with a 500-field lifetime. SSP 281 places four parts
+on independent contact planes and reuses its slot on the pool ring.
+Both project as primitive 9. Capture each plane normal, picture, angle,
+location and visible size from the source sample. The optional host
+history holds the stronger opacity as the original task retires.
+Both cameras project these marks through the same code as live samples.
+No extra particle tasks or random draws. Practice resets and the
+content switch take priority. Reviewed the shared Blood and BloodSnow
+demos and Modern High and Ultra, which already use Modern blood.
+
 ## Kurenai Options and card button assignments (2026-12-30)
 
 Checked `tenchu-kurenai-decomp` 8ba3a030 `src/menu/option_config.c`,

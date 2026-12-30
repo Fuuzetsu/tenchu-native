@@ -1,5 +1,6 @@
 //! Nominal-field snow contacts. Keep only world-space anchors in recordings.
 //! Each view clips the soles to the opaque strips in its own loaded rooms.
+use super::stains::Stains;
 use crate::{
     settings::{Climate, Weather, WeatherMode},
     visuals::weather::Accumulation,
@@ -22,6 +23,8 @@ pub(super) struct Print {
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tracks {
+    #[serde(default)]
+    pub stains: Stains,
     prints: VecDeque<Print>,
     field: u32,
     snow: u32,
@@ -54,7 +57,10 @@ impl Tracks {
 
     pub fn advance(&mut self, world: &World, settings: &Weather) {
         if !Self::active(settings) {
-            *self = Self::default();
+            self.clear();
+            self.field = 0;
+            self.snow = 0;
+            self.accumulation = None;
             return;
         }
         let field = world.mission.particles.stage.weather_fields();

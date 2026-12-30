@@ -317,6 +317,14 @@ amount** for opacity and **Death pool size** for spread. **F8** shows
 the originals. These options respect the game's content setting and
 leave damage, enemy detection and the **Bleeding** rules unchanged.
 
+Turn on **Retain original blood** to keep floor marks and pools after
+the game reuses its effect slots. Modern High and Ultra keep them by
+default. With retention off, **Temporary blood fade** gives Original and
+Original HD marks a lifetime in seconds. At zero they use the disc timing.
+Both views share the stain count and memory budget. A pool uses four
+marks. **Clear blood** clears the history, including in the other view.
+Rewind and save states restore the marks.
+
 In **F1 → Contact effects**, **Detailed rope / hook** draws a braided
 rope along the grappling hook’s path in flight and during the pull.
 It also rounds the hook using the disc model and its original textures.

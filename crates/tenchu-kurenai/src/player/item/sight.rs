@@ -150,7 +150,7 @@ impl Player {
                 self.item.frames = 0;
                 self.actor.step = 1;
                 if !bow {
-                    self.item.turn_complete = true;
+                    self.item.turn_disabled = true;
                     return Ok(());
                 }
             }
@@ -258,7 +258,7 @@ impl Player {
                 self.item.side = 0;
                 self.sight_item_start(data, m, 0x2749)?;
                 self.item.frames = 0;
-                self.item.turn_complete = true;
+                self.item.turn_disabled = true;
                 self.actor.step = 1;
             }
             1 | 2 => {

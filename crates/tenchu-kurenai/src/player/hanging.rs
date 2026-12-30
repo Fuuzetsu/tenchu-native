@@ -37,6 +37,11 @@ impl Player {
             speed: angle / 6.0,
             progress: 0.0,
         };
+        // The next unaimed arrow still reads the ledge turn at
+        // +0x1654, +0x1658 and +0x1684, even after the climb ends.
+        self.item.aim = angle;
+        self.item.turn_speed = self.hang_turn.speed;
+        self.item.turn_progress = 0.;
         if self.actor.action_flags2 & 0x2000000 != 0 {
             self.change_motion(data, 0x63, 0)?;
             self.actor.action_flags &= !0x80;
@@ -70,6 +75,7 @@ impl Player {
         } else {
             self.turn(turn.speed);
             self.hang_turn.progress += self.hang_turn.speed;
+            self.item.turn_progress = self.hang_turn.progress;
         }
     }
 

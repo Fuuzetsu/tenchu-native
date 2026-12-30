@@ -2,6 +2,8 @@
 pub(crate) mod areas;
 #[path = "coop_tests/attachments.rs"]
 mod attachments;
+#[path = "coop_tests/bow.rs"]
+mod bow;
 #[path = "coop_tests/cameras.rs"]
 pub(crate) mod cameras;
 #[path = "coop_tests/edits.rs"]

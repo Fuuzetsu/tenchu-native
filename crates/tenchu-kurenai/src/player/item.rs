@@ -30,10 +30,10 @@ pub struct ItemUse {
     pub saved_motion: i32,
     pub saved_step: i16,
     pub grapple: Grapple,
-    aim: f32,
-    turn_progress: f32,
-    turn_speed: f32,
-    turn_complete: bool,
+    pub(super) aim: f32,
+    pub(super) turn_progress: f32,
+    pub(super) turn_speed: f32,
+    turn_disabled: bool,
     blend: i16,
 }
 
@@ -133,28 +133,35 @@ impl Player {
         }
     }
 
+    // The run/swim alignment and paired-combo flag share +0x15f2 with
+    // itemTurnSide. Either facing write replaces even a disabled turn (-1).
+    pub(super) fn set_facing_aligned(&mut self, aligned: bool) {
+        self.aligned = aligned;
+        self.item.turn_disabled = false;
+    }
+
     fn aim_turn(&mut self, angle: f32) {
+        self.actor.time = 0;
         let item = &mut self.item;
         item.aim = wrap(angle - self.actor.rotation.y);
-        item.turn_complete = false;
         item.turn_progress = 0.;
-        item.turn_speed = if item.aim < 0. {
-            -0.34906584
-        } else {
-            0.34906584
-        };
+        let right = item.aim >= 0.;
+        item.turn_speed = if right { 0.34906584 } else { -0.34906584 };
+        self.set_facing_aligned(right);
     }
 
     fn item_turn(&mut self) {
         let item = &mut self.item;
-        if item.turn_complete {
+        // itemTurnComplete is actionTime, reset by ChangeProcess. The
+        // ordinary bow can shoot without replacing the previous turn.
+        if item.turn_disabled || self.actor.time != 0 {
             return;
         }
         item.turn_progress += item.turn_speed;
-        if (item.aim < 0. && item.turn_progress <= item.aim)
-            || (item.aim >= 0. && item.turn_progress >= item.aim)
+        if (!self.aligned && item.turn_progress <= item.aim)
+            || (self.aligned && item.turn_progress >= item.aim)
         {
-            item.turn_complete = true;
+            self.actor.time = 1;
             item.turn_speed += item.aim - item.turn_progress;
         }
         let step = item.turn_speed;

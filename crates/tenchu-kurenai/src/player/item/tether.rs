@@ -159,7 +159,7 @@ impl Player {
                 }
                 self.ready_tether(data, m, false)?;
                 self.item.frames = 0;
-                self.item.turn_complete = true;
+                self.item.turn_disabled = true;
                 return Ok(());
             }
             1 if self.motion_end() => self.actor.step = 2,

@@ -2,38 +2,43 @@
 //! DropWeapon_Run and the ten-field item purge can release a slot earlier.
 use super::{
     Assets, Hero, Mission, Port, Rack, Vec3, World, active_guard, items::use_items, layout_hero,
-    step,
+    step, traps::advance,
 };
 use crate::kurenai::checkpoint_tests::world_state;
 use tenchu_assets::Result;
 use tenchu_kurenai::{checkpoint::WorldSnapshot, save::Save, world::ActorEdit};
 
-fn dropped_weapon(
+pub(super) fn dropped_weapon(
     ep: u8,
     placement: usize,
     code: i16,
     takers: &[usize],
+    coop: bool,
 ) -> Result<(World, usize, usize)> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
     let save = Save::default();
     let hero = Hero::for_episode(ep).unwrap();
     let mut bag = save.loadout(hero);
-    bag.add_partner(&save.loadout(hero.other()));
+    if coop {
+        bag.add_partner(&save.loadout(hero.other()));
+    }
     let mut w = bag.load_world(&assets, 0, Mission::new(i16::from(ep), 1), &save)?;
     w.story = None;
     w.mission.game.cutscene_status = 0;
     w.mission.game.cutscene_mode = 0;
     w.mission.game.hidden = false;
-    bag.enable_partner(&assets, &mut w, &save)?;
+    if coop {
+        bag.enable_partner(&assets, &mut w, &save)?;
+    }
     for _ in 0..16 {
-        step(&mut w, &Port::default());
+        advance(&mut w, 0, &Port::default())?;
     }
     let pos = w.player.actor.position + Vec3::new(200., 0., -60.);
     let id = w.spawn_actor(placement, pos, 0, &mut || 7)?;
     w.edit_actor(id, ActorEdit::Defeat)?;
     for _ in 0..280 {
-        step(&mut w, &Port::default());
+        advance(&mut w, 0, &Port::default())?;
         if w.roster.get(id - 0x100).unwrap().unit.actor.action_flags2 & 0x40000000 != 0 {
             break;
         }
@@ -60,7 +65,7 @@ fn reserve_weapon(
     code: i16,
     takers: &[usize],
 ) -> Result<(World, usize, usize)> {
-    let (mut w, id, slot) = dropped_weapon(ep, placement, code, takers)?;
+    let (mut w, id, slot) = dropped_weapon(ep, placement, code, takers, true)?;
     for _ in 0..8 {
         step(&mut w, &Port::default());
         let item = w.mission.items.item(slot).unwrap();
@@ -221,7 +226,7 @@ fn kurenai_disc_coop_weapon_pickup_capacity() -> Result<()> {
             ([false, true], Some(0)),
             ([true, true], None),
         ] {
-            let (mut w, _, slot) = dropped_weapon(ep, placement, code, &[0, 1])?;
+            let (mut w, _, slot) = dropped_weapon(ep, placement, code, &[0, 1], true)?;
             for (blocked, p) in blocked
                 .into_iter()
                 .zip([&mut w.player, &mut w.partner.as_mut().unwrap().player])

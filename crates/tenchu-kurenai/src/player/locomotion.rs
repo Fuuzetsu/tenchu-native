@@ -348,7 +348,7 @@ impl Player {
         if self.actor.step == 0 {
             self.actor.think(0);
             self.blend_frames = 100;
-            self.aligned = false;
+            self.set_facing_aligned(false);
             self.run_mode(data, gait)?;
             self.model.hold(false);
             self.actor.step = 1;
@@ -380,7 +380,7 @@ impl Player {
         let difference = wrap(self.action_facing - self.actor.rotation.y);
         if difference > -limit && difference < limit {
             if !moving {
-                self.aligned = true;
+                self.set_facing_aligned(true);
             }
             self.actor.step = 3;
         }

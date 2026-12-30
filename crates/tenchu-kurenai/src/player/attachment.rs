@@ -53,6 +53,11 @@ impl Player {
         self.item.grapple.height = value;
     }
 
+    fn set_attachment_turn(&mut self, speed: f32) {
+        self.wall.turn_speed = speed;
+        self.item.turn_speed = speed;
+    }
+
     pub(super) fn try_attach(&mut self, stage: &Stage, control: Control, moving: bool) -> bool {
         if control.pending_precaution == 17 || self.enter_crawl(stage, control) {
             return false;
@@ -111,7 +116,7 @@ impl Player {
         self.wall.style(style);
         self.change_motion(data, self.wall.idle(), 12)?;
         self.set_attachment_return(yaw);
-        self.wall.turn_speed = wrap(yaw - facing) / 12.0;
+        self.set_attachment_turn(wrap(yaw - facing) / 12.0);
         self.air.steer_delay = 12;
         self.wall.camera = wrap(facing + self.wall.offset);
         self.camera_action = self.wall.mode();
@@ -253,7 +258,7 @@ impl Player {
                 10 => FRAC_PI_2 + yaw,
                 _ => PI + yaw,
             }));
-            self.wall.turn_speed = wrap(self.wall.return_yaw - yaw) / 12.0;
+            self.set_attachment_turn(wrap(self.wall.return_yaw - yaw) / 12.0);
             self.actor.step = 4;
         }
         self.turn(self.wall.turn_speed);
@@ -341,7 +346,7 @@ impl Player {
                     self.actor.action_flags2 &= !0x800000;
                     self.actor.flags &= !0x40;
                     self.set_attachment_return(self.model.angles.y);
-                    self.wall.turn_speed = 0.0;
+                    self.set_attachment_turn(0.0);
                     self.wall.style = 0;
                     self.wall.previous = 0;
                     self.wall.step = 8;

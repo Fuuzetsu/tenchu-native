@@ -82,7 +82,7 @@ impl Player {
             self.change_motion(data, 0xd3, 2)?;
             self.model.hold(true);
             self.actor.begin_pair(m, id);
-            self.aligned = false;
+            self.set_facing_aligned(false);
             self.actor.step = 2;
             return Ok(());
         }

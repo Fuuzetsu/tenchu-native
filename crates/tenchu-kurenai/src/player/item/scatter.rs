@@ -61,7 +61,7 @@ impl Player {
             1 if self.motion_end() => {
                 self.change_motion(data, 0x79, 0)?;
                 self.wall.camera = self.actor.rotation.y;
-                self.item.turn_complete = true;
+                self.item.turn_disabled = true;
                 self.item_message(m, 15, 20);
                 if self.camera_action == 0x25 {
                     self.sight_turn(control.view);

@@ -69,7 +69,7 @@ impl Player {
         if delta.abs() < limit {
             self.actor.step = 3;
             if align {
-                self.aligned = true;
+                self.set_facing_aligned(true);
             }
         }
         self.turn(delta.clamp(-limit, limit));
@@ -80,7 +80,7 @@ impl Player {
             self.actor.action_flags2 &= !0xc0;
             self.actor.action_flags = 0x20000000;
             self.swim_delay = 100;
-            self.aligned = false;
+            self.set_facing_aligned(false);
             self.swim_mode(data)?;
             self.model.hold(false);
             self.actor.step = 1;

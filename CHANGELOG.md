@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai, a quick bow shot now follows the turn left by running,
+  aiming, releasing a wall or using the grappling hook. Older mid-aim
+  checkpoints may use the previous running direction until you aim or
+  run again. Campaign saves are unaffected.
+
 - In Kurenai solo missions, finish entering a crawlspace before moving
   to the next area. This fixes an unintended ledge catch in Episode 7
   and incorrect landing positions at other exits.

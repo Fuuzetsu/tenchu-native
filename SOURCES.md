@@ -1,5 +1,39 @@
 # Source provenance
 
+## Kurenai bow turns after a run or hook (2026-12-30)
+
+Compared the supplied `tenchu-kurenai-decomp` 8ba3a030,
+`include/game_character.h`, `src/character/{action_control,item_use_arrow,
+item_use_support,item_use_grappling_hook,item_rope_move,player_run,
+player_swim_normal,player_carry_carrier,pl00_offset_attack,
+player_hanging_angle,player_hanging_turn,player_attachment}.c` and
+`src/item/arrow_flight.c` with the SLPS-25384 instructions. The store at
+0x17d608 clears actionTime (+0x155a), which is also itemTurnComplete.
+The running alignment stores at 0x187d78 and 0x187e18 reuse itemTurnSide
+(+0x15f2). The ordinary arrow reads that side at 0x227348. Only sight
+camera 0x25 writes a new side at 0x2272c0. Other tools that initialize
+the side to -1 still suppress turns. The hook can run one turn on the
+same field that switches to action 0x64 and resets time.
+
+The left and right callbacks at 0x223040 and 0x223100 compare the
+accumulated turn with the angle before applying the correction. They
+retain the overshoot and damp speed by 0.8. Wall attachment replaces
+the speed at +0x1658. A ledge catch writes both angle and speed and
+clears progress (+0x1684) at 0x188910–0x188928. Preserve these writes
+in the existing actor, wall, ledge and item checkpoint fields.
+Earlier development checkpoints still decode. During a partially
+completed aim they may contain the last running alignment instead of
+the shot's side. The old implementation never saved that side there.
+A new aim or run establishes it again. Campaign saves are unchanged.
+
+Controlled disc fixtures pick up episode 3 placement 2's three arrows,
+aim left or right, run, then tap Triangle. A left aim leaves negative
+speed for the right comparison and turns another 1.086 radians by
+launch. Controls cover a stationary repeat, both seats, solo, a
+mid-turn restore, episode 0 wall release, and three sprinting hook
+pitches followed by a D-pad weapon change. The low pull falls, the
+next pitch catches the ledge, and the high pitch misses.
+
 ## Kurenai solo crawl arrival (2026-12-30)
 
 Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03

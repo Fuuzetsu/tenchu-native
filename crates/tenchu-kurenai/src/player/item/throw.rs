@@ -28,7 +28,7 @@ impl Player {
             self.item.side = 0;
         }
         self.change_motion(data, self.item.motion, self.item.blend)?;
-        self.item.turn_complete = true;
+        self.item.turn_disabled = true;
         if self.input.buttons.held & L1 != 0 && self.item.side == 0 {
             self.wall.camera = self.actor.rotation.y;
             let delta = control.view.target - control.view.eye;

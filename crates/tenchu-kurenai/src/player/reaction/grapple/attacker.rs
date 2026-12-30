@@ -1,6 +1,11 @@
 use super::{ActorResponse, FallEnd, Mission, Player, Resources, Result, SQUARE, wrap};
 
 impl Player {
+    fn request_paired_combo(&mut self, requested: bool) {
+        self.actor.paired_combo = requested;
+        self.set_facing_aligned(requested);
+    }
+
     pub(in crate::player) fn hero_grab(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         let id = self
             .actor
@@ -53,7 +58,7 @@ impl Player {
             if ayame {
                 self.model.hold(true);
             } else {
-                self.actor.paired_combo = false;
+                self.request_paired_combo(false);
             }
             self.actor.step = 2;
             if !ayame {
@@ -93,7 +98,7 @@ impl Player {
                     self.tech_camera_target(m, Some(id), if first { 29 } else { 30 });
                     m.actor_response(id, ActorResponse::PairedMotion(if first { 1 } else { 2 }));
                     if first {
-                        self.actor.paired_combo = false;
+                        self.request_paired_combo(false);
                     }
                     self.actor.step = if first { 4 } else { 10 };
                 } else {
@@ -101,13 +106,13 @@ impl Player {
                 }
             }
             3 if self.model.index > 60 && self.matched_commands & 0x3000000 != 0 => {
-                self.actor.paired_combo = true
+                self.request_paired_combo(true)
             }
             4 if self.model.index > 84 => {
                 if self.matched_commands & 0x3000000 != 0 {
                     self.actor.step = 10;
                 } else if self.matched_commands & 0x4000000 != 0 {
-                    self.actor.paired_combo = true;
+                    self.request_paired_combo(true);
                 }
             }
             10 | 11 => {

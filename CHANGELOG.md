@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- F1 Reset now restores the right armor and skills for both Kurenai heroes
+  after loading a state or a recording with a different lead.
+
 - Co-op heroes can crawl through Kurenai passages independently.
   Each camera follows its own player through turns and return trips.
 

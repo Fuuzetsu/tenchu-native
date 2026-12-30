@@ -173,6 +173,8 @@ impl Session {
         }
         let generation = self.campaign.generation;
         let fresh = self.debug.kurenai.generation != Some(generation);
+        let unlocks =
+            (restored && !self.randomizer.active()).then(|| self.campaign.skill_unlocks());
         if fresh || self.campaign.world().is_none() {
             self.end_shadow_preview();
         }
@@ -208,6 +210,21 @@ impl Session {
                 if saved.remember && saved.armor && !restored && !seeded {
                     c.status |= 1;
                 }
+            }
+        }
+        // A state can switch leads or contain temporary F1 grants. Rebuild
+        // Reset from the recorded campaign and the two original costumes.
+        if let Some(unlocks) = unlocks {
+            let reset = &mut self.debug.kurenai;
+            reset.initial_armor = [
+                world.mission.selection.current_costume == 2,
+                world
+                    .partner
+                    .as_ref()
+                    .is_some_and(|p| p.selection.current_costume == 2),
+            ];
+            for (slot, (hero, _)) in players(world).enumerate() {
+                reset.initial_skills[slot] = unlocked_abilities(hero, unlocks[hero as usize]);
             }
         }
         // TutorialGame clears saved abilities after the selector has loaded.

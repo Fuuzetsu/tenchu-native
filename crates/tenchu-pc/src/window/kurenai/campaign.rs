@@ -371,6 +371,10 @@ impl Campaign {
         }
     }
 
+    pub(super) fn skill_unlocks(&self) -> [u32; 2] {
+        self.save.game.characters.each_ref().map(|c| c.unlocks)
+    }
+
     pub(super) fn practice_costumes(&self) -> [Option<u8>; 2] {
         match &self.process {
             Process::Game(run) => run.loadout.practice_costumes,

@@ -263,6 +263,83 @@ mod tests {
 
     #[test]
     #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+    fn kurenai_disc_reset_equipment_after_state_load() -> Result<()> {
+        use tenchu_assets::kurenai::player::Hero;
+        use tenchu_kurenai::{menu::Request, save::Save};
+
+        let root = std::env::temp_dir().join(format!("tenchu-krn-reset-{}", std::process::id()));
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        let storage = Storage::volatile();
+        let mut save = Save::default();
+        save.game.characters[0].unlocks = 1 << 12;
+        save.game.characters[1].unlocks = 1 << 11;
+        storage.write(&mut save)?;
+        let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+        let disc = Disc::open(crate::source::open_disc(path.as_ref())?)?;
+        let mut s = Session::with_campaign(
+            Campaign::open(disc, storage, None, true)?,
+            Settings::default(),
+            Store {
+                path: root.join("settings.json"),
+            },
+            Players::Keyboard,
+            None,
+            crate::settings::library::Manager::new(root.join("presets.json")),
+        );
+        let launch = |s: &mut Session, hero| -> Result<()> {
+            s.campaign.launch_with_costumes(
+                Request::quick(0, 0, Some(hero))?,
+                true,
+                [Some(2), Some(0)],
+            )?;
+            s.sync_practice(false);
+            Ok(())
+        };
+        let equipment = |s: &Session| {
+            let w = s.campaign.world().unwrap();
+            [&w.player.actor, &w.partner.as_ref().unwrap().player.actor]
+                .map(|c| (c.status & 1 != 0, c.abilities))
+        };
+        let state = root.join("grant.tstate");
+        launch(&mut s, Hero::Rin)?;
+        let initial = equipment(&s);
+        assert_eq!(initial, [(true, 0x10000), (false, 0x40)]);
+        for _ in 0..2 {
+            s.practice_edit(&Edit::Change(Item::KurenaiSkills, 1))?;
+            s.practice_edit(&Edit::Change(Item::Armor, 1))?;
+            s.practice_edit(&Edit::Change(Item::KurenaiPlayer, 1))?;
+        }
+        let granted = equipment(&s);
+        assert_ne!(granted, initial);
+        s.state_file(&state, true)?;
+        let frame = s
+            .campaign
+            .checkpoint(&s.pads, &s.settings, &mut Recorder::default())?;
+
+        launch(&mut s, Hero::Ayame)?;
+        assert_eq!(equipment(&s), [initial[1], initial[0]]);
+        for from_title in [false, true] {
+            if from_title {
+                s.campaign.main_menu()?;
+                s.sync_practice(false);
+                native::Target::restore_frame(&mut s, &frame, true, true)?;
+            } else {
+                s.state_file(&state, false)?;
+            }
+            assert_eq!(equipment(&s), granted);
+            for _ in 0..2 {
+                s.practice_edit(&Edit::Reset(Item::KurenaiSkills))?;
+                s.practice_edit(&Edit::Reset(Item::Armor))?;
+                s.practice_edit(&Edit::Change(Item::KurenaiPlayer, 1))?;
+            }
+            assert_eq!(equipment(&s), initial, "from title {from_title}");
+        }
+        std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
     fn kurenai_disc_state_and_rewind() -> Result<()> {
         let root = std::env::temp_dir().join(format!("tenchu-krn-history-{}", std::process::id()));
         std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;

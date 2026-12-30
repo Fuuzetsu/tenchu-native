@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai equipment after restoring a state (2026-12-30)
+
+Checked tenchu-kurenai-decomp 8ba3a03 `src/game/costume.c` and
+`src/character/{player_initialize,super_stealth}.c`. The active costume
+index 2 equips armor. Player_GetSuperStealth uses the player ID to look
+up both the saved unlock mask and the corresponding ability table.
+
+Rebuild offline F1 Reset values from the loaded campaign and selected
+costumes. A Japanese SLPS-25384 fixture saves edits to both heroes,
+reloads after changing leads and imports a recording from Title.
+The edited equipment remains until Reset. Seeded runs keep their
+separate starting loadout.
+
 ## Kurenai co-op crawl routes and camera updates (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

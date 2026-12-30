@@ -217,6 +217,26 @@ impl Atmosphere {
         }
     }
 
+    pub(super) fn blood_prints(
+        &mut self,
+        mesh: &mut Mesh,
+        camera: usize,
+        stage: &StageDraw<'_>,
+        view: Projection,
+        stains: &crate::window::kurenai::stains::Stains,
+        blood: &crate::settings::Blood,
+    ) {
+        let mut prints = stains
+            .prints(blood)
+            .filter(|(p, _)| view.project(p.position).is_some())
+            .peekable();
+        if prints.peek().is_some() {
+            let room = Roofs::current(&mut self.roofs[camera], stage);
+            room.soles
+                .blood(mesh, prints, room.runoff.surfaces(), blood);
+        }
+    }
+
     pub(super) fn draw(
         &mut self,
         mesh: &mut Mesh,

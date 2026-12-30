@@ -57,6 +57,10 @@ impl Stain {
         sample
     }
 
+    pub fn radius(&self, pool_scale: f32) -> f32 {
+        self.size[0].max(self.size[1]) * if self.pool { pool_scale } else { 1. }
+    }
+
     /// World corners in the same texture order as the projected SSP quad.
     pub fn corners(&self, pool_scale: f32) -> [Vec3; 4] {
         self.sample(pool_scale).normal_quad(self.normal)

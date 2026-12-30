@@ -50,6 +50,28 @@ pub(super) fn climate(world: &World) -> Climate {
     }
 }
 
+pub(super) fn contacts(world: &World, mut visit: impl FnMut(&Actor, bool)) {
+    let mut contact = |unit: &Actor| {
+        let attr = world.stage.attributes[usize::from(unit.actor.ground_type)];
+        let water = matches!(attr, 13 | 15)
+            || attr == 12 && matches!(world.stage.episode, 13 | 14 | 28 | 37);
+        visit(unit, water);
+    };
+    contact(&world.player);
+    if let Some(p) = &world.partner
+        && p.visible
+    {
+        contact(&p.player);
+    }
+    for slot in 0..world.roster.slot_count() {
+        if let Some(enemy) = world.roster.get(slot)
+            && !enemy.state.sleep
+        {
+            contact(&enemy.unit);
+        }
+    }
+}
+
 impl Tracks {
     pub fn active(s: &Weather) -> bool {
         s.footprints
@@ -127,25 +149,9 @@ impl Tracks {
         if !world.playing() || world.mission.game.hidden {
             return;
         }
-        let mut contact = |unit: &Actor| {
-            let attr = world.stage.attributes[usize::from(unit.actor.ground_type)];
-            let water = matches!(attr, 13 | 15)
-                || attr == 12 && matches!(world.stage.episode, 13 | 14 | 28 | 37);
+        contacts(world, |unit, water| {
             self.actor(unit, prints, scatter && !water, sample.snow > 0.03);
-        };
-        contact(&world.player);
-        if let Some(p) = &world.partner
-            && p.visible
-        {
-            contact(&p.player);
-        }
-        for slot in 0..world.roster.slot_count() {
-            if let Some(enemy) = world.roster.get(slot)
-                && !enemy.state.sleep
-            {
-                contact(&enemy.unit);
-            }
-        }
+        });
     }
 
     fn actor(&mut self, unit: &Actor, prints: bool, scatter: bool, snow: bool) {

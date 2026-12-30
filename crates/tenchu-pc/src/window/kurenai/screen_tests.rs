@@ -491,6 +491,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         Item::BloodDeathSize,
         Item::BloodRetain,
         Item::BloodConform,
+        Item::BloodyFootprints,
         Item::BloodFadeSeconds,
         Item::BloodMarks,
         Item::BloodMemory,
@@ -622,6 +623,12 @@ fn kurenai_disc_blood_layers() -> Result<()> {
             .count(),
         4
     );
+    let mut old = serde_json::to_value(&tracks).unwrap();
+    old["stains"].as_object_mut().unwrap().remove("wet");
+    for sample in old["stains"]["marks"].as_array_mut().unwrap() {
+        sample["stamp"] = sample["stamp"]["Particle"].take();
+    }
+    let legacy = serde_json::from_value(old).unwrap();
     let retained = draw_tracks(
         &mut g,
         &assets,
@@ -631,6 +638,7 @@ fn kurenai_disc_blood_layers() -> Result<()> {
         Some(&tracks),
     )?;
     different(&retained, &off);
+    assert!(retained == draw_tracks(&mut g, &assets, &w, &target, "", Some(&legacy))?);
     g.options.blood.conform_retained = false;
     let flat = draw_tracks(&mut g, &assets, &w, &target, "blood-flat", Some(&tracks))?;
     different(&retained, &flat);
@@ -1267,5 +1275,98 @@ fn kurenai_disc_magic_during_hook_aim() -> Result<()> {
         assert_eq!(white[owner], 512 * 384);
         assert!(white[1 - owner] < 512 * 384 / 2, "{white:?}");
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_bloody_footprints() -> Result<()> {
+    use crate::kurenai::coop_tests::{fallen_guard, position_for_carry};
+    use glam::Vec3;
+    use tenchu_kurenai::{
+        input::{CIRCLE, Pad, Port, R1},
+        player::View,
+    };
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = graphics()?;
+    g.options.blood.retain_original = true;
+    g.options.blood.footprints = true;
+    g.options.hud = false;
+    let target = g.gpu.capture_target([1024, 384]);
+    let (mut w, slot) = fallen_guard(false);
+    let mut tracks = super::super::tracks::Tracks::default();
+    let update = |w: &mut World, port: &Port| {
+        w.tick_coop([&Port::default(), port], [Control::default(); 2], &mut || 7)
+    };
+    let mut port = Port::default();
+    for _ in 0..100 {
+        update(&mut w, &port)?;
+    }
+    position_for_carry(&mut w, slot, 1);
+    for tick in 0..170 {
+        port.update(Pad {
+            buttons: CIRCLE | R1,
+            left: if tick < 65 { [127; 2] } else { [127, 0] },
+            ..Default::default()
+        });
+        update(&mut w, &port)?;
+        tracks.stains.advance(&w, &g.options.blood);
+        if tick == 88 {
+            // The ankle has already left the pool. Its first foot command
+            // after lifting the body is two fields away.
+            assert_eq!(tracks.stains.prints(&g.options.blood).count(), 0);
+            tracks = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
+        }
+    }
+    let (step, alpha) = tracks.stains.prints(&g.options.blood).next().unwrap();
+    assert_eq!((step.strength, alpha), (8, 1.));
+    assert!(
+        step.position
+            .distance(w.partner.as_ref().unwrap().player.actor.position)
+            > 100.
+    );
+    g.options.cinematic = [-1., 1.].map(|side| {
+        Some((
+            View {
+                eye: step.position + Vec3::new(side * 30., -155., -15.),
+                target: step.position,
+                ..Default::default()
+            },
+            450.,
+        ))
+    });
+    let before = super::weather_tests::checkpoint(&w)?.bytes()?;
+    let ink = draw_tracks(&mut g, &assets, &w, &target, "blood-steps", Some(&tracks))?;
+    g.options.blood.footprints = false;
+    let plain = draw_tracks(
+        &mut g,
+        &assets,
+        &w,
+        &target,
+        "blood-no-steps",
+        Some(&tracks),
+    )?;
+    let mut changed = [0; 2];
+    for (i, (p, q)) in ink.chunks_exact(4).zip(plain.chunks_exact(4)).enumerate() {
+        changed[(i % 1024) / 512] += usize::from(p != q);
+    }
+    assert!(
+        changed.into_iter().all(|n| (50..4096).contains(&n)),
+        "{changed:?}"
+    );
+    g.options.blood.footprints = true;
+    let restored = serde_json::from_str(&serde_json::to_string(&tracks).unwrap()).unwrap();
+    assert!(ink == draw_tracks(&mut g, &assets, &w, &target, "", Some(&restored))?);
+    let binary = postcard::to_allocvec(&tracks).unwrap();
+    let replay = postcard::from_bytes(&binary).unwrap();
+    assert!(ink == draw_tracks(&mut g, &assets, &w, &target, "", Some(&replay))?);
+    assert!(before == super::weather_tests::checkpoint(&w)?.bytes()?);
+    g.options.blood.marks = 1;
+    assert_eq!(tracks.stains.visible(&g.options.blood).count(), 0);
+    assert_eq!(tracks.stains.prints(&g.options.blood).count(), 1);
+    tracks.stains.clear();
+    assert_eq!(tracks.stains.prints(&g.options.blood).count(), 0);
     Ok(())
 }

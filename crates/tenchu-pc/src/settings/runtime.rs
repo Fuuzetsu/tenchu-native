@@ -101,6 +101,9 @@ impl Runtime {
                 Item::BloodRetain => {
                     "Keep Original or Original HD floor marks and death pools after the game reuses their slots. Both views share one history."
                 }
+                Item::BloodyFootprints => {
+                    "Walk through a retained mark or pool to leave prints. Each sole fades over eight steps. Prints share the ground mark limit and fade time."
+                }
                 Item::BloodConform => {
                     "Fit retained Original and Original HD floor marks and pools to stage slopes and ledges. Off keeps the original corners. Modern always follows the stage."
                 }
@@ -1239,8 +1242,8 @@ impl Runtime {
                 Water | WaterReflective | WaterRipples | WaterReflections | WaterFlow
                 | WaterFoam | WaterSpray | WaterDetail => None,
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount
-                | BloodDeathSize | BloodRetain | BloodConform | BloodFadeSeconds | BloodMarks
-                | BloodMemory | ClearBlood => None,
+                | BloodDeathSize | BloodRetain | BloodConform | BloodyFootprints
+                | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | SnowCover | SnowDrift | Footprints | FootprintSeconds | ClearFootprints

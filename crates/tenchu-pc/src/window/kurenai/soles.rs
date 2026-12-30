@@ -16,6 +16,7 @@ use tenchu_kurenai::ground::Ground;
 #[derive(Default)]
 pub(super) struct Soles {
     shapes: HashMap<[u32; 4], Vec<Vertex>>,
+    prints: HashMap<[u32; 4], Vec<Vertex>>,
 }
 
 fn contact(floor: &Surfaces, point: Vec3) -> Option<Hit> {
@@ -59,7 +60,77 @@ fn clip(floor: &Surfaces, print: Print) -> Vec<Vertex> {
     vertices
 }
 
+fn blood_shape(floor: &Surfaces, position: Vec3, heading: f32) -> Vec<Vertex> {
+    let Some(hit) = contact(floor, position * UNITS) else {
+        return Vec::new();
+    };
+    let (sin, cos) = heading.sin_cos();
+    let forward = Vec3::new(-sin, 0., -cos);
+    let axis = (forward - hit.normal * forward.dot(hit.normal)).normalize_or_zero();
+    let side = hit.normal.cross(axis);
+    let mut shape = Vec::new();
+    // Same heel and forefoot as visuals::blood::trails, in millimetres.
+    for (offset, length, width) in [(-85., 65., 50.), (55., 105., 60.)] {
+        let center = hit.position + axis * offset;
+        let stamp = Stamp {
+            center,
+            normal: hit.normal,
+            radius: length,
+            depth: 25.,
+            seed: 0,
+            shape: Some((axis, width / length)),
+        };
+        let mut patch = floor.project(&stamp);
+        for v in &mut patch {
+            let delta = Vec3::from(v.position) - center;
+            v.uv = [axis.dot(delta) / length, side.dot(delta) / width];
+        }
+        shape.extend(patch);
+    }
+    shape
+}
+
 impl Soles {
+    pub(super) fn blood(
+        &mut self,
+        mesh: &mut Mesh,
+        prints: impl Iterator<Item = (crate::window::kurenai::stains::Print, f32)>,
+        floor: &Surfaces,
+        blood: &crate::settings::Blood,
+    ) {
+        use crate::settings::blood_palette;
+        let [r, g, b, mode] = blood_palette::uniform(blood, [64. / 255., 0., 0.]);
+        let tint = if mode == 0. {
+            [0.32, 0.012, 0.018]
+        } else {
+            [r, g, b]
+        };
+        let mut vertices = Vec::new();
+        for (mark, alpha) in prints {
+            if self.prints.len() >= 256 {
+                self.prints.clear();
+            }
+            let [x, y, z] = mark.position.to_array().map(f32::to_bits);
+            let shape = self
+                .prints
+                .entry([x, y, z, mark.heading.to_bits()])
+                .or_insert_with(|| blood_shape(floor, mark.position, mark.heading));
+            if vertices.len() + shape.len() > 65_536 {
+                break;
+            }
+            let amount = alpha * f32::from(mark.strength) / 8. * f32::from(blood.amount) / 100.;
+            vertices.extend(shape.iter().map(|v| {
+                let mut v = *v;
+                v.color = tint;
+                v.opacity *= amount;
+                v
+            }));
+        }
+        if !vertices.is_empty() {
+            mesh.weather(&vertices);
+        }
+    }
+
     pub(super) fn draw(
         &mut self,
         mesh: &mut Mesh,

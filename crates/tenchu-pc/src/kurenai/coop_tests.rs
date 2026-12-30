@@ -1339,7 +1339,7 @@ fn active_guard(w: &World) -> (usize, u16, f32) {
         .unwrap()
 }
 
-fn fallen_guard(story: bool) -> (World, usize) {
+pub(crate) fn fallen_guard(story: bool) -> (World, usize) {
     use tenchu_kurenai::world::ActorEdit;
     let mut w = load(0, story);
     for _ in 0..12 {
@@ -1361,7 +1361,7 @@ fn fallen_guard(story: bool) -> (World, usize) {
     (w, slot)
 }
 
-fn position_for_carry(w: &mut World, slot: usize, owner: usize) {
+pub(crate) fn position_for_carry(w: &mut World, slot: usize, owner: usize) {
     let body = &mut w.roster.get_mut(slot).unwrap().unit.actor;
     body.target = Some(1 - owner);
     for (p, z) in [

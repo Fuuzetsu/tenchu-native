@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai optional bloody footprints (2026-12-30)
+
+Inspect the episode 0 SLPS-25384 JP body pickup with player two and
+tenchu-kurenai-decomp 8ba3a03 src/particle/animation_position.c. Read
+the two ankle positions and the sequence 12 foot events that already
+feed snow and scatter. Retained types 126 and 281 use the inner ellipse
+of the original skewed patch for wet contact. Check the vertical offset
+against its contact plane, including high ankle samples in a running clip.
+
+Reuse tenchu-pc visuals/blood/trails.rs for the inner coverage threshold,
+heel and forefoot sizes, step separation and eight-step attenuation.
+Unlike the source effects, this is optional host presentation. Keep
+world anchors with the retained marks and project separately against
+the same fixed room surfaces as the snow prints. No extra RNG draws.
+
 ## Kurenai co-op flash effects (2026-12-30)
 
 Checked 8ba3a030 `src/character/player_clash_effect.c` and the callers

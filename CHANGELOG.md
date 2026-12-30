@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **F1 → Persistent effects → Bloody footprints** now works in Kurenai
+  for both heroes and guards. Each sole leaves a fading trail after
+  contact with a retained floor mark or pool.
+
 - In Kurenai co-op, player two now rejoins after the three-boss fight
   even if you pause as it ends or a controller disconnects.
 

@@ -131,6 +131,9 @@ impl Overlay {
                     },
                 );
             }
+            if blood.footprints && blood.retained_ground() {
+                weather.blood_prints(mesh, camera, map, view, s, blood);
+            }
         }
         render::draw_layers(
             world,

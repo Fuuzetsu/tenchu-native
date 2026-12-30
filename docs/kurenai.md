@@ -331,6 +331,12 @@ Turn it off to keep the original flat patches. Modern marks always
 follow the stage. Where there is no fixed surface, the game keeps
 the original placement.
 
+**Bloody footprints** lets both players and guards carry blood away on
+their feet. Use it with retained ground marks. Each sole leaves up to
+eight fading prints after stepping in a mark or pool. Water washes them
+clean. Prints share the ground mark limit and fade time. Modern High and
+Ultra enable the effect.
+
 In **F1 → Contact effects**, **Detailed rope / hook** draws a braided
 rope along the grappling hook’s path in flight and during the pull.
 It also rounds the hook using the disc model and its original textures.

@@ -17,6 +17,7 @@ use tenchu_assets::kurenai::{
 pub(super) struct Players {
     pub fade: Fade,
     step: u8,
+    read: u8,
     selected: usize,
     proceed: bool,
     angle: f32,
@@ -32,6 +33,7 @@ impl Default for Players {
         Self {
             fade: Fade::default(),
             step: 0,
+            read: 0,
             selected: 0,
             proceed: false,
             angle: 0.,
@@ -97,6 +99,21 @@ impl Players {
             .as_ref()
             .is_some_and(|pair| pair[idx].model.flags & 4 != 0);
         match self.step {
+            0 => {
+                // _scenePlayerSelectRead has its own setup callback and
+                // reads two tables followed by CRT_PlayerSelect. Only
+                // archive 9 joins the model, motion and sequence in one
+                // request. The last two entries are model 77 and the end.
+                let ayame = if tick.art.cast[1].skin.resource == 9 {
+                    5
+                } else {
+                    8
+                };
+                let ready = 1 + super::scene_read_fields(3 + 2) + 8 + ayame + 5 + 1;
+                self.read = ready - 1;
+                self.step = 1;
+            }
+            1 if self.read != 0 => self.read -= 1,
             8 => self.step = 10,
             12 => {
                 self.models = Some(Box::new(std::array::from_fn(|i| {

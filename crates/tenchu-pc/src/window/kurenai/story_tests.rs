@@ -455,7 +455,7 @@ fn gallery_movie(c: &mut Campaign, film: usize) -> Result<()> {
     open_title(c, 4)?;
     assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
     let mut ports = [Port::default(), Port::default()];
-    for _ in 0..70 {
+    for _ in 0..110 {
         c.tick(&mut ports, &mut || 7)?;
     }
     ports[0].menu_repeat = DOWN;

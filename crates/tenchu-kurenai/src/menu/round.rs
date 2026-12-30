@@ -29,6 +29,8 @@ fn unlocked(r: &Request, save: &Save) -> bool {
 pub(super) struct RoundSelector {
     pub fade: Fade,
     step: u8,
+    read: u8,
+    pub(super) from_title: bool,
     play: bool,
     delay: u8,
     blink: [u8; 2],
@@ -40,9 +42,20 @@ pub(super) struct RoundSelector {
 }
 
 impl RoundSelector {
-    pub(super) fn new(hero: Hero) -> Self {
-        let mut state = Self::default();
-        state.angle[1 - hero as usize] = REAR;
+    pub(super) fn new(request: Request, from_title: bool) -> Self {
+        let sheets = if request.mode == GameMode::BossPractice {
+            20
+        } else {
+            16
+        };
+        // The -32756 wrapper precedes the loader. It submits the first
+        // sheet this field and creates the menu one field after ready.
+        let mut state = Self {
+            read: super::scene_read_fields(sheets),
+            from_title,
+            ..Default::default()
+        };
+        state.angle[1 - request.hero as usize] = REAR;
         state
     }
 
@@ -132,6 +145,11 @@ impl RoundSelector {
 
     pub(super) fn tick(&mut self, r: &mut Request, tick: &mut Tick) -> Result<Option<bool>> {
         let index = index(r).ok_or("Invalid Kurenai timed round selector")?;
+        if self.read != 0 {
+            self.from_title = false;
+            self.read -= 1;
+            return Ok(None);
+        }
         if self.step == 0 {
             if r.mode == GameMode::Survival {
                 tick.save.game.check_survival();

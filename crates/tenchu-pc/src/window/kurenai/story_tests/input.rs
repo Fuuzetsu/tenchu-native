@@ -456,7 +456,7 @@ fn kurenai_disc_gallery_playhouse_handoff() -> Result<()> {
         game.save.game.characters[1].stock[35] = 0;
         game.action(Action::Gallery, 0)?;
         game.load_art()?;
-        advance(&mut game, 0, 80)?;
+        advance(&mut game, 0, 120)?;
         for _ in 0..4 {
             advance(&mut game, DOWN, 1)?;
         }

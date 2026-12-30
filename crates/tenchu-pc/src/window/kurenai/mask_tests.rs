@@ -267,7 +267,7 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
 fn kurenai_disc_selector_saved_costumes() -> Result<()> {
     use tenchu_kurenai::{
         input::RIGHT,
-        menu::{Menu, Tick},
+        menu::{Event, Menu, Tick},
     };
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
@@ -283,9 +283,11 @@ fn kurenai_disc_selector_saved_costumes() -> Result<()> {
         let art = assets.menu_art_with_costumes(menu.screen(), save.game.costumes())?;
         let mut random = Default::default();
         let mut frames = Vec::new();
-        for field in 1..=180 {
+        let extra = if outfits[1] == 3 { 32 } else { 35 };
+        let mut events = Vec::new();
+        for field in 1..=180 + extra {
             let mut port = Port::default();
-            if field == 61 {
+            if field == 61 + extra {
                 port.menu_repeat = RIGHT;
             }
             menu.tick(&mut Tick {
@@ -297,9 +299,17 @@ fn kurenai_disc_selector_saved_costumes() -> Result<()> {
                 flags: &mut 0,
                 random: &mut random,
                 timer: &mut || 7,
-                events: &mut Vec::new(),
+                events: &mut events,
             })?;
-            if matches!(field, 60 | 180) {
+            assert_eq!(
+                events.contains(&Event::Music {
+                    id: 1,
+                    repeat: true
+                }),
+                field == 12 + extra
+            );
+            assert_eq!(menu.selected_player().is_some(), field >= 21 + extra);
+            if matches!(field - extra, 60 | 180) {
                 let preview = menu.preview().unwrap();
                 let archive = preview.actors[0].slot;
                 graphics.menu(
@@ -360,8 +370,8 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
     for (name, mut menu, dark_fields, music, cue) in [
         ("first", Menu::missions(Default::default()), 40, 2, 76),
         ("map", Menu::missions(Default::default()), 40, 2, 40),
-        ("practice", Menu::practice(), 0, 8, 1),
-        ("survival", Menu::survival(), 0, 8, 1),
+        ("practice", Menu::practice(), 43, 8, 44),
+        ("survival", Menu::survival(), 35, 8, 36),
     ] {
         let art = assets.menu_art(menu.screen())?;
         // Field zero is presented by the host before the first task callback.
@@ -369,8 +379,8 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
             if field != 0 {
                 let mut port = Port::default();
                 port.digital.pressed = match field {
-                    3 | 41 if dark_fields > 0 => L1,
-                    58 => CIRCLE,
+                    3 | 41 if music == 2 => L1,
+                    58 if music == 2 => CIRCLE,
                     _ => 0,
                 };
                 menu.tick(&mut Tick {
@@ -384,7 +394,7 @@ fn kurenai_disc_mission_select_fade() -> Result<()> {
                     timer: &mut || 7,
                     events: &mut events,
                 })?;
-                if dark_fields > 0 && matches!(field, 40 | 41) {
+                if music == 2 && matches!(field, 40 | 41) {
                     assert_eq!(menu.request.difficulty, i16::from(field == 40));
                 }
                 assert_eq!(

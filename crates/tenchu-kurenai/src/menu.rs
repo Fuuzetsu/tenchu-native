@@ -203,6 +203,9 @@ enum Destination {
     Players,
     Missions,
     Items,
+    Gallery,
+    Practice,
+    Survival,
     Tutorial { story: bool },
     Play(Box<Loadout>),
 }
@@ -229,11 +232,19 @@ impl State {
         // Process* polls the result next field and runs setup on the
         // following field. A menu can change its art at setup, before
         // its first task runs. directgame_init itself runs a field later.
-        let game = matches!(next, Destination::Tutorial { .. } | Destination::Play(_));
+        let remaining = match (from, &next) {
+            // The round menu first reports to gameSavivalGame or
+            // gameBsPracticeGame. The process observes it a field later.
+            (Screen::Practice | Screen::Survival, _) => 3,
+            (_, Destination::Tutorial { .. } | Destination::Play(_)) => 2,
+            // The round wrappers start their scene reads in step 0.
+            (_, Destination::Practice | Destination::Survival) => 0,
+            _ => 1,
+        };
         Self::Transition {
             from,
             next: Some(next),
-            remaining: 1 + u8::from(game),
+            remaining,
             fade: Fade::default(),
         }
     }
@@ -311,12 +322,16 @@ impl Menu {
     }
 
     pub fn practice() -> Self {
-        Self::round(Request {
+        let request = Request {
             mode: GameMode::BossPractice,
             episode: 21,
             hero: Hero::Rin,
             ..Default::default()
-        })
+        };
+        Self {
+            request,
+            state: State::Round(RoundSelector::new(request, true)),
+        }
     }
 
     pub fn survival() -> Self {
@@ -336,7 +351,7 @@ impl Menu {
         }
         Self {
             request,
-            state: State::Round(RoundSelector::new(request.hero)),
+            state: State::Round(RoundSelector::new(request, false)),
         }
     }
 
@@ -369,6 +384,12 @@ impl Menu {
             }
         ) {
             return Context::Other;
+        }
+        // ProcessBsPractice still has APP_TITLE before its first dispatch.
+        if let State::Round(page) = &self.state
+            && page.from_title
+        {
+            return Context::Title;
         }
         match self.screen() {
             Screen::Title => Context::Title,
@@ -509,14 +530,11 @@ impl Menu {
                             Destination::Players
                         }
                         Choice::Tutorial => Destination::Tutorial { story: false },
-                        other => {
-                            *self = Self::title(other != Choice::Movie);
-                            return Ok(Some(match other {
-                                Choice::Practice => Action::Practice,
-                                Choice::Gallery => Action::Gallery,
-                                Choice::Movie => Action::TitleMovie,
-                                _ => unreachable!(),
-                            }));
+                        Choice::Practice => Destination::Practice,
+                        Choice::Gallery => Destination::Gallery,
+                        Choice::Movie => {
+                            *self = Self::title(false);
+                            return Ok(Some(Action::TitleMovie));
                         }
                     };
                     self.state = State::transition(Screen::Title, next);
@@ -560,6 +578,15 @@ impl Menu {
                                 State::Options(Options::new(choice != Choice::Tutorial), choice);
                         }
                         Destination::Players => *self = Self::players(self.request),
+                        Destination::Gallery | Destination::Practice => {
+                            *self = Self::title(true);
+                            return Ok(Some(if matches!(next, Destination::Gallery) {
+                                Action::Gallery
+                            } else {
+                                Action::Practice
+                            }));
+                        }
+                        Destination::Survival => *self = Self::survival(),
                         Destination::Missions => *self = Self::missions(self.request),
                         Destination::Items => *self = Self::items(self.request, tick.save),
                         Destination::Tutorial { story } => {
@@ -608,24 +635,25 @@ impl Menu {
                 }
             }
             State::Gallery(page) => match page.tick(tick) {
-                Some(gallery::Exit::Survival) => *self = Self::survival(),
-                Some(gallery::Exit::Title) => *self = Self::title(true),
+                Some(gallery::Exit::Survival) => {
+                    self.state = State::transition(tick.art.screen, Destination::Survival)
+                }
+                Some(gallery::Exit::Title) => {
+                    self.state = State::transition(tick.art.screen, Destination::Title)
+                }
                 Some(gallery::Exit::Host(action)) => return Ok(Some(action)),
                 None => (),
             },
             State::Round(page) => {
                 if let Some(confirmed) = page.tick(&mut self.request, tick)? {
-                    if confirmed {
-                        return Ok(Some(Action::Play(
-                            self.request,
-                            Box::new(tick.save.loadout(self.request.hero)),
-                        )));
-                    }
-                    let gallery = self.request.mode == GameMode::Survival;
-                    *self = Self::title(true);
-                    if gallery {
-                        return Ok(Some(Action::Gallery));
-                    }
+                    let next = if confirmed {
+                        Destination::Play(Box::new(tick.save.loadout(self.request.hero)))
+                    } else if self.request.mode == GameMode::Survival {
+                        Destination::Gallery
+                    } else {
+                        Destination::Title
+                    };
+                    self.state = State::transition(tick.art.screen, next);
                 }
             }
             State::Items(page, lead) => {

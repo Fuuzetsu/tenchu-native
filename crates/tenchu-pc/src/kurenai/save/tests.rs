@@ -1084,6 +1084,10 @@ fn kurenai_disc_player_switch_and_camera() {
         );
         draws
     };
+    for _ in 0..35 {
+        assert_eq!(tick(&mut menu, 0), 4);
+        assert!(menu.selected_player().is_none());
+    }
     for frame in 1..=42 {
         let draws = tick(&mut menu, 0);
         match frame {
@@ -1448,7 +1452,7 @@ fn kurenai_disc_rounds_in_the_running_world() {
 fn kurenai_disc_round_selector_records_locks_and_reentry() {
     use tenchu_assets::kurenai::{menu::Screen, player::Hero};
     use tenchu_kurenai::{
-        input::{CIRCLE, CROSS, LEFT, Port, R1, RIGHT},
+        input::{CIRCLE, CROSS, Context, LEFT, Port, R1, RIGHT},
         menu::{Action, Event, Menu, Tick},
         mission::GameMode,
         random::Random,
@@ -1487,6 +1491,15 @@ fn kurenai_disc_round_selector_records_locks_and_reentry() {
             assert!(quads.iter().all(|q| q.page < art.pages.len()));
             (action, events, quads)
         };
+        let waits = if practice { 43 } else { 35 };
+        for field in 0..waits {
+            assert_eq!(
+                menu.input_context() == Context::Title,
+                practice && field == 0
+            );
+            let (action, events, quads) = tick(&mut menu, CIRCLE);
+            assert!(action.is_none() && events.is_empty() && quads.is_empty());
+        }
         let (_, events, quads) = tick(&mut menu, RIGHT | R1);
         assert_eq!(
             events[0],
@@ -1534,8 +1547,10 @@ fn kurenai_disc_round_selector_records_locks_and_reentry() {
         }
         let (_, events, _) = tick(&mut menu, CIRCLE);
         assert_eq!(events, [Event::Sound(22, 2), Event::StopMusic]);
-        for _ in 0..76 {
-            assert!(tick(&mut menu, 0).0.is_none());
+        for field in 1..=80 {
+            let (action, events, _) = tick(&mut menu, 0);
+            assert!(action.is_none());
+            assert_eq!(events.contains(&Event::StopMusic), field == 77);
         }
         let (Some(Action::Play(request, loadout)), _, _) = tick(&mut menu, 0) else {
             panic!()
@@ -1551,6 +1566,10 @@ fn kurenai_disc_round_selector_records_locks_and_reentry() {
         assert_eq!(request.hero, loadout.hero);
         let mut menu = Menu::round(request);
         assert_eq!(menu.request, request);
+        assert_eq!(menu.input_context(), Context::Other);
+        for _ in 0..waits {
+            tick(&mut menu, 0);
+        }
         tick(&mut menu, CROSS);
         let mut action = None;
         for _ in 0..24 {
@@ -1623,7 +1642,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     };
 
     // The locked Survival entry uses the disabled title and comment.
-    assert!(tick(&mut menu, &mut save, 0, 2).1.is_empty());
+    assert!(tick(&mut menu, &mut save, 0, 42).1.is_empty());
     assert_eq!(tick(&mut menu, &mut save, 0, 1).1, [Event::PlayerBank(0)]);
     assert!(tick(&mut menu, &mut save, 0, 1).1.is_empty());
     let (_, events, q) = tick(&mut menu, &mut save, 0, 62);
@@ -1780,7 +1799,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
     }
     save.game.characters[1].points = 1000;
     menu = Menu::gallery(true);
-    tick(&mut menu, &mut save, 0, 66);
+    tick(&mut menu, &mut save, 0, 106);
     tick(&mut menu, &mut save, UP | CIRCLE, 65);
     tick(&mut menu, &mut save, RIGHT | CIRCLE, 1);
     assert_eq!(
@@ -1798,7 +1817,7 @@ fn kurenai_disc_gallery_pages_preserve_transitions_and_save_flags() {
         tick(&mut menu, &mut save, CROSS, 108).0,
         Some(Action::Save)
     ));
-    tick(&mut menu, &mut save, DOWN | CIRCLE, 32);
+    tick(&mut menu, &mut save, DOWN | CIRCLE, 33);
     assert_eq!(menu.screen(), Screen::Survival);
     assert_eq!(Save::decode(&save.encode()).unwrap(), save);
 }

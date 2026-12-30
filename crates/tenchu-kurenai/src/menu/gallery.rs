@@ -61,6 +61,7 @@ pub(super) struct Gallery {
     selected: usize,
     section: Section,
     step: u16,
+    read: u8,
     dirty: bool,
     hero: usize,
     level: usize,
@@ -92,6 +93,7 @@ impl Gallery {
     pub(super) fn new(from_survival: bool) -> Self {
         Self {
             selected: if from_survival { 6 } else { 0 },
+            read: super::scene_read_fields(19) - 1,
             ..Self::default()
         }
     }
@@ -161,6 +163,7 @@ impl Gallery {
                 self.fade.remaining = -1;
                 self.step = 1;
             }
+            1 if self.read != 0 => self.read -= 1,
             1 => self.step = 2,
             2 if self.bank.player(|| tick.events.push(Event::PlayerBank(0))) => self.step = 3,
             3 => {

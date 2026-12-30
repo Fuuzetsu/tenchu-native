@@ -74,8 +74,8 @@ fn kurenai_disc_survival_retry_keeps_last_stage_and_unlocks_bosses() -> Result<(
         let mut c = open()?;
         open_title(&mut c, 4)?;
         assert_eq!(c.process.page(), Some(Page::Gallery(GalleryPage::Menu)));
-        advance(&mut c, 0, 70)?;
-        advance(&mut c, UP | CIRCLE, 35)?;
+        advance(&mut c, 0, 110)?;
+        advance(&mut c, UP | CIRCLE, 71)?;
         assert_eq!(c.process.page(), Some(Page::Survival));
 
         // Choose Ayame. The boss option still rejects OK.
@@ -84,7 +84,7 @@ fn kurenai_disc_survival_retry_keeps_last_stage_and_unlocks_bosses() -> Result<(
         }
         assert_eq!(c.events, [menu::Event::Sound(24, 2)]);
         advance(&mut c, LEFT, 1)?;
-        advance(&mut c, CIRCLE, 80)?;
+        advance(&mut c, CIRCLE, 84)?;
         wait_for_world(&mut c)?;
         fighting(&mut c)?;
         let w = c.world_mut().unwrap();

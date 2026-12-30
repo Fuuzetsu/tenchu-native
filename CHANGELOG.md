@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Match Kurenai’s original input and music timing when opening Gallery,
+  All Missions, Survival and Boss Practice.
+
 - In Kurenai co-op, Ayame’s charged combo no longer veers toward
   a guard active only in her partner’s room.
 

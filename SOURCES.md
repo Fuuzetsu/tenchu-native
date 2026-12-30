@@ -1,5 +1,33 @@
 # Source provenance
 
+## Kurenai All Missions and extra mode selectors (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/process/{initialize,title,option,transition,boss_practice,survival}.c`,
+`src/game/{create,menu}.c`, `src/{survival,boss_practice}/menu.c`,
+`src/menu/{player_select,extras_create,extras_main}.c` and
+`src/scene/{menu_loaders,menu_texture_tables,texture_stream,character_menus,character_list,character_request,character_tables,model_skin,model_background}.c`.
+Use the scene read ordering below, without extra disc latency.
+
+The SLPS-25384 player selector submits scene 12. Its loader starts
+with a setup field, streams three and two sheets, then walks
+CRT_PlayerSelect through both skins, background 77 and the terminator.
+Checked charctbl at 0x2b4a90 with `src/model/character_archive.c`.
+The eight callbacks for a separate skin and contiguous motion and
+sequence become five when all three are contiguous. Of the selectable
+archives only Ayame costume 3 (archive 9) uses that path. Cue 1 and
+the first preview move from fields 47 and 56 to 44 and 53.
+
+Scene 15 reads nineteen sheets before Gallery schedules player bank
+zero. The Survival and Boss Practice wrappers submit scenes 9 and 13
+at priority −32756, preceding the loader. They see completion one
+field later and create their selectors, which start cue 8 and accept
+input that field. The sixteen and twenty sheets put those callbacks
+on fields 36 and 44 respectively. For a fresh Practice launch only,
+PadRead still sees APP_TITLE before the wrapper starts. On exit
+the wrapper reads the result before the process polls it. Preserve
+both callbacks before resetting the menu or starting the round.
+
 ## Kurenai Last Arcana target eligibility (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

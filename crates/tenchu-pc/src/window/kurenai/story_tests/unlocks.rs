@@ -90,7 +90,7 @@ fn kurenai_disc_all_missions_bonus_movie() -> Result<()> {
     open_title(&mut c, 1)?;
     assert_eq!(c.process.page(), Some(Page::Players));
     let mut ports = [Port::default(), Port::default()];
-    for _ in 0..40 {
+    for _ in 0..72 {
         c.tick(&mut ports, &mut || 7)?;
     }
     check_cast(&c, 1, 0x81);
@@ -253,7 +253,7 @@ pub(super) fn replay_after_credits(mut c: Campaign) -> Result<()> {
     advance(&mut c, 40, CROSS)?;
     advance(&mut c, 35, CROSS)?;
     open_title(&mut c, 1)?;
-    advance(&mut c, 40, 0)?;
+    advance(&mut c, 75, 0)?;
     advance(&mut c, 1, CIRCLE)?;
     for _ in 0..500 {
         if c.process.page() != Some(Page::Players) {
@@ -356,7 +356,7 @@ fn kurenai_disc_all_missions_restored_costume() -> Result<()> {
     assert_eq!(c.process.page(), Some(Page::Players));
     assert_eq!(c.save.game.missions[0].score[0][0][1], 600);
     ports[0] = Port::default();
-    for _ in 0..40 {
+    for _ in 0..75 {
         c.tick(&mut ports, &mut || 7)?;
     }
     check_cast(&c, 1, 0x81);

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai traps now vibrate the controller of the player who placed
+  them, even if that player is using substitution when they go off.
+
 - **Stain wounded models** now follows hits on heroes and guards in
   Kurenai. Marks follow the animation, camera detail level and rewind.
 

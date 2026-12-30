@@ -120,7 +120,7 @@ fn kurenai_disc_coop_item_kill_credit() -> Result<()> {
     Ok(())
 }
 
-fn dart_target(coop: bool, owner: usize) -> Result<World> {
+fn item_world(coop: bool, owner: usize) -> Result<World> {
     let mut w = party(0, false, 0, Hero::Ayame, coop);
     for _ in 0..12 {
         owner_tick(&mut w, owner, &Port::default())?;
@@ -131,6 +131,90 @@ fn dart_target(coop: bool, owner: usize) -> Result<World> {
     if coop {
         place_hero(&mut w, 1 - owner, start + Vec3::X * 250., 0.);
     }
+    Ok(w)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_mine_feedback_during_substitution() -> Result<()> {
+    use tenchu_kurenai::{input::Pulse, mission::HitEvent};
+
+    for (coop, owner) in [(false, 0), (true, 0), (true, 1)] {
+        let mut w = item_world(coop, owner)?;
+        w.mission.enemy_control = 1;
+        equip(&mut w, owner, 0x2722);
+        let start = actor(&mut w, owner).stage_position;
+        let mut port = Port::default();
+        for field in 0..110 {
+            if field == 80 {
+                place_hero(&mut w, owner, start - Vec3::X * 300., 0.);
+            }
+            port.update(Pad {
+                buttons: if field == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            owner_tick(&mut w, owner, &port)?;
+        }
+        let planted = world_state(&w)?;
+        for victim in [GUARD, 1 - owner].into_iter().take(1 + usize::from(coop)) {
+            w.restore(planted.decode::<WorldSnapshot>()?)?;
+            // On a guard hit both players can be absent. A partner hit runs
+            // in the other hero's task, with the opposite controller selected.
+            for id in 0..=usize::from(coop) {
+                if id != victim {
+                    let c = actor(&mut w, id);
+                    assert!(c.inventory.add(10036, 1));
+                    c.life = 0.;
+                    c.change_action(0x20);
+                }
+            }
+            for _ in 110..208 {
+                owner_tick(&mut w, owner, &port)?;
+            }
+            let slots = &w.mission.combat.players;
+            assert!(slots[owner].is_none());
+            assert_eq!(slots[1 - owner].is_none(), victim == GUARD);
+            let mine = w
+                .mission
+                .items
+                .items
+                .iter()
+                .find(|i| i.code == 0x2722 && i.owner == Some(owner))
+                .unwrap()
+                .body
+                .position;
+            if victim == GUARD {
+                w.edit_actor(GUARD, ActorEdit::Move(mine))?;
+                actor(&mut w, GUARD).life = 100.;
+            } else {
+                place_hero(&mut w, victim, mine, 0.);
+            }
+            let mut pulses = Vec::new();
+            for field in 208..=232 {
+                owner_tick(&mut w, owner, &port)?;
+                for &event in &w.mission.hit_events {
+                    if let HitEvent::Rumble {
+                        port,
+                        pulse: Pulse::Hit,
+                        small,
+                        large,
+                        frames,
+                    } = event
+                    {
+                        pulses.push((field, port, small, large, frames));
+                    }
+                }
+            }
+            assert_eq!(actor(&mut w, victim).damage.owner, Some(owner));
+            assert_eq!(pulses, [(214, owner as u8, 0, 100, 18)]);
+        }
+    }
+    Ok(())
+}
+
+fn dart_target(coop: bool, owner: usize) -> Result<World> {
+    let mut w = item_world(coop, owner)?;
+    let start = actor(&mut w, owner).stage_position;
     w.edit_actor(GUARD, ActorEdit::Move(start - Vec3::Z * 200.))?;
     equip(&mut w, owner, 0x2716);
     Ok(w)

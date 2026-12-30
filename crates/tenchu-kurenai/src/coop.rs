@@ -312,7 +312,7 @@ impl Partner {
     // Port zero is the actor type that executes player code in Kurenai.
     // Keep the current controller in that slot even for pad two.
     fn switch(&mut self, m: &mut Mission) {
-        m.combat.players.swap(0, 1);
+        m.combat.switch_players();
         swap(&mut self.selection, &mut m.selection);
         swap(&mut self.player_life, &mut m.player_life);
         swap(&mut self.enemy_distance, &mut m.master.distance);

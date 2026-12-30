@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai delayed hit feedback (2026-12-30)
+
+Checked 8ba3a030 `src/character/{attack_ids,damage_work,enemy_damage_helpers,
+enemy_damage_blowoff}.c`. CmnJob_GetDmgItemMother supplies the owner
+for enemyHitPadActuate's player comparison. JP stage 00 checks plant
+a mine, then trigger it with a guard or the other hero while the
+owner awaits substitution. Co-op preserves controller assignment
+even if both players have left the hit list.
+
 ## Kurenai optional stains on wounded models (2026-12-30)
 
 Checked SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

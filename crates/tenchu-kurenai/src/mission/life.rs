@@ -134,16 +134,6 @@ impl Mission {
         }
     }
 
-    // LifeSet compares the source with glbPlayer. A hero waiting for
-    // substitution still owns attacks after leaving the collision list.
-    fn player_owners(&self) -> impl Iterator<Item = usize> + '_ {
-        self.combat.players.iter().flatten().map(|p| p.id).chain(
-            [0, crate::coop::PARTNER]
-                .into_iter()
-                .filter(|id| self.combat.off_list.contains_key(id)),
-        )
-    }
-
     fn damage_cause(
         &self,
         c: &Character,
@@ -201,7 +191,7 @@ impl Mission {
                 cause.kind = 7;
             }
             _ if source.category == 5100 && source.definition == 49 => {
-                cause.owner = self.player_owners().next();
+                cause.owner = self.combat.player_owners().into_iter().flatten().next();
                 cause.chance = 0;
             }
             _ => {
@@ -308,7 +298,7 @@ impl Mission {
         let cause = self.damage_cause(c, source, damage, stealth);
         let owned = cause
             .owner
-            .is_some_and(|id| self.player_owners().any(|player| player == id));
+            .is_some_and(|id| self.combat.player_owners().contains(&Some(id)));
         if c.flags & 2 == 0 {
             c.previous_life = c.life;
             let loss = cause.damage * (0.7 + 0.3 * self.random.fraction(timer()));

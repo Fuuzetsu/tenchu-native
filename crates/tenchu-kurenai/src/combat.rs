@@ -42,6 +42,9 @@ pub struct Combat {
     // Removing a hit-list node doesn't invalidate pointers from projectiles or poison.
     #[serde(rename = "fallen")]
     pub(crate) off_list: BTreeMap<usize, Opponent>,
+    // Partner::selected restores both slots before a tick can be saved.
+    #[serde(skip)]
+    partner_selected: bool,
     range: [f32; 2],
 }
 
@@ -57,6 +60,7 @@ impl Default for Combat {
             spikes: Vec::new(),
             corpses: Default::default(),
             off_list: BTreeMap::new(),
+            partner_selected: false,
             range: [300.0, 200.0],
         }
     }
@@ -147,6 +151,23 @@ impl Combat {
         // Death and retirement keep the model longer than the hit entry.
         self.poses.get(&id)?;
         self.off_list.get(&id)
+    }
+
+    pub(crate) fn switch_players(&mut self) {
+        self.players.swap(0, 1);
+        self.partner_selected = !self.partner_selected;
+    }
+
+    // LifeSet and enemyHitPadActuate compare with glbPlayer. Even when both
+    // heroes leave the hit list, their traps can still land in either task.
+    pub(crate) fn player_owners(&self) -> [Option<usize>; 2] {
+        std::array::from_fn(|slot| {
+            let id = slot ^ usize::from(self.partner_selected);
+            self.players[slot]
+                .as_ref()
+                .or_else(|| self.off_list.get(&id))
+                .map(|p| p.id)
+        })
     }
 
     pub(crate) fn damage_owner(&self, id: Option<usize>) -> Option<&Opponent> {

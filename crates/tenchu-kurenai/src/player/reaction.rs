@@ -139,11 +139,12 @@ impl Player {
 
     fn impact_from(&mut self, m: &mut Mission, source: Option<usize>, hit: bool) {
         if hit {
-            if let Some(port) = m
-                .combat
-                .players
-                .iter()
-                .position(|player| player.is_some_and(|p| Some(p.id) == source))
+            if let Some(owner) = source
+                && let Some(port) = m
+                    .combat
+                    .player_owners()
+                    .iter()
+                    .position(|&p| p == Some(owner))
             {
                 self.vibrate_at(m, port as u8, crate::input::Pulse::Hit, 0, 100, 18);
             }

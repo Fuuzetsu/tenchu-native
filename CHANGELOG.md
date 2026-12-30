@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix an Episode 2 co-op stall when the last guard dies of poison
+  after both players cross the gate. Kurenai now waits for the
+  guard’s defeat to finish before advancing.
+
 - Rin’s rope snare now hits a door that closes on the launch frame
   in Kurenai. Both players use their own camera for the shot.
 

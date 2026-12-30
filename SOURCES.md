@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai EP2 poison after a shared gate (2026-12-30)
+
+Checked `tenchu-kurenai-decomp` 8ba3a03
+`src/character/{enemy_activity,enemy_damage_poison,enemy_damage_burn}.c`,
+`src/collision/hit_task.c`, `src/game/episode_events.c` and
+`src/stage/{event_callbacks,warp_request,warp_complete,player_control}.c`.
+A guard can run ten more callbacks after leaving the active rooms.
+The gate blocks fresh attack contacts during the fade, but poison
+can still inflict lethal damage directly in enemyPoisonDamage.
+
+For a two-player EP2 elimination, check unfinished deaths while
+Epidode03CtrlProc waits at step 3. By then judgment 2 locks both
+directions of the return passage. Preserve the guard's own landing
+and death action until the 0x20 flag. The isolated SLPS-25384 cases
+cross gate 91 with a living poisoned guard, restore just after the
+last hit by either hero and reach the exit. Crossing five fields
+earlier still lets a living guard sleep and keeps the return open.
+
 ## Kurenai rope snare aim when a door closes (2026-12-30)
 
 Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` 8ba3a030,

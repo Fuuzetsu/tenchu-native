@@ -91,7 +91,7 @@ impl Mission {
     pub(super) fn eliminate(
         &mut self,
         players: Players<'_>,
-        roster: &Roster,
+        roster: &mut Roster,
         hud: bool,
     ) -> Result<()> {
         let actors =
@@ -156,6 +156,11 @@ impl Mission {
             }
         }
         let g = &mut self.game;
+        // Poison can kill during enemyIsActive's ten fields after both
+        // heroes leave. Judgment 2 closes the return through gates 90/91.
+        if g.episode_step == 3 && players.partner.is_some() {
+            roster.finish_remote_defeats();
+        }
         if g.cutscene_status & 0x31 == 0 {
             if g.episode_step < 4 {
                 g.elimination.fires(g.paused, hud);

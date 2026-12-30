@@ -475,17 +475,37 @@ fn kurenai_disc_coop_gate_elimination_lock() -> Result<()> {
     Ok(())
 }
 
-fn final_guard(w: &mut World, owner: usize, slot: usize) {
+fn final_guard(w: &mut World, owner: usize, slot: usize, item: i16, life: f32) {
     for i in 0..w.roster.slot_count() {
         if i != slot {
             w.roster.kill_enemy(i);
         }
     }
     let guard = &mut w.roster.get_mut(slot).unwrap().unit.actor;
-    guard.life = 10.;
+    guard.life = life;
     let spot = guard.position + Vec3::Z * 200.;
     place_hero(w, owner, spot, 0.);
-    super::scoring::equip(w, owner, 0x2738);
+    super::scoring::equip(w, owner, item);
+}
+
+fn item_and_gate(
+    w: &mut World,
+    owner: usize,
+    ports: &mut [Port; 2],
+    field: usize,
+    walk: usize,
+) -> Result<()> {
+    let walker = 1 - owner;
+    ports[owner].update(Pad {
+        buttons: if field == 10 { TRIANGLE } else { 0 },
+        ..Pad::default()
+    });
+    ports[walker].update(if field >= walk {
+        super::east(actor(w, walker).1.view().yaw - PI, 0)
+    } else {
+        Pad::default()
+    });
+    w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)
 }
 
 fn finish_elimination(w: &mut World, slot: usize) -> Result<()> {
@@ -519,23 +539,14 @@ fn kurenai_disc_coop_gate_on_last_hit() -> Result<()> {
         // Keep the final guard on his EP2 placement. The other hero is
         // twenty walking fields from event 91 in a different room.
         let mut w = opening_as(2, lead, 1)?;
-        final_guard(&mut w, owner, 9);
+        final_guard(&mut w, owner, 9, 0x2738, 10.);
         let walker = 1 - owner;
         place_hero(&mut w, walker, Vec3::new(6290., -1802., -11320.), FRAC_PI_2);
         let hit = 75 + (lead as usize ^ owner);
         let start = hit - 19 + late;
         let mut ports = [Port::default(), Port::default()];
         for field in 0..=hit + 1 {
-            ports[owner].update(Pad {
-                buttons: if field == 10 { TRIANGLE } else { 0 },
-                ..Pad::default()
-            });
-            ports[walker].update(if field >= start {
-                super::east(actor(&w, walker).1.view().yaw - PI, 0)
-            } else {
-                Pad::default()
-            });
-            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            item_and_gate(&mut w, owner, &mut ports, field, start)?;
             if field == hit {
                 let c = &w.roster.get(9).unwrap().unit.actor;
                 assert_eq!((c.life, c.action, c.damage.owner), (0., 0x2c, Some(owner)));
@@ -578,12 +589,70 @@ fn kurenai_disc_coop_gate_on_last_hit() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_before_last_poison_tick() -> Result<()> {
+    for (owner, walk) in [(0, 301), (1, 301), (0, 296)] {
+        let mut w = opening(2)?;
+        final_guard(&mut w, owner, 9, 0x2716, 5.);
+        place_hero(
+            &mut w,
+            1 - owner,
+            Vec3::new(6290., -1802., -11320.),
+            FRAC_PI_2,
+        );
+        // An alert guard survives the dart and its first poison reaction.
+        let e = w.roster.get_mut(9).unwrap();
+        e.unit.actor.flags |= 0x80008000;
+        e.unit.actor.target = Some(owner);
+        e.unit.actor.behavior_state = 17;
+        e.unit.actor.rotation.y = PI;
+        e.unit.model.set_direction(e.unit.actor.rotation);
+        e.unit.actor.change_action(1);
+        w.mission.master.precaution = 17;
+        w.mission.master.frames = 600;
+        w.mission.pending_precaution = 17;
+
+        let mut ports = [Port::default(), Port::default()];
+        for field in 0..=344 - owner {
+            item_and_gate(&mut w, owner, &mut ports, field, walk)?;
+            if field == walk + 36 {
+                let guard = w.roster.get(9).unwrap();
+                assert_eq!(w.mission.game.stage_read_status, 0x4000);
+                assert_eq!(guard.state.active_hold, 9);
+                assert_eq!(guard.unit.actor.poison_owner, Some(owner));
+                assert!(guard.unit.actor.life >= 1.);
+            }
+        }
+        let guard = w.roster.get(9).unwrap();
+        let c = &guard.unit.actor;
+        assert_eq!(w.mission.game.episode_step, 2);
+        if walk == 296 {
+            // Five fields earlier the guard leaves the active set before
+            // the next dose. The team can still go back to his room.
+            assert_eq!(guard.state.active_hold, 0);
+            assert_ne!(c.flags & 0x4000, 0);
+            assert!(c.life >= 1.);
+            assert_eq!(w.mission.game.judgment, 1);
+        } else {
+            assert!(guard.state.active_hold > 0);
+            assert_eq!((c.life, c.action, c.damage.owner), (0., 0x26, Some(owner)));
+            assert_eq!(c.action_flags & 0x20, 0);
+            // The game controller observes the last death next field.
+            let state = world_state(&w)?;
+            w.restore(state.decode::<WorldSnapshot>()?)?;
+            finish_elimination(&mut w, 9)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_gate_after_continue() -> Result<()> {
     use tenchu_kurenai::input::CIRCLE;
 
     for lead in [Hero::Rin, Hero::Ayame] {
         let mut w = opening_as(2, lead, 0)?;
-        final_guard(&mut w, 1, 8);
+        final_guard(&mut w, 1, 8, 0x2738, 10.);
         place_hero(&mut w, 0, Vec3::new(5620., -1802., -11320.), 0.);
         w.player.actor.life = 1.;
         super::scoring::equip(&mut w, 0, 10005);

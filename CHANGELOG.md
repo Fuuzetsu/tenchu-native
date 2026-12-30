@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai’s PS2 character shadows and sky shadows now have separate F1
+  switches. Auto-optimise can lower the cost of character shadows without
+  removing shadows from scenery.
+
 - Spinning tops in Kurenai keep the thrower’s direction after the thrower
   leaves the area. Turning player one no longer redirects the drop.
 

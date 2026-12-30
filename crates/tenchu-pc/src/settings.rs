@@ -572,6 +572,9 @@ pub struct Graphics {
     pub lighting: Lighting,
     pub blob_shadows: bool,
     pub rfd_stencil_shadows: bool,
+    // Earlier profiles used lighting.shadows for both sky and PS2 shadows.
+    #[serde(default)]
+    pub kurenai_character_shadows: Option<bool>,
     pub post: Post,
 }
 
@@ -615,12 +618,18 @@ impl Default for Graphics {
             lighting: Lighting::default(),
             blob_shadows: true,
             rfd_stencil_shadows: true,
+            kurenai_character_shadows: Some(true),
             post: Post::default(),
         }
     }
 }
 
 impl Graphics {
+    pub(crate) fn kurenai_shadows(&self) -> bool {
+        self.kurenai_character_shadows
+            .unwrap_or(self.lighting.shadows)
+    }
+
     pub(crate) fn rendering(&self) -> Rendering {
         // Tests retain the old paths for image comparisons; saved settings cannot disable these.
         #[cfg(test)]
@@ -655,6 +664,8 @@ impl Graphics {
             self.samples = 1;
         }
         self.lighting.validate();
+        self.kurenai_character_shadows
+            .get_or_insert(self.lighting.shadows);
     }
 
     pub fn animated_presentation(&self) -> bool {

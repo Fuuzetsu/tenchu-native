@@ -464,7 +464,7 @@ impl Runtime {
                     "Use lamps, flames and the manual sky light on opaque scenery. Time of day can run separately. Both require shading and leave the stealth rules unchanged."
                 }
                 Item::Shadows => {
-                    "Project original character shadows and let opaque scenery block direct sky light. Moving objects and actors do not cast sky shadows. Lamp and flame shadows use their own limit."
+                    "Let opaque scenery block direct sky light. Moving objects and actors do not cast sky shadows. PS2 character shadows are in Graphics. Lamp and flame shadows use their own limit."
                 }
                 Item::DirectionalIntensity => {
                     "Add a fixed directional light to scenery and water highlights. Requires shading and dynamic lighting. The sun / moon cycle overrides manual sky lighting."
@@ -1342,6 +1342,7 @@ impl Runtime {
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {
             return match item {
+                KurenaiCharacterShadows => None,
                 DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
                 BloodRunoff | BloodModels | BloodWeapons | WeaponBloodMetalOnly
@@ -1432,6 +1433,7 @@ impl Runtime {
                 | KurenaiHealth
                 | KurenaiSkills
                 | KurenaiWidescreen
+                | KurenaiCharacterShadows
                 | KurenaiHudSize
                 | KurenaiAllAreas
         ) {

@@ -172,8 +172,6 @@ impl Shelter {
             .map(|p| p.settings.clone())
             .unwrap_or_default();
         let daylight = points.as_ref().and_then(|p| p.daylight);
-        // Kurenai's projected character shadows and the sky map share
-        // one switch. The point-light budget remains independent.
         let point_shadows = lighting.enabled && lighting.shadow_count > 0 && lighting.intensity > 0;
         let sky_shadows =
             lighting.shadows && (daylight.is_some() || lighting.directional.intensity > 0);

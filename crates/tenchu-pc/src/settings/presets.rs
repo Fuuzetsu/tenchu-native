@@ -292,6 +292,46 @@ mod tests {
     }
 
     #[test]
+    fn kurenai_character_shadow_profiles_preserve_sky_and_other_games() {
+        use crate::settings::{
+            Settings,
+            menu::{self, Item, Page},
+            runtime::Runtime,
+        };
+        let mut s: Settings = serde_json::from_str(
+            r#"{"graphics":{"lighting":{"shadows":false},"blob_shadows":false}}"#,
+        )
+        .unwrap();
+        s.validate();
+        assert!(!s.graphics.kurenai_shadows());
+        assert!(Item::Shadows.change_setting(&mut s, 1));
+        assert!(s.graphics.lighting.shadows && !s.graphics.kurenai_shadows());
+        let rows = menu::rows_for(
+            Runtime::Kurenai,
+            Page::Graphics,
+            &s,
+            &Default::default(),
+            false,
+        );
+        let actors = Item::KurenaiCharacterShadows;
+        assert!(rows.iter().any(|r| r.item == actors && r.value == "Off"));
+        assert!(!rows.iter().any(|r| r.item == Item::Shadows));
+        assert!(actors.reset_setting(&mut s));
+        assert!(s.graphics.kurenai_shadows());
+        assert!(Item::Shadows.change_setting(&mut s, 1));
+        let mut restored: Settings =
+            serde_json::from_value(serde_json::to_value(s).unwrap()).unwrap();
+        restored.validate();
+        let g = &restored.graphics;
+        assert!(g.kurenai_shadows() && !g.lighting.shadows);
+        assert!(g.rfd_stencil_shadows && !g.blob_shadows);
+        for preset in [0, MODERN_HIGH, MODERN_ULTRA] {
+            restored.graphics.set_preset(preset);
+            assert!(restored.graphics.kurenai_shadows() && restored.graphics.lighting.shadows);
+        }
+    }
+
+    #[test]
     fn rfd_stencil_preference_is_independent_of_ps1_blob_shadows() {
         use crate::settings::{
             Settings,

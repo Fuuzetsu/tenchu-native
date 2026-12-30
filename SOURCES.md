@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai projected character and sky shadows (2026-12-30)
+
+The PS2 shadow volumes in `tenchu-kurenai/src/skin/shadow.rs` still follow
+the original scene. Their visibility is now a separate host option like
+the Xbox stencil switch. Kurenai's automatic character-shadow trial in
+`tenchu-pc/src/window/benchmark/tuning.rs` targets those volumes alone.
+The native scenery maps and lighting limits keep their own settings.
+
 ## Kurenai spinning top release direction (2026-12-30)
 
 Checked 8ba3a030 `src/item/koma_attachment.c` and

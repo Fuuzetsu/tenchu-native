@@ -435,6 +435,10 @@ impl Item {
             Self::LightMarkers => &mut settings.graphics.lighting.markers,
             Self::BlobShadows => &mut settings.graphics.blob_shadows,
             Self::RfdStencilShadows => &mut settings.graphics.rfd_stencil_shadows,
+            Self::KurenaiCharacterShadows => settings
+                .graphics
+                .kurenai_character_shadows
+                .get_or_insert(settings.graphics.lighting.shadows),
             Self::Performance => &mut settings.show_performance,
             #[cfg(not(target_arch = "wasm32"))]
             Self::StartupGame => &mut settings.ask_which_game,

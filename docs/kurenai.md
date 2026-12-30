@@ -719,6 +719,13 @@ For a fixed light, turn off the cycle, enable shading and dynamic
 lighting and adjust **F1 → Sky lighting**. Both options leave guard
 detection unchanged. **F8** restores the disc sky and lighting.
 
+**F1 → Graphics → PS2 character shadows** controls the original projected
+shadows for both players and other characters. **Sky shadows** in the sky
+and time settings lets fixed scenery block the sun or moon independently.
+Older profiles use their previous setting for both until you change one.
+The benchmark can switch off PS2 character shadows while leaving sky
+shadows in place.
+
 Under **F1 → Lighting**, turn on **Dynamic lighting** with shading to
 light opaque scenery from nearby lamps, torches and combat effects.
 Choose **Lamp / lantern lights** or **Fire / explosion lights** separately.

@@ -380,6 +380,7 @@ pub enum Item {
     Sharpen,
     FogTint,
     Haze,
+    KurenaiCharacterShadows,
     KurenaiWidescreen,
     KurenaiAllAreas,
     KurenaiHudSize,
@@ -3420,7 +3421,7 @@ pub fn rows_for(
     if runtime == super::runtime::Runtime::Kurenai && matches!(page, Page::Sky | Page::Time) {
         for (item, label, value, _) in &mut entries {
             match item {
-                Item::Shadows => *label = "Character and sky shadows",
+                Item::Shadows => *label = "Sky shadows",
                 Item::DirectionalRadius => {
                     *value = format!("{} m", s.graphics.lighting.directional.radius)
                 }
@@ -3477,10 +3478,10 @@ pub fn rows_for(
             "Resize health bars, the alert gauge and inventory for both players. Target indicators stay on the subject. F8 restores 100%.",
         ));
         entries.push((
-            Item::Shadows,
-            "Character and sky shadows",
-            on(s.graphics.lighting.shadows),
-            "Project the original Kurenai character shadows onto the scene.",
+            Item::KurenaiCharacterShadows,
+            "PS2 character shadows",
+            on(s.graphics.kurenai_shadows()),
+            "Project the original shadows beneath heroes and other characters. Sky and lamp shadows have their own controls.",
         ));
     }
     if xbox && page == Page::Simulation {

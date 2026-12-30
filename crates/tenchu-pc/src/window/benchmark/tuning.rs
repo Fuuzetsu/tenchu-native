@@ -92,7 +92,7 @@ impl Change {
             Self::LocalLights(n) => g.lighting.count = g.lighting.count.min(n),
             Self::Characters(n) => g.models.characters = g.models.characters.min(n),
             Self::HeroModels => g.models.heroes = false,
-            Self::ActorShadows => g.lighting.shadows = false,
+            Self::ActorShadows => g.kurenai_character_shadows = Some(false),
             Self::Foliage(n) => g.models.foliage = g.models.foliage.min(n),
         }
         *g != previous
@@ -445,7 +445,7 @@ mod tests {
         tuner.kurenai = true;
         let mut graphics = ultra();
         let mut reduced = graphics.clone();
-        reduced.lighting.shadows = false;
+        reduced.kurenai_character_shadows = Some(false);
         assert!(tuner.advance(&mut graphics, &scenes(23., Some(10.), 26.), 0));
         assert_eq!(graphics, reduced);
         assert!(!tuner.advance(&mut graphics, &scenes(24., Some(10.), 26.), 4));
@@ -494,7 +494,7 @@ mod tests {
             assert!(tuner.advance(&mut graphics, &scenes(5., Some(22.), 24.), 4));
             assert_eq!(graphics.samples, counts[counts.len() - 2]);
             assert!(tuner.label().contains(&format!("3 / {}", counts.len() + 2)));
-            assert!(graphics.lighting.shadows);
+            assert!(graphics.kurenai_shadows() && graphics.lighting.shadows);
             assert!(!tuner.advance(&mut graphics, &scenes(5., Some(11.), 13.), 8));
             assert!(tuner.passed());
         }
@@ -513,7 +513,7 @@ mod tests {
         assert!(tuner.advance(&mut graphics, &scenes(3., Some(19.), 21.), 8));
         assert!(!graphics.post.enabled);
         assert!(!tuner.advance(&mut graphics, &scenes(3., Some(11.), 13.), 12));
-        assert!(tuner.passed() && graphics.lighting.shadows);
+        assert!(tuner.passed() && graphics.kurenai_shadows() && graphics.lighting.shadows);
     }
 
     #[test]

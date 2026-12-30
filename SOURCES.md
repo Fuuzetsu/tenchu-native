@@ -1,5 +1,25 @@
 # Source provenance
 
+## Kurenai co-op spatial voices (2026-12-30)
+
+Read-only tenchu-kurenai-decomp 8ba3a03
+`src/sound/{spatial_initialize,spatial_update,game_voice}.c`,
+`src/character/player_jump.c` and `src/item/loop_sound_reset.c`.
+Extend the co-op environmental listener rule below to every
+ProLogic task, including actors, detached hits, item loops and
+position cues. Use one closest hero and camera, with ties going to
+the lead. Retain the existing model-distance arbitration for an item
+group, signed loop rolloff, pan slew and task order. The original
+pitch draw happens once on admission, even if a voice is later heard
+from the other view. Both peers make the same choice independently
+of their display. Single views keep the Japanese distance and camera.
+
+In JP EP7 both characters start sound 79 on field 10 of the isolated
+takeoff check. Before this change the remote partner made no pitch
+draw and produced silence. Equal listener poses give matching PCM for
+a retired impact and a looping item. The same scene with the shared
+camera leaves the remote impact out of range.
+
 ## Kurenai STG05 effect visibility (2026-12-30)
 
 Read-only tenchu-kurenai-decomp 8ba3a03

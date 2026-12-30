@@ -193,3 +193,89 @@ fn kurenai_disc_coop_stage_torch_and_camera_handoff() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_takeoff_beside_either_camera() -> Result<()> {
+    use tenchu_kurenai::input::{CROSS, Pad};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    for jumper in 0..2 {
+        let (mut w, mut audio) = party(&assets, 7)?;
+        let start = Vec3::new(13730., -2000., -970.);
+        assert!(start.distance(w.player.actor.position) > 9000.);
+        w.edit_actor(jumper, ActorEdit::Move(start))?;
+        let mut ports = [Port::default(), Port::default()];
+        let mut pitches = 0;
+        for field in 0..16 {
+            ports[jumper].update(Pad {
+                buttons: if field == 3 { CROSS } else { 0 },
+                ..Default::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            // Isolate the jump from the door panels and the other actors.
+            w.mission.game.requests.clear();
+            w.mission.hit_events.retain(|event| {
+                matches!(event,
+                HitEvent::Sound(actor, 0x4f, _) if *actor == jumper)
+            });
+            assert_eq!(w.mission.hit_events.len(), usize::from(field == 10));
+            audio.world(&assets, &mut w, &mut || {
+                pitches += 1;
+                7
+            })?;
+            let samples = audio.tick(&assets, false)?;
+            assert_eq!(samples.iter().any(|s| *s != [0; 2]), field >= 10);
+            assert_eq!(pitches, usize::from(field >= 10));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_distant_effects_and_shared_scene() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let record = |owner, scene, looping| -> Result<Vec<[i16; 2]>> {
+        let (mut w, mut audio) = party(&assets, 7)?;
+        let origin = Vec3::new(13730., -2000., -970.);
+        // Consume the preceding field's camera, then give the same ear
+        // height and projection to each side of the split in turn.
+        audio.world(&assets, &mut w, &mut || 7)?;
+        w.edit_actor(0, ActorEdit::Move(origin))?;
+        if owner == 1 {
+            let p = w.partner.as_mut().unwrap();
+            std::mem::swap(&mut w.camera, &mut p.camera);
+            std::mem::swap(&mut w.player.actor.position, &mut p.player.actor.position);
+            std::mem::swap(&mut w.player.actor.height, &mut p.player.actor.height);
+        }
+        let position = origin + Vec3::new(300., -50., 120.);
+        w.mission.in_cutscene = scene;
+        w.mission.hit_events.push(if looping {
+            HitEvent::LoopSound {
+                item: 0x10001,
+                channel: 1,
+                position,
+            }
+        } else {
+            // A hit posted just before its source left the object list.
+            HitEvent::Sound(0x10000, 38, position)
+        });
+        let mut pcm = Vec::new();
+        for _ in 0..3 {
+            audio.world(&assets, &mut w, &mut || 7)?;
+            w.mission.hit_events.clear();
+            pcm.extend(audio.tick(&assets, false)?);
+        }
+        Ok(pcm)
+    };
+    for looping in [false, true] {
+        let lead = record(0, false, looping)?;
+        assert!(lead.iter().any(|[left, right]| left != right));
+        assert!(lead == record(1, false, looping)?);
+    }
+    assert!(record(1, true, false)?.iter().all(|s| *s == [0; 2]));
+    Ok(())
+}

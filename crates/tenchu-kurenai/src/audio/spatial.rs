@@ -39,7 +39,7 @@ impl super::Audio {
     }
 }
 
-// Both screens share the same EE voice pool and task list. A stage
+// Both screens share the same EE voice pool and task list. Each
 // source uses one listener for distance and the corresponding camera
 // for pan, including when the screens face opposite directions.
 pub(super) struct Listeners {
@@ -290,20 +290,7 @@ impl Spatial {
                     }
                 }
             }
-            // JP breakables, sliding doors, pitfalls and rotating walls.
-            // Detached actors and lesson or survival cues can also have
-            // no object, so restrict the second camera to stage effects.
-            let (listener, range) = if task.object.is_none()
-                && task.looping.is_none()
-                && matches!(task.sound, 47 | 48 | 3153 | 3154 | 3156 | 3159 | 3160)
-            {
-                listeners.closest(task.point)
-            } else {
-                (
-                    &listeners.lead,
-                    distance(listeners.lead.position, task.point),
-                )
-            };
+            let (listener, range) = listeners.closest(task.point);
             let angle = listener.angle(task.point, task.angle);
             task.angle = Some(angle);
             let distance = (range - 150.).max(0.);

@@ -181,6 +181,12 @@ A tie keeps the two views side by side. Each view keeps the selected
 aspect ratio. The layout is a local preference and stays selected across
 graphic presets and F8. Shared scenes and online games use one view.
 
+Both players share one sound mix. During split play, each nearby
+sound uses the closer hero for distance and that hero’s camera for
+left and right. This applies to character actions, impacts, items and
+stage effects. If both are equally close, player one takes priority.
+A shared scene uses its single camera.
+
 Player one handles story progression. In Story and All Missions, choose
 supplies for the lead and press Start, then use either controller to pack
 the other hero’s bag. Triangle on the second page goes back to the

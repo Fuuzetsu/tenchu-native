@@ -831,8 +831,8 @@ mod tests {
         assert_eq!(effects.ee.pop(), None);
 
         // ProLogicLoopInit ignores a stop posted before the task ran. Main
-        // acts on it. The moved actor leaves the primary listener's range
-        // even though it arrives beside the partner.
+        // acts on it. The one-shot reaches the other player without
+        // starting a second sample or making a new pitch request.
         effects.poll();
         spatial.tick(
             &listeners,
@@ -842,6 +842,16 @@ mod tests {
             &mut || panic!(),
         );
         assert_eq!(effects.ee.pop(), Some(Command::Stop(2)));
+        assert!(matches!(effects.ee.pop(), Some(Command::Gain(1, _))));
+        assert_eq!(effects.ee.pop(), None);
+
+        spatial.tick(
+            &listeners,
+            &|_| Some(Vec3::Z * 6000.),
+            &mut effects,
+            &mut random,
+            &mut || panic!(),
+        );
         assert_eq!(effects.ee.pop(), Some(Command::Stop(1)));
         assert_eq!(effects.ee.pop(), None);
     }
@@ -879,6 +889,8 @@ mod tests {
             &mut || 123,
         );
         assert_eq!(random, expected);
+        // The same spatial cue accompanies lesson and Survival departures.
+        assert_eq!(effects.ee.pop(), Some(Command::Play(2, 62, [4000, 0], 941)));
         assert_eq!(
             effects.ee.pop(),
             Some(Command::Play(1, 47, [4000, 0], pitch as u16))

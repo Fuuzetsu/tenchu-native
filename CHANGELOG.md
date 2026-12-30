@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai co-op now plays actions, hits and item sounds near player
+  two even when player one is across the map. Moving between the two
+  cameras keeps a single voice playing.
+
 - Holding player one’s L2 in Kurenai episodes 11 and 12 now hides
   the same effect layers as on the Japanese disc, even while paused.
 

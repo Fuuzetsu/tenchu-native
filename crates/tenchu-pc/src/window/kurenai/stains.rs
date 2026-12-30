@@ -24,6 +24,7 @@ enum Mark {
     Particle(Stain),
     Print(Print),
     Smear(Print, f32),
+    Water { position: Vec3, pool: bool },
 }
 
 fn load_mark<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Mark, D::Error> {
@@ -71,6 +72,20 @@ pub(super) struct Stains {
     wet: Vec<steps::Contact>,
 }
 
+fn in_water(world: &World, position: Vec3) -> bool {
+    let floor = tenchu_kurenai::ground::Ground::new(&world.stage).height(position);
+    // SSP 126 and 281 settle 1.5 cm above their receiver. Keep bridges
+    // and ledges on the object floor even above a flooded grid cell.
+    (floor.y - 1.5 - position.y).abs() < 0.1
+        && floor.attribute.is_some_and(|id| {
+            world
+                .stage
+                .attributes
+                .get(id as u8 as usize)
+                .is_some_and(|&attr| super::tracks::water_attribute(world, attr))
+        })
+}
+
 fn layers(blood: &Blood) -> [bool; 2] {
     [blood.retained_ground(), blood.custom_death(false)]
 }
@@ -115,7 +130,7 @@ impl Stains {
             *self = Self::default();
         }
         let field = world.mission.particles.stage.weather_fields();
-        if enabled == [false; 2]
+        if enabled == [false; 2] && !blood.water()
             || !world.mission.particles.keep_stains()
             || world.mission.game.paused
             || self.field == field
@@ -127,7 +142,9 @@ impl Stains {
         let mut old = std::mem::take(&mut self.live);
         self.live.reserve(old.len());
         for stamp in render::stains(world) {
-            if !enabled[usize::from(stamp.pool)] {
+            let retain = enabled[usize::from(stamp.pool)];
+            let water = blood.water() && (!stamp.pool || blood.death != BloodStyle::Off);
+            if !retain && !water {
                 continue;
             }
             if let Some(index) = old.iter().position(|a| {
@@ -142,6 +159,16 @@ impl Stains {
                 }
                 self.live.push(live);
             } else {
+                let mark = if water && in_water(world, stamp.position) {
+                    Mark::Water {
+                        position: stamp.position,
+                        pool: stamp.pool,
+                    }
+                } else if retain {
+                    Mark::Particle(stamp)
+                } else {
+                    continue;
+                };
                 self.live.push(Live {
                     id: self.next,
                     pool: stamp.pool,
@@ -150,7 +177,7 @@ impl Stains {
                 });
                 self.marks.push_back(Sample {
                     id: self.next,
-                    stamp: Mark::Particle(stamp),
+                    stamp: mark,
                     born: field,
                 });
                 self.next = self.next.wrapping_add(1);
@@ -159,17 +186,32 @@ impl Stains {
         self.footsteps(world, blood);
         let limit = Self::limit(blood);
         self.marks.drain(..self.marks.len().saturating_sub(limit));
-        if blood.timed_original() {
-            self.marks.retain(|m| {
-                lifetime(blood, m.stamp.pool()).is_none_or(|life| field.wrapping_sub(m.born) < life)
-            });
-        }
+        self.marks.retain(|m| {
+            let age = field.wrapping_sub(m.born);
+            if let Mark::Water { .. } = m.stamp {
+                blood.water() && age < u32::from(blood.water_seconds) * 60
+            } else {
+                lifetime(blood, m.stamp.pool()).is_none_or(|life| age < life)
+            }
+        });
+    }
+
+    pub fn water(&self, blood: &Blood) -> impl Iterator<Item = (Vec3, bool, u32, u32)> + '_ {
+        let duration = u32::from(blood.water_seconds) * 60;
+        let pools = blood.death != BloodStyle::Off;
+        self.marks.iter().filter_map(move |m| {
+            let Mark::Water { position, pool } = m.stamp else {
+                return None;
+            };
+            let age = self.field.wrapping_sub(m.born);
+            (age < duration && (!pool || pools)).then_some((position, pool, age, m.id as u32))
+        })
     }
 
     pub fn visible<'a>(&'a self, blood: &'a Blood) -> impl Iterator<Item = (&'a Stain, f32)> {
         self.marks(blood).filter_map(|(m, alpha)| match m {
             Mark::Particle(p) => Some((p, alpha)),
-            Mark::Print(_) | Mark::Smear(..) => None,
+            Mark::Print(_) | Mark::Smear(..) | Mark::Water { .. } => None,
         })
     }
 

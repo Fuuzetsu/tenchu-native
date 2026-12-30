@@ -325,6 +325,18 @@ the upward bursts when a character dies. They require a death pool
 style other than Off. The droplets stop on contact with the ground
 or scenery. **Clear blood** also clears these extra effects.
 
+**Blood on weapons** leaves a coating after direct hits with 19 types
+of blades and spear tips. **Weapon blood on metal only** keeps handles
+and guards clean. Adjust **Weapon blood coverage** for the stained area
+and **Wet weapon blood flow** for the speed of drips. Stowing a weapon
+keeps its marks. Switching weapons clears them.
+
+**Blood diffusion in water** lets fresh ground marks and death pools
+spread in shallow water. Choose 1 to 30 seconds for them to dissolve.
+**Blood drift with water** follows the current in scrolling waterways,
+including the canals in episode 3. At 0% the cloud spreads in place.
+Modern High and Ultra use four seconds and 100% drift.
+
 Turn on **Retain original blood** to keep floor marks and pools after
 the game reuses its effect slots. Modern High and Ultra keep them by
 default. With retention off, **Temporary blood fade** gives Original and

@@ -40,6 +40,7 @@ struct Roofs {
     visible: Vec<usize>,
     preview: bool,
     runoff: Runoff,
+    water: Option<Surfaces>,
     soles: soles::Soles,
     patches: super::floor_marks::Patches,
 }
@@ -56,6 +57,7 @@ impl Roofs {
             visible: stage.visible.to_vec(),
             preview: stage.preview,
             runoff: Runoff::new(stage.roofs()),
+            water: None,
             soles: Default::default(),
             patches: Default::default(),
         })
@@ -263,6 +265,43 @@ impl Atmosphere {
             surfaces: room.runoff.surfaces(),
             patches: &mut room.patches,
         }
+    }
+
+    pub(super) fn blood_water(
+        &mut self,
+        mesh: &mut Mesh,
+        camera: usize,
+        stage: &StageDraw<'_>,
+        stains: &crate::window::kurenai::stains::Stains,
+        settings: &crate::settings::Blood,
+    ) {
+        use crate::{settings::blood_palette, visuals::blood};
+        let mut marks = stains.water(settings).peekable();
+        if marks.peek().is_none() {
+            return;
+        }
+        let room = Roofs::current(&mut self.roofs[camera], stage);
+        let water = room.water.get_or_insert_with(|| stage.water_surfaces());
+        let amount = (f32::from(settings.amount) / 100.).sqrt();
+        let contacts = marks.map(|(position, pool, age, seed)| {
+            let radius = if pool {
+                160. * f32::from(settings.death_size) / 100.
+            } else {
+                80.
+            };
+            (position * UNITS, radius * amount, age, seed)
+        });
+        let mut vertices = blood::Blood::water_from_fields(water, settings, contacts);
+        if vertices.is_empty() {
+            return;
+        }
+        let [r, g, b, mode] = blood_palette::uniform(settings, [64. / 255., 0., 0.]);
+        if mode != 0. {
+            for v in &mut vertices {
+                v.color = [r, g, b];
+            }
+        }
+        mesh.weather(&vertices);
     }
 
     pub(super) fn blood_prints(

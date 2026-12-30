@@ -66,6 +66,35 @@ impl Blood {
         }
     }
 
+    /// Rebuild transient clouds from nominal field contacts. The camera
+    /// selects the available triangles, never the seed or age of a hit.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn water_from_fields(
+        surfaces: &Surfaces,
+        settings: &settings::Blood,
+        contacts: impl Iterator<Item = (Vec3, f32, u32, u32)>,
+    ) -> Vec<Vertex> {
+        let tick = u64::from(settings.water_seconds) * 30;
+        let mut effects = Self {
+            settings: *settings,
+            tick: Some(tick),
+            ..Default::default()
+        };
+        for (position, radius, age, seed) in contacts {
+            let Some(hit) = surfaces.water_at(position) else {
+                continue;
+            };
+            effects.seed = seed;
+            effects.water_hit(
+                surfaces,
+                hit,
+                radius,
+                tick.saturating_sub(u64::from(age / 2)),
+            );
+        }
+        effects.water_geometry(surfaces, 0.).vertices
+    }
+
     pub(crate) fn water_geometry(&self, surfaces: &Surfaces, alpha: f32) -> Geometry {
         let mut vertices = Vec::new();
         if self.settings.water() {

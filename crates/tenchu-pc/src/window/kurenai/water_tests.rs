@@ -467,3 +467,86 @@ fn kurenai_waterfall_spray_uses_camera_depth() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384 and graphics adapter"]
+fn kurenai_disc_water_diffusion() -> Result<()> {
+    use super::screen_tests::{coop, draw_tracks};
+    use crate::{settings::Blood, window::kurenai::tracks::Tracks};
+    use glam::Vec3;
+    use tenchu_kurenai::{player::View, world::ActorEdit};
+
+    let (mut g, assets, mut world) = coop()?;
+    world.mission.game.flags = 0;
+    world.mission.enemy_control = 1;
+    let center = Vec3::new(16600., -901., -8920.);
+    world.edit_actor(1, ActorEdit::Move(center))?;
+    let victim = &mut world.partner.as_mut().unwrap().player.actor;
+    victim.life = 0.;
+    victim.change_action(0x20);
+
+    let mut tracks = Tracks::default();
+    g.options.blood = Blood::modern();
+    for _ in 0..202 {
+        world.tick_coop(
+            [&Default::default(), &Default::default()],
+            [Control::default(); 2],
+            &mut || 7,
+        )?;
+        tracks.stains.advance(&world, &g.options.blood);
+    }
+    assert!(
+        tracks
+            .stains
+            .water(&g.options.blood)
+            .any(|(_, pool, age, _)| pool && age >= 50)
+    );
+    // Inspect the surface before the defeat fade obscures both cameras.
+    world.mission.game.fade.alpha = 0.;
+    let saved = postcard::to_allocvec(&tracks).unwrap();
+    let restored = postcard::from_bytes(&saved).unwrap();
+
+    let target = g.gpu.capture_target([1024, 384]);
+    g.options.cinematic = [-1., 1.].map(|side| {
+        Some((
+            View {
+                eye: center + Vec3::new(side * 110., -225., 100.),
+                target: center - Vec3::Y * 40.,
+                ..Default::default()
+            },
+            420.,
+        ))
+    });
+    g.options.hud = false;
+    let show = |g: &mut Graphics, t: &Tracks, name| {
+        draw_tracks(g, &assets, &world, &target, name, Some(t))
+    };
+    let flow = show(&mut g, &tracks, "water-drift")?;
+    assert!(flow == show(&mut g, &restored, "")?);
+    g.options.blood.water_flow = 0;
+    let still = show(&mut g, &tracks, "water-still")?;
+    g.options.blood.water_seconds = 1;
+    assert!(
+        tracks
+            .stains
+            .water(&g.options.blood)
+            .all(|(_, _, age, _)| age < 60)
+    );
+    g.options.blood.water_seconds = 0;
+    let off = show(&mut g, &tracks, "water-dry")?;
+    for (a, b) in [(&flow, &still), (&still, &off)] {
+        let mut changed = [0; 2];
+        for (i, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+            changed[(i % 1024) / 512] += usize::from(p != q);
+        }
+        assert!(
+            changed.into_iter().all(|n| n > 50 && n < 512 * 384 / 3),
+            "{changed:?}"
+        );
+    }
+    g.options.blood = Blood::modern();
+    assert_eq!(postcard::to_allocvec(&tracks).unwrap(), saved);
+    tracks.stains.clear();
+    assert!(tracks.stains.water(&g.options.blood).next().is_none());
+    Ok(())
+}

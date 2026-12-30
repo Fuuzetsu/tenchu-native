@@ -52,12 +52,14 @@ pub(super) fn climate(world: &World) -> Climate {
     }
 }
 
+pub(super) fn water_attribute(world: &World, attr: u8) -> bool {
+    matches!(attr, 13 | 15) || attr == 12 && matches!(world.stage.episode, 13 | 14 | 28 | 37)
+}
+
 pub(super) fn contacts<'a>(world: &'a World, mut visit: impl FnMut(&'a Actor, bool)) {
     let mut contact = |unit: &'a Actor| {
         let attr = world.stage.attributes[usize::from(unit.actor.ground_type)];
-        let water = matches!(attr, 13 | 15)
-            || attr == 12 && matches!(world.stage.episode, 13 | 14 | 28 | 37);
-        visit(unit, water);
+        visit(unit, water_attribute(world, attr));
     };
     contact(&world.player);
     if let Some(p) = &world.partner

@@ -1,5 +1,7 @@
 //! A camera references the static SMP vertices with its own index list.
 //! Only new vertices created by VU slicing follow the static pool.
+#[path = "blood_water.rs"]
+mod blood_water;
 #[path = "vegetation.rs"]
 mod vegetation;
 #[path = "waterfalls.rs"]
@@ -16,6 +18,7 @@ use tenchu_kurenai::{
 
 pub(in crate::window::kurenai::graphics) struct StageDraw<'a> {
     pub source: &'a Mesh,
+    pub water_steps: &'a [Option<f32>],
     pub strips: &'a [Strip],
     pub batches: &'a [Batch],
     pub chunks: &'a [Range<usize>],
@@ -57,6 +60,7 @@ impl Backdrop {
         let batches = &self.source.batches;
         StageDraw {
             source: &self.source,
+            water_steps: &[],
             strips: &layer.strips,
             batches,
             chunks: std::slice::from_ref(&(0..batches.len())),

@@ -503,6 +503,8 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         Item::BloodConform,
         Item::BloodyFootprints,
         Item::BloodFadeSeconds,
+        Item::BloodWaterSeconds,
+        Item::BloodWaterFlow,
         Item::BloodMarks,
         Item::BloodMemory,
         Item::ClearBlood,
@@ -523,6 +525,7 @@ fn kurenai_blood_settings_follow_the_visual_preset() {
         assert!(effects.splashes && effects.gunfire && effects.sparks && effects.spark_density > 0);
         let b = settings.rendering().graphics.blood;
         assert!(b.weapons && b.weapon_metal_only);
+        assert_eq!((b.water_seconds, b.water_flow), (4, 100));
         assert_eq!((b.weapon_coverage, b.weapon_flow), (140, 100));
         assert_eq!([b.hit, b.ground, b.death], [BloodStyle::Modern; 3]);
         assert!(Item::BloodHit.change_setting(&mut settings, 1));

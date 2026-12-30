@@ -1,5 +1,20 @@
 # Source provenance
 
+## Kurenai water diffusion (2026-12-30)
+
+This presentation option uses JP tasks 126 and 281 as inputs. See
+tenchu-kurenai-decomp 8ba3a03 src/model/background_{animation,display,
+texture_animation,water}.c and the existing particle, foot and SMP
+ports. Test the actual 1.5 cm floor separation and the footstep water
+attribute, so a bridge over water can retain dry marks. Record only
+the settled location, pool flag, field and sequence number. Project
+on loaded, gently sloping water strips for each camera. Use the shared
+visuals/blood/water.rs diffusion and surfaces/water.rs current projection.
+Scale the primary SMP V offset by two fields per visual step and divide
+by the original image height. Exclude framebuffer waves, oscillation
+and falls from steady drift. No texture or mesh data goes into a save.
+This does not simulate water chemistry or change any combat task.
+
 ## Kurenai guard injury alerts (2026-12-30)
 
 Checked 8ba3a030 `src/character/{enemy_status_entry,enemy_master_message,

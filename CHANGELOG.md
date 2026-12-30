@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Blood diffusion in water** and **Blood drift with water** now work
+  in Kurenai’s shallow waterways. Both views follow the same marks.
+  Modern High and Ultra use four seconds of diffusion.
+
 - An injured guard in Kurenai can alert nearby guards as soon as the
   hit lands. Quiet kills still leave them undisturbed.
 

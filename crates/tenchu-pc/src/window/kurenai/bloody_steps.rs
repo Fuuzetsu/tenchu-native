@@ -60,7 +60,8 @@ impl Stains {
     pub(super) fn footsteps(&mut self, world: &World, blood: &Blood) {
         if !(blood.footprints || blood.smears) || !blood.retained_ground() {
             self.wet.clear();
-            self.marks.retain(|m| matches!(m.stamp, Mark::Particle(_)));
+            self.marks
+                .retain(|m| matches!(m.stamp, Mark::Particle(_) | Mark::Water { .. }));
             return;
         }
         if !world.playing() || world.mission.game.hidden || world.mission.particles.no_blood {

@@ -133,6 +133,12 @@ impl Runtime {
                 Item::BloodGround => {
                     "Change the floor marks left by a hit. Modern keeps settled marks. Original and Original HD use the game’s timing unless you change retention or fade."
                 }
+                Item::BloodWaterSeconds => {
+                    "Diffuse fresh ground marks and death pools in shallow water. Choose how many seconds they take to disperse. Zero disables diffusion."
+                }
+                Item::BloodWaterFlow => {
+                    "Move blood with the scrolling water surface. Zero keeps it in place as it spreads. Still ponds and reversing waves have no steady current."
+                }
                 Item::BloodRetain => {
                     "Keep Original or Original HD floor marks and death pools after the game reuses their slots. Both views share one history."
                 }
@@ -1337,7 +1343,8 @@ impl Runtime {
                 BloodPreset | BloodHit | BloodGround | BloodDeath | BloodAmount | BloodDrips
                 | BloodSeconds | BloodSpurts | DeathGush | GushStyle | GushSeconds
                 | BloodDeathSize | BloodRetain | BloodConform | BloodyFootprints | CorpseSmears
-                | BloodFadeSeconds | BloodMarks | BloodMemory | ClearBlood => None,
+                | BloodFadeSeconds | BloodWaterSeconds | BloodWaterFlow | BloodMarks
+                | BloodMemory | ClearBlood => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
                 | SnowCover | SnowDrift | Footprints | FootprintSeconds | ClearFootprints

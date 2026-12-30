@@ -237,6 +237,7 @@ struct Stage {
     episode: u8,
     heroes: (Hero, Option<Hero>),
     scene: Scenery,
+    water_steps: Vec<Option<f32>>,
     chunks: Vec<Range<usize>>,
     areas: Option<areas::Areas>,
     materials: materials::Materials,
@@ -576,6 +577,7 @@ impl Graphics {
             self.gpu
                 .set_artwork(self.artwork.clone(), self.options.upscale);
             let areas = preview.then(|| areas::Areas::new(&scene));
+            let water_steps = geometry::StageDraw::water_steps(&scene);
             let (stage, chunks, materials, projected) =
                 Mesh::scenery(&mut self.gpu, &mut scene, world.stage.episode);
             let overlay = overlay::Overlay::new(
@@ -604,6 +606,7 @@ impl Graphics {
                 dome: Default::default(),
                 casters: None,
                 scene,
+                water_steps,
                 chunks,
                 areas,
                 materials,
@@ -732,6 +735,7 @@ impl Graphics {
         let aspect = self.options.aspect(world);
         let map = geometry::StageDraw {
             source: &stage.stage,
+            water_steps: &stage.water_steps,
             strips: &stage.scene.strips,
             batches,
             chunks,

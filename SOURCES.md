@@ -1,5 +1,14 @@
 # Source provenance
 
+## Kurenai weapon lifetime at cutscene entry (2026-12-30)
+
+Checked 8ba3a030 `src/character/{player_main,weapon}.c`. The weapon
+lifetime check follows the switch to action 1 and motion 0 when the
+cast takes control. Apply it to the suspended co-op partner as well.
+On Japanese episode 0 the director takes over during Rin's first swing.
+Exercise the remaining hit volumes through field 4483 in the full
+scene and field 38 with Start held during playback.
+
 ## Kurenai shared Continue during a pitfall (2026-12-30)
 
 Checked 8ba3a030 `src/game/{control,continue,checkpoints}.c` and

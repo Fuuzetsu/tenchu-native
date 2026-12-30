@@ -285,6 +285,62 @@ fn kurenai_disc_coop_controls_and_contacts() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_cast_during_attack() -> tenchu_assets::Result<()> {
+    use tenchu_kurenai::input::{SQUARE, START};
+
+    for (lead, coop, skip) in [
+        (Hero::Rin, false, false),
+        (Hero::Rin, true, true),
+        (Hero::Ayame, true, false),
+        (Hero::Ayame, true, true),
+    ] {
+        let mut w = party(0, true, 0, lead, coop);
+        let mut port = Port::default();
+        for _ in 0..12 {
+            w.tick(&port, Control::default(), &mut || 7)?;
+        }
+        // The first swing settles onto the floor across the y > -1410
+        // threshold. Rin's attack is still active at CutReadSeTask.
+        place_hero(&mut w, 0, Vec3::new(8200., -1410., -6750.), 0.);
+        let resume = if skip { 38 } else { 4483 };
+        for t in 0..=resume {
+            port.update(Pad {
+                buttons: match t {
+                    0 => SQUARE,
+                    29.. if skip => START,
+                    _ => 0,
+                },
+                ..Default::default()
+            });
+            if coop {
+                w.tick_coop([&port; 2], [Control::default(); 2], &mut || 7)?;
+            } else {
+                w.tick(&port, Control::default(), &mut || 7)?;
+            }
+            let players = &w.mission.combat.players;
+            if t == 17 {
+                let rin = usize::from(lead != Hero::Rin);
+                assert!(players[rin].unwrap().strike.active());
+            } else if t >= 18 {
+                let in_scene = t < resume;
+                assert_eq!(w.story.as_ref().unwrap().cast.player.active, in_scene);
+                assert!(!w.player.actor.strike.active());
+                if let Some(p) = &w.partner {
+                    assert_eq!(p.visible, !in_scene);
+                    assert!(!p.player.actor.strike.active());
+                }
+                for player in players.iter().flatten() {
+                    assert_eq!(player.strike.hits, [Hit::None; 2]);
+                }
+            }
+        }
+        assert_eq!(w.mission.game.episode_step, 3);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_weapons_across_scene() {
     use tenchu_kurenai::{
         input::{RIGHT, START, TRIANGLE},

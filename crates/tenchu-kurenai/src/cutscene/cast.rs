@@ -168,6 +168,8 @@ impl Player {
         self.camera_action = 0;
         self.actor.offset_partner = None;
         self.lock_target = None;
+        // player_main checks the weapon lifetime after the cast takeover.
+        self.weapons.finish_action(&mut self.actor, &mut self.model);
         Ok(())
     }
 }

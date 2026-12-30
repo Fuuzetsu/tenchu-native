@@ -456,6 +456,7 @@ impl World {
                         && let Some(story) = story
                     {
                         story.cast.start_player(player, data)?;
+                        player.actor.update_contact(&mut m.combat, true);
                     }
                 }
                 roster.apply_responses(data, m, first)?;

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai ends both heroes’ active weapon strikes as soon as a
+  cutscene takes over.
+
 - Kurenai co-op no longer spends a second Easy continue when both
   heroes fall into a pit a few frames apart.
 

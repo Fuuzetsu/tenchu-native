@@ -593,6 +593,72 @@ fn kurenai_disc_coop_bowgun_defeat_event() {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_boss_guard_handoff() -> tenchu_assets::Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::{checkpoint::WorldSnapshot, input::R2};
+
+    for (lead, coop) in [(Hero::Rin, false), (Hero::Rin, true), (Hero::Ayame, true)] {
+        let mut w = arena_players(21, lead, coop);
+        let rin = usize::from(lead == Hero::Ayame);
+        let ayame = 1 - rin;
+        let boss = &w.roster.get(0).unwrap().unit;
+        let yaw = wrap(boss.model.angles.y + std::f32::consts::PI);
+        let (x, z) = yaw.sin_cos();
+        let center = boss.actor.position + Vec3::new(x, 0., z) * 88.;
+        let side = Vec3::new(z, 0., -x) * 16.;
+        place_hero(&mut w, rin, center + side, yaw);
+        if coop {
+            place_hero(&mut w, ayame, center - side, yaw);
+        }
+
+        let mut ports = [Port::default(), Port::default()];
+        for t in 0..=66 {
+            for (i, port) in ports.iter_mut().enumerate() {
+                let swing = if i == rin { 3 } else { 51 };
+                port.update(Pad {
+                    buttons: R2 | if t == swing { SQUARE } else { 0 },
+                    ..Pad::default()
+                });
+            }
+            if coop {
+                w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            } else {
+                w.tick(&ports[0], Control::default(), &mut || 11)?;
+            }
+            let boss = &w.roster.get(0).unwrap().unit.actor;
+            match t {
+                19 => {
+                    assert_eq!((boss.action, boss.damage.owner), (0x1d, Some(rin)));
+                    assert_eq!(boss.guard.remaining, 760);
+                }
+                56 if coop => {
+                    // The target changed while both heroes were attacking.
+                    assert_eq!((boss.target, boss.damage.owner), (Some(ayame), Some(rin)));
+                    w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+                }
+                63 => assert_ne!(boss.flags & 0x20, 0),
+                64 => {
+                    assert_eq!(boss.flags & 0x20, 0);
+                    if let Some(p) = &w.partner {
+                        let actors = [&w.player.actor, &p.player.actor];
+                        assert_eq!(actors[rin].action_flags & 0x10, 0);
+                        assert_ne!(actors[ayame].action_flags & 0x10, 0);
+                    }
+                }
+                66 if coop => {
+                    assert_eq!((boss.action, boss.damage.owner), (0x24, Some(ayame)));
+                    assert_eq!(boss.guard.remaining, 787);
+                    assert!(boss.life < 100.);
+                }
+                _ => (),
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_boss_counter() -> tenchu_assets::Result<()> {
     use crate::kurenai::checkpoint_tests::world_state;
     use tenchu_kurenai::checkpoint::WorldSnapshot;

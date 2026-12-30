@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai bosses release an automatic block when the attacker’s combo
+  ends, even if the other hero has already started swinging.
+
 - **F1 → Persistent effects → Death pools beneath heroes** in Kurenai
   hides player pools on land and in water while keeping guard pools.
   Both players’ pools remain visible by default.

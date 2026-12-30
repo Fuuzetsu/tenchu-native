@@ -70,7 +70,16 @@ impl Enemy {
         let c = &mut self.unit.actor;
         let distance = (c.position - player.position).length();
         self.state.player_distance = distance;
-        if !c.companion() && player.action_flags & 0x10 == 0 {
+        // enemyGuard latches automatic blocks through the current combo.
+        // A handoff to another attacking hero cannot extend that combo
+        // past the last swing of the hero who triggered it.
+        if !c.companion()
+            && c.flags & 0x20 != 0
+            && (player.action_flags & 0x10 == 0
+                || m.combat.players[1].as_ref().is_some_and(|other| {
+                    c.damage.owner == Some(other.id) && other.action_flags & 0x10 == 0
+                }))
+        {
             c.flags &= !0x20;
         }
         if m.game.cutscene_status & 1 != 0 {

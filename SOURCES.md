@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai co-op guard handoffs (2026-12-30)
+
+Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_main,
+enemy_damage_guard,enemy_think_guard,enemy_think_kill,guard}.c.
+enemyGuard sets enemy flag 0x20 for automatic blocks. enemy_main
+clears it when the player ends the attack. The flag also restricts
+the enemy's attack selection. In co-op another hero can become the
+target before the original attack ends. Check the blocked owner's
+attack bit in that case too. The separate active guard response still
+uses action flag 0x100000. The JP episode 21 fixture compares solo and
+both co-op orders, restores during the handoff and observes Ayame's
+strike after Rin recovers.
+
 ## Kurenai hero death pools (2026-12-30)
 
 Read tenchu-kurenai-decomp 8ba3a03 src/character/{enemy_death_loop,

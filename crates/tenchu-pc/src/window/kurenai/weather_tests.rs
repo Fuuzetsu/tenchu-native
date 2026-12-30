@@ -334,6 +334,9 @@ fn kurenai_weather_settings_affect_presentation_only() {
         Item::PoolingSpeed,
         Item::SnowCover,
         Item::SnowDrift,
+        Item::Footprints,
+        Item::FootprintSeconds,
+        Item::ClearFootprints,
         Item::RainHaze,
         Item::RainStreaks,
         Item::RoofRunoff,
@@ -350,7 +353,7 @@ fn kurenai_weather_settings_affect_presentation_only() {
         assert!(rows.iter().any(|row| row.item == item));
         assert_ne!(runtime.help(item, "fallback"), "fallback");
     }
-    assert!(rows.iter().all(|row| row.item != Item::Footprints));
+    assert!(rows.iter().all(|row| row.item != Item::BakedSnowFootprints));
     assert_eq!(
         settings.rendering().graphics.weather.mode,
         WeatherMode::Original
@@ -842,5 +845,135 @@ fn kurenai_disc_roof_runoff() -> Result<()> {
     assert!(rain != draw(&world, &settings, None, "")?);
     world.restore(state.decode::<WorldSnapshot>()?)?;
     assert!(rain == draw(&world, &settings, None, "")?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_snow_footprints() -> Result<()> {
+    use super::Interface;
+    use crate::{
+        settings::{Weather, WeatherMode},
+        window::kurenai::tracks::Tracks,
+    };
+    use tenchu_kurenai::input::{Pad, Port};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = load(&assets, 0, Vec3::new(2410., -5000., -8100.))?;
+    w.mission.practice.stealth = true;
+    let settings = Weather {
+        mode: WeatherMode::Snow,
+        amount: 200,
+        wind: 0,
+        snow: 100,
+        ..Default::default()
+    };
+    let mut tracks = Tracks::default();
+    let mut pads = [Port::default(), Port::default()];
+    for field in 0..600 {
+        for (i, port) in pads.iter_mut().enumerate() {
+            port.update(Pad {
+                left: if (468..570).contains(&field) {
+                    [127, if i == 0 { 0 } else { 254 }]
+                } else {
+                    [127; 2]
+                },
+                ..Default::default()
+            });
+        }
+        w.tick_coop([&pads[0], &pads[1]], [Control::default(); 2], &mut || 4)?;
+        tracks.advance(&w, &settings);
+    }
+    let saved = checkpoint(&w)?.bytes()?;
+    assert!(!tracks.empty());
+    let mut g = pollster::block_on(async {
+        let adapter = wgpu::Instance::default()
+            .request_adapter(&Default::default())
+            .await
+            .unwrap();
+        Graphics::new(&adapter, wgpu::TextureFormat::Rgba8Unorm).await
+    })?;
+    let mut actors = std::collections::BTreeSet::new();
+    for (mark, _) in tracks.marks(&settings) {
+        actors.insert(mark.owner);
+    }
+    assert!(
+        actors.contains(&0) && actors.contains(&1) && actors.len() > 2,
+        "{actors:?}"
+    );
+    let (anchor, _) = tracks
+        .marks(&settings)
+        .filter(|(mark, _)| mark.owner == 1)
+        .nth(2)
+        .unwrap();
+    let courtyard = tenchu_kurenai::player::View {
+        eye: anchor.position + Vec3::new(-45., -165., -110.),
+        target: anchor.position,
+        ..Default::default()
+    };
+    g.options.focal = 340.;
+    let mut draw = |tracks: &Tracks, enabled, camera, review: &str| -> Result<_> {
+        g.options.camera = camera;
+        g.options.weather = settings.clone();
+        g.options.weather.footprints = enabled;
+        let target = g.gpu.capture_target([1536, 576]);
+        g.play(
+            &assets,
+            &w,
+            Interface {
+                pause: &Default::default(),
+                tracks: Some(tracks),
+                subtitles: false,
+                result: None,
+            },
+            &target,
+        )?;
+        if !review.is_empty()
+            && let Some(dir) = std::env::var_os("TENCHU_MODEL_REVIEW")
+        {
+            capture::read_image(
+                &g.gpu.device,
+                &g.gpu.queue,
+                &target,
+                &std::path::Path::new(&dir).join(format!("kurenai-snow-{review}.png")),
+            )?;
+        }
+        capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+    };
+    let compare = |with: &[u8], blank: &[u8]| {
+        let mut changed = [0; 2];
+        for (i, (a, b)) in with.chunks_exact(4).zip(blank.chunks_exact(4)).enumerate() {
+            changed[(i / 768) % 2] += usize::from(a != b);
+        }
+        changed
+    };
+    // P1 faces an interior wall, with a sliver of the courtyard on the left.
+    let inside = compare(
+        &draw(&tracks, true, None, "inside")?,
+        &draw(&tracks, false, None, "")?,
+    );
+    assert!(inside[0] < 30 && inside[1] > 30, "{inside:?}");
+    let blank = draw(&tracks, false, Some(courtyard), "blank")?;
+    let with = draw(&tracks, true, Some(courtyard), "footprints")?;
+    let changed = compare(&with, &blank);
+    assert!(
+        changed[0] > 30 && changed[1] == inside[1],
+        "{changed:?} {inside:?}"
+    );
+    assert!(draw(&tracks, true, Some(courtyard), "")? == with);
+    let mut burial: Tracks =
+        postcard::from_bytes(&postcard::to_allocvec(&tracks).unwrap()).unwrap();
+    tracks.clear();
+    assert!(draw(&tracks, true, Some(courtyard), "")? == blank);
+    assert!(checkpoint(&w)?.bytes()? == saved);
+    let mut snowfall = settings;
+    snowfall.footprint_seconds = 10;
+    // At double snowfall a fresh step disappears within five seconds.
+    for _ in 0..300 {
+        step(&mut w)?;
+        burial.advance(&w, &snowfall);
+    }
+    assert!(burial.marks(&snowfall).all(|(mark, _)| mark.owner > 1));
     Ok(())
 }

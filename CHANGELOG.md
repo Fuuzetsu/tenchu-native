@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now supports **F1 → Weather → Snow footprints**. Both heroes and
+  patrolling guards leave tracks on snowy ground. Adjust **Fresh-snow burial**
+  or clear the tracks in both views without clearing the snow.
+
 - Fixed a Kurenai restart error when a boss grabbed either hero during
   the fade after confirming Retry.
 

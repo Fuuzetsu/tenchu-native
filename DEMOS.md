@@ -1,5 +1,13 @@
 # Native feature showcase
 
+For [Kurenai](docs/kurenai.md), use **F6 → Missions → Stage 00** to open a
+practice copy of the stage. Set **F1 → Weather** to **Snow** and enable
+**Snow footprints**. Walk from the covered passage into the courtyard
+between the stone lanterns. Once the snow settles, use **F3** to pause and
+**F2** to look down at the tracks. Compare with **F8**, or choose **Clear
+footprints** to keep the snow and remove the tracks. You can also try this
+with both players. Each camera shows the same tracks from its own angle.
+
 For [Return from Darkness](docs/rfd.md), use **F1 → General → Benchmarks**
 to compare four scenes from your Xbox disc. For an interactive comparison,
 start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle

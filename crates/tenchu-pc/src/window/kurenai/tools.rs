@@ -851,6 +851,10 @@ impl Session {
                         self.settings.kurenai_mouse_camera = !self.settings.kurenai_mouse_camera;
                     }
                     Edit::Reset(CameraRelative) => self.settings.kurenai_mouse_camera = false,
+                    Edit::Change(ClearFootprints, _) => {
+                        self.campaign.clear_tracks();
+                        return Ok(());
+                    }
                     Edit::Change(ClearWeather, _) => {
                         self.settings.graphics.weather.mode = settings::WeatherMode::Clear;
                     }

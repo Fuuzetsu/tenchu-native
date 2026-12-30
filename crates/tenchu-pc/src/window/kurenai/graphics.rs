@@ -202,6 +202,7 @@ enum Scene {
 #[derive(Clone, Copy)]
 pub(super) struct Interface<'a> {
     pub pause: &'a tenchu_kurenai::pause::Pause,
+    pub tracks: Option<&'a super::tracks::Tracks>,
     pub subtitles: bool,
     pub result: Option<&'a tenchu_kurenai::results::RoundResult>,
 }
@@ -493,6 +494,7 @@ impl Graphics {
             world,
             Interface {
                 pause: &Default::default(),
+                tracks: None,
                 subtitles: true,
                 result: None,
             },
@@ -861,7 +863,7 @@ impl Graphics {
                     view,
                     aspect,
                     &self.options.weather,
-                    (index, &map),
+                    (index, &map, ui.tracks),
                 );
             }
             captures

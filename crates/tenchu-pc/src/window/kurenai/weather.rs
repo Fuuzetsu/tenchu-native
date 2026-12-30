@@ -7,11 +7,12 @@ use super::{
 };
 use crate::{
     render_mesh,
-    settings::{Climate, Weather as Settings},
+    settings::Weather as Settings,
     visuals::{
         surfaces::{GridFace, Surfaces},
         weather::{Accumulation, Runoff},
     },
+    window::kurenai::tracks::{Tracks, climate},
 };
 use glam::{Mat4, Vec3};
 use tenchu_kurenai::ground::Ground;
@@ -26,6 +27,7 @@ pub(super) struct Atmosphere {
     roofs: [Option<Roofs>; 2],
     surface: Option<WeatherSurface>,
     active: bool,
+    snow: f32,
     haze: bool,
 }
 
@@ -33,6 +35,7 @@ struct Roofs {
     visible: Vec<usize>,
     preview: bool,
     runoff: Runoff,
+    soles: soles::Soles,
 }
 
 fn cover_faces(stage: &tenchu_assets::kurenai::Stage) -> impl Iterator<Item = [Vec3; 3]> {
@@ -106,12 +109,8 @@ fn rain_height(ground: &Ground<'_>, position: Vec3) -> Option<f32> {
     height.attribute.map(|_| height.y * UNITS)
 }
 
-fn climate(world: &World) -> Climate {
-    Climate {
-        stage: usize::from(world.stage.episode),
-        snow: false,
-    }
-}
+#[path = "soles.rs"]
+mod soles;
 
 impl Atmosphere {
     pub(super) fn prepare(&mut self, gpu: &Gpu, world: &World, options: &Options) {
@@ -124,6 +123,7 @@ impl Atmosphere {
         let sample = self
             .accumulation
             .sample(fields, climate(world), &options.weather);
+        self.snow = sample.snow;
         let lit = options.shading && options.lighting.enabled;
         self.active = lit || sample.wet + sample.puddles + sample.snow > 0.;
         self.haze = options.weather.resolved(sample.conditions).haze_strength() > 0.;
@@ -172,12 +172,13 @@ impl Atmosphere {
         view: Projection,
         aspect: Aspect,
         settings: &Settings,
-        (index, stage): (usize, &StageDraw<'_>),
+        (index, stage, tracks): (usize, &StageDraw<'_>, Option<&Tracks>),
     ) {
         let fields = world.mission.particles.stage.weather_fields();
         let climate = climate(world);
         let settings = settings.resolved(settings.conditions(u64::from(fields / 2), climate));
-        if !settings.mode.precipitates() {
+        let tracks = tracks.filter(|t| settings.footprints && self.snow > 0.01 && !t.empty());
+        if !settings.mode.precipitates() && tracks.is_none() {
             return;
         }
         let surfaces = self.shelter.get_or_insert_with(|| shelter(&world.stage));
@@ -187,23 +188,36 @@ impl Atmosphere {
             * Mat4::from_scale(Vec3::splat(1. / UNITS));
         let eye = view.eye * UNITS;
         let roofs = &mut self.roofs[index];
-        let runoff = (settings.mode.rain()
+        let drips = settings.mode.rain()
             && settings.runoff
             && settings.runoff_amount > 0
-            && settings.amount > 0)
-            .then(|| {
-                if roofs
-                    .as_ref()
-                    .is_none_or(|r| r.visible != stage.visible || r.preview != stage.preview)
-                {
-                    *roofs = Some(Roofs {
-                        visible: stage.visible.to_vec(),
-                        preview: stage.preview,
-                        runoff: Runoff::new(stage.roofs()),
-                    });
-                }
-                &mut roofs.as_mut().unwrap().runoff
+            && settings.amount > 0;
+        if (drips || tracks.is_some())
+            && roofs
+                .as_ref()
+                .is_none_or(|r| r.visible != stage.visible || r.preview != stage.preview)
+        {
+            *roofs = Some(Roofs {
+                visible: stage.visible.to_vec(),
+                preview: stage.preview,
+                runoff: Runoff::new(stage.roofs()),
+                soles: Default::default(),
             });
+        }
+        if let (Some(tracks), Some(room)) = (tracks, roofs.as_mut()) {
+            room.soles.draw(
+                mesh,
+                tracks,
+                &settings,
+                self.snow,
+                camera,
+                (room.runoff.surfaces(), surfaces, &ground),
+            );
+        }
+        if !settings.mode.precipitates() {
+            return;
+        }
+        let runoff = roofs.as_mut().filter(|_| drips).map(|r| &mut r.runoff);
         let geometry =
             self.accumulation
                 .field(fields, (camera, eye), &settings, surfaces, height, runoff);

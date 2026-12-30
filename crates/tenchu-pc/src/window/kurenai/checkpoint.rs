@@ -7,6 +7,18 @@ use tenchu_kurenai::checkpoint::{AudioSnapshot, WorldSnapshot};
 
 const SIGNATURE: &str = "kurenai-jp-19";
 
+// The original jp-19 JSON array ends after the HUD size. Append the
+// optional snow contacts only for recordings that actually need them.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Visuals<G, T>(
+    G,
+    bool,
+    bool,
+    bool,
+    u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")] Option<T>,
+);
+
 #[derive(serde::Deserialize)]
 pub(in crate::window::kurenai) struct Checkpoint {
     signature: String,
@@ -23,9 +35,18 @@ pub(in crate::window::kurenai) struct Checkpoint {
     story_after_tutorial: bool,
     pub(in crate::window::kurenai) pads: Pads,
     #[serde(with = "crate::savestate::json")]
-    pub(in crate::window::kurenai) graphics: (crate::settings::Graphics, bool, bool, bool, u16),
+    graphics: Visuals<crate::settings::Graphics, Tracks>,
     world: Box<WorldSnapshot>,
     audio: Box<AudioSnapshot>,
+}
+
+impl Checkpoint {
+    pub(in crate::window::kurenai) fn take_graphics(
+        &mut self,
+    ) -> (crate::settings::Graphics, bool, bool, bool, u16) {
+        let Visuals(settings, retro, sharp, widescreen, size, _) = &mut self.graphics;
+        (std::mem::take(settings), *retro, *sharp, *widescreen, *size)
+    }
 }
 
 impl Campaign {
@@ -76,16 +97,24 @@ impl Campaign {
         out.value(&run.result)?;
         out.value(&run.story_after_tutorial)?;
         out.value(pads)?;
-        out.shared(
-            &serde_json::to_string(&(
-                &settings.graphics,
-                settings.retro,
-                settings.sharp_text,
-                settings.kurenai_widescreen,
-                settings.kurenai_hud_size,
-            ))
-            .map_err(|e| e.to_string())?,
-        )?;
+        let tracks = (Tracks::active(&settings.graphics.weather) && !run.tracks.empty())
+            .then_some(&run.tracks);
+        let visuals = serde_json::to_string(&Visuals(
+            &settings.graphics,
+            settings.retro,
+            settings.sharp_text,
+            settings.kurenai_widescreen,
+            settings.kurenai_hud_size,
+            tracks,
+        ))
+        .map_err(|e| e.to_string())?;
+        if tracks.is_some() {
+            // The snow clock changes every field. Keep those changes in
+            // rewind deltas instead of retaining an entire new shared block.
+            out.value(&visuals)?;
+        } else {
+            out.shared(&visuals)?;
+        }
         run.world.capture(out)?;
         self.audio.capture(out)?;
         out.finish()
@@ -110,6 +139,7 @@ impl Campaign {
             pause,
             result,
             story_after_tutorial,
+            graphics,
             world,
             audio,
             ..
@@ -118,6 +148,7 @@ impl Campaign {
         {
             return Err("Incompatible Kurenai state.".into());
         }
+        let tracks = graphics.5.unwrap_or_default();
         if rewind
             && let Process::Game(run) = &mut self.process
             && run.request == request
@@ -127,6 +158,7 @@ impl Campaign {
             self.audio.restore(&self.assets, *audio)?;
             run.loadout = loadout;
             run.pause = pause;
+            run.tracks = tracks;
             run.result = result;
             run.story_after_tutorial = story_after_tutorial;
             run.loading = None;
@@ -143,6 +175,7 @@ impl Campaign {
                 request,
                 loadout,
                 world: loaded,
+                tracks,
                 pause,
                 result,
                 story_after_tutorial,
@@ -167,4 +200,69 @@ impl Campaign {
         self.playhouse = None;
         Ok(())
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_snow_recording() -> Result<()> {
+    use crate::settings::{Settings, WeatherMode};
+    use tenchu_kurenai::input::Pad;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut c = Campaign::open(assets, Storage::volatile(), Some((0, 0)), true)?;
+    let w = c.world_mut().unwrap();
+    w.story = None;
+    w.mission.game.cutscene_status = 0;
+    w.mission.game.cutscene_mode = 0;
+    w.mission.game.hidden = false;
+    w.mission.practice.stealth = true;
+    let mut snow = Settings::default();
+    snow.graphics.weather.mode = WeatherMode::Snow;
+    snow.graphics.weather.amount = 200;
+    snow.graphics.weather.footprint_seconds = 10;
+    let mut pads = Pads::default();
+    let tick = |c: &mut Campaign, pads: &mut Pads| -> Result<()> {
+        c.read(
+            pads,
+            [254, 0].map(|y| {
+                Some(Pad {
+                    left: [127, y],
+                    ..Default::default()
+                })
+            }),
+        );
+        c.tick(&mut pads.ports, &mut || 7)?;
+        c.advance_tracks(&snow.graphics.weather);
+        Ok(())
+    };
+    for _ in 0..100 {
+        tick(&mut c, &mut pads)?;
+    }
+    let snapshot =
+        |c: &Campaign, pads: &Pads, s: &Settings| c.checkpoint(pads, s, &mut Recorder::default());
+    let point = snapshot(&c, &pads, &snow)?;
+    let normal = snapshot(&c, &pads, &Settings::default())?;
+    let saved = c.decode_checkpoint(&point.bytes()?)?;
+    assert!(saved.graphics.5.is_some());
+    let plain = c.decode_checkpoint(&normal.bytes()?)?;
+    assert!(plain.graphics.5.is_none());
+    c.clear_tracks();
+    assert!(snapshot(&c, &pads, &snow)?.bytes()? != point.bytes()?);
+    assert!(snapshot(&c, &pads, &Settings::default())?.bytes()? == normal.bytes()?);
+    c.restore(saved, false, true)?;
+    assert!(snapshot(&c, &pads, &snow)?.bytes()? == point.bytes()?);
+    let mut first = None;
+    for _ in 0..2 {
+        let mut restored = c.decode_checkpoint(&point.bytes()?)?;
+        let mut pads = std::mem::take(&mut restored.pads);
+        c.restore(restored, false, true)?;
+        for _ in 0..40 {
+            tick(&mut c, &mut pads)?;
+        }
+        let data = snapshot(&c, &pads, &snow)?.bytes()?;
+        if let Some(bytes) = first.replace(data.clone()) {
+            assert!(bytes == data);
+        }
+    }
+    Ok(())
 }

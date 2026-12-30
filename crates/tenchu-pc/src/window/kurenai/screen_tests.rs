@@ -22,6 +22,7 @@ fn draw(
         assets,
         world,
         Interface {
+            tracks: None,
             pause: &Default::default(),
             subtitles: false,
             result: None,

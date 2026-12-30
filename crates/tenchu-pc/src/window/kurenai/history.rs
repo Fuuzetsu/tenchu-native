@@ -104,9 +104,7 @@ impl Session {
         imported: bool,
     ) -> Result<()> {
         let pads = std::mem::take(&mut checkpoint.pads);
-        let visuals = recorded
-            .filter(|&v| v)
-            .map(|_| std::mem::take(&mut checkpoint.graphics));
+        let visuals = recorded.filter(|&v| v).map(|_| checkpoint.take_graphics());
         self.campaign
             .restore(checkpoint, imported, recorded.is_some())?;
         self.silence_weather();

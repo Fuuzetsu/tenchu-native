@@ -1,5 +1,18 @@
 # Source provenance
 
+## Kurenai snow tracks on original stage geometry (2026-12-30)
+
+KMTv motion command 12 in the supplied SLPS-25384 data, decoded against
+tenchu-kurenai-decomp 8ba3a03 src/character/{sequence_events,sequence_foot}.c,
+identifies the walking and running contacts. Episode 0 samples of both heroes
+and the patrolling guard alternate bones 2 and 3. The added snow treatment
+uses the post-motion bone positions and does not consume a particle slot or
+a random sample. The weather clock, burial controls and footprint projection
+come from the existing Tenchu Native weather, footprints and surfaces code.
+Clipping uses the same opaque SMP room strips as roof runoff. The added
+contacts live with the local presentation data in a checkpoint. Peer checks
+continue to use default graphics with no snow data.
+
 ## Kurenai grab release during a round retry (2026-12-30)
 
 Checked 8ba3a030 `src/boss_practice/control.c`, `src/survival/enemies.c`

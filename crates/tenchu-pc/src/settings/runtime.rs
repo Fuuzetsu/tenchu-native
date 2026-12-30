@@ -157,6 +157,15 @@ impl Runtime {
                 Item::SnowCover => {
                     "Let snow build up on exposed stage surfaces and dust windward walls. Snow melts between spells in Random weather. Both cameras share one timeline."
                 }
+                Item::Footprints => {
+                    "Both heroes and patrolling enemies leave tracks on exposed floors as snow builds up. F8 hides them."
+                }
+                Item::FootprintSeconds => {
+                    "Set how many seconds of full snowfall cover a fresh track. Lighter snow takes longer."
+                }
+                Item::ClearFootprints => {
+                    "Remove the tracks in both views. Snow cover and weather stay the same."
+                }
                 Item::SnowDrift => {
                     "Soften the edges of snow cover under shelter. Stronger drift spreads snow farther into sheltered areas. Weather detail controls the map resolution."
                 }
@@ -1129,9 +1138,10 @@ impl Runtime {
                 | BloodDeathSize => None,
                 Weather | WeatherAmount | WeatherWind | WeatherHeading | WeatherQuality
                 | WeatherDistance | Wetness | RainReflections | PuddleCoverage | PoolingSpeed
-                | SnowCover | SnowDrift | RainHaze | RainStreaks | RoofRunoff | RunoffAmount
-                | ClearWeather | StormLightning | StormBolts | StormInterval | StormThunder
-                | ThunderStyle | RainVolume | WindVolume => None,
+                | SnowCover | SnowDrift | Footprints | FootprintSeconds | ClearFootprints
+                | RainHaze | RainStreaks | RoofRunoff | RunoffAmount | ClearWeather
+                | StormLightning | StormBolts | StormInterval | StormThunder | ThunderStyle
+                | RainVolume | WindVolume => None,
                 WaitAfterDeath | LiveDeathScene | StealthCamera | Interpolation | Reset => None,
                 Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
                 | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze => None,

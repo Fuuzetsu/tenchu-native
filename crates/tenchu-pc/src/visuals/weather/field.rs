@@ -18,6 +18,10 @@ pub(crate) struct Runoff {
 }
 
 impl Runoff {
+    pub(crate) fn surfaces(&self) -> &Surfaces {
+        &self.surfaces
+    }
+
     pub(crate) fn new(surfaces: Surfaces) -> Self {
         Self {
             surfaces,

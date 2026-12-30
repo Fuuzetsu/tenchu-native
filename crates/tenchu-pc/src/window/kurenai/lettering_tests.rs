@@ -144,6 +144,7 @@ fn kurenai_disc_lettering() -> Result<()> {
             &assets,
             &world,
             Interface {
+                tracks: None,
                 pause: &pause,
                 subtitles: true,
                 result: None,

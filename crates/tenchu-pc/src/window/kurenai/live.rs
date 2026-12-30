@@ -434,6 +434,8 @@ impl Session {
             }
             self.death_tick();
             self.cinematic.advance(&self.campaign, &self.settings);
+            self.campaign
+                .advance_tracks(&self.settings.graphics.weather);
             let rewind = Instant::now();
             self.record_state();
             time.rewind += ms(rewind);

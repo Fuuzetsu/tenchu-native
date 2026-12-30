@@ -32,6 +32,7 @@ use tenchu_kurenai::{
 mod challenge;
 #[path = "checkpoint.rs"]
 mod checkpoint;
+use super::tracks::Tracks;
 #[path = "loading.rs"]
 mod loading;
 pub(super) use checkpoint::Checkpoint;
@@ -43,6 +44,7 @@ struct Run {
     loadout: Loadout,
     world: Box<World>,
     pause: Pause,
+    tracks: Tracks,
     result: Option<RoundResult>,
     story_after_tutorial: bool,
     loading: Option<menu::Loading>,
@@ -263,6 +265,7 @@ impl Campaign {
             loadout,
             world,
             pause: Default::default(),
+            tracks: Tracks::default(),
             result: None,
             story_after_tutorial,
             loading,
@@ -628,6 +631,7 @@ impl Campaign {
         self.generation = self.generation.wrapping_add(1);
         run.world.mission.game.paused = false;
         run.pause = Pause::default();
+        run.tracks = Tracks::default();
         run.result = None;
         Ok(())
     }
@@ -943,6 +947,18 @@ impl Campaign {
         self.audio.tick_after_tasks(&self.assets, pause, paused)
     }
 
+    pub fn advance_tracks(&mut self, settings: &crate::settings::Weather) {
+        if let Process::Game(run) = &mut self.process {
+            run.tracks.advance(&run.world, settings);
+        }
+    }
+
+    pub fn clear_tracks(&mut self) {
+        if let Process::Game(run) = &mut self.process {
+            run.tracks.clear();
+        }
+    }
+
     pub fn draw(&self, graphics: &mut Graphics, target: &wgpu::Texture) -> Result<()> {
         if let Some(sequence) = &self.movie {
             graphics.movie(sequence, target);
@@ -954,6 +970,7 @@ impl Campaign {
                 &p.world,
                 super::graphics::Interface {
                     pause: &Pause::default(),
+                    tracks: None,
                     subtitles: self.save.settings.subtitles,
                     result: None,
                 },
@@ -981,6 +998,7 @@ impl Campaign {
                     &run.world,
                     super::graphics::Interface {
                         pause: &run.pause,
+                        tracks: Some(&run.tracks),
                         subtitles: self.save.settings.subtitles,
                         result: run.result.as_ref(),
                     },

@@ -287,6 +287,12 @@ ground. Use **Snow cover** and **Snow drift softness** for accumulating snow.
 These effects follow fixed roofs. Moving objects do not provide shelter.
 Changing these settings recalculates buildup from the start of the stage.
 
+Turn on **Snow footprints** to see both heroes and patrolling guards leave
+tracks in accumulated snow. **Fresh-snow burial** sets how long full snowfall
+takes to cover them. Lighter snow takes longer. **Clear footprints** erases
+the tracks in both views and leaves the snow in place. F8 hides the tracks
+for the original view. Rewind and state slots keep the recorded contacts.
+
 Enable **Roof runoff** and adjust **Roof drip amount** for rain that flows
 down sloped roofs and drips from the eaves. Each camera uses the fixed,
 opaque roof surfaces in its own rooms. Rain intensity and pooling speed

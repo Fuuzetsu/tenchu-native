@@ -462,9 +462,7 @@ impl Session {
             KeyCode::Escape if self.randomizer.open() => self.toggle_randomizer(),
             _ if self.randomizer.open() => {}
             KeyCode::ArrowLeft if self.title() => self.destination = Some(Destination::Tenchu2),
-            KeyCode::ArrowRight if self.title() => {
-                self.destination = Some(Destination::after_darkness())
-            }
+            KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Kurenai),
             KeyCode::F1 => self.toggle(),
             KeyCode::Escape if self.panel.open => {
                 if self.panel.touch_controls {
@@ -608,7 +606,7 @@ impl Session {
             if buttons.menu_pressed & LEFT != 0 {
                 self.destination = Some(Destination::Tenchu2);
             } else if buttons.menu_pressed & RIGHT != 0 {
-                self.destination = Some(Destination::after_darkness());
+                self.destination = Some(Destination::Kurenai);
             }
         }
         #[cfg(target_os = "android")]
@@ -962,6 +960,9 @@ impl Application {
     #[cfg(all(test, target_os = "linux"))]
     pub(super) fn check_title(&mut self) -> std::sync::Weak<winit::window::Window> {
         assert!(self.session.title());
+        self.session.keyboard(KeyCode::ArrowRight, true, false);
+        assert_eq!(self.destination(), Some(Destination::Kurenai));
+        self.session.keyboard(KeyCode::ArrowRight, false, false);
         let view = self.view.as_mut().unwrap();
         let session = &mut self.session;
         session.controls.check_connection();

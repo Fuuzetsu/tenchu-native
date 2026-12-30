@@ -49,7 +49,9 @@ impl Application {
             #[cfg(not(target_arch = "wasm32"))]
             Event::Darkness(action) => return self.darkness_action(action),
             #[cfg(not(target_arch = "wasm32"))]
-            Event::DarknessTitle => self.launch_darkness = true,
+            Event::DarknessTitle => self.switch_title = Some(crate::startup::Destination::Darkness),
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::KurenaiTitle => self.switch_title = Some(crate::startup::Destination::Kurenai),
             Event::ImportTheme => self.import_sandbox_theme_file()?,
             Event::RemoveTheme => self
                 .tenchu2

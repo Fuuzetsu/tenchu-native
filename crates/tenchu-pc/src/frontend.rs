@@ -99,7 +99,7 @@ pub enum Event {
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Title,
     #[cfg(not(target_arch = "wasm32"))]
-    DarknessTitle,
+    SwitchTitle(crate::startup::Destination),
     TrialEditor,
     Save,
     Load,

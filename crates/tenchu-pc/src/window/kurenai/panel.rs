@@ -144,6 +144,28 @@ impl Panel {
                             }
                         });
                 }
+                if session.campaign.at_title() {
+                    egui::Area::new("kurenai-title".into())
+                        .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
+                        .show(ctx, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.button("◀ Return from Darkness").clicked() {
+                                    session.destination = Some(super::Destination::Darkness);
+                                }
+                                if ui.button("Shinobi Gaisen ▶").clicked() {
+                                    session.destination = Some(super::Destination::Gaisen);
+                                }
+                                if !session.touch.visible(session.settings.touch) {
+                                    if ui.button("Settings · F1").clicked() {
+                                        session.key(super::KeyCode::F1, true);
+                                    }
+                                    if ui.button("Quick launcher · F6").clicked() {
+                                        session.key(super::KeyCode::F6, true);
+                                    }
+                                }
+                            });
+                        });
+                }
                 if session.holding_death() {
                     egui::Area::new("kurenai-defeat".into())
                         .anchor(egui::Align2::CENTER_BOTTOM, [0., -24.])

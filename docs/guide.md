@@ -798,6 +798,12 @@ or you have no saved choice. Set **F1 → General → Game at startup** to
 **Ask every time** to always choose between them. With one playable game,
 startup opens it directly. With none, the disc picker opens.
 
+To connect [Tenchu Kurenai](kurenai.md), select its button on any of
+the other desktop title screens and choose the Japanese PS2 ISO. The
+title arrows cycle through Gaisen, Tenchu 2, Return from Darkness and
+Kurenai. Gaisen and Return from Darkness also have direct buttons for
+each other.
+
 An explicit command uses only the path you supply. The last game is recorded
 in `launch-title` beside settings (override with `TENCHU_LAUNCH_TITLE`).
 Disc registrations are separate. Gaisen uses `last-disc.json` (override

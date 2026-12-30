@@ -718,7 +718,10 @@ impl Session {
                         if ui.button("◀ Tenchu 2").clicked() {
                             self.destination = Some(Destination::Tenchu2);
                         }
-                        if ui.button("Shinobi Gaisen ▶").clicked() {
+                        if ui.button("Tenchu Kurenai ▶").clicked() {
+                            self.destination = Some(Destination::Kurenai);
+                        }
+                        if ui.button("Shinobi Gaisen").clicked() {
                             self.destination = Some(Destination::Gaisen);
                         }
                         if self.touch.visible(self.settings.touch) {

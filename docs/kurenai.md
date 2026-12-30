@@ -10,9 +10,16 @@ On [Android](android.md#play-tenchu-kurenai), tap **Play Tenchu Kurenai** in
 the launcher to import your ISO. Use **Settings** on the touchscreen for F1
 and **Quick** for the episode launcher.
 
-On desktop, drop the ISO onto Tenchu Native, choose it in the desktop disc picker, or run
-the following commands with the path to your image. After the first launch
-you can switch games from the title screen with Left and Right.
+On desktop, choose **Tenchu Kurenai** on the Gaisen, Tenchu 2 or
+Return from Darkness title screen. The first time, select the Japanese
+PS2 ISO. From Return from Darkness you can also press **Right**.
+From Shinobi Gaisen press **Left**. Cancelling leaves the current game open.
+
+The startup chooser lists games whose discs have already been opened.
+To see it on every launch, open **F1 → General → Game at startup** and
+choose **Ask every time**. The default is **Last played**.
+
+You can also drop the ISO onto Tenchu Native or launch directly.
 
 ```sh
 tenchu-native verify "Tenchu Kurenai.iso"

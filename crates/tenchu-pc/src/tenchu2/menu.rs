@@ -110,6 +110,8 @@ pub enum Event {
     Darkness(crate::darkness::menu::Event),
     #[cfg(not(target_arch = "wasm32"))]
     DarknessTitle,
+    #[cfg(not(target_arch = "wasm32"))]
+    KurenaiTitle,
     Open,
     Close,
     Browse,
@@ -238,6 +240,10 @@ impl Menu {
                 #[cfg(not(target_arch = "wasm32"))]
                 if ui.button("Return from Darkness ▶").clicked() {
                     event = Some(Event::DarknessTitle);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                if ui.button("Tenchu Kurenai").clicked() {
+                    event = Some(Event::KurenaiTitle);
                 }
                 if ui.button("◀ Shinobi Gaisen").clicked() {
                     event = Some(Event::Close);

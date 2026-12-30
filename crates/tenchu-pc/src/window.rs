@@ -110,7 +110,7 @@ struct Application {
     #[cfg(not(target_arch = "wasm32"))]
     native_tenchu2: Option<tenchu2::Native>,
     #[cfg(not(target_arch = "wasm32"))]
-    launch_darkness: bool,
+    switch_title: Option<crate::startup::Destination>,
     trial_previous: Option<(Box<Game>, Options)>,
     fps_elapsed: f32,
     fps_frames: u32,
@@ -777,7 +777,7 @@ impl Application {
         if self.tenchu2.open {
             #[cfg(not(target_arch = "wasm32"))]
             if self.tenchu2.title && matches!(command, Command::Menu(Action::Right)) {
-                self.launch_darkness = true;
+                self.switch_title = Some(crate::startup::Destination::Darkness);
                 return;
             }
             if matches!(command, Command::Menu(Action::Back))
@@ -1377,7 +1377,7 @@ impl ApplicationHandler for Application {
                     {
                         #[cfg(not(target_arch = "wasm32"))]
                         if code == KeyCode::ArrowRight && !event.repeat {
-                            self.launch_darkness = true;
+                            self.switch_title = Some(crate::startup::Destination::Darkness);
                             return;
                         }
                         self.tenchu2_action(crate::tenchu2::menu::Event::Close);
@@ -2135,7 +2135,7 @@ fn prepare(
         #[cfg(not(target_arch = "wasm32"))]
         native_tenchu2: None,
         #[cfg(not(target_arch = "wasm32"))]
-        launch_darkness: false,
+        switch_title: None,
         trial_previous: None,
         studio: crate::level_editor::Editor::new(crate::storage::UserFile::Studio.path()?),
         studio_previous: None,

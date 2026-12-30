@@ -28,14 +28,6 @@ fn run_events(events: EventLoop<()>, app: &mut impl ApplicationHandler) -> Resul
 }
 
 impl Destination {
-    pub(super) fn after_darkness() -> Self {
-        if Self::Kurenai.registered().is_some_and(|path| path.exists()) {
-            Self::Kurenai
-        } else {
-            Self::Gaisen
-        }
-    }
-
     pub(super) fn connected(self) -> Result<Option<PathBuf>> {
         #[cfg(target_os = "android")]
         if let Some(path) = self
@@ -248,20 +240,7 @@ impl ApplicationHandler for Desktop {
         }
         self.current.handler().window_event(events, id, event);
         let destination = match &mut self.current {
-            Current::Gaisen(app) => std::mem::take(&mut app.launch_darkness).then(|| {
-                if app
-                    .frontend
-                    .as_ref()
-                    .is_some_and(|f| f.page == crate::frontend::Page::Title)
-                    && Destination::Kurenai
-                        .registered()
-                        .is_some_and(|path| path.exists())
-                {
-                    Destination::Kurenai
-                } else {
-                    Destination::Darkness
-                }
-            }),
+            Current::Gaisen(app) => app.switch_title.take(),
             Current::Darkness(app) => app.destination(),
             Current::Kurenai(app) => app.destination(),
             Current::Tenchu2(app) => app.destination.take(),
@@ -341,7 +320,7 @@ mod tests {
                         app.back_from_native_tenchu2().unwrap();
                         assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
                         app.frontend_action(Action::Left);
-                        assert!(app.launch_darkness);
+                        assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
                     }
                     Current::Tenchu2(app) => {
                         assert_eq!(target, Destination::Tenchu2);
@@ -350,7 +329,13 @@ mod tests {
                     Current::Darkness(app) => self.window = app.check_title(),
                     Current::Kurenai(app) => {
                         assert_eq!(target, Destination::Kurenai);
-                        assert_eq!(Destination::after_darkness(), target);
+                        let (saved, next) = crate::startup::select(None, false, |_, _| {
+                            panic!("Registered Kurenai")
+                        })
+                        .unwrap()
+                        .unwrap();
+                        assert_eq!(next.destination(), target);
+                        assert_eq!(Some(saved), target.registered());
                         self.window = app.check_title();
                     }
                 }

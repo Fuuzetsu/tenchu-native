@@ -5,6 +5,12 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Open Tenchu Kurenai directly from the Gaisen, Tenchu 2 or Return
+  from Darkness title screen. The desktop button asks for your ISO
+  the first time. Press Right from RFD or Left from Gaisen to reach
+  Kurenai. Its title screen also has buttons for switching back,
+  opening Settings and launching a quick game.
+
 - Kurenai’s English guide shows the current bag and stock counts for
   the selected supply, along with remaining capacity.
 

@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The Kurenai Start prompt now stays on screen through the button press.
+  Attract movies also start on the Japanese title screen’s original timing.
+
 - Kurenai’s F1 Move and Defeat wait until the hero finishes reacting
   to a guard escaping a throw.
 

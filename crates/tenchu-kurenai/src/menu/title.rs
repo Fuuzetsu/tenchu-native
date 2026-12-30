@@ -32,6 +32,7 @@ pub struct Title {
     cursor: usize,
     resume: bool,
     menu: bool,
+    draw_menu: bool,
     choice: Option<Choice>,
     elapsed: u32,
     step: u8,
@@ -249,8 +250,13 @@ impl Title {
         if self.step == 0 && tick.music != crate::audio::Status::Playing {
             return None;
         }
+        // titleMain records the timer at the first playing poll, then
+        // titleBG submits the prompt before handling this field's Start.
+        if self.step != 0 {
+            self.elapsed = self.elapsed.wrapping_add(1);
+        }
         self.animate(tick);
-        self.elapsed = self.elapsed.wrapping_add(1);
+        self.draw_menu = self.menu;
         let input = tick.port.menu_repeat;
         if let Some(choice) = self.choice {
             if self.fade.finished() {
@@ -468,7 +474,7 @@ impl Title {
             p.draw(out, art.page(32), true);
         }
         let labels = out.len();
-        if self.menu {
+        if self.draw_menu {
             for row in 0..5 {
                 let id = (self.cursor + row + 4) % 6;
                 let tex = id * 2 + usize::from(row != 2);

@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai title input and inactivity (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/title/{control,background}.c`,
+`src/system/hsync.c` and `src/process/movie.c` with the Japanese disc.
+titleMain samples clock 3 when the stream enters Playing. Elapsed time
+on that field is zero. The intro and menu time out only after 5040 and
+10800 unpaused fields, respectively. titleBG submits the Start prompt
+before titleMain accepts Start. The menu labels replace the prompt on
+the following field. Check both waits through MPEG skip and the return
+of track 0, plus the two presses and voice 19 on the JP opening.
+
 ## Kurenai grapple escape before an actor edit (2026-12-30)
 
 Checked 8ba3a030 `src/character/{pl00_offset_attack,pl01_offset_attack,offset_life}.c`.

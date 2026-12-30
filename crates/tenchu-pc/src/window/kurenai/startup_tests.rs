@@ -371,3 +371,52 @@ fn kurenai_disc_save_dialog_suspends_the_gallery_and_movies() -> Result<()> {
     fs::remove_dir_all(root).unwrap();
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_title_attract_and_movie_return() -> Result<()> {
+    use tenchu_kurenai::menu::Event;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Arc::new(Disc::open(crate::source::open_disc(path.as_ref())?)?);
+    let mut game = Campaign::with_disc(assets, Storage::volatile(), None, false)?;
+    let mut ports = [Port::default(), Port::default()];
+    for (resume, limit) in [(false, 5040), (true, 10800)] {
+        game.title(resume)?;
+        game.tick(&mut ports, &mut || 7)?;
+        assert!(game.events.contains(&Event::Music {
+            id: 0,
+            repeat: false
+        }));
+        for _ in 0..64 {
+            if game.audio.music_status() == audio::Status::Playing {
+                break;
+            }
+            game.tick(&mut ports, &mut || 7)?;
+        }
+        assert_eq!(game.audio.music_status(), audio::Status::Playing);
+        // titleMain latches the timer at the playing poll. Fade on
+        // elapsed > limit and hand off after scEffectFadeCheck succeeds.
+        for elapsed in 0..=limit + 62 {
+            game.tick(&mut ports, &mut || 7)?;
+            if elapsed == limit || elapsed == limit + 1 {
+                let Process::Menu(menu) = &game.process else {
+                    panic!()
+                };
+                assert_eq!(
+                    menu.fade().remaining,
+                    if elapsed == limit { -1 } else { 59 }
+                );
+            }
+            assert_eq!(game.playing_movie(), elapsed == limit + 62);
+        }
+        assert!(game.events.contains(&Event::StopMusic));
+        story_tests::skip_movie(&mut game, Part::Title)?;
+        assert!(game.at_title());
+        game.tick(&mut ports, &mut || 7)?;
+        assert!(game.events.contains(&Event::Music {
+            id: 0,
+            repeat: false
+        }));
+    }
+    Ok(())
+}

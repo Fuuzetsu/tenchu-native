@@ -107,18 +107,31 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
     let mut art = assets.menu_art(title.screen())?;
     let tables = assets.save_tables()?;
     let mut random = Default::default();
-    for _ in 0..80 {
+    let mut advance = |title: &mut Menu, save: &mut Save, press: bool| -> Result<()> {
+        let mut port = Port::default();
+        if press {
+            port.menu_repeat = tenchu_kurenai::input::START;
+        }
+        let mut events = Vec::new();
         title.tick(&mut Tick {
-            save: &mut save,
+            save,
             tables: &tables,
             art: &art,
-            port: &Default::default(),
+            port: &port,
             music: tenchu_kurenai::audio::Status::Playing,
             flags: &mut 0,
             random: &mut random,
             timer: &mut || 7,
-            events: &mut Vec::new(),
+            events: &mut events,
         })?;
+        assert_eq!(
+            events.contains(&tenchu_kurenai::menu::Event::Sound(19, 2)),
+            press
+        );
+        Ok(())
+    };
+    for _ in 0..80 {
+        advance(&mut title, &mut save, false)?;
     }
     let quads = title.draw(&save, &art);
     let strips: Vec<_> = quads
@@ -130,6 +143,30 @@ fn kurenai_disc_title_strips_and_alpha_curtain() -> Result<()> {
     let mut graphics = graphics()?;
     let target = graphics.gpu.capture_target([1024, 768]);
     let fade = Fade::default();
+    // Skip the opening animation and then accept Start on the lit prompt.
+    // The background has already submitted the prompt on the second press.
+    for field in 0..=16 {
+        advance(&mut title, &mut save, matches!(field, 0 | 15))?;
+        if field < 14 {
+            continue;
+        }
+        let submitted = title.draw(&save, &art);
+        if let Some(root) = std::env::var_os("TENCHU_MODEL_REVIEW") {
+            graphics.menu(&art, &submitted, title.fade(), None, &target)?;
+            capture::read_image(
+                &graphics.gpu.device,
+                &graphics.gpu.queue,
+                &target,
+                &Path::new(&root).join(format!("kurenai-title-start-{field}.png")),
+            )?;
+        }
+        assert_eq!(
+            submitted.iter().filter(|q| q.glyph && q.clamp).count(),
+            if field == 16 { 5 } else { 2 }
+        );
+    }
+    // Re-upload after the optional capture with the gradient below.
+    graphics.scene = Scene::Empty;
     graphics.gpu.set_samples(4);
     graphics.options.samples = 4;
     // Give the real strip vertices a measurable vertical gradient.

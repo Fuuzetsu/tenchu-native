@@ -2533,6 +2533,17 @@ the no-enemy branch of `EnemyTargetNearSerch`, with Ayame's player
 slot and distance. The SLPS-25384 fixture exercises both controllers,
 including immediate reuse of the removed actor ID.
 
+For Semimaru's final bite, checked the same revision's
+`src/collision/{hit_prepare,hit_main,hit_lists}.c` and
+`src/character/{hit_entry,semimaru_task,semimaru_main,enemy_creation,
+enemy_main,damage_hit}.c`. After the attack pass, Semimaru can leave
+the hit list at priority 100 before the guard runs at 9100.
+`EnemyHitDelete` removes the registration but leaves the guard's
+confirmed contact intact. Resolve that hit through the retained actor.
+The episode 0 patrol fixture varies expiry across the three fields
+around impact in solo and both co-op orders. It also restores from
+the dismissal field and summons the same companion again.
+
 ## Kurenai local co-op in timed rounds (2026-12-30)
 
 Reference the supplied SLPS-25384 decompilation at 8ba3a03,

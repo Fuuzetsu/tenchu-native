@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Semimaru’s bite now deals damage once if he leaves on the same tick it
+  hits. This applies to solo play and either player in Kurenai co-op.
+
 - In co-op practice, player two now keeps pickups after a win even when
   the team skipped item selection. They carry into the temporary Story or
   All Missions run. Returning to the title restores the original campaign.

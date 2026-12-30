@@ -62,10 +62,14 @@ impl Character {
         {
             return None;
         }
-        mission
-            .combat
-            .object(self.last_hit)
-            .filter(|source| !self.damage.recent.contains(&source.strike.id))
+        // Semimaru can return to his waiting task after HitChkMain but
+        // before the patrol reads the bite. His object is still resident.
+        let source = if self.last_hit == mission.enemies.semimaru {
+            mission.combat.damage_owner(self.last_hit)
+        } else {
+            mission.combat.object(self.last_hit)
+        }?;
+        (!self.damage.recent.contains(&source.strike.id)).then_some(source)
     }
 
     pub fn stealth_category(&self, survival: bool) -> u8 {

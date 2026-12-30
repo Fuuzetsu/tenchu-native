@@ -607,3 +607,78 @@ fn kurenai_disc_semimaru_credit_during_substitution() -> Result<()> {
     assert_eq!(w.mission.evaluation.stealth_kills, 1);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_semimaru_final_bite() -> Result<()> {
+    for (owner, lead, coop) in [
+        (0, Hero::Ayame, false),
+        (0, Hero::Ayame, true),
+        (1, Hero::Rin, true),
+    ] {
+        let mut w = party(0, false, 0, lead, coop);
+        let mut port = Port::default();
+        for _ in 0..12 {
+            owner_tick(&mut w, owner, &port)?;
+        }
+        equip(&mut w, owner, 0x274b);
+        for field in 0..100 {
+            port.update(Pad {
+                buttons: if field == 0 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            owner_tick(&mut w, owner, &port)?;
+        }
+        let dog = w.mission.enemies.semimaru.unwrap();
+        let summoned = world_state(&w)?;
+        // Let Semimaru find and attack the patrol using the ordinary AI.
+        let mut fields = 0;
+        while actor(&mut w, GUARD).damage.owner != Some(dog) {
+            owner_tick(&mut w, owner, &port)?;
+            fields += 1;
+            assert!(fields < 500);
+        }
+        let hp = actor(&mut w, GUARD).life;
+        assert!(hp < 35.);
+        // The master decrements the countdown after Semimaru's callback.
+        for offset in [-1, 1, 0] {
+            w.restore(summoned.decode::<WorldSnapshot>()?)?;
+            w.mission.semimaru_frames = fields - 1 + offset;
+            for _ in 0..fields {
+                owner_tick(&mut w, owner, &port)?;
+            }
+            assert_eq!(w.mission.combat.object(Some(dog)).is_some(), offset > 0);
+            let guard = actor(&mut w, GUARD);
+            if offset < 0 {
+                assert_eq!(
+                    (guard.life, guard.last_hit, guard.damage.owner),
+                    (35., None, None)
+                );
+                assert_eq!(w.mission.score.enemy_hits, 0);
+            } else {
+                assert_eq!(
+                    (guard.life, guard.action, guard.hit_confirmed),
+                    (hp, 0x24, 1)
+                );
+                assert_eq!((guard.last_hit, guard.damage.owner), (Some(dog), Some(dog)));
+                assert_eq!(w.mission.score.enemy_hits, 1);
+            }
+        }
+        // Calling him again reuses his task and hit-list ID. The first
+        // bite must stay attributed to that dog without landing twice.
+        w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+        equip(&mut w, owner, 0x274b);
+        for field in 1..=90 {
+            port.update(Pad {
+                buttons: if field == 4 { TRIANGLE } else { 0 },
+                ..Default::default()
+            });
+            owner_tick(&mut w, owner, &port)?;
+            assert_eq!(w.mission.score.enemy_hits, 1);
+        }
+        assert_eq!(w.mission.combat.object(Some(dog)).unwrap().definition, 49);
+        let guard = actor(&mut w, GUARD);
+        assert_eq!((guard.life, guard.damage.last_source), (hp, Some(dog)));
+    }
+    Ok(())
+}

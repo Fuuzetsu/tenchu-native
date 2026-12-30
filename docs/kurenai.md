@@ -841,6 +841,10 @@ Older Kurenai development states and rewind clips from before
 A state captured during **Boss Practice → Pause → Retry** needs a build
 that recognizes the separate retry step. Older states from this transition
 still load but can resume with the earlier fog timing.
+Likewise, a state with a projectile still in flight after its shooter
+disappears can contain extra health bar data. Older builds cannot read
+those new entries. Older captures without the data keep the earlier
+behavior for shots already in flight.
 
 Set a nonzero history length under **F1 → Simulation** before using rewind.
 The timeline lets you seek, review either direction or export a clip.

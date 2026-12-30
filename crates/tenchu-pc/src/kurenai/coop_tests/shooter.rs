@@ -75,15 +75,23 @@ fn kurenai_disc_coop_bowgun_owner_and_capacity() -> Result<()> {
         let archer = &w.roster.get(id - 0x100).unwrap().unit.actor;
         let point = archer.position + Vec3::X * 570.;
         assert_eq!(archer.life, 100.);
+        let active = w.roster.active_count();
         let template = active_guard(&w).0;
         let idle = Port::default();
         for t in 0..56 {
             if t == 49 {
+                let c = &mut w.roster.get_mut(id - 0x100).unwrap().unit.actor;
+                c.life = 50.;
+                if victim == 1 {
+                    c.poison_flags = 1;
+                }
                 w.edit_actor(id, ActorEdit::Remove)?;
             }
             step(&mut w, &idle);
         }
+        assert_eq!(w.roster.active_count(), active - 1);
         let fresh = replace(&mut w, id, template, point)?;
+        assert_eq!(w.roster.active_count(), active);
         assert_eq!(w.roster.get(fresh - 0x100).unwrap().unit.actor.life, 45.);
         let pending = world_state(&w)?;
         if victim == 0 {
@@ -93,6 +101,12 @@ fn kurenai_disc_coop_bowgun_owner_and_capacity() -> Result<()> {
             }
             assert_eq!(w.roster.slot_count(), limit);
             assert!(w.spawn_actor(template, point, 0, &mut || 7).is_err());
+            // The ordinary mission scheduler still picks the first vacancy.
+            assert_eq!(
+                w.roster.add(template, &mut w.mission, &mut || 7)?,
+                Some(id - 0x100)
+            );
+            assert_eq!(w.roster.active_count(), limit);
         }
         w.restore(pending.decode::<WorldSnapshot>()?)?;
         let mut hits = Vec::new();
@@ -100,8 +114,26 @@ fn kurenai_disc_coop_bowgun_owner_and_capacity() -> Result<()> {
             step(&mut w, &idle);
             for event in &w.mission.hit_events {
                 if let HitEvent::LifeGauge { actor, life, .. } = event {
-                    assert_eq!((*actor, *life), (id, 100.));
+                    assert_eq!((*actor, *life), (id, 50.));
                     hits.push(t);
+                }
+            }
+            if matches!(t, 126 | 127 | 136) {
+                let color = if victim == 0 {
+                    [240, 0, 0, 128]
+                } else {
+                    [0, 240, 0, 128]
+                };
+                for quads in [
+                    w.display.hud.quads(&w.mission, &w.player),
+                    w.partner.as_ref().unwrap().hud_quads(),
+                ] {
+                    // The half-full 71-unit bar appears one HUD callback
+                    // after impact, using the shooter's final poison state.
+                    let bar = quads
+                        .iter()
+                        .any(|q| q.xy[0] == [18., 21.] && q.xy[1][0] == 53. && q.color[0] == color);
+                    assert_eq!(bar, t > 126);
                 }
             }
         }

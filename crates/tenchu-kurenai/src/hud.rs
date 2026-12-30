@@ -117,17 +117,12 @@ impl Hud {
                 previous,
                 poison,
             } = event
-                && let Some(enemy) = actor.checked_sub(0x100).and_then(|id| roster.get(id))
+                && let Some((id, maximum, poison)) = actor
+                    .checked_sub(0x100)
+                    .and_then(|slot| roster.gauge_source(slot, poison))
             {
-                // Placement and maximum are constant for a running enemy.
-                // Damage and poison may have changed since the request.
-                self.enemies.request(
-                    enemy.state.placement as u16,
-                    enemy.unit.actor.maximum_life,
-                    life,
-                    previous.unwrap_or(life),
-                    poison,
-                );
+                self.enemies
+                    .request(id, maximum, life, previous.unwrap_or(life), poison);
             }
         }
     }

@@ -105,6 +105,19 @@ enum Task {
     Loading(Box<Pending>),
     Ready(Box<Pending>),
     Running(Box<Enemy>),
+    // Appended to retain the original checkpoint tags. This slot is
+    // vacant even while an in-flight item can still report its owner.
+    RetiredShooter {
+        placement: u16,
+        maximum_life: f32,
+        poisoned: bool,
+    },
+}
+
+impl Task {
+    fn vacant(slot: &Option<Self>) -> bool {
+        matches!(slot, None | Some(Self::RetiredShooter { .. }))
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -130,7 +143,7 @@ impl Enemy {
 
 impl Roster {
     pub(crate) fn compatible(&self, old: &Self) -> bool {
-        if self.slots.len() > 128 || self.order.len() != self.slots.iter().flatten().count() {
+        if self.slots.len() > 128 || self.order.len() != self.active_count() {
             return false;
         }
         let mut visited = [false; 128];
@@ -142,6 +155,7 @@ impl Roster {
                 Task::Created { placement, .. } => *placement,
                 Task::Loading(p) | Task::Ready(p) => p.state.placement,
                 Task::Running(enemy) => enemy.state.placement,
+                Task::RetiredShooter { .. } => return false,
             };
             if visited[index] || placement >= old.layout.placements.len() {
                 return false;
@@ -229,7 +243,7 @@ impl Roster {
         self.slots
             .iter()
             .enumerate()
-            .filter_map(|(i, task)| task.is_none().then_some(i))
+            .filter_map(|(i, task)| Task::vacant(task).then_some(i))
             .chain(self.slots.len()..usize::from(REINFORCEMENT_LIMIT))
     }
 
@@ -276,7 +290,7 @@ impl Roster {
 
     /// GetSurvivalActiveEnemy counts occupied slots even while a task is loading.
     pub fn active_count(&self) -> usize {
-        self.slots.iter().flatten().count()
+        self.slots.iter().filter(|slot| !Task::vacant(slot)).count()
     }
 
     /// Schedule enemy_reset. Its three steps run at the same priority as the enemy.
@@ -291,6 +305,18 @@ impl Roster {
     pub fn get(&self, slot: usize) -> Option<&Enemy> {
         match self.slots.get(slot)?.as_ref()? {
             Task::Running(enemy) => Some(enemy),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn gauge_source(&self, slot: usize, poison: bool) -> Option<(u16, f32, bool)> {
+        match self.slots.get(slot)?.as_ref()? {
+            Task::Running(e) => Some((e.state.placement as u16, e.unit.actor.maximum_life, poison)),
+            Task::RetiredShooter {
+                placement,
+                maximum_life,
+                poisoned,
+            } => Some((*placement, *maximum_life, *poisoned)),
             _ => None,
         }
     }
@@ -318,7 +344,7 @@ impl Roster {
             return Ok(());
         }
         self.run_enemy(slot, data, stage, (player, None), m, timer)?;
-        if self.slots[slot].is_none() {
+        if Task::vacant(&self.slots[slot]) {
             self.order.retain(|&id| id != slot);
         }
         if let Some(e) = self.get_mut(slot) {
@@ -377,6 +403,13 @@ impl Roster {
                 }
                 // End both corpse and paired reads when enemy_reset releases the skin.
                 m.combat.poses.remove(&c.id);
+                if m.items.pending_shot(c.id) {
+                    *entry = Some(Task::RetiredShooter {
+                        placement: enemy.state.placement as u16,
+                        maximum_life: c.maximum_life,
+                        poisoned: c.poison_flags & 3 != 0,
+                    });
+                }
                 return Ok(());
             }
             enemy.state.retire_step = Some(step + 1);
@@ -435,7 +468,7 @@ impl Roster {
                 self.init_slot(slot, data, stage, m, &mut |_| true, timer)?;
             }
         }
-        self.order.retain(|&slot| self.slots[slot].is_some());
+        self.order.retain(|&slot| !Task::vacant(&self.slots[slot]));
         let first = self.order.len();
         self.update_calls(
             data,
@@ -486,7 +519,7 @@ impl Roster {
                 }
             }
         }
-        self.order.retain(|&slot| self.slots[slot].is_some());
+        self.order.retain(|&slot| !Task::vacant(&self.slots[slot]));
         Ok(())
     }
 

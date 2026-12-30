@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai delayed shooter HP bars (2026-12-30)
+
+Checked 8ba3a030 `src/character/{attack_ids,damage_work,enemy_damage_helpers,poison}.c`
+and `src/hud/enemy_life_queue.c`. CmnJob_SetDamageWork requests the
+damaging item's owner's bar. SetCockpitEnemyLife keys it by placement
+and uses that actor's maximum HP and poison status. A retired shooter
+with an outstanding projectile retains those fields in its otherwise
+vacant slot. The appended checkpoint tag keeps earlier vacant and
+occupied entries readable. The Japanese episode 13 fixture restores
+before a volley lands, checks both local bars at the following HUD
+callback and verifies roster counts, capacity and reuse order.
+
 ## Kurenai camera fog during mission and arena transitions (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

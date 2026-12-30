@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps the correct health bar for shots that land after the
+  shooter has left play. A new state containing that shooter’s details
+  needs an updated build.
+
 - Kurenai’s fog now follows the active camera through scene changes,
   Continue, Boss Practice and Survival. Older builds cannot load a new
   state captured during a Boss Practice pause retry.

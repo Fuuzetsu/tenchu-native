@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fix an Episode 2 co-op stall in Kurenai when one player takes a gate
+  on the same field that the other player defeats the last guard.
+
 - Kurenai co-op now checks the attacking player’s room for stealth
   prompts, takedowns, normal swings, grabs and weapon targeting. A guard
   active only for the other player can no longer redirect an attack.

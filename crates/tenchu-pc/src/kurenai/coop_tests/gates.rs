@@ -387,7 +387,14 @@ fn scene_tick(w: &mut World, port: &mut Port, field: usize) -> Result<()> {
 }
 
 fn opening(ep: u8) -> Result<World> {
-    let mut w = super::load(ep, true);
+    opening_as(ep, Hero::for_episode(ep).unwrap())
+}
+
+fn opening_as(ep: u8, lead: Hero) -> Result<World> {
+    let mut w = super::party(ep, true, 0, lead, true);
+    if lead != Hero::for_episode(ep).unwrap() {
+        w.mission.mode = tenchu_kurenai::mission::GameMode::AllMissions;
+    }
     let mut port = Port::default();
     for field in 0..42 {
         scene_tick(&mut w, &mut port, field)?;
@@ -464,6 +471,95 @@ fn kurenai_disc_coop_gate_elimination_lock() -> Result<()> {
     assert_eq!(w.stage.events[1].lookup(goal), b'G');
     assert_eq!(w.player.actor.position.to_array(), goal);
     assert!(actor(&w, 1).0.actor.position.distance(goal.into()) < 120.);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_coop_gate_on_last_hit() -> Result<()> {
+    for (lead, owner, late) in [
+        (Hero::Rin, 0, 0),
+        (Hero::Rin, 1, 0),
+        (Hero::Ayame, 0, 0),
+        (Hero::Ayame, 1, 0),
+        (Hero::Rin, 0, 1),
+    ] {
+        // Keep the final guard on his EP2 placement. The other hero is
+        // twenty walking fields from event 91 in a different room.
+        let mut w = opening_as(2, lead)?;
+        for i in 0..w.roster.slot_count() {
+            if i != 9 {
+                w.roster.kill_enemy(i);
+            }
+        }
+        let guard = &mut w.roster.get_mut(9).unwrap().unit.actor;
+        guard.life = 10.;
+        let spot = guard.position + Vec3::Z * 200.;
+        place_hero(&mut w, owner, spot, 0.);
+        super::scoring::equip(&mut w, owner, 0x2738);
+        let walker = 1 - owner;
+        place_hero(&mut w, walker, Vec3::new(6290., -1802., -11320.), FRAC_PI_2);
+        let hit = 75 + (lead as usize ^ owner);
+        let start = hit - 19 + late;
+        let mut ports = [Port::default(), Port::default()];
+        for field in 0..=hit + 1 {
+            ports[owner].update(Pad {
+                buttons: if field == 10 { TRIANGLE } else { 0 },
+                ..Pad::default()
+            });
+            ports[walker].update(if field >= start {
+                super::east(actor(&w, walker).1.view().yaw - PI, 0)
+            } else {
+                Pad::default()
+            });
+            w.tick_coop([&ports[0], &ports[1]], [Control::default(); 2], &mut || 7)?;
+            if field == hit {
+                let c = &w.roster.get(9).unwrap().unit.actor;
+                assert_eq!((c.life, c.action, c.damage.owner), (0., 0x2c, Some(owner)));
+                assert_eq!(c.action_flags & 0x20, 0);
+                assert_eq!(w.mission.game.judgment, 1);
+            }
+        }
+        assert_eq!(w.mission.game.judgment, 2);
+        if late == 0 {
+            let snapshot = world_state(&w)?;
+            w.restore(snapshot.decode::<WorldSnapshot>()?)?;
+            assert_eq!(w.mission.game.stage_read_status, 4);
+            for _ in 0..40 {
+                advance(&mut w, 0, &Port::default())?;
+                if w.mission.game.stage_read_status == 0x4000 {
+                    break;
+                }
+            }
+            assert_eq!(w.mission.game.stage_read_status, 0x4000);
+            assert_eq!(
+                w.player.actor.position.to_array(),
+                w.streaming.plan.routes[1].warp.position
+            );
+            let c = &w.roster.get(9).unwrap().unit.actor;
+            assert!(
+                !w.stage
+                    .object_visible(w.player.actor.position.into(), c.position.into())
+            );
+            assert_eq!(c.action_flags & 0x20, 0);
+            let snapshot = world_state(&w)?;
+            w.restore(snapshot.decode::<WorldSnapshot>()?)?;
+        } else {
+            // Crossing a field later respects the original gate lock.
+            assert_eq!(w.mission.game.stage_read_status, 1);
+        }
+        for _ in 0..600 {
+            advance(&mut w, 0, &Port::default())?;
+            let g = &w.mission.game;
+            if g.episode_step == 6 && g.stage_read_status == 1 {
+                break;
+            }
+        }
+        let goal = w.streaming.plan.routes[4].warp.position;
+        assert_eq!(w.player.actor.position.to_array(), goal);
+        assert_ne!(w.roster.get(9).unwrap().unit.actor.action_flags & 0x20, 0);
+        assert_eq!(w.mission.game.episode_step, 6);
+    }
     Ok(())
 }
 

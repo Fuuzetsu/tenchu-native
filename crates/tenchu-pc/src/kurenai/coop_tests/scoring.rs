@@ -27,7 +27,7 @@ fn owner_tick(w: &mut World, owner: usize, port: &Port) -> Result<()> {
     Ok(())
 }
 
-fn equip(w: &mut World, owner: usize, code: i16) {
+pub(super) fn equip(w: &mut World, owner: usize, code: i16) {
     let inv = &mut actor(w, owner).inventory;
     assert!(inv.add(code, 1));
     inv.selected = inv.active().iter().position(|s| s.item == code).unwrap() as i8;

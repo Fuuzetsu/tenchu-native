@@ -327,7 +327,9 @@ impl Enemy {
             a.model.set_direction(a.actor.rotation);
         }
         a.falling_into_abyss(data, m, timer);
-        if movement || a.actor.action_flags2 & 0x10000000 != 0 {
+        // A shared EP2 warp can leave the guard airborne. Its death
+        // callback needs the ground check even outside the AI radius.
+        if movement || self.state.finish_defeat || a.actor.action_flags2 & 0x10000000 != 0 {
             let start = m.hit_events.len();
             a.resolve_movement(data, stage, control, m, self.state.placement)?;
             m.respond_to(player, start);

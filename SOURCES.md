@@ -1,5 +1,31 @@
 # Source provenance
 
+## Kurenai EP2 final hit during a shared gate (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/game/{control_task,episode_events}.c`,
+`src/stage/{display,event_callbacks,crawl_regions,shade_query}.c` and
+`src/character/{enemy_main,enemy_activity}.c`. Epidode03CtrlProc
+checks the remaining life gauges, sets judgment 2 to lock both
+return gates and the crawl entrances, then waits separately for
+the death flag 0x20. GetEventStage00 can already have accepted a
+read in the field that dealt the last hit. Normally enemyIsActive
+then allows only ten fields outside the visible rooms. The separate
+3500-unit movement cutoff can prevent an airborne guard from landing.
+
+A co-op gate moves both heroes, including a distant caster. Let the
+unfinished deaths at that shared warp keep running through their
+actual movement and action callbacks. Keep normal targeting, thinking
+and contact distances. The existing finish_defeat flag also keeps
+movement available during a local forced defeat. A solo stage warp
+does not set that flag.
+
+The isolated SLPS-25384 layout 0 test retains the guard in slot 9 at
+10 life, casts the fire scroll and walks the other hero into gate 91.
+It covers each lead and caster, reloads during and after the gate read,
+and waits for the guard to finish before the mandatory move to G.
+Approaching one field later encounters the original judgment lock.
+
 ## Kurenai co-op attack and technique searches (2026-12-30)
 
 Read `tenchu-kurenai-decomp` 8ba3a03

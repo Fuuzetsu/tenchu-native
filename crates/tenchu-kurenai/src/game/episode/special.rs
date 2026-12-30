@@ -65,6 +65,19 @@ impl Elimination {
 }
 
 impl Roster {
+    // A shared gate can move both heroes away on the last hit. EP2
+    // locks the return before waiting for the death action to set 0x20.
+    pub(crate) fn finish_remote_defeats(&mut self) {
+        for slot in 0..self.slot_count() {
+            if let Some(guard) = self.get_mut(slot)
+                && guard.unit.actor.life <= 0.
+                && guard.unit.actor.action_flags & 0x20 == 0
+            {
+                guard.state.finish_defeat = true;
+            }
+        }
+    }
+
     fn sleep_after_bosses(&mut self, sleep: bool) {
         for slot in 3..self.slot_count() {
             if let Some(e) = self.get_mut(slot) {

@@ -239,6 +239,7 @@ impl<S: ReadAt> Assets<S> {
             } => {
                 let h = hero as usize;
                 art.read(self, GRAPHICS, 0x2b5af0)?;
+                let resident = art.pages.len();
                 match rank {
                     0 => art.read(self, RESULTS, 0x2b75a0 + h * 176)?,
                     4 => art.read(self, RESULTS, 0x2b7010 + h * 240)?,
@@ -252,6 +253,7 @@ impl<S: ReadAt> Assets<S> {
                     }
                     _ => return Err("Invalid Kurenai result scene".into()),
                 }
+                art.results.scene_textures = art.pages.len() - resident;
             }
             Screen::Abilities { hero, id } if id < 15 => {
                 // The common button sheet survives the switch out of the ranking scene.
@@ -260,14 +262,17 @@ impl<S: ReadAt> Assets<S> {
                 art.read_page(&self.disc.file(&file), row, u32_le(row, 8)?)?;
                 // Extra pages from the initial scene remain resident as
                 // individual explanations are loaded over it.
+                let mut resident = art.pages.len();
                 art.read(self, RESULTS, self.pointer(0x2b7c90 + hero as usize * 4)?)?;
                 if id != 0 {
+                    resident = art.pages.len();
                     art.read(
                         self,
                         RESULTS,
                         self.pointer(0x2b7c90 + id as usize * 8 + hero as usize * 4)?,
                     )?;
                 }
+                art.results.scene_textures = art.pages.len() - resident;
             }
             Screen::Abilities { .. } => return Err("Invalid Kurenai ability scene".into()),
         }

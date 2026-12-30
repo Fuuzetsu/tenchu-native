@@ -377,9 +377,14 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     let mut calls = 0;
     let mut art = assets.menu_art(r.screen(0)).unwrap();
     let mut p = Port::default();
-    for i in 0..=49 {
-        p.digital.pressed = if matches!(i, 5 | 7) { CIRCLE } else { 0 };
-        p.menu_repeat = if i == 6 { RIGHT } else { 0 };
+    assert_eq!(art.results.scene_textures, 14);
+    for field in 1..=81 {
+        p.digital.pressed = if matches!(field, 33 | 37 | 39) {
+            CIRCLE
+        } else {
+            0
+        };
+        p.menu_repeat = if field == 38 { RIGHT } else { 0 };
         assert_eq!(
             r.tick(&mut save, &t, &art, &p, &mut || {
                 calls += 1;
@@ -388,7 +393,11 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
             .unwrap(),
             None
         );
-        if i == 6 {
+        assert_eq!(r.panel.active, field >= 34);
+        if field <= 34 {
+            assert_eq!(calls, field * 4);
+        }
+        if field == 38 {
             assert!(assert_quads(&r, &art) > 75);
             assert_eq!(r.panel.camera.unwrap().fov, 50.);
             let scene = r.preview().unwrap();
@@ -402,15 +411,16 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
             assert!(r.panel.detail);
             assert_eq!(r.panel.letters.len(), 64);
         }
-        if i == 48 {
-            // Twelve highlight draws precede the letters on frame three.
-            // Eleven of their speeds hit 128 within 46 ticks. The mist
-            // starts on frame five, Ayame's attachment on frame eight.
-            assert_eq!(calls, 49 * 4 + 64 * 9 + 11 + 44 * 4 + 41);
+        if field == 80 {
+            // Letters start after 136 highlights. Thirteen reach 128
+            // within 46 fields. Mist begins on field 37, the attachment on 40.
+            assert_eq!(calls, 80 * 4 + 64 * 9 + 13 + 44 * 4 + 41);
         }
     }
     assert_eq!(r.phase(), Phase::Items);
-    assert_eq!(calls, 1088);
+    // Four more letters peak and the mist takes four draws. The lottery
+    // then needs 35 samples before the highlights and attachment.
+    assert_eq!(calls, 1134 + 35 + 5);
     let awards = r
         .rewards
         .groups
@@ -419,15 +429,16 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(
         awards,
         [
-            vec![4, 3, 1, 8],
-            vec![20, 10, 19, 9, 6, 18, 2, 17, 5],
-            vec![53, 52, 50, 59, 62, 61],
+            vec![3, 8, 4, 1],
+            vec![20, 6, 19, 9, 10, 17, 18, 5, 2],
+            vec![62, 52, 53, 59, 61, 51],
             vec![31]
         ]
     );
     assert_eq!(save.game.characters[1].stock[31], -1);
     let mut voices = Vec::new();
     let mut submitted = None;
+    let mut reading = None;
     let mut voice_delays = Vec::new();
     for frame in 0..800 {
         p.menu_repeat = DOWN;
@@ -445,7 +456,12 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
             assert!(size >= 10);
         }
         for event in &r.events {
-            if let Event::AbilityVoice(id) = event {
+            if let Event::LoadAbility(_) = event {
+                reading = Some(frame);
+            } else if let Event::AbilityVoice(id) = event {
+                // Seven callbacks for two explanation textures, then
+                // one field to dispatch the bank request.
+                assert_eq!(frame - reading.take().unwrap(), 8);
                 submitted = Some(frame);
                 voices.push(*id);
             } else if matches!(event, Event::Sound(4001, 1)) {
@@ -460,7 +476,7 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
     assert_eq!(r.phase(), Phase::Destination);
     assert!(r.improved);
     assert_eq!(voices, [19, 21]);
-    // Two bank polls, then 60 fade fields and the endpoint callback.
+    // The bank poll and the 60-field fade follow independently.
     assert_eq!(voice_delays, [63, 63]);
     assert_eq!(r.abilities.counted, [1, 2, 2, 1, 3]);
     assert_eq!(r.abilities.earned, 30);
@@ -469,6 +485,8 @@ fn kurenai_disc_kaiden_rewards_use_the_presentation_stream_and_commit_in_order()
         [Ability::New, Ability::New, Ability::Locked]
     );
     assert_eq!(save.game.characters[1].stock[31], 1);
+    assert_eq!(save.game.characters[1].stock[50], -1);
+    assert!(save.game.characters[1].stock[51] > 0);
     assert_eq!(save.game.characters[1].stock[8], 8);
     assert_eq!(save.game.characters[1].unlocks, 0x140);
     assert_eq!(save.game.characters[1].points, 0);
@@ -515,16 +533,20 @@ fn kurenai_disc_result_panels_and_replay_records() {
         assert_eq!(r.score.rank() as usize, rank);
         let mut port = Port::default();
         let mut art = assets.menu_art(r.screen(0)).unwrap();
-        for frame in 0..800 {
+        // The high-rank case is the Story ending. Staff Roll already
+        // dispatched ProcessResult step 0 before releasing the screen.
+        let first = [26, 41, 41, 41, 33][rank];
+        for field in 1..=800 {
             r.tick(&mut save, &t, &art, &port, &mut || 7).unwrap();
-            if rank == 0 && matches!(frame, 20 | 220 | 400) {
+            assert_eq!(r.panel.active, field >= first);
+            if rank == 0 && matches!(field, 45 | 245 | 425) {
                 let effects = menu_effects(&r.preview().unwrap(), &art);
                 let lens = effects
                     .iter()
                     .filter(|e| e.2[0].position.z == 0xffc00 as f32)
                     .count();
-                assert_eq!(lens, if frame == 220 { 0 } else { 13 });
-                if frame == 20 {
+                assert_eq!(lens, if field == 245 { 0 } else { 13 });
+                if field == 45 {
                     assert_eq!(effects.len() - lens, 8);
                     assert!(
                         effects

@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai result scene polls and awards (2026-12-30)
+
+Compared tenchu-kurenai-decomp 8ba3a03 `src/process/{game,result,interludes,
+transition}.c`, `src/scene/{lifecycle,result,menu_loaders,texture_stream,
+menu_texture_tables}.c`, `src/menu/{result_create,result_main,result_letters,
+result_kaiden,result_item_rewards,ability_results_control}.c`,
+`src/system/frame.c` and `src/model/list_display.c` with the SLPS-25384
+texture directories. The 4096 reader starts after the 15000 submitter's
+field. Each new texture needs two dispatches with resident data, followed
+by stage 100 and two completion callbacks. Ranks 1–3 first branch to
+the two portrait lists. The 10, 14 and 15+2 entry tables therefore open
+the low, high and standard panels on fields 26, 34 and 41 of ProcessResult.
+Staff Roll already runs the setup field before returning. The dispatch
+fields advance the shared random stream even before the first panel.
+At fixed Timer 0 COUNT 7 the EP0 Kaiden fixture starts its item lottery
+after 1,134 draws. These checks use resident reads and isolated states.
+Variable disc latency and retail timer samples remain unmeasured.
+
 ## Kurenai arena presets and camera handoff (2026-12-30)
 
 Checked 8ba3a03 src/items/{carry_initialize,carry_presets}.c,

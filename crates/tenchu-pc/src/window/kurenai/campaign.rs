@@ -890,6 +890,9 @@ impl Campaign {
         let connected = !self.disconnected;
         if let Process::Game(run) = &mut self.process {
             if let Some(exit) = run.world.mission.game.completed_exit() {
+                // ProcessGame observes the session result before the new
+                // process starts. main2 still draws its empty model list.
+                run.world.mission.random.weapon_highlights(timer);
                 self.leave(exit)?;
                 self.load_art()?;
                 return self.audio.tick_with_flags(&self.assets, false, 0);

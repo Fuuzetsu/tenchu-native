@@ -21,7 +21,14 @@ fn result_preview(c: &mut Campaign, secret: i16, rank: u8, archive: u16) -> Resu
     m.score.secret = secret;
     m.game.end = Some(Exit::Results);
     let mut ports = [Port::default(), Port::default()];
+    let mut dispatched = None;
     for _ in 0..180 {
+        let m = &c.world().unwrap().mission;
+        if m.game.completed_exit() == Some(Exit::Results) {
+            let mut rng = m.random;
+            rng.weapon_highlights(&mut || 7);
+            dispatched = Some(rng);
+        }
         c.tick(&mut ports, &mut || 7)?;
         if !matches!(c.process, Process::Game(_)) {
             break;
@@ -31,9 +38,15 @@ fn result_preview(c: &mut Campaign, secret: i16, rank: u8, archive: u16) -> Resu
         panic!("Missing results")
     };
     assert_eq!(result.score.rank(), rank);
+    assert_eq!(dispatched, Some(result.random));
     assert!(!c.playing_movie());
-    for _ in 0..35 {
+    let first = if rank == 4 { 36 } else { 38 };
+    for field in 1..=first {
         c.tick(&mut ports, &mut || 7)?;
+        let Process::Results(result, _) = &c.process else {
+            unreachable!()
+        };
+        assert_eq!(result.preview().is_some(), field == first);
     }
     check_cast(c, archive, if archive < 5 { 0x81 } else { 0x80 });
     Ok(())

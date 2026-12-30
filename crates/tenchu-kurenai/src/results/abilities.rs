@@ -1,6 +1,9 @@
 use super::{Event, Results};
 use crate::{input::CIRCLE, save::Save};
-use tenchu_assets::kurenai::save::{HeroRewards, ResultTables};
+use tenchu_assets::kurenai::{
+    menu::Art,
+    save::{HeroRewards, ResultTables},
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Ability {
@@ -74,7 +77,13 @@ impl Abilities {
 }
 
 impl Results {
-    pub(super) fn tick_abilities(&mut self, save: &mut Save, tables: &ResultTables, pressed: u16) {
+    pub(super) fn tick_abilities(
+        &mut self,
+        save: &mut Save,
+        tables: &ResultTables,
+        art: &Art,
+        pressed: u16,
+    ) {
         let hero = self.hero as usize;
         let data = &tables.heroes[hero];
         let profile = &mut save.game.characters[hero];
@@ -143,7 +152,7 @@ impl Results {
                     a.step = 11;
                     break;
                 }
-                11 => {
+                11 if self.scene.ready(art) => {
                     a.step = 12;
                     break;
                 }

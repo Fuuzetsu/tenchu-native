@@ -22,7 +22,11 @@ use crate::{
 };
 use tenchu_assets::{
     Result,
-    kurenai::{player::Hero, save::Tables},
+    kurenai::{
+        menu::{Art, Screen},
+        player::Hero,
+        save::Tables,
+    },
 };
 
 pub use abilities::{Abilities, Ability};
@@ -58,6 +62,27 @@ pub enum Phase {
     Leaving,
 }
 
+#[derive(Default)]
+struct SceneRead {
+    polls: usize,
+}
+
+impl SceneRead {
+    // The reader at 4096 first runs one field after the 15000 task
+    // submitted it. Resident reads still dispatch submit and completion
+    // separately, then scene stage 100 and two final task callbacks.
+    fn ready(&mut self, art: &Art) -> bool {
+        self.polls += 1;
+        // The middle ranks switch to the portrait tables on a separate field.
+        let split = matches!(art.screen, Screen::Results { rank: 1..=3, .. });
+        if self.polls < 2 * art.results.scene_textures + 3 + usize::from(split) {
+            return false;
+        }
+        self.polls = 0;
+        true
+    }
+}
+
 pub struct Results {
     pub mode: GameMode,
     pub hero: Hero,
@@ -77,6 +102,8 @@ pub struct Results {
     pub improved: bool,
     rack: Rack,
     partner_rack: Option<Rack>,
+    setup_pending: bool,
+    scene: SceneRead,
     step: u16,
     child: i16,
     choice: Option<Destination>,
@@ -157,6 +184,9 @@ impl Results {
             improved: false,
             rack,
             partner_rack,
+            // StaffRoll already runs ProcessResult step 0 on its return.
+            setup_pending: !(mission.mode == GameMode::Story && next_episode == 100),
+            scene: SceneRead::default(),
             step: 0,
             child: 0,
             choice: None,
@@ -196,7 +226,15 @@ impl Results {
         }
     }
 
-    fn main_task(&mut self, save: &mut Save, pressed: u16) -> Result<Option<Destination>> {
+    fn main_task(
+        &mut self,
+        save: &mut Save,
+        art: &Art,
+        pressed: u16,
+    ) -> Result<Option<Destination>> {
+        if std::mem::take(&mut self.setup_pending) {
+            return Ok(None);
+        }
         match self.step {
             0 => {
                 self.fade.mode = 0x20000000;
@@ -208,12 +246,8 @@ impl Results {
                     _ => 200,
                 };
             }
-            100 => {
-                self.panel.active = true;
-                self.step = 102;
-            }
-            200 | 300 => self.step += 1,
-            201 | 301 => {
+            100 | 200 | 300 => self.step += 1,
+            101 | 201 | 301 if self.scene.ready(art) => {
                 self.panel.active = true;
                 self.step += 1;
             }
@@ -244,7 +278,7 @@ impl Results {
                 self.step = 700;
             }
             700 => self.step = 701,
-            701 => {
+            701 if self.scene.ready(art) => {
                 self.child = 0;
                 self.step = 702;
             }
@@ -290,12 +324,12 @@ impl Results {
         &mut self,
         save: &mut Save,
         tables: &Tables,
-        art: &tenchu_assets::kurenai::menu::Art,
+        art: &Art,
         port: &Port,
         timer: &mut impl FnMut() -> u16,
     ) -> Result<Option<Destination>> {
         self.events.clear();
-        let choice = self.main_task(save, port.digital.pressed)?;
+        let choice = self.main_task(save, art, port.digital.pressed)?;
         if self.panel.active {
             self.tick_panel(&tables.results, port, timer);
         }
@@ -303,7 +337,7 @@ impl Results {
             self.tick_rewards(&tables.results, port.digital.pressed, timer)?;
         }
         if self.step >= 702 {
-            self.tick_abilities(save, &tables.results, port.digital.pressed);
+            self.tick_abilities(save, &tables.results, art, port.digital.pressed);
         }
         self.random.weapon_highlights(timer);
         self.tick_models(art, timer)?;

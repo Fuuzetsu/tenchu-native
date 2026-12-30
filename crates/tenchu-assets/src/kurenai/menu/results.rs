@@ -38,6 +38,8 @@ impl Label {
 }
 
 pub struct ResultGraphics {
+    /// Entries in the current result or ability read, excluding resident pages.
+    pub scene_textures: usize,
     pub main: [Label; 11],
     pub details: [Label; 13],
     pub font: [[u8; 2]; 32],
@@ -103,6 +105,7 @@ impl<S: ReadAt> Assets<S> {
             Ok(q)
         };
         Ok(ResultGraphics {
+            scene_textures: 0,
             main: self.labels(0x3672f0)?,
             details: self.labels(0x367430)?,
             font: self.save_rows(0x3675a0)?,

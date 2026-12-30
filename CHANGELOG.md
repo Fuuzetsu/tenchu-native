@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now waits for the Japanese result screen and ability artwork
+  before showing awards. The corrected timing also affects which bonus
+  items you receive.
+
 - Kurenai keeps the gameplay and story cameras’ focus distances
   separate across cutscenes and restores both from new savestates.
   In co-op, both players can see the boss’s victory pose when one

@@ -1,4 +1,4 @@
-use super::{Animation, Effects, Mat4, Mission, Step, Vec3, orientation};
+use super::{Animation, Effects, Mat4, Mission, Step, Vec3};
 use crate::motion::{Model, transform};
 
 fn sand_surface(episode: i16, p: Vec3) -> Option<[u16; 2]> {
@@ -126,9 +126,7 @@ impl Animation {
         if let Some(model) = ctx.scene.as_ref().and_then(|s| s.model(self.track)) {
             return Some(model.bone(index));
         }
-        // The projectile countdown shares the bone slot. Values above 29 select the root.
-        let pose = ctx.combat.poses.get(&self.owner?)?;
-        Some(*pose.bones.get(index).unwrap_or(&pose.bones[0]))
+        Some(ctx.attachment(self.owner?)?.bone(index))
     }
 
     pub(super) fn bone_origin(&mut self, ctx: &Step) {
@@ -156,8 +154,8 @@ impl Animation {
             }
             _ => self
                 .owner
-                .and_then(|id| ctx.combat.poses.get(&id))
-                .map_or(Mat4::IDENTITY, |pose| orientation(pose.angles, Vec3::ZERO)),
+                .and_then(|id| ctx.attachment(id))
+                .map_or(Mat4::IDENTITY, |body| body.rotation()),
         };
     }
 }

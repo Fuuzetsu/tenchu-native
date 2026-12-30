@@ -19,7 +19,7 @@ impl Effects {
             96 => (Some(actor), &[85]),
             89..=95 | 97 | 102 => return self.status(kind, actor, position, angles),
             109 => (None, &[84]),
-            110 => (Some(actor), &[148]),
+            110 => (None, &[148]),
             111 => (Some(actor), &[149]),
             113..=115 | 117 => {
                 self.blast(position, super::Blast::Create(actor));

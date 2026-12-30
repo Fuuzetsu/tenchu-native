@@ -239,6 +239,7 @@ impl Playhouse {
             view,
             Some(crate::particles::Scene {
                 display: &w.display,
+                roster: &w.roster,
                 player: &w.player,
                 partner_view: None,
                 partner: None,

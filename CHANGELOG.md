@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai keeps poison and fire effects on guards outside the active area and clears their blood effects before reusing a Survival slot.
+
 - When both Kurenai players reach the same item, player two can take
   it if player one is full or cannot use it. Both heroes now receive
   their own version of supplies dropped during an interrupted throw.

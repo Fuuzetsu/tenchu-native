@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai attached effects on sleeping guards (2026-12-30)
+
+Checked 8ba3a030 `src/character/{enemy_activity,effect_lifetime,options,
+poison}.c` and `src/particle/{create_hit,create_hit_task,task_initialize,
+task_set,task_update,task_reset,animation_special,burning_update}.c`.
+Temporary inactivity gives AttacheEffectKill_EndCheck bit 8. The effect
+tasks check 0x10 and 0x20 for owner shutdown and keep reading the model
+while the character is absent from the hit list. Burning bodies have
+their own lifetime and sample eleven bones every fifth update.
+`src/character/{enemy_semimaru_call,semimaru_main,item_use_magic,
+status_time}.c` pass no owner for 0x6e and a character for 0x6f.
+Japanese episode 0 tests cover the smoke after a dart wound, restoring
+a sleeping target, retirement and the flames from an exploding mine.
+`src/character/enemy_lifecycle.c` sets 0x1000000 before removing the
+contact. `src/particle/{kill_blood,create_bone_task}.c` attach four
+layers to that guard. In the episode 34 Survival fixture they stop
+on field 313 and reset on 314, before another guard takes the slot.
+
 ## Kurenai scenery outside the active rooms (2026-12-30)
 
 SLPS-25384 and tenchu-kurenai-decomp 8ba3a03

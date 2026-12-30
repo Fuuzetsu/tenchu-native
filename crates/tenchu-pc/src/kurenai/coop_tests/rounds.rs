@@ -320,10 +320,12 @@ fn kurenai_disc_coop_retry_on_the_boss_grab_field() {
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_coop_survival_chain() {
+    use tenchu_kurenai::particles::Task;
+
     let mut w = arena(34);
     face_opponent(&mut w, 1, 0, 64.);
     let mut port = Port::default();
-    for t in 0..=320 {
+    for t in 0..=324 {
         port.update(Pad {
             buttons: if t < 210 && t % 18 == 0 { SQUARE } else { 0 },
             ..Default::default()
@@ -348,13 +350,34 @@ fn kurenai_disc_coop_survival_chain() {
                 assert_eq!(w.player.actor.life, 100.);
                 assert_eq!((r.combo, r.score), (0, 1670));
             }
-            317 | 320 => {
+            // enemy_reset stops all four CreateKillBlood layers before the
+            // next guard reuses the slot and samples the targeting timer.
+            313 | 314 => {
+                let c = &w.roster.get(0).unwrap().unit.actor;
+                assert_ne!(c.action_flags2 & 0x1000000, 0);
+                let layers: Vec<_> = w
+                    .mission
+                    .particles
+                    .tasks
+                    .iter()
+                    .filter_map(|task| match task {
+                        Task::Animation(a) if matches!(a.kind, 6 | 20 | 23 | 105) => Some(a.kind),
+                        _ => None,
+                    })
+                    .collect();
+                if t == 313 {
+                    assert_eq!(layers, [6, 20, 23, 105]);
+                } else {
+                    assert!(layers.is_empty());
+                }
+            }
+            317 | 323 | 324 => {
                 let c = &w.roster.get(0).unwrap().unit.actor;
                 assert!(c.life > 0.);
                 assert_eq!(c.damage.owner, None);
                 assert_eq!(
                     c.target,
-                    Some(if t == 317 { w.player.actor.id } else { p.id })
+                    Some(if t < 324 { w.player.actor.id } else { p.id })
                 );
             }
             _ => (),

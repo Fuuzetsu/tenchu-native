@@ -1,5 +1,5 @@
 //! Recovery spark pairs and the five-bone attached auras.
-use super::{Animation, Combat, Effects, Vec3};
+use super::{Animation, Effects, Step, Vec3, scene::Attachment};
 use crate::motion::transform;
 use glam::{Mat4, Vec4};
 
@@ -46,37 +46,42 @@ impl Animation {
         transform(self.rotation, local.extend(1.)).truncate() + self.position
     }
 
-    pub(super) fn status_ended(&mut self, combat: &Combat) -> bool {
+    pub(super) fn status_ended(&mut self, ctx: &Step, flags: u64) -> bool {
         if !attached(self.kind) && self.kind != 85 {
             return false;
         }
-        let Some(pose) = self.owner.and_then(|id| combat.poses.get(&id)) else {
+        let Some(body) = self.owner.and_then(|id| ctx.attachment(id)) else {
             return true;
         };
+        let (status, guard, poisoned) = match body {
+            Attachment::Actor(unit) => {
+                let c = &unit.actor;
+                (c.status, c.guard.mode, c.poison_flags & 3 != 0)
+            }
+            Attachment::Contact(pose) => (pose.status, pose.guard_mode, pose.poisoned),
+        };
         if self.kind == 85 {
-            self.position = pose.bones[11].w_axis.truncate();
-            return !pose.poisoned;
+            self.position = body.bone(11).w_axis.truncate();
+            return !poisoned;
         }
-        if combat
-            .object(self.owner)
-            .is_some_and(|o| o.action_flags2 & 0x1000000 != 0)
-        {
+        if flags & 0x1000000 != 0 {
             return true;
         }
-        self.position = pose.bones[BONES[usize::from(self.argument - 1)]]
+        self.position = body
+            .bone(BONES[usize::from(self.argument - 1)])
             .w_axis
             .truncate();
         // CreateHitEffect_sub leaves boneIndex at zero even though the
         // translation follows eff_p_up_pos[argument].
         self.rotation = Mat4 {
             w_axis: Vec4::W,
-            ..pose.bones[0]
+            ..body.bone(0)
         };
         match self.kind {
-            34 | 35 => pose.status & 6 != 4,
-            259 | 260 => pose.status & 6 != 2,
-            263 | 264 => pose.status & 6 != 6,
-            348 | 349 => pose.guard_mode != 0x2e,
+            34 | 35 => status & 6 != 4,
+            259 | 260 => status & 6 != 2,
+            263 | 264 => status & 6 != 6,
+            348 | 349 => guard != 0x2e,
             _ => unreachable!(),
         }
     }

@@ -364,19 +364,15 @@ impl Animation {
     fn tick(&mut self, ctx: &mut Step) -> Option<Vec3> {
         self.frame.samples.clear();
         let recipe = &ctx.recipes[usize::from(self.kind)];
-        if matches!(self.phase, Phase::Set | Phase::Play) && self.status_ended(ctx.combat) {
+        let (flags, action) = ctx.lifetime(self.owner);
+        if matches!(self.phase, Phase::Set | Phase::Play) && self.status_ended(ctx, flags) {
             self.phase = Phase::Reset;
             return None;
         }
         if matches!(self.phase, Phase::Init | Phase::Play)
             && (self.item_finished(ctx)
-                || self.kind == 237
-                    && self.owner.is_some()
-                    && ctx.combat.object(self.owner).is_none()
-                || ctx
-                    .combat
-                    .object(self.owner)
-                    .is_some_and(|o| o.action_flags2 & 0x801000000 != 0))
+                || self.kind == 237 && self.owner.is_some() && action.is_none()
+                || flags & 0x801000000 != 0)
         {
             self.phase = Phase::Reset;
             return None;
@@ -384,16 +380,16 @@ impl Animation {
         match self.phase {
             Phase::Init => {
                 if self.kind == 59 {
-                    self.owner_action = ctx.combat.object(self.owner).map(|o| (o.action, o.motion));
+                    self.owner_action = action;
                 }
                 self.phase = Phase::Set;
             }
             Phase::Set => {
                 self.repeating = recipe.repeat;
                 if matches!(self.kind, 165 | 291)
-                    && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
+                    && let Some(body) = self.owner.and_then(|id| ctx.attachment(id))
                 {
-                    self.rotation = orientation(pose.angles, Vec3::ZERO);
+                    self.rotation = body.rotation();
                 }
                 if self.bone_index >= 0
                     && !matches!(self.kind, 4 | 215 | 216 | 270 | 292 | 325..=328 | 331)
@@ -429,10 +425,7 @@ impl Animation {
                 self.phase = Phase::Play;
             }
             Phase::Play => {
-                if self.kind == 59
-                    && self.owner_action
-                        != ctx.combat.object(self.owner).map(|o| (o.action, o.motion))
-                {
+                if self.kind == 59 && self.owner_action != action {
                     self.phase = Phase::Reset;
                     return None;
                 }
@@ -527,10 +520,9 @@ impl Animation {
 impl Animation {
     fn move_hit(&mut self, ctx: &mut Step) {
         let Some(id) = self.hit else { return };
-        let combat = &mut *ctx.combat;
         match self.kind {
             174 => {
-                if let Some(o) = combat.object_mut(Some(id)) {
+                if let Some(o) = ctx.combat.object_mut(Some(id)) {
                     o.position = self.position + Vec3::Y * 10.;
                 }
                 return;
@@ -538,9 +530,9 @@ impl Animation {
             227 => {
                 let rotation = self
                     .owner
-                    .and_then(|id| combat.poses.get(&id))
-                    .map_or(self.rotation, |p| orientation(p.angles, Vec3::ZERO));
-                if let Some(o) = combat.object_mut(Some(id)) {
+                    .and_then(|id| ctx.attachment(id))
+                    .map_or(self.rotation, |body| body.rotation());
+                if let Some(o) = ctx.combat.object_mut(Some(id)) {
                     o.position = boss::sand_center(self.position, rotation);
                 }
                 if self.bone_index > 20 {
@@ -553,7 +545,7 @@ impl Animation {
                     .integer(self.particles.len() as i32, (ctx.timer)())
                     as usize;
                 let p = &self.particles[selected];
-                if let Some(o) = combat.object_mut(Some(id)) {
+                if let Some(o) = ctx.combat.object_mut(Some(id)) {
                     o.position = p.position;
                     o.radius = p.size.x / 2.;
                 }
@@ -564,7 +556,7 @@ impl Animation {
         }
         self.bone_index -= 1;
         if self.bone_index < 0 {
-            self.delete_hit(combat);
+            self.delete_hit(ctx.combat);
         }
     }
 
@@ -630,10 +622,9 @@ impl Animation {
                             self.particles[i].position = self.particles[i - 1].position;
                         }
                         self.particles[0].position = if matches!(self.kind, 215 | 325..=328 | 331)
-                            && let Some(pose) = self.owner.and_then(|id| ctx.combat.poses.get(&id))
-                            && let Some(bone) = pose.bones.get(self.bone_index as usize)
+                            && let Some(body) = self.owner.and_then(|id| ctx.attachment(id))
                         {
-                            bone.w_axis.truncate()
+                            body.bone(self.bone_index as usize).w_axis.truncate()
                         } else {
                             self.position
                         };

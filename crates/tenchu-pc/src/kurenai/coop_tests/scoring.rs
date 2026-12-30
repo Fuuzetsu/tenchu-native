@@ -3,7 +3,8 @@ use super::{Control, Hero, Pad, Port, Vec3, World, party, place_hero, step};
 use crate::kurenai::checkpoint_tests::world_state;
 use tenchu_assets::Result;
 use tenchu_kurenai::{
-    character::Character, checkpoint::WorldSnapshot, input::TRIANGLE, world::ActorEdit,
+    character::Character, checkpoint::WorldSnapshot, input::TRIANGLE, particles::Task,
+    world::ActorEdit,
 };
 
 const GUARD: usize = 0x101;
@@ -207,6 +208,25 @@ fn kurenai_disc_mine_feedback_during_substitution() -> Result<()> {
             }
             assert_eq!(actor(&mut w, victim).damage.owner, Some(owner));
             assert_eq!(pulses, [(214, owner as u8, 0, 100, 18)]);
+            if victim == GUARD {
+                // The mine lit this guard at field 214. Leaving the hit list
+                // mid-burn does not stop the 120-field body task.
+                for field in 233..=244 {
+                    w.roster.get_mut(1).unwrap().state.sleep = field < 243;
+                    owner_tick(&mut w, owner, &port)?;
+                    assert_eq!(w.mission.combat.object(Some(GUARD)).is_none(), field < 243);
+                    let time = w
+                        .mission
+                        .particles
+                        .tasks
+                        .iter()
+                        .find_map(|task| match task {
+                            Task::Burning(b) if b.owner == GUARD => Some(b.remaining),
+                            _ => None,
+                        });
+                    assert_eq!(time, Some((214 + 119 - field) as u8));
+                }
+            }
         }
     }
     Ok(())
@@ -233,6 +253,57 @@ fn fire_dart(w: &mut World, owner: usize, fields: usize) -> Result<Port> {
         owner_tick(w, owner, &port)?;
     }
     Ok(port)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_poison_on_inactive_guard() -> Result<()> {
+    let smoke = |w: &World| {
+        w.mission
+            .particles
+            .tasks
+            .iter()
+            .find_map(|task| match task {
+                Task::Animation(a) if a.kind == 85 => Some(a.position),
+                _ => None,
+            })
+    };
+    for (coop, owner) in [(false, 0), (true, 1)] {
+        let mut w = dart_target(coop, owner)?;
+        w.mission.enemy_control = 1;
+        let guard = actor(&mut w, GUARD);
+        guard.rotation.y = std::f32::consts::PI;
+        guard.life = 100.;
+        let port = fire_dart(&mut w, owner, 87)?;
+        let start = w.roster.get(1).unwrap().unit.model.bone_position(11);
+        assert_eq!(smoke(&w), Some(start));
+
+        w.roster.get_mut(1).unwrap().state.sleep = true;
+        for field in 87..96 {
+            owner_tick(&mut w, owner, &port)?;
+            assert!(w.mission.combat.object(Some(GUARD)).is_none());
+            assert!(!w.mission.combat.poses.contains_key(&GUARD));
+            assert_eq!(smoke(&w), Some(start));
+            if field == 90 {
+                w.restore(world_state(&w)?.decode::<WorldSnapshot>()?)?;
+            }
+        }
+        w.roster.get_mut(1).unwrap().state.sleep = false;
+        owner_tick(&mut w, owner, &port)?;
+        let resumed = w.roster.get(1).unwrap().unit.model.bone_position(11);
+        assert_ne!(resumed, start);
+        assert_eq!(smoke(&w), Some(resumed));
+
+        // Retirement, unlike ordinary inactivity, sends the effect to Reset.
+        w.roster.get_mut(1).unwrap().state.sleep = true;
+        owner_tick(&mut w, owner, &port)?;
+        assert!(w.roster.kill_enemy(1));
+        owner_tick(&mut w, owner, &port)?;
+        assert_eq!(smoke(&w), Some(resumed));
+        owner_tick(&mut w, owner, &port)?;
+        assert_eq!(smoke(&w), None);
+    }
+    Ok(())
 }
 
 #[test]

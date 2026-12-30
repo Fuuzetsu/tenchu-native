@@ -67,11 +67,11 @@ impl Burning {
             self.bones.clear();
             return;
         }
-        let Some(pose) = ctx.combat.poses.get(&self.owner) else {
+        let Some(body) = ctx.attachment(self.owner) else {
             self.bones.clear();
             return;
         };
-        let root = pose.bones[1].w_axis.truncate();
+        let root = body.bone(1).w_axis.truncate();
         let init = self.bones.is_empty();
         self.active = !init;
         if self.remaining.is_multiple_of(5) {
@@ -81,7 +81,7 @@ impl Burning {
                 .iter_mut()
                 .zip([20, 12, 14, 15, 16, 18, 19, 22, 23, 25, 26])
             {
-                bone.position = pose.bones[i].w_axis.truncate() - Vec3::Y * 5.;
+                bone.position = body.bone(i).w_axis.truncate() - Vec3::Y * 5.;
                 if init {
                     bone.previous = bone.position;
                 }

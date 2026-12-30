@@ -1,7 +1,7 @@
 //! Stage-local cutscene slots enter the regular particle scheduler at
 //! the character command. A track number identifies a live cast model.
-use super::{Animation, Effects, Step, Task, Vec3, screen};
-use crate::{cutscene::cast::Cast, motion::Model, player::Player, world::Display};
+use super::{Animation, Effects, Mat4, Step, Task, Vec3, orientation, screen};
+use crate::{combat::Pose, cutscene::cast::Cast, motion::Model, player::Player, world::Display};
 use tenchu_assets::kurenai::{
     effects::Recipe,
     stage_number,
@@ -11,19 +11,71 @@ use tenchu_assets::kurenai::{
 #[derive(Clone, Copy)]
 pub(crate) struct Scene<'a> {
     pub display: &'a Display,
+    pub roster: &'a crate::enemy::Roster,
     pub player: &'a Player,
     pub partner: Option<&'a Player>,
     pub partner_view: Option<crate::projection::Projection>,
     pub cast: Option<&'a Cast>,
 }
 
-impl Scene<'_> {
+impl<'a> Scene<'a> {
+    fn actor(&self, id: usize) -> Option<&'a Player> {
+        self.partner
+            .filter(|p| p.actor.id == id)
+            .or_else(|| self.roster.actor(Some(id), self.player))
+    }
+
     pub(super) fn model(&self, track: u8) -> Option<&Model> {
         match track {
             0 => None,
             1 => Some(&self.player.model),
             _ => Some(&self.cast?.members.get(usize::from(track) - 2)?.model),
         }
+    }
+}
+
+// Room culling can unlink an actor without removing its model or tasks.
+// Standalone Mission ticks only have the contact pose.
+pub(super) enum Attachment<'a> {
+    Actor(&'a Player),
+    Contact(&'a Pose),
+}
+
+impl Attachment<'_> {
+    pub(super) fn bone(&self, index: usize) -> Mat4 {
+        match self {
+            Self::Actor(a) => a.model.bone(index),
+            // The projectile countdown shares the bone slot. Values above 29 select the root.
+            Self::Contact(p) => *p.bones.get(index).unwrap_or(&p.bones[0]),
+        }
+    }
+
+    pub(super) fn rotation(&self) -> Mat4 {
+        let angles = match self {
+            Self::Actor(a) => a.model.angles,
+            Self::Contact(p) => p.angles,
+        };
+        orientation(angles, Vec3::ZERO)
+    }
+}
+
+impl Step<'_> {
+    pub(super) fn attachment(&self, id: usize) -> Option<Attachment<'_>> {
+        if let Some(a) = self.scene.as_ref().and_then(|s| s.actor(id)) {
+            return Some(Attachment::Actor(a));
+        }
+        self.combat.poses.get(&id).map(Attachment::Contact)
+    }
+
+    pub(super) fn lifetime(&self, owner: Option<usize>) -> (u64, Option<(i32, i32)>) {
+        if let Some(a) = owner.and_then(|id| self.scene.as_ref()?.actor(id)) {
+            let c = &a.actor;
+            return (c.action_flags2, Some((c.action, c.motion)));
+        }
+        if let Some(c) = self.combat.damage_owner(owner) {
+            return (c.action_flags2, Some((c.action, c.motion)));
+        }
+        (0, None)
     }
 }
 

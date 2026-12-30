@@ -837,6 +837,7 @@ impl World {
                 }
                 let scene = crate::particles::Scene {
                     display,
+                    roster,
                     player,
                     partner_view: partner.as_deref().and_then(|p| p.projection(m)),
                     partner: partner

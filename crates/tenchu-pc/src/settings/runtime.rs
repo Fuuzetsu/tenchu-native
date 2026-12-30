@@ -490,6 +490,9 @@ impl Runtime {
                 Item::LightAmbient => {
                     "How much of the stage’s baked lighting remains outside the added lights. 100% preserves the original brightness there."
                 }
+                Item::HeatShimmer => {
+                    "Distort the air above visible flames and lanterns. Requires shading, dynamic lighting and image finishing. Each view uses its own scene depth."
+                }
                 Item::FlameMotion => {
                     "Vary brightness and sway the shadow edges of flames and flickering lamps on scenery. Zero keeps the original flicker. The effect follows the stage clock."
                 }
@@ -1350,13 +1353,13 @@ impl Runtime {
                 | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
                 | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
                 | Lighting | FireLights | LampLights | LightCount | LightAmbient | FlameMotion
-                | ShadowCount | LightResolution | LightSourceSize | ShadowSoftness
-                | LightRadius | LightIntensity | LightMarkers | FocusLight | DebugLight
-                | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2) | StateSlot
-                | SaveState | Target(0..=2) | PlayerPosition | CameraPosition | ActorPosition
-                | SnapFloor | Teleport | SpawnActor | MoveActor | KillActor | RemoveActor
-                | PickTeleport | PickActorPosition | ClickKill | ClickTeleport | LoadState
-                | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
+                | HeatShimmer | ShadowCount | LightResolution | LightSourceSize
+                | ShadowSoftness | LightRadius | LightIntensity | LightMarkers | FocusLight
+                | DebugLight | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2)
+                | StateSlot | SaveState | Target(0..=2) | PlayerPosition | CameraPosition
+                | ActorPosition | SnapFloor | Teleport | SpawnActor | MoveActor | KillActor
+                | RemoveActor | PickTeleport | PickActorPosition | ClickKill | ClickTeleport
+                | LoadState | RewindHistory | RewindSpeed | Randomizer | Rewind | KurenaiPlayer
                 | KurenaiWidescreen | KurenaiAllAreas | KurenaiHudSize | SharpText
                 | KurenaiHealth | KurenaiSkills | GodMode | Stealth | Armor | GiveItems
                 | ClearItems | Inventory(_) | RememberExperiment | RememberItems

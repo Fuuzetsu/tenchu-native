@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Flame heat shimmer** now works above visible Kurenai torches, candles
+  and lanterns. Both split-screen cameras use their own depth buffers.
+
 - Moving either hero or a guard with F1 now moves weapons, hair and cloth
   immediately in Kurenai, even while paused. Old blade trails disappear.
 

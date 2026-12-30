@@ -658,6 +658,12 @@ light opaque scenery from nearby lamps, torches and combat effects.
 Choose **Lamp / lantern lights** or **Fire / explosion lights** separately.
 Set **Lights per region** up to 16. Modern High and Ultra use eight.
 At 12 m, lamps keep the range the game uses when lighting models.
+
+**Flame heat shimmer** distorts the air above visible torches, candles
+and lanterns. Turn on shading, dynamic lighting and image finishing to
+use it. Modern High uses 25% and Ultra uses 40%. Each view checks the
+depth of nearby scenery and characters before applying the distortion.
+
 Set **Shadowed scenery lights** to let up to eight nearby lights cast shadows
 through doorways and around walls. Modern High uses six and Ultra uses eight.
 The movable light takes priority. In split screen, the cameras take turns

@@ -29,6 +29,7 @@ pub(super) struct Atmosphere {
     accumulation: Accumulation,
     roofs: [Option<Roofs>; 2],
     surface: Option<WeatherSurface>,
+    pub(super) lights: Vec<crate::lighting::Light>,
     active: bool,
     blades: bool,
     snow: f32,
@@ -152,6 +153,7 @@ impl Atmosphere {
         world: &World,
         options: &Options,
     ) -> Vec<crate::renderer::shelter::PointFace> {
+        self.lights.clear();
         self.active = false;
         self.blades = false;
         self.haze = false;
@@ -176,7 +178,7 @@ impl Atmosphere {
             .get_or_insert_with(|| WeatherSurface::new(gpu, &casters(&world.stage)));
         // Both camera positions contribute to the shared shelter maps
         // and both rooms to the light grid, including on a network peer.
-        let mut lights = options.stage_lights(world);
+        self.lights = options.stage_lights(world);
         let aspect = options.aspect(world);
         let camera = |index| {
             let p = options.projection(world, index);
@@ -187,7 +189,7 @@ impl Atmosphere {
         let first = camera(0);
         let second = options.split(world).then(|| camera(1));
         super::lights::shadow_order(
-            &mut lights,
+            &mut self.lights,
             options,
             (first.1, first.2),
             second.map(|v| (v.1, v.2)),
@@ -207,7 +209,7 @@ impl Atmosphere {
                 settings: &lighting,
                 daylight,
                 shelter: options.sky.rfd_shelter && (daylight.is_some() || self.blades),
-                lights: &lights,
+                lights: &self.lights,
                 time: super::gpu::water_time(world),
                 clip: (first.1, second.map(|v| v.1)),
             }),

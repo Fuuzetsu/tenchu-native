@@ -156,7 +156,8 @@ impl Mode {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct ScreenEffect {
+pub(super) struct ScreenEffect<'a> {
+    pub flames: post::kurenai::Flames<'a>,
     pub post: Option<(crate::settings::Post, f32)>,
     pub time: Option<FrameTime>,
     pub blur: [u8; 4],
@@ -231,7 +232,7 @@ pub(super) struct Frame<'a> {
     pub lists: Option<DrawLists<'a>>,
     pub water: Option<Water<'a>>,
     pub materials: Option<&'a super::materials::Materials>,
-    pub effect: ScreenEffect,
+    pub effect: ScreenEffect<'a>,
     pub target: &'a w::Texture,
     pub view: &'a Uniforms,
     pub rect: [f32; 4],
@@ -1503,6 +1504,7 @@ impl Gpu {
         else {
             return false;
         };
+        let flames = frame.effect.flames;
         let [_, _, width, height] = frame.rect;
         let size = [width, height].map(|n| n.round().max(1.) as u32);
         let samples = self.samples();
@@ -1512,13 +1514,14 @@ impl Gpu {
             .unwrap()
             .grade
             .as_ref()
-            .is_none_or(|(fx, _)| !fx.matches(size, samples, &settings))
+            .is_none_or(|(fx, _)| !fx.matches(size, samples, &settings, flames.strength))
         {
             let effects = Effects::new(
                 &self.device,
                 size,
                 samples,
                 settings,
+                flames.strength,
                 backend == w::Backend::Gl,
             );
             let image = self.image_target(
@@ -1533,7 +1536,7 @@ impl Gpu {
         }
         let (fx, _) = self.targets.as_mut().unwrap().grade.as_mut().unwrap();
         let clip = glam::Mat4::from_cols_array_2d(frame.view.first_chunk().unwrap());
-        fx.prepare(&self.queue, frame.rect, clip, settings, exposure);
+        fx.prepare(&self.queue, frame.rect, clip, settings, exposure, flames);
         true
     }
 

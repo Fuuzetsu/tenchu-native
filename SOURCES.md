@@ -1,5 +1,17 @@
 # Source provenance
 
+## Kurenai heat shimmer at visible flames (2026-12-30)
+
+Use the SLPS-25384 stage effect flags decoded for Kurenai lighting.
+The original flicker and flame particles still run. Feed the shared
+`renderer/post/heat.rs` with the same selected flame lights, in mm,
+that reach the scenery light grid. The PS2 post pass uses a camera-relative
+forward-Z matrix. Subtract that eye from the emitter before culling
+and projection, keeping the wave phase fixed to the world position.
+Use the weather field clock and the resolved depth for that viewport.
+Check the episode 0 torch room from the second camera, masked out of
+the first with the lamp bank off.
+
 ## Kurenai editor move and mounted parts (2026-12-30)
 
 Checked `src/character/{weapon_modelled,weapon_pause,weapon_trail,

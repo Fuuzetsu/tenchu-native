@@ -32,6 +32,7 @@ fn kurenai_stage_lighting_presets() {
         Item::LightIntensity,
         Item::LightAmbient,
         Item::FlameMotion,
+        Item::HeatShimmer,
         Item::LightResolution,
         Item::ShadowCount,
         Item::ShadowSoftness,
@@ -47,6 +48,7 @@ fn kurenai_stage_lighting_presets() {
         assert!(g.shading && g.lighting.enabled && g.lighting.fires && g.lighting.lamps);
         assert!(g.lighting.count > 0 && g.lighting.flame_motion > 0);
         assert!(g.lighting.shadow_count > 0);
+        assert!(g.post.enabled && g.lighting.heat_shimmer > 0);
         assert_eq!(g.lighting.kurenai_shadow_resolution(false), 1024);
         assert_eq!(g.lighting.kurenai_shadow_resolution(true), 512);
         settings.retro = true;
@@ -167,6 +169,27 @@ fn kurenai_disc_lighting_rooms() -> Result<()> {
     assert!(left == 0 && right > 1000, "{left} {right}");
     let [left, right] = difference(&ambient, &lamps);
     assert!(left > 1000 && right == 0, "{left} {right}");
+    if g.gpu.post_backend.is_some() {
+        // Only the second room has a lit torch when the lantern bank is off.
+        g.options.post.enabled = true;
+        for samples in [1, 4] {
+            g.options.samples = samples;
+            g.options.lighting.heat_shimmer = 0;
+            let still = draw(&mut g, &world, "still")?;
+            g.options.lighting.heat_shimmer = 100;
+            let heat = draw(&mut g, &world, "heat")?;
+            let [left, right] = difference(&still, &heat);
+            assert!(left == 0 && right > 10, "{samples}x heat {left} {right}");
+            assert!(heat == draw(&mut g, &world, "")?);
+            g.options.lighting.fires = false;
+            let cold = draw(&mut g, &world, "")?;
+            g.options.lighting.heat_shimmer = 0;
+            assert!(cold == draw(&mut g, &world, "")?);
+            g.options.lighting.fires = true;
+        }
+        g.options.samples = 1;
+        g.options.post.enabled = false;
+    }
     g.options.lighting.lamps = true;
     assert!(draw(&mut g, &world, "")? == lit);
     g.options.lighting.shadow_count = 2;

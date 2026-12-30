@@ -1071,13 +1071,28 @@ impl Graphics {
         }
         self.frame.upload(&self.gpu);
         let stealth = partner.map_or(&world.mission.stealth, |p| &p.stealth);
+        let flames = crate::renderer::post::kurenai::Flames {
+            lights: &stage.weather.lights,
+            eye: view.eye * weather::UNITS,
+            time: gpu::water_time(world),
+            strength: if self.options.shading
+                && self.options.lighting.enabled
+                && self.options.lighting.count > 0
+            {
+                self.options.lighting.heat_shimmer
+            } else {
+                0
+            },
+        };
         let effect = if game.event_active || game.hidden {
             gpu::ScreenEffect {
+                flames,
                 post,
                 ..Default::default()
             }
         } else {
             gpu::ScreenEffect {
+                flames,
                 post,
                 time: (camera.is_none() && !self.options.collision_only && !game.paused).then_some(
                     gpu::FrameTime {

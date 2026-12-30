@@ -4,6 +4,14 @@ use crate::settings;
 use glam::{Mat4, Vec4};
 use wgpu as w;
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Flames<'a> {
+    pub lights: &'a [crate::lighting::Light],
+    pub eye: glam::Vec3,
+    pub time: f32,
+    pub strength: u16,
+}
+
 pub(crate) struct Effects {
     post: Post,
     graphics: Graphics,
@@ -15,9 +23,16 @@ pub(crate) struct Effects {
 }
 
 impl Effects {
-    pub(crate) fn matches(&self, size: [u32; 2], samples: u32, settings: &settings::Post) -> bool {
+    pub(crate) fn matches(
+        &self,
+        size: [u32; 2],
+        samples: u32,
+        settings: &settings::Post,
+        strength: u16,
+    ) -> bool {
         self.size == size
             && self.samples == samples
+            && self.post.heat.is_some() == (strength != 0)
             && (self.graphics.post.occlusion > 0) == (settings.occlusion > 0)
     }
 
@@ -26,13 +41,16 @@ impl Effects {
         size: [u32; 2],
         samples: u32,
         settings: settings::Post,
+        strength: u16,
         gl: bool,
     ) -> Self {
         let mut graphics = Graphics {
             post: settings,
             ..Default::default()
         };
-        graphics.lighting.heat_shimmer = 0;
+        graphics.lighting.enabled = strength != 0;
+        graphics.lighting.count = 1;
+        graphics.lighting.heat_shimmer = strength;
         let depth = target(device, size, w::TextureFormat::R32Float);
         let post = Post::new(
             device,
@@ -109,12 +127,23 @@ impl Effects {
         clip: Mat4,
         settings: settings::Post,
         exposure: f32,
+        flames: Flames<'_>,
     ) {
         self.graphics.post = settings;
+        self.graphics.lighting.heat_shimmer = flames.strength;
+        if let Some(pass) = &mut self.post.heat {
+            pass.origin = flames.eye;
+        }
         self.graphics.exposure = (100. * exposure).round() as u16;
         queue.write_buffer(&self.viewport, 0, bytemuck::cast_slice(&rect));
-        self.post
-            .prepare(queue, forward(clip), None, &self.graphics, &[], 0.);
+        self.post.prepare(
+            queue,
+            forward(clip),
+            None,
+            &self.graphics,
+            flames.lights,
+            flames.time,
+        );
     }
 
     pub(crate) fn draw(

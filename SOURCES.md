@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai Training hero selection (2026-12-30)
+
+Read `tenchu-kurenai-decomp` 8ba3a03
+`src/process/{initialize,title,option,transition,tutorial}.c`,
+`src/task/{lifecycle,dispatch}.c`, `src/menu/option_state.c`,
+`src/title/control.c` and `src/game/{create,direct}.c`.
+The priority −32766 process polls a result on the field following
+titleMain or OptionDead. ProcessTutorial then runs step 0, followed
+by step 1 on a separate field. directgame_init schedules gameDirectGame
+at −32756, later in that dispatch. Only then does GAME_TUTORIAL test
+pad one's held L1. SLPS-25384 selects hero 1 (Ayame) on L1 or hero 0
+(Rin) otherwise.
+
+The isolated campaign tests change L1 on that third field, put
+opposite inputs on the partner, complete the first lesson and open
+the same slot again. Keep the pending Story destination only when
+the player accepted Training during Story setup.
+
 ## Kurenai practice instructions (2026-12-30)
 
 Read the eight final EXTRA.BIN strip textures via the JP tutorial

@@ -201,11 +201,28 @@ enum State {
     Card(card::Card, Fade, Option<Box<State>>),
     Title(Box<Title>),
     Options(Options, Choice),
+    Tutorial {
+        from: Screen,
+        story: bool,
+        remaining: u8,
+        fade: Fade,
+    },
     Players(Players),
     Missions(Missions),
     Items(Box<ItemSelect>, Option<Box<Loadout>>),
     Round(RoundSelector),
     Gallery(Box<gallery::Gallery>),
+}
+
+impl State {
+    fn tutorial(from: Screen, story: bool) -> Self {
+        Self::Tutorial {
+            from,
+            story,
+            remaining: 3,
+            fade: Fade::default(),
+        }
+    }
 }
 
 pub struct Menu {
@@ -316,6 +333,7 @@ impl Menu {
             State::Title(_) => Screen::Title,
             State::Players(_) => Screen::Players,
             State::Options(..) => Screen::Options,
+            State::Tutorial { from, .. } => from,
             State::Missions(_) => Screen::Missions,
             State::Items(..) => Screen::Items,
             State::Round(_) if self.request.mode == GameMode::BossPractice => Screen::Practice,
@@ -326,7 +344,7 @@ impl Menu {
 
     pub fn fade(&self) -> &Fade {
         match &self.state {
-            State::Card(_, fade, _) => fade,
+            State::Card(_, fade, _) | State::Tutorial { fade, .. } => fade,
             State::Title(page) => &page.fade,
             State::Players(page) => &page.fade,
             State::Options(page, _) => &page.fade,
@@ -349,6 +367,7 @@ impl Menu {
         if art.screen == self.screen() {
             match &self.state {
                 State::Card(card, ..) => card.draw(&mut out, art),
+                State::Tutorial { .. } => {}
                 State::Title(page) => page.draw(&mut out, save, art),
                 State::Players(page) => page.draw(&mut out, art),
                 State::Options(page, _) => page.draw(&mut out, save, art),
@@ -456,10 +475,10 @@ impl Menu {
                                 ..Default::default()
                             })
                         }
+                        Choice::Tutorial => self.state = State::tutorial(Screen::Title, false),
                         other => {
                             *self = Self::title(other != Choice::Movie);
                             return Ok(Some(match other {
-                                Choice::Tutorial => Action::Tutorial,
                                 Choice::Practice => Action::Practice,
                                 Choice::Gallery => Action::Gallery,
                                 Choice::Movie => Action::TitleMovie,
@@ -479,19 +498,28 @@ impl Menu {
                                 card::Operation::Load
                             }));
                         }
-                        _ => {
-                            let tutorial =
-                                outcome == Outcome::Tutorial || *choice == Choice::Tutorial;
-                            *self = if *choice == Choice::Story {
-                                Self::missions(Request::default())
-                            } else {
-                                Self::title(true)
-                            };
-                            if tutorial {
-                                return Ok(Some(Action::Tutorial));
-                            }
+                        _ if outcome == Outcome::Tutorial || *choice == Choice::Tutorial => {
+                            self.state = State::tutorial(Screen::Options, *choice == Choice::Story);
                         }
+                        _ if *choice == Choice::Story => *self = Self::missions(Request::default()),
+                        _ => *self = Self::title(true),
                     }
+                }
+            }
+            State::Tutorial {
+                story, remaining, ..
+            } => {
+                // ProcessTitle / ProcessOption polls the result next field.
+                // ProcessTutorial runs setup, then creates gameDirectGame
+                // before its priority on the third field. Only then read L1.
+                *remaining -= 1;
+                if *remaining == 0 {
+                    *self = if *story {
+                        Self::missions(Request::default())
+                    } else {
+                        Self::title(true)
+                    };
+                    return Ok(Some(Action::Tutorial));
                 }
             }
             State::Players(page) => {

@@ -73,6 +73,89 @@ fn last_lesson(c: &mut Campaign, rewarded: bool) -> Result<()> {
     panic!("Training failed to return to the menu")
 }
 
+fn training_handoff(c: &mut Campaign, hero: Hero) -> Result<()> {
+    let mut pads = [Port::default(), Port::default()];
+    let (early, late) = match hero {
+        Hero::Ayame => (0, L1),
+        Hero::Rin => (L1, 0),
+    };
+    for _ in 0..2 {
+        assert!(c.world().is_none());
+        pads[0].digital.held = early;
+        pads[1].digital.held = late;
+        c.tick(&mut pads, &mut || 7)?;
+    }
+    assert!(c.world().is_none());
+    pads[0].digital.held = late;
+    pads[1].digital.held = early;
+    c.tick(&mut pads, &mut || 7)?;
+    let w = c.world().unwrap();
+    assert_eq!(w.data.definition.hero, hero);
+    assert_eq!(
+        w.partner.as_ref().unwrap().data.definition.hero,
+        hero.other()
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_tutorial_first_lesson_from_title() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("tenchu-krn-first-lesson-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let card = root.join(CARD_FILE);
+    let disc = assets()?;
+    let open = || Campaign::with_disc(Arc::clone(&disc), Storage::at(card.clone()), None, true);
+
+    // First visit from Training goes through setup, with no second
+    // invitation to enter Training. Press L1 on the game task only.
+    let mut c = open()?;
+    open_title(&mut c, 2)?;
+    assert_eq!(c.process.page(), Some(Page::Options));
+    advance(&mut c, 0, 108)?;
+    advance(&mut c, START, 14)?;
+    advance(&mut c, CIRCLE, 19)?;
+    advance(&mut c, CROSS, 3)?;
+    training_handoff(&mut c, Hero::Ayame)?;
+    complete_basic(&mut c, 0)?;
+    advance(&mut c, CROSS, 70)?;
+    commit_save(&mut c)?;
+    assert!(c.at_title());
+    let saved = c.storage.load()?.unwrap();
+    assert!(!saved.settings.show_initial_options);
+    assert!(saved.settings.show_initial_mission_select);
+    assert_eq!(saved.game.tutorial, [1, 0, 0, 0, 0, 0, 0, 0]);
+    drop(c);
+
+    // Reopen the card. Release L1 after the title task finishes and
+    // before the first game task. A repeat lesson earns no second save.
+    let mut c = open()?;
+    advance(&mut c, 0, 405)?;
+    assert!(c.at_title());
+    advance(&mut c, 0, 50)?;
+    advance(&mut c, START, 16)?;
+    advance(&mut c, START, 2)?;
+    advance(&mut c, DOWN, 1)?;
+    advance(&mut c, DOWN, 1)?;
+    advance(&mut c, CIRCLE, 1)?;
+    let mut pads = [Port::default(), Port::default()];
+    pads[0].digital.held = L1;
+    for _ in 0..60 {
+        c.tick(&mut pads, &mut || 7)?;
+        if c.events.contains(&menu::Event::StopMusic) {
+            break;
+        }
+    }
+    assert!(c.events.contains(&menu::Event::StopMusic));
+    training_handoff(&mut c, Hero::Rin)?;
+    complete_basic(&mut c, 0)?;
+    advance(&mut c, CROSS, 70)?;
+    assert!(c.at_title());
+    assert_eq!(c.storage.load()?.unwrap(), saved);
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_tutorial_card_return() -> Result<()> {
@@ -89,7 +172,6 @@ fn kurenai_disc_tutorial_card_return() -> Result<()> {
     // prompt hands control to the process to put Ayame on pad one.
     let mut c = open()?;
     c.title(true)?;
-    let mut pads = [Port::default(), Port::default()];
     advance(&mut c, 0, 35)?;
     advance(&mut c, CIRCLE, 311)?;
     assert_eq!(c.process.page(), Some(Page::Options));
@@ -97,12 +179,8 @@ fn kurenai_disc_tutorial_card_return() -> Result<()> {
         advance(&mut c, buttons, fields)?;
     }
     assert_eq!(c.process.page(), Some(Page::Options));
-    advance(&mut c, CIRCLE, 1)?;
-    pads[0].digital.held = L1;
-    c.tick(&mut pads, &mut || 7)?;
-    let w = c.world().unwrap();
-    assert_eq!(w.data.definition.hero, Hero::Ayame);
-    assert_eq!(w.partner.as_ref().unwrap().data.definition.hero, Hero::Rin);
+    advance(&mut c, CIRCLE, 2)?;
+    training_handoff(&mut c, Hero::Ayame)?;
     last_lesson(&mut c, true)?;
     assert_eq!(fs::read(&card).unwrap(), save.encode());
     commit_save(&mut c)?;

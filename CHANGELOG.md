@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai checks player one’s L1 button when Training begins. Hold L1
+  through the transition to choose Ayame, or release it for Rin.
+
 - Kurenai’s English guide now follows the scrolling instructions in all
   eight practice areas. It shows how to finish a lesson or reset guards
   and corrects the instructions for putting down a body.

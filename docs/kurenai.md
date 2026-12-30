@@ -180,6 +180,11 @@ rank in each mission on Normal or Hard. Either branch counts for
 these rewards. Use the mission’s Story character and first layout
 when earning ranks in All Missions.
 
+When entering Training from the title or during first-time setup, hold
+**L1** (default **Q**) through the transition to play as Ayame. Release
+it to play as Rin. With two players, player one chooses. In F6, use
+**Play as** instead.
+
 In Story Training, **F6 → Retry** keeps completed lessons and the
 reward for finishing all eight. Leave Training through its lesson
 selector to reach the save prompt. Starting a separate Training session

@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In Kurenai co-op, an attached Haze Guruma now follows the other
+  player over a ledge. Detonating it during a fall places the blast
+  on the moving target.
+
 - Kurenai keyboard players can press **G** for L3. Hold R1 and tap
   L3 to use Rin’s or Ayame’s unlocked hiding skill. Reassign L3 in
   **F1 → General → Controls**. Left Alt still controls walking.

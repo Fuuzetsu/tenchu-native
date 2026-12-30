@@ -1101,12 +1101,21 @@ impl Player {
     pub(crate) fn store_pose(&self, data: &Resources, mission: &mut crate::mission::Mission) {
         if self.actor.action_flags2 & 0x1000 != 0 {
             if self.actor.life >= 1. || self.actor.control_type == 0 {
-                return;
+                if !self.actor.pitfall {
+                    return;
+                }
+                // CmnJob_AbyssCheck removes the hit entry before the fall.
+                // A mounted item's parent bone still moves on every field.
+                if !mission.items.uses_model(&mission.combat, self.actor.id) {
+                    mission.combat.poses.remove(&self.actor.id);
+                    return;
+                }
+            } else {
+                self.actor.write_contact(
+                    mission.combat.off_list.entry(self.actor.id).or_default(),
+                    false,
+                );
             }
-            self.actor.write_contact(
-                mission.combat.off_list.entry(self.actor.id).or_default(),
-                false,
-            );
         }
         mission.combat.poses.insert(
             self.actor.id,

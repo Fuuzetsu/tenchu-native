@@ -87,7 +87,12 @@ fn shoot(code: i16, scene: bool, hit_partner: bool) -> (World, usize, usize) {
     for _ in 0..12 {
         step(&mut w, &idle);
     }
+    shoot_partner(w, code, hit_partner)
+}
+
+fn shoot_partner(mut w: World, code: i16, hit_partner: bool) -> (World, usize, usize) {
     use std::f32::consts::PI;
+    let idle = Port::default();
     let start = w.player.actor.position;
     place_hero(&mut w, 1, start - 120. * Vec3::Z, PI);
     let (shooter, host) = if hit_partner {
@@ -110,6 +115,84 @@ fn shoot(code: i16, scene: bool, hit_partner: bool) -> (World, usize, usize) {
         .unwrap()
         .id;
     (w, host, shot)
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_remote_charge_in_pit() -> tenchu_assets::Result<()> {
+    use crate::kurenai::checkpoint_tests::world_state;
+    use tenchu_kurenai::checkpoint::WorldSnapshot;
+
+    for hit_partner in [true, false] {
+        let mut w = load(5, false);
+        for _ in 0..12 {
+            step(&mut w, &Port::default());
+        }
+        w.mission.game.flags = 0;
+        w.mission.practice.stealth = true;
+        place_hero(&mut w, 0, Vec3::new(7260., -1600., -3880.), 0.);
+        let (mut w, host, shot) = shoot_partner(w, 0x272f, hit_partner);
+        let mut pads = [Port::default(), Port::default()];
+        let mut fall = None;
+        let mut blast = None;
+        let mut struck = false;
+        for t in 0..150 {
+            // Walk the struck hero over the edge, then press R3 on the other pad.
+            let camera = if host == 0 {
+                &w.camera
+            } else {
+                &w.partner.as_ref().unwrap().camera
+            };
+            let (x, z) = camera.view().yaw.sin_cos();
+            pads[host].update(Pad {
+                left: [(127. + 127. * x) as u8, (127. + 127. * z) as u8],
+                ..Default::default()
+            });
+            pads[1 - host].update(Pad {
+                buttons: if fall.is_some_and(|start| t == start + 20) {
+                    R3
+                } else {
+                    0
+                },
+                ..Default::default()
+            });
+            w.tick_coop([&pads[0], &pads[1]], [Default::default(); 2], &mut || 7)?;
+            let target = [&w.player, &w.partner.as_ref().unwrap().player][host];
+            if !target.actor.pitfall {
+                continue;
+            }
+            let age = t - *fall.get_or_insert(t);
+            assert!(w.mission.combat.players[host].is_none());
+            let item = w.mission.items.item(shot).unwrap();
+            let bone = target.model.bone_position(item.attached_bone);
+            if age == 10 {
+                let viewer = target.actor.position;
+                let mount = w
+                    .item_models(viewer, viewer)
+                    .find(|o| o.id == shot)
+                    .unwrap();
+                assert!(mount.mounted && mount.matrix.w_axis.truncate().distance(bone) < 7.);
+                let saved = world_state(&w)?;
+                w.restore(saved.decode::<WorldSnapshot>()?)?;
+            } else if age == 21 {
+                assert_eq!(item.body.position, bone);
+                blast = Some(bone);
+            }
+            if let Some(Hit::Sphere { center, radius }) = w
+                .mission
+                .combat
+                .object(Some(shot))
+                .map(|o| o.strike.hits[0])
+            {
+                assert_eq!(Some(center), blast);
+                assert_eq!(radius, 120.);
+                struck = true;
+                break;
+            }
+        }
+        assert!(struck);
+    }
+    Ok(())
 }
 
 #[test]

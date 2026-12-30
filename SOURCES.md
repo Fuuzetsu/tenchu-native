@@ -1,5 +1,13 @@
 # Source provenance
 
+## Kurenai attached charges during falls (2026-12-30)
+
+Checked 8ba3a030 `src/character/abyss_check.c` and
+`src/item/{visibility,haze_guruma_move}.c`. CmnJob_AbyssCheck unlinks
+the actor from collision. NinguDispCheck still checks the parent model,
+and HazeGurumaBurning reads the bone on the detonation field. Checked
+both pad orders on the episode 5 ledge with a checkpoint during the fall.
+
 ## Kurenai keyboard L3 and crouching skills (2026-12-30)
 
 On SLPS-25384, tenchu-kurenai-decomp 8ba3a03

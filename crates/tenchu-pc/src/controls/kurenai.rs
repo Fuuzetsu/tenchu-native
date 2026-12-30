@@ -96,6 +96,10 @@ impl Controls {
                 .any(|&key| self.bindings.key(key) as u16 & WALK != 0)
     }
 
+    pub(crate) fn kurenai_disconnected(&self) -> bool {
+        self.xbox.as_ref().unwrap().ps2_disconnected
+    }
+
     pub(crate) fn kurenai_pads(&mut self) -> [Option<Pad>; 2] {
         let keys = self
             .keys
@@ -154,11 +158,20 @@ impl Controls {
             if up || down {
                 right.y = f32::from(up) - f32::from(down);
             }
-            Some(Pad {
+            let sample = Pad {
                 buttons,
                 left: [axis(left.x), axis(-left.y)],
                 right: [axis(right.x), axis(-right.y)],
-            })
+            };
+            // Player one can take over a disconnected controller using
+            // keyboard or touch. An idle virtual pad must not resume play.
+            if i == 0 && ports.ps2_disconnected {
+                if sample == Pad::default() {
+                    return None;
+                }
+                ports.ps2_disconnected = false;
+            }
+            Some(sample)
         })
     }
 }
@@ -175,6 +188,59 @@ mod tests {
         };
         c.xbox.as_mut().unwrap().ps2 = true;
         c
+    }
+
+    #[test]
+    fn kurenai_disconnect_only_follows_the_primary_ps2_port() {
+        use super::super::backend::{Change, Event, Reading};
+        let mut c = controls();
+        let sample = |c: &mut Controls, id, connected| {
+            let mut reading = Reading::default();
+            reading.set_button(Button::Start, connected);
+            c.xbox.as_mut().unwrap().event(
+                &Event {
+                    id,
+                    reading,
+                    raw_reading: None,
+                    description: String::new(),
+                    change: if connected {
+                        Change::Button(Button::Start, true)
+                    } else {
+                        Change::Disconnected
+                    },
+                },
+                &c.bindings,
+                None,
+                true,
+            );
+        };
+        c.reserve_keyboard(true);
+        sample(&mut c, 7, true);
+        let idle = Some(Pad::default());
+        let start = Some(Pad {
+            buttons: input::START,
+            ..Default::default()
+        });
+        assert_eq!(c.kurenai_pads(), [idle, start]);
+        sample(&mut c, 7, false);
+        assert_eq!(c.kurenai_pads(), [idle, None]);
+
+        c.reserve_keyboard(false);
+        sample(&mut c, 7, true);
+        sample(&mut c, 3, true);
+        assert_eq!(c.kurenai_pads(), [start, start]);
+        sample(&mut c, 7, false);
+        for _ in 0..3 {
+            assert_eq!(c.kurenai_pads(), [None, start]);
+        }
+        sample(&mut c, 9, true);
+        assert_eq!(c.kurenai_pads(), [start, start]);
+        sample(&mut c, 9, false);
+        assert_eq!(c.kurenai_pads(), [None, start]);
+        c.key(KeyCode::KeyP, true);
+        c.key(KeyCode::KeyP, false);
+        assert_eq!(c.kurenai_pads(), [start, start]);
+        assert_eq!(c.kurenai_pads(), [idle, start]);
     }
 
     #[test]

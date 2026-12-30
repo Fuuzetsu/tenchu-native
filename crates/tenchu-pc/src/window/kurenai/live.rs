@@ -293,7 +293,6 @@ impl Session {
             return Ok(());
         }
         self.sync_practice(false);
-        self.campaign.disconnected |= update.disconnected;
         if self.menu_active() && !self.randomizer.open() && update.menu_pressed != 0 {
             self.controller(update.menu_pressed);
         }
@@ -392,7 +391,7 @@ impl Session {
             let walk = !neutral && self.controls.kurenai_keyboard_walk();
             let samples = if neutral {
                 [
-                    Some(Default::default()),
+                    (!self.controls.kurenai_disconnected()).then(Default::default),
                     self.campaign.coop.then(Default::default),
                 ]
             } else {

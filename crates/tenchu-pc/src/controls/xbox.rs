@@ -41,6 +41,7 @@ fn buttons(bits: u32) -> u16 {
 pub(super) struct Ports {
     pub(super) pads: [Pad; 4],
     pub(super) ps2: bool,
+    pub(super) ps2_disconnected: bool,
     keyboard_first: bool,
 }
 
@@ -55,6 +56,7 @@ impl Ports {
 
     pub(super) fn reset(&mut self) {
         self.pads = Default::default();
+        self.ps2_disconnected = false;
     }
 
     fn reserve_keyboard(&mut self, reserve: bool) {
@@ -62,6 +64,7 @@ impl Ports {
             return;
         }
         self.keyboard_first = reserve;
+        self.ps2_disconnected = false;
         if reserve {
             self.pads.rotate_right(1);
             self.pads[0] = Pad::default();
@@ -89,6 +92,9 @@ impl Ports {
         if matches!(event.change, Change::Disconnected) {
             if let Some(i) = slot {
                 self.pads[i].disconnect(id);
+                if self.ps2 && i == 0 {
+                    self.ps2_disconnected = true;
+                }
             }
             return;
         }
@@ -115,6 +121,9 @@ impl Ports {
             }
             None => return,
         };
+        if index == 0 {
+            self.ps2_disconnected = false;
+        }
         let pad = &mut self.pads[index];
         pad.active = Some(id);
         pad.axes = reading.axes;

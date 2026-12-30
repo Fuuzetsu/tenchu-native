@@ -73,3 +73,48 @@ fn kurenai_disc_coop_item_port_handoff() -> Result<()> {
     assert_eq!(other.player.actor.inventory.count(10008), 1);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_pause_after_primary_disconnect() -> Result<()> {
+    let mut c = Campaign::with_disc(assets()?, Storage::volatile(), None, true)?;
+    let request = Request::default();
+    c.start(request, c.save.loadout(request.hero))?;
+    inventory::ready(&mut c)?;
+    let mut pads = Pads::default();
+    let start = Some(Pad {
+        buttons: START,
+        ..Default::default()
+    });
+    let idle = Some(Pad::default());
+
+    // A missed Start edge is not retried when the shift lock clears.
+    c.world_mut().unwrap().mission.game.shift_locks = 1;
+    c.read(&mut pads, [start, idle]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    c.world_mut().unwrap().mission.game.shift_locks = 0;
+    c.read(&mut pads, [start, start]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(!c.world().unwrap().mission.game.paused);
+
+    // The primary connection check is level-triggered on every field.
+    c.world_mut().unwrap().mission.game.shift_locks = 1;
+    c.read(&mut pads, [None, idle]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(!c.world().unwrap().mission.game.paused);
+    c.world_mut().unwrap().mission.game.shift_locks = 0;
+    c.read(&mut pads, [None, idle]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(c.world().unwrap().mission.game.paused);
+    c.read(&mut pads, [None, start]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(c.world().unwrap().mission.game.paused);
+    // Only a fresh primary press resumes, even if P2 also drops out.
+    c.read(&mut pads, [start, None]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(!c.world().unwrap().mission.game.paused);
+    c.read(&mut pads, [start, None]);
+    c.tick(&mut pads.ports, &mut || 7)?;
+    assert!(!c.world().unwrap().mission.game.paused);
+    Ok(())
+}

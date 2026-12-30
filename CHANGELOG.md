@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai now pauses when player one’s controller disconnects,
+  including when the game has to wait for a scene change to finish.
+
 - In Kurenai co-op, pressing Start or a direction on the second
   player’s item screen now takes effect even if the first player
   has an older button press buffered.

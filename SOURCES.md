@@ -1,5 +1,15 @@
 # Source provenance
 
+## Kurenai primary controller disconnects (2026-12-30)
+
+`tenchu-kurenai-decomp` 8ba3a030 `src/pad/update.c` clears the disconnected
+port on the frame that loses the pad. `src/system/frame.c` tests the
+primary connection on each eligible gameplay frame until reconnection,
+including after a cutscene shift lock. For local multiplayer the native
+host uses PS2 port zero for this decision. A keyboard or touch command
+can also restore the primary connection. The JP pause fixture exercises
+a blocked Start, a persistent disconnect and both ports' resume attempts.
+
 ## Kurenai inventory input across local controllers (2026-12-30)
 
 Checked SLPS-25384 and `tenchu-kurenai-decomp` 8ba3a030

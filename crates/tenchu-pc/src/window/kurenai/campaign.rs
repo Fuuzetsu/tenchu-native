@@ -82,7 +82,7 @@ pub(super) struct Campaign {
     after_card: Option<Part>,
     movie: Option<Sequence>,
     playhouse: Option<Box<Playhouse>>,
-    pub disconnected: bool,
+    disconnected: bool,
     round_dirty: bool,
     pub generation: u64,
     art: Option<Art>,
@@ -576,6 +576,7 @@ impl Campaign {
                 _ => Context::Other,
             }),
         };
+        self.disconnected = samples[0].is_none();
         pads.read(samples, context, &self.inputs);
         if let Process::Game(run) = &mut self.process {
             run.world.read_score_display(pads.show_score);
@@ -811,7 +812,7 @@ impl Campaign {
             }
             return self.audio.tick_with_flags(&self.assets, false, flags);
         }
-        let connected = !std::mem::take(&mut self.disconnected);
+        let connected = !self.disconnected;
         if let Process::Game(run) = &mut self.process {
             if let Some(exit) = run.world.mission.game.completed_exit() {
                 self.leave(exit)?;

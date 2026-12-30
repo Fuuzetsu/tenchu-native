@@ -32,6 +32,13 @@ tenchu-native verify "Tenchu Kurenai.iso"
 tenchu-native play-kurenai "Tenchu Kurenai.iso"
 ```
 
+When building from a checkout, run the local version from the repository
+root to open the episode launcher.
+
+```sh
+./dev.sh cargo run --release -p tenchu-pc -- play-kurenai "/path/to/Tenchu Kurenai.iso" --quick
+```
+
 After the first launch, `tenchu-native play-kurenai` reopens the saved ISO
 even when another game was played last. If the path is missing, select
 the ISO in the file picker.
@@ -44,10 +51,16 @@ tenchu-native play-kurenai --quick
 tenchu-native play-kurenai --quick --coop
 ```
 
-Choose a stage, players and outfits. Missions also offer three layouts.
-Missions and Boss Practice let you change difficulty. Quick launches use a temporary copy of
-the campaign. Return to the title screen to resume the original save.
-For example, this starts episode 3 with the first enemy layout.
+Choose a stage, players and outfits. Use **Left** and **Right** on
+**Stage** to change episodes, then press **Enter** or click **Launch
+practice mission**. In the Japanese menus, use **P** for Start,
+**Shift** for Circle and **Space** for Cross. Enable **English menu
+guide** on the title screen or in **F1 → General** for prompts.
+
+Missions offer three layouts. Missions and Boss Practice let you change
+difficulty. Quick launches use a temporary copy of the campaign. Return
+to the title screen to resume the original save. For example, this starts
+episode 3 with the first enemy layout.
 
 ```sh
 tenchu-native play-kurenai "Tenchu Kurenai.iso" --episode 3 --layout 1

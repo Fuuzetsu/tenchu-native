@@ -320,7 +320,7 @@ impl Session {
         }
         #[cfg(target_os = "android")]
         self.poll_file();
-        self.refresh_audio();
+        self.refresh_audio()?;
         let update = self.controls.poll(self.focused);
         if self.multiplayer.active() {
             self.update_room(elapsed);

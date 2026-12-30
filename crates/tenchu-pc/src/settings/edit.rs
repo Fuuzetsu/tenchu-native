@@ -785,6 +785,9 @@ impl Item {
                     settings.graphics.weather.thunder_style =
                         styles[(index as i32 + direction).rem_euclid(styles.len() as i32) as usize];
                 }
+                Item::KurenaiVoice(hero @ 0..=1) => {
+                    settings.kurenai_voices[hero] = settings.kurenai_voices[hero].other();
+                }
                 Item::KurenaiWeapon(hero @ 0..=1) => {
                     settings.kurenai_weapons[hero] = cycle(
                         settings.kurenai_weapons[hero],
@@ -909,6 +912,9 @@ impl Item {
                     .set_filtering(defaults.graphics.filtering()),
                 Item::KurenaiBody(hero @ 0..=1) => settings.kurenai_bodies[hero] = None,
                 Item::KurenaiWeapon(hero @ 0..=1) => settings.kurenai_weapons[hero] = None,
+                Item::KurenaiVoice(hero @ 0..=1) => {
+                    settings.kurenai_voices[hero] = defaults.kurenai_voices[hero];
+                }
                 Item::KurenaiSplit => settings.kurenai_split = defaults.kurenai_split,
                 Item::CutsceneSpeed => settings.cutscene_speed = defaults.cutscene_speed,
                 Item::Weather => settings.graphics.weather.mode = defaults.graphics.weather.mode,

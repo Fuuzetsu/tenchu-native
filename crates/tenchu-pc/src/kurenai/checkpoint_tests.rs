@@ -203,6 +203,67 @@ fn kurenai_disc_checkpoint_player_banks() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_local_player_voices() -> Result<()> {
+    use Hero::{Ayame, Rin};
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut world = World::load(
+        &assets,
+        Ayame,
+        0,
+        Mission::new(0, 1),
+        0,
+        &Rack::from_save([-1; 100]),
+    )?;
+    world.enable_coop(&assets, 0)?;
+    let mut source = Audio::load(&assets)?;
+    source.begin_world(&assets, &world)?;
+    let silent = audio_state(&source)?;
+    let mut local = Audio::load(&assets)?;
+    let mut random = Random::default();
+    // P1 is Ayame. A change to one bank cannot affect P2 or story dialogue.
+    for (sound, swapped, different) in [
+        (1001, [Rin, Rin], true),
+        (2001, [Rin, Rin], false),
+        (2003, [Ayame, Ayame], true),
+        (1003, [Ayame, Ayame], false),
+        (22, [Ayame, Rin], false),
+        (4001, [Ayame, Rin], false),
+    ] {
+        // The IOP drains queued commands after the mixer starts.
+        // Isolate each cue from the previous voice during that delay.
+        source.restore(&assets, silent.decode::<AudioSnapshot>()?)?;
+        if sound == 4001 {
+            source.event(
+                &assets,
+                Event::Cutscene {
+                    block: 0,
+                    number: 0,
+                },
+                &mut random,
+                &mut || 7,
+            )?;
+        }
+        source.event(&assets, Event::Voice(sound, 4), &mut random, &mut || 7)?;
+        local.set_player_voices(&assets, swapped)?;
+        local.restore(&assets, audio_state(&source)?.decode::<AudioSnapshot>()?)?;
+        let mut changed = false;
+        for tick in 0..34 {
+            if tick == 3 {
+                local.restore(&assets, audio_state(&source)?.decode::<AudioSnapshot>()?)?;
+            }
+            let a = source.tick(&assets, false)?;
+            let b = local.tick(&assets, false)?;
+            changed |= a != b;
+            assert!(audio_state(&source)?.bytes()? == audio_state(&local)?.bytes()?);
+        }
+        assert_eq!(changed, different, "cue {sound}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_custom_audio_preserves_the_source_timeline() -> Result<()> {
     use std::sync::Arc;
     use tenchu_assets::audio::stream::Clip;

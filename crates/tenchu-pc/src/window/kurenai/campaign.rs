@@ -178,12 +178,14 @@ impl Campaign {
         clips: audio::CustomAudio,
         fallback: Option<std::sync::Arc<tenchu_assets::audio::stream::Clip>>,
         library: Option<tenchu_audio::library::Shared>,
-    ) {
+        voices: [Hero; 2],
+    ) -> Result<()> {
         if let Some(shared) = library {
             self.audio.set_sound_library(shared);
         }
         self.audio.set_custom_audio(clips);
         self.audio.set_music_fallback(fallback);
+        self.audio.set_player_voices(&self.assets, voices)
     }
 
     fn configure_audio(&mut self) {

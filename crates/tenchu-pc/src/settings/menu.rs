@@ -386,6 +386,7 @@ pub enum Item {
     KurenaiSplit,
     KurenaiBody(usize),
     KurenaiWeapon(usize),
+    KurenaiVoice(usize),
     KurenaiAllAreas,
     KurenaiHudSize,
     KurenaiPlayer,
@@ -514,6 +515,8 @@ pub(crate) const KURENAI_WEAPONS: [(Option<u16>, &str); 15] = [
     (Some(18), "Long katana"),
     (Some(21), "Katana"),
 ];
+
+pub(crate) const KURENAI_VOICES: [&str; 2] = ["Rin", "Ayame"];
 
 pub(crate) fn kurenai_outfits(
     hero: tenchu_assets::kurenai::player::Hero,
@@ -2114,6 +2117,7 @@ pub fn rows_for(
                     .to_owned()
             };
             let body = "Change the local player model. Moves, armor protection, disguises and story scenes follow the game. F8 shows the equipped outfit.";
+            let voice = "Choose the voice for this hero’s actions on this device. Individual sound replacements take priority. Dialogue and narration are unchanged.";
             let weapon = "Change or hide drawn blades on this device. Ayame uses the same model in both hands. Reach, damage and trails follow the equipped weapon. F8 restores its appearance.";
             vec![
                 (
@@ -2139,6 +2143,18 @@ pub fn rows_for(
                     "Ayame weapons",
                     choice(&KURENAI_WEAPONS, s.kurenai_weapons[1]),
                     weapon,
+                ),
+                (
+                    Item::KurenaiVoice(0),
+                    "Rin voice",
+                    KURENAI_VOICES[s.kurenai_voices[0] as usize].into(),
+                    voice,
+                ),
+                (
+                    Item::KurenaiVoice(1),
+                    "Ayame voice",
+                    KURENAI_VOICES[s.kurenai_voices[1] as usize].into(),
+                    voice,
                 ),
             ]
         }

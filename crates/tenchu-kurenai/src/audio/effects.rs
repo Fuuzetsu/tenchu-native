@@ -71,6 +71,8 @@ pub(super) struct Effects {
     #[serde(skip)]
     common: Sounds,
     #[serde(skip)]
+    alternate_voices: [Option<Sounds>; 2],
+    #[serde(skip)]
     player: Sounds,
     player_bank: Option<Bank>,
     player_number: u8,
@@ -94,6 +96,24 @@ pub(super) struct Effects {
 }
 
 impl super::Audio {
+    /// Local playback only. The two player banks share the eleven voice
+    /// slots, including the variants chosen by the original action.
+    pub fn set_player_voices(
+        &mut self,
+        assets: &Assets<impl ReadAt>,
+        choices: [tenchu_assets::kurenai::player::Hero; 2],
+    ) -> Result<()> {
+        for (index, choice) in choices.into_iter().enumerate() {
+            let bank = &mut self.effects.alternate_voices[index];
+            if choice as usize == index {
+                *bank = None;
+            } else if bank.is_none() {
+                *bank = Some(assets.sound_bank(Bank::Player(choice as u8))?);
+            }
+        }
+        Ok(())
+    }
+
     /// Current IOP master level for optional effects mixed outside the PS2 voice pool.
     pub fn effects_level(&self) -> f32 {
         let [l, r] = self
@@ -143,6 +163,7 @@ impl Effects {
             generation: None,
             clash_voices: 0,
             common,
+            alternate_voices: Default::default(),
             player: Sounds::default(),
             player_bank: None,
             player_number: 0,
@@ -439,12 +460,19 @@ impl Effects {
             let replacement = voice
                 .shortcut(self.clash_voices & (1 << i) != 0)
                 .and_then(|slot| self.custom[slot].as_deref());
-            if let Some([left, right]) = voice.frame(replacement) {
+            let alternate = match voice.source {
+                Some((Bank::Player(hero @ 0..=1), cue)) => self.alternate_voices[hero as usize]
+                    .as_ref()
+                    .and_then(|bank| bank.samples.get(usize::from(cue.wrapping_sub(1))))
+                    .map(Arc::as_ref),
+                _ => None,
+            };
+            if let Some([left, right]) = voice.frame(replacement, alternate) {
                 sum[0] += left;
                 sum[1] += right;
             }
         }
-        let cue = self.cue.frame(None).unwrap_or([0; 2]);
+        let cue = self.cue.frame(None, None).unwrap_or([0; 2]);
         if paused {
             return cue;
         }
@@ -532,7 +560,11 @@ impl Voice {
         self.sample = None;
     }
 
-    fn frame(&mut self, replacement: Option<&Clip>) -> Option<[i32; 2]> {
+    fn frame(
+        &mut self,
+        replacement: Option<&Clip>,
+        alternate: Option<&Sample>,
+    ) -> Option<[i32; 2]> {
         let sample = self.sample.as_ref()?;
         let length = sample.frames.len();
         let mut index = (self.phase >> 12) as usize;
@@ -546,7 +578,11 @@ impl Voice {
             index = start + (index - length) % (length - start);
             self.phase = (index as u64) << 12 | (self.phase & 0xfff);
         }
-        let a = i32::from(sample.frames[index]);
+        // Source length owns the voice and its phase. A shorter local
+        // recording leaves silence until that channel is released.
+        let repeat = sample.loop_start.is_some();
+        let sample = alternate.unwrap_or(sample);
+        let a = i32::from(sample.frames.get(index).copied().unwrap_or_default());
         let b = i32::from(
             sample
                 .frames
@@ -562,7 +598,7 @@ impl Voice {
                 replacement,
                 None,
                 || self.phase.checked_div(u64::from(self.pitch)),
-                sample.loop_start.is_some(),
+                repeat,
             )
             .map_or([value; 2], |pair| pair.map(i32::from));
         self.phase += u64::from(self.pitch);
@@ -655,6 +691,7 @@ impl Effects {
     }
 
     pub(super) fn reuse(&mut self, old: &mut Self) {
+        self.alternate_voices = std::mem::take(&mut old.alternate_voices);
         self.custom = std::mem::take(&mut old.custom);
         self.library = old.library.take();
         self.parameters = std::mem::take(&mut old.parameters);

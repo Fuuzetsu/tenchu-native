@@ -1347,7 +1347,8 @@ impl Runtime {
                 | KurenaiSplit
                 | KurenaiPlayerPools
                 | KurenaiBody(0..=1)
-                | KurenaiWeapon(0..=1) => None,
+                | KurenaiWeapon(0..=1)
+                | KurenaiVoice(0..=1) => None,
                 DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels
                 | WeaponReflections => None,
                 BloodRunoff | BloodModels | BloodWeapons | WeaponBloodMetalOnly
@@ -1437,6 +1438,7 @@ impl Runtime {
             KurenaiPlayer
                 | KurenaiBody(_)
                 | KurenaiWeapon(_)
+                | KurenaiVoice(_)
                 | KurenaiHealth
                 | KurenaiSkills
                 | KurenaiWidescreen

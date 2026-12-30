@@ -1,5 +1,16 @@
 # Source provenance
 
+## Kurenai local action voices (2026-12-30)
+
+Compared the player definitions in SLPS-25384 and both SOUND/PLAYER.SJ1
+banks at 0x462244. Each has eleven one-shot cues for action groups
+20–26, with the same cue numbering. Keep each source choice, including
+the variant distribution in group 23, volume, pitch, random draws and
+key-off timing. Only the final sample read can use the opposite bank.
+The existing sound library still records the original cue and an
+individual replacement wins. The local bank stays outside recordings
+and is carried across a checkpoint restore.
+
 ## Kurenai lock gauge during optional actor replacement (2026-12-30)
 
 Checked 8ba3a030 `src/hud/{lockon_task,lockon_draw}.c`. The priority

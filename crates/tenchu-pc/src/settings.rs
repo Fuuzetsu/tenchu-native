@@ -183,6 +183,7 @@ pub struct Settings {
     pub kurenai_split: KurenaiSplit,
     pub kurenai_bodies: [Option<u16>; 2],
     pub kurenai_weapons: [Option<u16>; 2],
+    pub kurenai_voices: [tenchu_assets::kurenai::player::Hero; 2],
     pub kurenai_all_areas: bool,
     pub kurenai_multi_target_attacks: bool,
     pub kurenai_independent_attacks: bool,
@@ -323,6 +324,10 @@ impl Default for Settings {
             kurenai_split: KurenaiSplit::default(),
             kurenai_bodies: [None; 2],
             kurenai_weapons: [None; 2],
+            kurenai_voices: [
+                tenchu_assets::kurenai::player::Hero::Rin,
+                tenchu_assets::kurenai::player::Hero::Ayame,
+            ],
             kurenai_all_areas: false,
             kurenai_multi_target_attacks: false,
             kurenai_independent_attacks: false,

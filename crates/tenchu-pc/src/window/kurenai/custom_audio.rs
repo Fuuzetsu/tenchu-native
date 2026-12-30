@@ -58,23 +58,28 @@ impl Session {
                 crate::audio::library::runtime(),
             ));
         }
-        self.refresh_audio();
-        Ok(())
+        self.refresh_audio()
     }
 
-    pub(super) fn refresh_audio(&mut self) {
+    pub(super) fn refresh_audio(&mut self) -> Result<()> {
         let editor = &mut self.panel.combat_sounds;
         let episode = self.campaign.world().map(|world| world.stage.episode);
         let (clips, fallback) = editor.kurenai_clips(episode);
-        self.campaign
-            .set_custom_audio(clips, fallback, editor.library.kurenai_runtime());
+        self.campaign.set_custom_audio(
+            clips,
+            fallback,
+            editor.library.kurenai_runtime(),
+            self.settings.kurenai_voices,
+        )
     }
 
     pub(super) fn audio_action(&mut self, event: Event) {
         self.panel
             .combat_sounds
             .apply(event, self.audio.as_ref().map(Pcm::output));
-        self.refresh_audio();
+        if let Err(error) = self.refresh_audio() {
+            self.panel.notice = error;
+        }
         self.reset_input();
     }
 
@@ -135,7 +140,7 @@ mod tests {
         s.settings.pause_in_menu = true;
         s.settings.pause_on_defocus = true;
         s.sync_practice(false);
-        s.refresh_audio();
+        s.refresh_audio()?;
         let state = |s: &Session| {
             s.campaign
                 .checkpoint(

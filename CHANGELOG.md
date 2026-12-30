@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- **Rin voice** and **Ayame voice** under Kurenai’s **F1 → Player
+  model** change action sounds independently. Story dialogue and narration
+  keep their original voices.
+
 - Replacing a guard in Kurenai practice clears the old lock-on health
   bar on both screens. An active lock on a different guard stays visible.
 

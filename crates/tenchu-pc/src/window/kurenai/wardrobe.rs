@@ -178,10 +178,13 @@ fn kurenai_body_settings_follow_the_hero() {
         &Default::default(),
         false,
     );
-    assert_eq!(rows.len(), 4);
+    assert_eq!(rows.len(), 6);
     assert_eq!(rows[0].value, "Ayame · Alternate 3");
     assert_eq!(rows[1].value, "Rin · Original");
     assert_eq!(rows[2].value, "Equipped weapon");
+    assert_eq!(rows[4].value, "Rin");
+    assert_eq!(rows[5].value, "Ayame");
+    assert!(Item::KurenaiVoice(0).change_setting(&mut s, 1));
     assert!(rows[3].item == Item::KurenaiWeapon(1));
     assert!(
         Runtime::Darkness
@@ -194,6 +197,12 @@ fn kurenai_body_settings_follow_the_hero() {
     let mut s: Settings = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
     assert_eq!(s.kurenai_bodies, [Some(9), Some(0)]);
     assert_eq!(s.kurenai_weapons, [Some(21), Some(0)]);
+    assert_eq!(
+        s.kurenai_voices,
+        [tenchu_assets::kurenai::player::Hero::Ayame; 2]
+    );
+    assert!(Item::KurenaiVoice(0).reset_setting(&mut s));
+    assert_eq!(s.kurenai_voices, Settings::default().kurenai_voices);
     s.retro = true;
     assert_eq!(s.rendering().kurenai_bodies, [None; 2]);
     assert_eq!(s.rendering().kurenai_weapons, [None; 2]);

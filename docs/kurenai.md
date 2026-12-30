@@ -858,10 +858,16 @@ drawn blades or choose one of 13 sword and dagger models. Ayame uses
 the selected blade in both hands. The stowed weapon stays with the
 outfit. Special equipment such as the bow and spear keeps its own model.
 
-These choices change appearance only. A longer sword has the same reach,
-damage and trail as the equipped blade. Moves, voices and armor protection
-also stay the same. To try armor with its damage reduction, use **F6**
-or equip it in the game. **F8** shows the original blades and outfit.
+The model choices change appearance only. A longer sword has the same
+reach, damage and trail as the equipped blade. Moves and armor protection
+stay the same. To try armor with its damage reduction, use **F6** or
+equip it in the game. **F8** shows the original blades and outfit.
+
+Use **Rin voice** and **Ayame voice** to choose either hero’s action
+sounds independently. These choices stay on this device, including in
+network rooms. Each cue uses the original timing, so a longer replacement
+can end early. Individual sound replacements take priority. Dialogue,
+narration and the gallery keep their own voices.
 
 In **F1 → Model refinement**, enable **High-detail heroes** to smooth
 nearby Rin and Ayame outfits. Choose **Character surfaces** for other

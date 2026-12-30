@@ -262,6 +262,7 @@ fn play_pair(seeded: bool, extra: Option<u8>) -> Result<()> {
             control_mission(&mut games)?;
             for (s, expected) in games.iter().zip(&offline) {
                 assert!(s.multiplayer.open);
+                assert!(s.recent.inputs.is_empty());
                 assert_eq!(&checksum(&s.campaign, &s.pads)?, expected);
             }
         }
@@ -336,6 +337,21 @@ fn control_mission(games: &mut [Session; 2]) -> Result<()> {
         assert!(!s.campaign.world().unwrap().mission.game.paused);
         assert_eq!(s.pads.ports[1].level, 2);
         assert_ne!(pos(s), start);
+    }
+    for (slot, s) in games.iter().enumerate() {
+        let report = crate::diagnostics::decode(&s.report()?)?;
+        assert_eq!(report["runtime"]["online_slot"], slot);
+        let last = report["recent_inputs"]["inputs"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap();
+        assert!(last["pads"][1]["left"][0].as_u64().unwrap() > 127);
+        assert_ne!(
+            last["players"][1]["position"],
+            serde_json::json!(start.to_array())
+        );
+        assert!(last["players"][0]["health"].is_number());
     }
     tap(&mut games[1], F1);
     games[1].key(KeyD, false);

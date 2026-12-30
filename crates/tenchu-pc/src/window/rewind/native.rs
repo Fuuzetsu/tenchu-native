@@ -70,6 +70,13 @@ impl Input {
 }
 
 impl<S: Target> Rewind<S> {
+    pub(in crate::window) fn source_report(&self) -> serde_json::Value {
+        self.report
+            .as_deref()
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_default()
+    }
+
     fn timeline(&self) -> Option<Timeline> {
         let start = self.history.entries.front()?.tick;
         let end = self.history.entries.back()?.tick;

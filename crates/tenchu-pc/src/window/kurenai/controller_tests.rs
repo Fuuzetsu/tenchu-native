@@ -137,11 +137,18 @@ fn kurenai_disc_offline_speed_stops_at_the_pause_menu() -> Result<()> {
     for _ in 0..90 {
         s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
     }
+    let before = s.campaign.world().unwrap().mission.total_count;
     s.debug.speed = 0;
     s.key(KeyCode::KeyP, true);
     s.advance()?;
     assert!(s.campaign.world().unwrap().mission.game.paused);
     assert_eq!(s.clock.ticks(), 1);
+    let report = crate::diagnostics::decode(&s.report()?)?;
+    let input = &report["recent_inputs"]["inputs"][0];
+    assert_eq!(input["tick_before"], before);
+    assert_eq!(input["pads"][0]["pressed"], START);
+    assert!(input["pads"][1].is_null());
+    assert!(report["game"]["players"][1]["action"].is_number());
     assert_eq!(s.speed(), 100);
     s.key(KeyCode::KeyP, false);
     s.last -= Duration::from_secs(1);

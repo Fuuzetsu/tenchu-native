@@ -364,6 +364,14 @@ and HUD for all active views. In split-screen the chart adds both camera
 times and excludes the gap between views. Use F1 to freeze or clear the
 history. The diagnostic report includes a separate history of active play.
 
+**F1 → General → Save diagnostic report…** includes both players’
+positions, health and actions, mission progress and up to 600 recent
+ticks of PS2 pad input. In a network game the report uses the pair of
+inputs confirmed for each tick. Leaving a room restores the local
+game’s input history. During review of an imported recording, the
+report includes its original diagnostics under `recording_source`.
+Review those details before sharing a file.
+
 Choose **F1 → General → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.

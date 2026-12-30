@@ -173,6 +173,9 @@ impl Session {
         }
         let generation = self.campaign.generation;
         let fresh = self.debug.kurenai.generation != Some(generation);
+        if fresh || restored {
+            self.recent = Default::default();
+        }
         let unlocks =
             (restored && !self.randomizer.active()).then(|| self.campaign.skill_unlocks());
         if fresh || self.campaign.world().is_none() {

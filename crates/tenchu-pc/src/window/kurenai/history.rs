@@ -728,6 +728,16 @@ mod tests {
         incoming.action(&mut s, Edit::RecordedVisuals(false))?;
         assert_eq!(s.settings.kurenai_hud_size, 120);
         assert_eq!(s.settings.kurenai_bodies, [None, Some(0)]);
+        s.rewind = incoming;
+        let report = crate::diagnostics::decode(&s.report()?)?;
+        assert_eq!(report["recording_source"]["engine"], "tenchu-kurenai");
+        assert_eq!(
+            report["recording_source"]["settings"]["kurenai_hud_size"],
+            100
+        );
+        assert_eq!(report["settings"]["kurenai_hud_size"], 120);
+        s.rewind_action(Edit::ResumeRewind)?;
+        assert!(crate::diagnostics::decode(&s.report()?)?["recording_source"].is_null());
         assert!(!file.exists());
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())
     }

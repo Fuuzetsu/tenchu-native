@@ -31,6 +31,8 @@ mod pick;
 mod practice;
 #[path = "randomizer.rs"]
 mod randomizer;
+#[path = "report.rs"]
+mod report;
 #[path = "sounds.rs"]
 mod sounds;
 #[path = "tools.rs"]
@@ -109,6 +111,7 @@ struct Session {
     presets: crate::settings::library::Manager,
     launcher: Option<tools::Launcher>,
     dialog: crate::diagnostics::Save,
+    recent: crate::diagnostics::Recent<report::Frame>,
     fps: f32,
     cursor: Option<winit::dpi::PhysicalPosition<f64>>,
 }
@@ -198,6 +201,7 @@ impl Session {
             presets,
             launcher: None,
             dialog: Default::default(),
+            recent: Default::default(),
             fps: 0.,
             cursor: None,
             mouse: Default::default(),
@@ -221,22 +225,6 @@ impl Session {
             self.campaign.rearm_movie_input();
         }
         self.campaign.read(&mut self.pads, samples);
-    }
-
-    fn report(&self) -> Result<Vec<u8>> {
-        use crate::diagnostics;
-        use serde_json::json;
-        let s = self;
-        let mut report = diagnostics::report(&s.settings, &s.debug, &s.controls);
-        report["engine"] = json!("tenchu-kurenai");
-        report["disc"] = json!({"edition":"PS2 SLPS-25384","executable_sha256":tenchu_assets::kurenai::EXECUTABLE});
-        report["game"] = s.campaign.diagnostic();
-        report["randomizer"] = json!(s.campaign.challenge.as_ref().map(|seed| &seed.run));
-        report["runtime"] =
-            json!({"paused":s.paused,"focused":s.focused,"audio_active":s.audio.is_some()});
-        report["runtime"]["performance"] = s.performance.diagnostic_snapshot();
-        report["notes"][2] = json!("Positions use PS2 floating point world coordinates.");
-        diagnostics::finish(report, &s.settings, s.store.path.parent())
     }
 
     fn speed(&self) -> u16 {
@@ -459,6 +447,7 @@ impl Session {
             if self.pads.ports[0].digital.pressed != 0 {
                 self.notice = None;
             }
+            report::record(&mut self.recent, &self.campaign, &self.pads, samples);
             self.motion.capture(&self.campaign, &self.settings);
             let previous = self.campaign.generation;
             let samples = self
@@ -629,6 +618,7 @@ impl View {
         let start = Instant::now();
         let mut time = CpuFrame::default();
         session.advance_timed(&mut time)?;
+        session.crash_frame();
         time.simulation = (ms(start) - time.rewind).max(0.);
         let caption = session.caption();
         if caption != self.caption {

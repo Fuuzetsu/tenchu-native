@@ -19,6 +19,7 @@ use tenchu_kurenai::{
 struct Offline {
     campaign: Campaign,
     cinematic: super::cinematic::Cameras,
+    recent: crate::diagnostics::Recent<super::report::Frame>,
     pads: Pads,
     debug: crate::debug::Debug,
     paused: bool,
@@ -124,6 +125,7 @@ impl Session {
         if let Some(offline) = self.network.offline.take() {
             self.campaign = offline.campaign;
             self.cinematic = offline.cinematic;
+            self.recent = offline.recent;
             self.motion = Default::default();
             self.springs = Default::default();
             self.pads = offline.pads;
@@ -160,6 +162,7 @@ impl Session {
             self.network.offline = Some(Box::new(Offline {
                 campaign: std::mem::replace(&mut self.campaign, room),
                 cinematic: std::mem::take(&mut self.cinematic),
+                recent: std::mem::take(&mut self.recent),
                 pads: std::mem::take(&mut self.pads),
                 debug: std::mem::take(&mut self.debug),
                 paused: std::mem::take(&mut self.paused),
@@ -220,7 +223,9 @@ impl Session {
             }
         }
         while let Some(samples) = stream.tick(client, |raw, mut timer, check| {
-            self.campaign.read(&mut self.pads, raw.map(Some));
+            let pair = raw.map(Some);
+            self.campaign.read(&mut self.pads, pair);
+            super::report::record(&mut self.recent, &self.campaign, &self.pads, pair);
             self.motion.capture(&self.campaign, &self.settings);
             let pcm = self.campaign.tick(&mut self.pads.ports, &mut timer)?;
             self.cinematic.advance(&self.campaign, &self.settings);

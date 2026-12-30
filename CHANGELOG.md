@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai diagnostic and crash reports include both heroes, mission
+  state and recent pad inputs. Reports saved while viewing a rewind
+  clip include its original diagnostics.
+
 - Kurenai maps follow the current objective in episodes 3, 7, 8, 10
   and 16. Shared scenes close both players’ maps.
 

@@ -32,6 +32,20 @@ pub struct Pads {
 }
 
 impl Pads {
+    /// The offline host suppressed every held control while its own
+    /// menu had focus. A button present in the first new sample has
+    /// been pressed again, even when no game field saw the release.
+    pub fn rearm_after_suppression(&mut self, samples: [Option<Pad>; 2]) {
+        for (port, sample) in self.ports.iter_mut().zip(samples) {
+            if let Some(pad) = sample {
+                // Retain other old bits for g_padUpNow and leave both
+                // six-field buffers, command progress and motors alone.
+                port.digital.held &= !pad.buttons;
+                port.analog.held = 0;
+            }
+        }
+    }
+
     /// A suspended stage read or cutscene skips command checks without resetting progress.
     pub fn read(
         &mut self,

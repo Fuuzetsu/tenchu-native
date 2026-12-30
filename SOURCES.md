@@ -1,5 +1,15 @@
 # Source provenance
 
+## Local input after closing a Kurenai host menu (2026-12-30)
+
+The desktop controls suppress held inputs until release. On the next
+local field a reported press can therefore be new even if the last
+SLPS-25384 sample had the same bit held. Rechecked `tenchu-kurenai-decomp`
+8ba3a030 `src/pad/{update,repeat}.c` and `src/system/frame.c`. The host
+re-arms fresh edges before that sample while preserving release events,
+six-field command history, vibration and both clocks. Room packets keep
+the original uninterrupted sampling path.
+
 ## Kurenai optional secondary motion (2026-12-30)
 
 Checked SLPS-25384 TgMD attachment entries, parent bones, bind

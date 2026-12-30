@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- After closing F1 or another host menu in Kurenai, a fresh button
+  press now registers on the first gameplay tick.
+
 - **F1 → Secondary motion** adjusts hair, costume ties and accessories
   in Kurenai gameplay and in-engine scenes. Modern High and Ultra
   enable these effects.

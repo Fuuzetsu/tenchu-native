@@ -7,6 +7,9 @@ pub(crate) use benchmark::command as benchmark_command;
 mod camera_input;
 #[path = "cinematic.rs"]
 mod cinematic;
+#[cfg(test)]
+#[path = "controller_tests.rs"]
+mod controller_tests;
 #[path = "custom_audio.rs"]
 mod custom_audio;
 #[path = "death.rs"]
@@ -51,7 +54,7 @@ use std::{
 };
 use tenchu_assets::Result;
 use tenchu_core::clock::GameClock;
-use tenchu_kurenai::input::Pads;
+use tenchu_kurenai::input::{Pad, Pads};
 use winit::{
     application::ApplicationHandler,
     event::{ElementState, WindowEvent},
@@ -82,6 +85,7 @@ struct Session {
     mouse: camera_input::MouseCamera,
     touch: crate::touch::Overlay,
     pads: Pads,
+    controls_suppressed: bool,
     settings: Settings,
     sample_counts: Vec<u32>,
     store: Store,
@@ -163,6 +167,7 @@ impl Session {
             audio,
             controls: Controls::kurenai(players == Players::Keyboard),
             pads: Default::default(),
+            controls_suppressed: false,
             touch: crate::touch::Overlay::ps2(),
             settings,
             sample_counts: vec![1],
@@ -196,9 +201,17 @@ impl Session {
         self.mouse = Default::default();
         self.touch.clear();
         self.controls.clear();
+        self.controls_suppressed = true;
         self.clock.discard_host_backlog();
         self.music_clock.discard_host_backlog();
         self.last = Instant::now();
+    }
+
+    fn read_local(&mut self, samples: [Option<Pad>; 2]) {
+        if std::mem::take(&mut self.controls_suppressed) {
+            self.pads.rearm_after_suppression(samples);
+        }
+        self.campaign.read(&mut self.pads, samples);
     }
 
     fn report(&self) -> Result<Vec<u8>> {
@@ -402,7 +415,7 @@ impl Session {
                 }
                 pads
             };
-            self.campaign.read(&mut self.pads, samples);
+            self.read_local(samples);
             self.pads.ports[0].walk_modifier |= walk;
             if self.campaign.at_title() && !self.paused {
                 let pressed = self.pads.ports[0].menu_repeat;

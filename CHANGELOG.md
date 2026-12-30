@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Kurenai guards can use medicine again after finding a loose dose. Finding
+  a suspicious item now alerts the other guards.
+
 - Kurenai now keeps F1 supplies separate from campaign stock and Survival
   bonuses when either player recovers a dropped or interrupted item.
 

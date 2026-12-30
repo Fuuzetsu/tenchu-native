@@ -678,6 +678,14 @@ Keep that visible count and icon. A practice supply retains its temporary
 status through these paths and enemy drops so it never becomes stock or
 a Survival bonus. Mixed stacks spend the temporary units first.
 
+For guards, `enemyGetItemCheck` uses the category of the object on the
+ground, including the wrapper when the bag receives its contents. See
+`src/character/{enemy_item_check,enemy_status_entry,enemy_master_message}.c`.
+Loose medicine lets a guard try recovery again. Suspicious items notify
+the enemy master even if the guard is already investigating. The episode
+0 fixture uses the original medicine, packaged medicine and smoke bomb
+placements and checks the chase exemption and civilian exclusions.
+
 `CmnJob_HitPointRecovery` at the start of a new attempt restores
 health in all three timed modes. That callback also clears the port's
 optional bleeding. During continuous Boss Survival the handoff ends

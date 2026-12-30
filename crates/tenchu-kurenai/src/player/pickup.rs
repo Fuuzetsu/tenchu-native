@@ -95,7 +95,7 @@ impl Player {
         true
     }
 
-    fn acquire(&mut self, m: &mut Mission) -> Result<()> {
+    fn acquire(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         let c = &mut self.actor;
         let primary = c.control_type == 0;
         m.hit_events.push(c.sound_event(0x51));
@@ -114,11 +114,15 @@ impl Player {
         }
         let (code, count) =
             pickup_contents(c, item).ok_or("Invalid Kurenai pickup for this hero")?;
+        let category = item.code;
         c.receive_item(code, count, item.temporary, &mut m.selection);
+        if !primary {
+            c.check_guard_pickup(data, m, category)?;
+        }
         Ok(())
     }
 
-    fn crawl_pickup(&mut self, m: &mut Mission) -> Result<()> {
+    fn crawl_pickup(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         if self.actor.step == 0 {
             self.air.steer_delay = 0;
             self.actor.step = 1;
@@ -127,7 +131,7 @@ impl Player {
             self.air.steer_delay += 1;
             if delay >= 28 {
                 if self.actor.step == 1 {
-                    self.acquire(m)?;
+                    self.acquire(data, m)?;
                     self.air.steer_delay = 0;
                     self.actor.step = 2;
                 } else {
@@ -140,7 +144,7 @@ impl Player {
 
     pub(super) fn pickup(&mut self, data: &Resources, m: &mut Mission) -> Result<()> {
         if self.actor.action_flags & 0x40000 != 0 {
-            return self.crawl_pickup(m);
+            return self.crawl_pickup(data, m);
         }
         if self.actor.step == 0 {
             self.actor.action_flags2 |= 8;
@@ -158,7 +162,7 @@ impl Player {
             return Ok(());
         }
         if self.actor.step == 1 && self.model.index >= 28 {
-            self.acquire(m)?;
+            self.acquire(data, m)?;
             self.actor.step = 2;
         }
         if self.motion_end() {
@@ -173,6 +177,35 @@ impl Player {
 }
 
 impl crate::character::Character {
+    // enemyGetItemCheck receives the category of the object on the ground,
+    // including 0x2774 for a wrapped item regardless of the contents.
+    fn check_guard_pickup(
+        &mut self,
+        data: &Resources,
+        m: &mut Mission,
+        category: i16,
+    ) -> Result<()> {
+        if (5100..=5300).contains(&self.category) {
+            return Ok(());
+        }
+        match category {
+            0x2711 | 0x274f | 0x2750 => self.action_flags2 &= !0x80000000000,
+            0x2713 | 0x2715 | 0x2718 | 0x2723 | 0x272f | 0x2731 | 0x2734 | 0x2738 | 0x2749
+            | 0x274b
+                if !self.chase_exempt =>
+            {
+                if self.behavior_state < 8 {
+                    self.behavior_state = 10;
+                    self.behavior_step = 0;
+                    self.item_evasion_cooldown = 0;
+                }
+                m.alert(data, self, 10, 0)?;
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
     pub(crate) fn receive_item(
         &mut self,
         code: i16,

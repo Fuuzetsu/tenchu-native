@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.85.0 — 2026-12-30
+
 ### Tenchu Kurenai
 
 - Play the Japanese PS2 release of **Tenchu Kurenai** on desktop with your

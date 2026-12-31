@@ -183,6 +183,10 @@ impl Panel {
                                             session.edit(settings::overlay::Edit::Change(item, 1));
                                         }
                                     }
+                                    #[cfg(not(target_os = "android"))]
+                                    ui.menu_button("Fatal Shadows", |ui| {
+                                        fatal_shadows(ui, session, graphics);
+                                    });
                                     if ui.button("Settings · F1").clicked() {
                                         session.key(super::KeyCode::F1, true);
                                     }
@@ -360,6 +364,50 @@ impl Session {
         self.controls.touch(self.touch.sample());
         if !self.debug.photo_mode || tools {
             self.touch.paint(ctx, self.settings.touch);
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn fatal_shadows(ui: &mut egui::Ui, session: &mut Session, graphics: &mut super::Graphics) {
+    use crate::{kurenai::fatal_shadows, settings::menu::Item};
+    ui.set_max_width(280.);
+    ui.label("English subtitles for Japanese voices");
+    if graphics.fatal_shadows.is_some() {
+        ui.label("Using Fatal Shadows (USA) for English.");
+        if ui.button("Remove imported subtitles").clicked() {
+            ui.close_menu();
+            match fatal_shadows::remove() {
+                Ok(()) => {
+                    graphics.fatal_shadows = None;
+                    session.notice = Some("English will use the built-in translation.".into());
+                }
+                Err(e) => session.notice = Some(e),
+            }
+        }
+    } else {
+        ui.label("Use your own US disc for the official English script in story scenes and gallery replays.");
+        if ui.button("Import subtitles from CHD or ISO…").clicked() {
+            ui.close_menu();
+            if let Some(path) = rfd::FileDialog::new()
+                .set_title("Choose Tenchu Fatal Shadows (USA)")
+                .add_filter("Fatal Shadows (SLUS-21129)", &["chd", "iso"])
+                .pick_file()
+            {
+                match fatal_shadows::import(&path) {
+                    Ok(captions) => {
+                        graphics.fatal_shadows = Some(captions);
+                        if !session.settings.kurenai_english_subtitles {
+                            session.edit(settings::overlay::Edit::Change(
+                                Item::KurenaiEnglishSubtitles,
+                                1,
+                            ));
+                        }
+                        session.notice = Some("Imported Fatal Shadows subtitles. Enable Subtitles under Options → Display.".into());
+                    }
+                    Err(e) => session.notice = Some(e),
+                }
+            }
         }
     }
 }

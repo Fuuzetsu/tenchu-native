@@ -3,6 +3,7 @@ use super::{Assets, ReadAt, Result, float, motion::SLOTS};
 use crate::{i16_le, slice, u16_le, u32_le};
 mod cast;
 mod commands;
+pub mod fatal_shadows;
 mod selection;
 pub use cast::{Member, PropDefinition};
 pub use commands::{Command, Payload};
@@ -149,6 +150,20 @@ fn caption_group(bytes: &[u8], id: usize) -> Result<Vec<Vec<u16>>> {
 
 impl Scene {
     fn parse(bytes: &[u8], definition: Definition, captions: Vec<Vec<u16>>) -> Result<Self> {
+        let cuts = Self::read_cuts(bytes, definition.id, false)?;
+        Ok(Self {
+            definition,
+            origin: [float(bytes, 4)?, float(bytes, 8)?, float(bytes, 12)?],
+            branching: bytes[24] != 0,
+            skip_cut: bytes[25],
+            ends: [bytes[26], bytes[27]],
+            sound_reuse: bytes[28],
+            cuts,
+            captions,
+        })
+    }
+
+    fn read_cuts(bytes: &[u8], id: i16, system_only: bool) -> Result<Vec<Cut>> {
         if bytes.len() < 32 || !bytes.starts_with(b"EVDv") {
             return Err("Invalid Kurenai EVDv header".into());
         }
@@ -184,6 +199,10 @@ impl Scene {
                 if offset < TRACKS * 4 || offset >= last || !offset.is_multiple_of(4) {
                     return Err("Invalid Kurenai track offset".into());
                 }
+                if system_only && j != 0 {
+                    last = offset;
+                    continue;
+                }
                 *stream = commands::read(
                     &block[offset..],
                     last - offset,
@@ -191,7 +210,7 @@ impl Scene {
                     i == usize::from(bytes[26].max(bytes[27])),
                     frames as u16,
                 )
-                .map_err(|e| format!("Kurenai scene {} cut {i} track {j}: {e}", definition.id))?;
+                .map_err(|e| format!("Kurenai scene {id} cut {i} track {j}: {e}"))?;
                 last = offset;
             }
             cuts.push(Cut {
@@ -199,16 +218,7 @@ impl Scene {
                 tracks,
             });
         }
-        Ok(Self {
-            definition,
-            origin: [float(bytes, 4)?, float(bytes, 8)?, float(bytes, 12)?],
-            branching: bytes[24] != 0,
-            skip_cut: bytes[25],
-            ends: [bytes[26], bytes[27]],
-            sound_reuse: bytes[28],
-            cuts,
-            captions,
-        })
+        Ok(cuts)
     }
 
     pub fn track(&self, cut: usize, index: usize) -> Result<&[Command]> {

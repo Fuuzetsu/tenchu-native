@@ -15,6 +15,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   subtitles timed by the Japanese disc. Turn on **Options → Display →
   Subtitles** in the game. Voices and pre-rendered movies stay Japanese.
   This release still requires Japanese Kurenai (SLPS-25384).
+- Import the official English subtitles for Japanese voices from your own
+  US **Fatal Shadows** CHD or ISO. Choose **Fatal Shadows** on the desktop
+  title screen. The port reads the US text and its separate timing for
+  line breaks, pauses and two-line exchanges.
 - **Hide cinematic black bars** now covers the vertical sword cut during
   stealth kills. Original framing keeps the deeper lower bar from the PS2.
 - Healing medicine now restores the drinker's base health, rather than always

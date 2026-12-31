@@ -252,6 +252,7 @@ pub(super) struct Graphics {
     pub wires: [Vec<WireVertex>; 2],
     pub options: Options,
     pub artwork: Option<std::sync::Arc<super::artwork::Images>>,
+    pub fatal_shadows: Option<tenchu_assets::kurenai::cutscene::fatal_shadows::Captions>,
     pub(super) gpu: Gpu,
     pub(super) poses: super::interpolation::Poses,
     scene: Scene,
@@ -330,6 +331,7 @@ impl Graphics {
             options: Options::default(),
             poses: Default::default(),
             artwork: None,
+            fatal_shadows: None,
             wires: Default::default(),
             scene: Scene::Empty,
             frame: Mesh::default(),
@@ -1167,8 +1169,13 @@ impl Graphics {
         if let Some(result) = ui.result {
             fade(&mut self.frame, result.fade.color, result.fade.alpha);
         }
-        let mut labels = language::subtitles(world, ui.subtitles && self.options.english_subtitles);
-        let japanese = ui.subtitles && labels.is_empty();
+        let english = language::subtitles(
+            world,
+            ui.subtitles && self.options.english_subtitles,
+            self.fatal_shadows.as_ref(),
+        );
+        let japanese = ui.subtitles && english.is_none();
+        let mut labels = english.unwrap_or_default();
         stage.overlay.quads(
             &mut self.frame,
             tenchu_kurenai::messages::overlay_localized(

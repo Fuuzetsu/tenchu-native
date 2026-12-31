@@ -24,6 +24,17 @@ below against the executable bytes and the decompiler's match manifest.
   Both use the bundled OFL Tenchu UI Sans font. No Fatal Shadows game data,
   font sheets, extracted Japanese script or disc images are distributed.
   This adds no support for booting another disc revision.
+- Compared the supplied Fatal Shadows (USA) CHD, SLUS-21129, to SLPS-25384.
+  The English TCD groups in `CSLBIN/T01TD.TCD` contain single-byte text.
+  `CSLBIN/C00SNE.BIN` is the Japanese-voice sequence. It matches the Japanese
+  cut layout after two regional intro records. Two cuts run eight fields
+  shorter. The US dub in `C01SNE.BIN` moves cues even in the first scene.
+  The optional importer checks both required files by SHA-256 and reads
+  commands 0x74 and 6 from system track 0. Of 1,155 display commands,
+  40 point to empty or space-only slots. Using the Japanese cut and field
+  keeps timed gaps, second rows and scene skips independent of redraws.
+  Only locally imported text and display times are cached. The menu art
+  archives have separate layouts and are not substituted.
 
 ## Kurenai shared item users (2026-12-31)
 

@@ -278,16 +278,50 @@ fn kurenai_disc_english_screens() -> Result<()> {
     g.draw(&assets, w, &target)?;
     assert!(jp == save_image(&g, "")?);
     g.options.english_subtitles = true;
+    if let Some(us) = std::env::var_os("TENCHU_FATAL_SHADOWS_DISC") {
+        g.fatal_shadows = Some(crate::kurenai::fatal_shadows::read(us.as_ref())?);
+        g.draw(&assets, w, &target)?;
+        let imported = save_image(&g, "caption-us")?;
+        assert_eq!(&jp[..lower], &imported[..lower]);
+        assert!(jp[lower..] != imported[lower..]);
+        assert!(muted == super::screen_tests::draw(&mut g, &assets, w, &target, "")?);
+        g.options.english_subtitles = false;
+        g.draw(&assets, w, &target)?;
+        assert!(jp == save_image(&g, "")?);
+        g.options.english_subtitles = true;
+        for _ in 0..10000 {
+            assert!(!theater.tick(&assets, &Default::default(), &mut || 7)?);
+            let p = &theater.world.story.as_ref().unwrap().director.playback;
+            if (p.cut, p.frame) == (24, 32) {
+                break;
+            }
+        }
+        let lines = language::subtitles(&theater.world, true, g.fatal_shadows.as_ref()).unwrap();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(
+            language::subtitles(&theater.world, true, None)
+                .unwrap()
+                .len(),
+            1
+        );
+        g.draw(&assets, &theater.world, &target)?;
+        save_image(&g, "caption-us-two")?;
+        g.fatal_shadows = None;
+    }
     // Gallery unlock 11 plays the introduction with a two-line caption.
     let mut two =
         tenchu_kurenai::world::Playhouse::load(&assets, &save, 11, 0, Default::default())?;
     for _ in 0..1800 {
         assert!(!two.tick(&assets, &Default::default(), &mut || 7)?);
-        if language::subtitles(&two.world, true).len() == 2 {
+        if language::subtitles(&two.world, true, None)
+            .unwrap_or_default()
+            .len()
+            == 2
+        {
             break;
         }
     }
-    let lines = language::subtitles(&two.world, true);
+    let lines = language::subtitles(&two.world, true, None).unwrap_or_default();
     assert_eq!(lines.len(), 2);
     assert!(lines[0].center[1] < lines[1].center[1]);
     g.options.curtains = false;

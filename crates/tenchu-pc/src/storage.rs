@@ -104,6 +104,8 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     KurenaiProgress,
     #[cfg(not(target_arch = "wasm32"))]
+    FatalShadowsSubtitles,
+    #[cfg(not(target_arch = "wasm32"))]
     LaunchTitle,
 }
 
@@ -320,6 +322,13 @@ impl UserFile {
                 "XDG_CONFIG_HOME",
                 ".config",
             ),
+            Self::FatalShadowsSubtitles => (
+                "fatal-shadows-subtitles.bin",
+                "TENCHU_FATAL_SHADOWS_SUBTITLES",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
+            #[cfg(not(target_arch = "wasm32"))]
             Self::KurenaiProgress => (
                 "tenchu-kurenai.sav",
                 "TENCHU_KURENAI_SAVE",

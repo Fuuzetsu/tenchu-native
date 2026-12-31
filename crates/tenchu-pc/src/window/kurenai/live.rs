@@ -594,7 +594,11 @@ impl View {
         } else {
             wgpu::PresentMode::AutoNoVsync
         };
-        let graphics = Graphics::new(&adapter, config.format).await?;
+        let mut graphics = Graphics::new(&adapter, config.format).await?;
+        match crate::kurenai::fatal_shadows::load() {
+            Ok(captions) => graphics.fatal_shadows = captions,
+            Err(message) => eprintln!("{message}"),
+        }
         surface.configure(&graphics.gpu.device, &config);
         let panel = panel::Panel::new(&graphics.gpu.device, config.format, &window);
         Ok(Self {

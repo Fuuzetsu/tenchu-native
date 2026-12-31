@@ -70,12 +70,20 @@ pub fn kanji(line: &[u16], x: i16, y: i16, size: u8) -> impl Iterator<Item = Qua
 }
 
 /// _TcdTextDisp is reached only after the system commands for this tick.
+pub fn captions_visible(director: &Director, enabled: bool) -> bool {
+    enabled
+        && director.playback.show_captions
+        && matches!(director.phase, Phase::Playing | Phase::Finish)
+}
+
 pub fn active_captions(director: &Director, enabled: bool) -> impl Iterator<Item = &Caption> {
-    let playback = &director.playback;
-    let show = enabled
-        && playback.show_captions
-        && matches!(director.phase, Phase::Playing | Phase::Finish);
-    playback.captions.iter().flatten().filter(move |_| show)
+    let show = captions_visible(director, enabled);
+    director
+        .playback
+        .captions
+        .iter()
+        .flatten()
+        .filter(move |_| show)
 }
 
 pub fn subtitles(director: &Director, enabled: bool) -> Vec<Quad> {

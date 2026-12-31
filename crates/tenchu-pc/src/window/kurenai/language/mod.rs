@@ -8,19 +8,27 @@ use super::{
 use ab_glyph::{Font, FontRef, ScaleFont, point};
 use std::sync::OnceLock;
 use tenchu_assets::{
-    kurenai::ui::{Blend, Quad},
+    kurenai::{
+        cutscene::fatal_shadows::Captions,
+        ui::{Blend, Quad},
+    },
     pixels::Image,
 };
-use tenchu_kurenai::{menu::Label, messages::active_captions, world::World};
+use tenchu_kurenai::{
+    menu::Label,
+    messages::{active_captions, captions_visible},
+    world::World,
+};
 
 const CELL: usize = 64;
 const WIDTH: usize = CELL * 16;
-const HEIGHT: usize = CELL * 6;
+const HEIGHT: usize = CELL * 7;
+const EXTRA: [char; 2] = ['é', 'ï'];
 const BASE: f32 = 45.;
 
 struct Atlas {
     image: Image,
-    advances: [f32; 96],
+    advances: [f32; 95 + EXTRA.len()],
     cap: f32,
 }
 
@@ -34,7 +42,11 @@ impl Atlas {
         let mut rgba = vec![0; WIDTH * HEIGHT * 4];
         let mut cap = 0.;
         let advances = std::array::from_fn(|i| {
-            let ch = (i as u8 + 32) as char;
+            let ch = if i < 95 {
+                (i as u8 + 32) as char
+            } else {
+                EXTRA[i - 95]
+            };
             let id = font.glyph_id(ch);
             let glyph = id.with_scale_and_position(font.scale(), point(8., BASE));
             if let Some(shape) = font.outline_glyph(glyph) {
@@ -79,7 +91,10 @@ impl Atlas {
     fn draw(&self, frame: &mut Mesh, page: Page, label: &Label) {
         let glyphs = label.text.chars().map(|c| match c {
             ' '..='~' => c as usize - 32,
-            _ => '?' as usize - 32,
+            _ => EXTRA
+                .iter()
+                .position(|&e| e == c)
+                .map_or('?' as usize - 32, |i| 95 + i),
         });
         let width = glyphs.clone().map(|i| self.advances[i]).sum::<f32>();
         if width == 0. || label.color[3] == 0 {
@@ -137,21 +152,33 @@ pub(super) fn draw(gpu: &mut Gpu, frame: &mut Mesh, labels: &[Label]) {
 }
 
 /// Only replace a complete caption. Unknown scenes keep the disc lettering.
-pub(super) fn subtitles(world: &World, enabled: bool) -> Vec<Label> {
-    let Some(story) = world.story.as_ref() else {
-        return Vec::new();
-    };
-    let d = &story.director;
-    let mut labels = Vec::new();
-    for cue in active_captions(d, enabled) {
-        let Some(line) =
-            captions::lookup(world.mission.episode, d.current().definition.id, cue.index)
-        else {
-            return Vec::new();
-        };
-        labels.push(Label::new(line, 256., f32::from(cue.y) + 11., 464., 9.));
+pub(super) fn subtitles(
+    world: &World,
+    enabled: bool,
+    imported: Option<&Captions>,
+) -> Option<Vec<Label>> {
+    let d = &world.story.as_ref()?.director;
+    if !captions_visible(d, enabled) {
+        return None;
     }
-    labels
+    let episode = world.mission.episode;
+    let scene = d.current().definition.id;
+    let p = &d.playback;
+    if let Some(rows) = imported.and_then(|text| text.rows(episode, scene, p.cut, p.frame)) {
+        return Some(
+            rows.iter()
+                .enumerate()
+                .filter(|(_, line)| !line.is_empty())
+                .map(|(i, line)| Label::new(line, 256., 195. + 16. * i as f32, 464., 9.))
+                .collect(),
+        );
+    }
+    active_captions(d, enabled)
+        .map(|cue| {
+            let line = captions::lookup(episode, scene, cue.index)?;
+            Some(Label::new(line, 256., f32::from(cue.y) + 11., 464., 9.))
+        })
+        .collect()
 }
 
 #[cfg(test)]

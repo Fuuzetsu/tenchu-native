@@ -3593,7 +3593,7 @@ pub fn rows_for(
             Item::KurenaiEnglishSubtitles,
             "Subtitle language",
             language(s.kurenai_english_subtitles),
-            "Choose the text for in-engine story scenes and gallery replays. Turn on Subtitles in the game's Display options. Movies and voices stay Japanese.",
+            "Turn on Subtitles in the game's Display options. English uses the port's translation or the Fatal Shadows subtitles imported at the desktop title screen. Movies and voices stay Japanese.",
         ));
         entries.insert(2, (
             Item::KurenaiMenuGuide,

@@ -139,12 +139,31 @@ screens. It also covers common save prompts and pause objectives. The PS2
 button assignments stay the same. Some art, subpages, tutorials and results
 still contain Japanese. The separate menu guide can help with these.
 
-**English subtitles** uses the Japanese disc's caption timing for story scenes
-and gallery replays. If no text appears, open the game's **Options → Display**
-and turn **Subtitles** on. That setting controls both languages. The English
-lines are a new translation for this port. Uncaptioned sequences, voices
-and pre-rendered movies stay as on the Japanese disc. Only **SLPS-25384** is
-supported. The port does not load or supply Fatal Shadows assets.
+**English subtitles** covers in-engine story scenes and gallery replays.
+If no text appears, open the game's **Options → Display** and turn
+**Subtitles** on. That setting controls both languages. With only Kurenai,
+you get a new translation timed to the Japanese captions.
+
+### Use the US subtitle script
+
+On the desktop title screen open **Fatal Shadows → Import subtitles from
+CHD or ISO** and choose your US **SLUS-21129** disc image. This enables
+English subtitles and saves a local copy of the text and its timing for
+Japanese voices. Switch languages at any time in **F1 → General**.
+**Fatal Shadows → Remove imported subtitles** restores the built-in translation.
+
+You can also import once from a terminal and then select **English subtitles**.
+
+```sh
+tenchu-native import-fatal-shadows "Tenchu - Fatal Shadows (USA).chd"
+```
+
+The importer accepts an ISO, a DVD CHD or a single-track MODE1 CHD. It checks
+both files before writing `fatal-shadows-subtitles.bin` in the user data
+directory. Set `TENCHU_FATAL_SHADOWS_SUBTITLES` to override that file path.
+The US disc is an optional subtitle source. **SLPS-25384** is still required
+for play. Menu labels use the port's translations in either case. Voices,
+pre-rendered movies and uncaptioned sequences stay as on the Japanese disc.
 
 ## Stealth-kill black bars
 

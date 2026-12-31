@@ -1,3 +1,4 @@
+pub(crate) mod fatal_shadows;
 pub mod save;
 
 use tenchu_assets::{

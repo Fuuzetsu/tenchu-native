@@ -696,13 +696,13 @@ impl Runtime {
                     "Hide the letterbox bars on in-engine Kurenai story scenes."
                 }
                 Item::Upscale => {
-                    "Apply Scale2x or Scale4x to disc textures in the scene. Local PNGs take priority. Higher scales use more video memory. F8 restores disc textures."
+                    "Apply Scale2x or Scale4x to disc textures in the scene. Replacement artwork takes priority. Higher scales use more video memory. F8 restores disc textures."
                 }
                 Item::AssetPack => {
-                    "Use local artwork for scenery, models, skies and particle effects. The HUD keeps its disc images. F8 temporarily restores the original artwork."
+                    "Use the installed HD pack or local artwork for scenery, models, skies and particle effects. Download the Kurenai pack on this page. The HUD keeps its disc images. F8 temporarily restores the original artwork."
                 }
                 Item::ReloadAssets => {
-                    "Reload pack.json and local PNGs from TENCHU_KURENAI_ASSET_PACK or assets/hd-kurenai. The last working pack stays active if a file fails to load."
+                    "Reload the installed Kurenai pack or local artwork. TENCHU_KURENAI_ASSET_PACK takes priority. The last working pack stays active if a file fails to load."
                 }
                 Item::Filtering => {
                     "PS2 keeps the game’s original sampling. Trilinear reduces shimmer on scenery and models. Anisotropic filtering keeps more detail at shallow angles. HUD, animated surfaces and screen effects keep their own sampling."

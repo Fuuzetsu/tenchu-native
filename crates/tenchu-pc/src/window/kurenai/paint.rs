@@ -8,6 +8,7 @@ use tenchu_assets::pixels::{Image, image_id};
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Source {
     Local(usize),
+    Recipe(String),
     Disc(String),
 }
 
@@ -96,6 +97,11 @@ impl Gpu {
             .as_ref()
             .and_then(|pack| pack.textures.get(&id))
             .filter(|image| image.size.iter().all(|&n| (1..=limit).contains(&n)));
+        let recipe = cache
+            .art
+            .as_ref()
+            .map(|pack| &pack.recipes)
+            .filter(|recipes| recipes.contains(&id));
         // The pack shares PNGs between IDs. Repeated disc textures
         // across geometry banks also share their reconstructed binding.
         let dim = source.size[0].max(source.size[1]);
@@ -106,17 +112,34 @@ impl Gpu {
         };
         let key = if let Some(image) = local {
             Source::Local(Arc::as_ptr(image).addr())
+        } else if recipe.is_some() {
+            Source::Recipe(id.clone())
         } else if scale > 1 {
-            Source::Disc(id)
+            Source::Disc(id.clone())
         } else {
             return false;
         };
         let relief = self.textures.get(page).is_some_and(|m| m.height.is_some());
         let key = (key, self.mipmaps && alpha_weighted, relief);
-        let material = cache.uploaded.get(&key).cloned().unwrap_or_else(|| {
+        let material = if let Some(material) = cache.uploaded.get(&key) {
+            material.clone()
+        } else {
+            let painted = match recipe.map(|recipe| recipe.apply(&id, source)).transpose() {
+                Ok(image) => image,
+                Err(error) => {
+                    eprintln!("Kurenai artwork {id}: {error}");
+                    return false;
+                }
+            };
+            if painted
+                .as_ref()
+                .is_some_and(|image| image.size.iter().any(|&n| n > limit))
+            {
+                return false;
+            }
             let scaled;
-            let image = match local {
-                Some(image) => image.as_ref(),
+            let image = match local.map(AsRef::as_ref).or(painted.as_ref()) {
+                Some(image) => image,
                 None => {
                     scaled = source.upscale(scale);
                     &scaled
@@ -124,7 +147,7 @@ impl Gpu {
             };
             self.create_material(image, self.mipmaps, alpha_weighted, relief)
                 .0
-        });
+        };
         let cache = self.paint.as_mut().unwrap();
         cache
             .uploaded

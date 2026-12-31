@@ -199,6 +199,22 @@ perform a brief disc-backed gameplay check for the changes before publication.
 
 ## Artwork releases
 
+Tenchu Kurenai uses `artwork/kurenai/`, `kurenai-artwork-vN` and
+`tenchu-kurenai-hd.tar.zst`. Its recipe-based pack requires v0.86.0 or newer.
+Run the catalog check with `TENCHU_KURENAI_CATALOG` pointing to the private
+`export-kurenai-artwork` output and `TENCHU_KURENAI_ASSET_PACK` pointing to
+the reviewed pack. Repeat with the packaged archive:
+
+```sh
+./dev.sh cargo test -p tenchu-pc --lib kurenai_pack_covers_disc_catalog -- --ignored
+```
+
+Use `TENCHU_KURENAI_DISC` for the Kurenai disc artwork tests, including both
+cameras, and compare fixed `render-kurenai` views with pack on/off and F8.
+Keep references and comparison screenshots outside Git. The demo/benchmark
+viewer uses the active local pack and reports its replacement count. Publish
+the artwork independently with Latest disabled before a game release links it.
+
 Host the HD pack in this same repository's GitHub Releases, independently of
 code releases. The compatible tag, archive name, size and checksum are recorded
 in `artwork/release.json`; game release notes link that tag. `artwork-v1` does

@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Tenchu Kurenai adds a separate HD artwork pack with generated character and
+  prop paintings, material detail and disc-backed texture reconstruction.
+  Download it from **F1 → Visual assets → Tenchu Kurenai HD artwork**, then
+  enable **Replacement artwork**. Packs preserve source transparency and
+  support both local cameras. HUD, menu backgrounds and movies remain original.
+- Kurenai artwork packs can use the existing disc-dependent texture recipes.
+  Recipe inputs are retained compressed and evaluated when textures are
+  uploaded, allowing larger packs without decoding the entire catalog at once.
+
 ## 0.85.1 — 2026-12-31
 
 ### Tenchu Kurenai

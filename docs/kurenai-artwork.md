@@ -1,4 +1,29 @@
-# Local artwork for Tenchu Kurenai
+# HD artwork for Tenchu Kurenai
+
+Use Tenchu Native **v0.86.0 or newer** with the Japanese PS2 release,
+**SLPS-25384**. Open **F1 → Visual assets → Tenchu Kurenai HD artwork →
+Download and install**, then enable **Replacement artwork**. The game
+checks the download's size and SHA-256 before activating it.
+
+For manual installation, download `tenchu-kurenai-hd.tar.zst` from
+[kurenai-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/kurenai-artwork-v1)
+and put it beside the executable or Linux launcher. You can also unpack it
+into a folder and set `TENCHU_KURENAI_ASSET_PACK` to that folder.
+
+The pack combines generated paintings, material detail and disc-backed
+reconstruction. Output textures are two to four times their source dimensions;
+painted detail varies with the source. Original colors, cutouts and delicate
+effects are reconstructed from your own disc where needed. See the
+[pack inventory and provenance](../artwork/kurenai/README.md).
+
+HUD, dialogue, menu backgrounds, portrait overlays and movies keep their
+disc images. This is a scene-artwork pack, independent of **High-definition
+text**. It applies to both local cameras and remains local in network play.
+Graphics presets, including Modern High and Ultra, retain your artwork choice.
+Pause with **F3** and toggle **Replacement artwork** to compare the same view;
+**F8** temporarily restores original artwork with the other retro settings.
+
+## Author a local pack
 
 Use a local PNG pack with the Japanese PS2 release, SLPS-25384. The
 desktop game reads your disc for every texture without a replacement.
@@ -22,6 +47,12 @@ Find the matching 32-character ID and open `textures/<ID>.png`.
 The ID depends on the original dimensions and decoded RGBA pixels.
 All catalog entries sharing an ID use the same override. Distinct
 palettes can have separate IDs.
+
+Version 0.86.0 also accepts the shared [texture recipes](guide.md), which can
+combine a generated PNG with the original disc image at upload time. Recipes
+retain up to 512 MiB of compressed inputs, validate their PNGs on reload and
+decode only the images needed for an upload. Up to 4,096 recipe identities are
+allowed. Direct PNG entries keep their existing 16-megapixel decoded budget.
 
 ## Try an edit
 

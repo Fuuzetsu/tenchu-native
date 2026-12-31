@@ -6,6 +6,7 @@ pub enum Artwork {
     Gaisen,
     Tenchu2,
     Darkness,
+    Kurenai,
 }
 
 #[derive(Deserialize)]
@@ -29,13 +30,14 @@ impl Release {
 }
 
 impl Artwork {
-    pub const ALL: [Self; 3] = [Self::Gaisen, Self::Tenchu2, Self::Darkness];
+    pub const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Tenchu 1 HD artwork",
             Self::Tenchu2 => "Tenchu 2 HD artwork",
             Self::Darkness => "Return from Darkness HD artwork",
+            Self::Kurenai => "Tenchu Kurenai HD artwork",
         }
     }
 
@@ -52,10 +54,15 @@ impl Artwork {
             serde_json::from_str(include_str!("../../../../artwork/rfd/release.json"))
                 .expect("bundled artwork metadata")
         });
+        static KURENAI: LazyLock<Release> = LazyLock::new(|| {
+            serde_json::from_str(include_str!("../../../../artwork/kurenai/release.json"))
+                .expect("bundled artwork metadata")
+        });
         match self {
             Self::Gaisen => &GAISEN,
             Self::Tenchu2 => &TENCHU2,
             Self::Darkness => &RFD,
+            Self::Kurenai => &KURENAI,
         }
     }
 
@@ -65,6 +72,7 @@ impl Artwork {
             Self::Gaisen => "tenchu",
             Self::Tenchu2 => "tenchu2",
             Self::Darkness => "tenchu-rfd",
+            Self::Kurenai => "tenchu-kurenai",
         }))
     }
 

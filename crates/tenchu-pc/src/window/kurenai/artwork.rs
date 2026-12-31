@@ -24,6 +24,7 @@ use tenchu_assets::{
 pub(super) struct Images {
     pub rules: super::pack_motion::Rules,
     pub textures: BTreeMap<String, Arc<Image>>,
+    pub recipes: pack::Recipes,
 }
 
 #[cfg(test)]
@@ -41,6 +42,7 @@ impl Images {
         Arc::new(Self {
             textures,
             rules: Default::default(),
+            recipes: Default::default(),
         })
     }
 }
@@ -74,11 +76,12 @@ impl Library {
             *self = Self::default();
             return Ok("No local Kurenai artwork pack found. Using the disc.".into());
         };
-        let pack = pack::Pack::load(path).map_err(|e| format!("{} — {e}", path.display()))?;
+        let (pack, recipes) =
+            pack::Recipes::load(path).map_err(|e| format!("{} — {e}", path.display()))?;
         let textures = pack.textures;
         let rules = super::pack_motion::Rules::parse(pack.motion)?;
         let motion = rules.count();
-        if let Some(id) = textures.keys().find(|id| {
+        if let Some(id) = textures.keys().chain(recipes.ids()).find(|id| {
             id.len() != 32
                 || !id
                     .bytes()
@@ -86,13 +89,19 @@ impl Library {
         }) {
             return Err(format!("Invalid Kurenai texture ID {id:?}"));
         }
-        let count = textures.len();
+        let count = textures.len() + recipes.len();
         let status = format!(
             "Loaded {count} Kurenai textures and {motion} motion rules from {}",
             path.display()
         );
         self.root = Some(path.to_owned());
-        self.images = (count != 0 || motion != 0).then(|| Arc::new(Images { textures, rules }));
+        self.images = (count != 0 || motion != 0).then(|| {
+            Arc::new(Images {
+                textures,
+                rules,
+                recipes,
+            })
+        });
         Ok(status)
     }
 

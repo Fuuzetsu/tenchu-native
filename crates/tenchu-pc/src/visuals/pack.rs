@@ -12,7 +12,11 @@ use tenchu_assets::{Result, stage::MissionAssets};
 #[cfg(not(target_arch = "wasm32"))]
 mod archive;
 #[cfg(not(target_arch = "wasm32"))]
+mod deferred;
+#[cfg(not(target_arch = "wasm32"))]
 mod location;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use deferred::Recipes;
 #[cfg(not(target_arch = "wasm32"))]
 pub use location::{
     configured_kurenai_root, configured_rfd_root, configured_root, configured_tenchu2_root,

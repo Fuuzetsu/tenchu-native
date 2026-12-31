@@ -128,7 +128,12 @@ impl Benchmarks {
         };
         let artwork = graphics.artwork.as_ref().map_or_else(
             || ARTWORK.to_owned(),
-            |art| format!("{ARTWORK} + {} local replacements", art.textures.len()),
+            |art| {
+                format!(
+                    "{ARTWORK} + {} local replacements",
+                    art.textures.len() + art.recipes.len()
+                )
+            },
         );
         let samples = graphics.gpu.sample_counts();
         let mut run = shared::Run::new(

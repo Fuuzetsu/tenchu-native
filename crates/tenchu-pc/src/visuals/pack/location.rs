@@ -18,7 +18,7 @@ pub fn configured_rfd_root() -> Option<PathBuf> {
 }
 
 pub fn configured_kurenai_root() -> Option<PathBuf> {
-    configured("TENCHU_KURENAI_ASSET_PACK", KURENAI, None)
+    configured("TENCHU_KURENAI_ASSET_PACK", KURENAI, Some(Artwork::Kurenai))
 }
 
 fn configured(variable: &str, names: (&str, &str), artwork: Option<Artwork>) -> Option<PathBuf> {

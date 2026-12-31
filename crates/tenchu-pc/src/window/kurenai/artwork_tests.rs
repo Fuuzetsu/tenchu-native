@@ -150,6 +150,90 @@ fn kurenai_disc_artwork_catalog() -> Result<()> {
 }
 
 #[test]
+fn kurenai_recipes_keep_disc_alpha_and_reload_snapshot() -> Result<()> {
+    let root = folder("recipes");
+    let original = Image {
+        size: [2, 1],
+        rgba: vec![10, 20, 30, 0, 40, 50, 60, 127],
+    };
+    let id = original_id(&original);
+    let painting = swatch([160, 70, 200]);
+    let file = format!("textures/{}.png", original_id(&painting));
+    visuals::export_artwork("fixture", &root, |save| save("painting", painting))?;
+    let recipe = serde_json::json!({
+        "version": 1,
+        "recipes": {&id: {
+            "base": {"file": &file},
+            "steps": [{"op": "alpha", "mask": {"source": "original"}}]
+        }}
+    });
+    fs::write(root.join("pack.json"), recipe.to_string()).unwrap();
+    let settings = Settings::default();
+    let mut library = Library::default();
+    library.load(Some(&root))?;
+    let images = library.active(&settings).unwrap();
+    let painted = images.recipes.apply(&id, &original)?;
+    assert_eq!(painted.size, [8, 8]);
+    for (i, pixel) in painted.rgba.chunks_exact(4).enumerate() {
+        assert_eq!(&pixel[..3], [160, 70, 200]);
+        assert_eq!(pixel[3], if i % 8 < 4 { 0 } else { 127 });
+    }
+    fs::write(root.join(&file), b"broken PNG").unwrap();
+    assert!(library.load(Some(&root)).is_err());
+    assert!(Arc::ptr_eq(&images, &library.active(&settings).unwrap()));
+    assert_eq!(images.recipes.apply(&id, &original)?.rgba, painted.rgba);
+    fs::remove_dir_all(root).unwrap();
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_CATALOG and TENCHU_KURENAI_ASSET_PACK"]
+fn kurenai_pack_covers_disc_catalog() -> Result<()> {
+    let root = PathBuf::from(std::env::var_os("TENCHU_KURENAI_CATALOG").unwrap());
+    let path = pack::configured_kurenai_root().unwrap();
+    let mut library = Library::default();
+    library.load(Some(&path))?;
+    let images = library.active(&Settings::default()).unwrap();
+    let catalog: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("catalog.json")).unwrap()).unwrap();
+    let textures = catalog["textures"].as_object().unwrap();
+    assert_eq!(textures.len(), images.textures.len() + images.recipes.len());
+    for (id, uses) in textures {
+        let source =
+            pack::decode_png(&fs::read(root.join("textures").join(format!("{id}.png"))).unwrap())?;
+        assert_eq!(original_id(&source), *id);
+        let painted = if let Some(image) = images.textures.get(id) {
+            image.as_ref().clone()
+        } else {
+            images
+                .recipes
+                .apply(id, &source)
+                .map_err(|e| format!("{uses}: {e}"))?
+        };
+        assert!(painted.size[0] >= source.size[0] * 2, "{uses}");
+        assert!(painted.size[1] >= source.size[1] * 2, "{uses}");
+        assert_eq!(
+            painted.size[0] * source.size[1],
+            painted.size[1] * source.size[0]
+        );
+        let alpha = visuals::texture_recipe::resize(
+            &source,
+            painted.size,
+            visuals::texture_recipe::Filter::Nearest,
+        );
+        assert!(
+            painted
+                .rgba
+                .chunks_exact(4)
+                .zip(alpha.rgba.chunks_exact(4))
+                .all(|(a, b)| a[3] == b[3]),
+            "Changed disc alpha for {uses}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
 fn kurenai_disc_artwork_both_views() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
@@ -226,6 +310,30 @@ fn kurenai_disc_artwork_both_views() -> Result<()> {
             .count()
     };
     let original = render(None, 1, "disc")?;
+    if let Some(path) = std::env::var_os("TENCHU_KURENAI_ASSET_PACK").filter(|p| !p.is_empty()) {
+        let mut release = Library::default();
+        release.load(Some(Path::new(&path)))?;
+        let mut settings = Settings::default();
+        let painted = render(release.active(&settings), 1, "release")?;
+        for view in 0..2 {
+            let changes = original
+                .chunks_exact(4)
+                .zip(painted.chunks_exact(4))
+                .enumerate()
+                .filter(|(i, (a, b))| i / 512 % 2 == view && a[..3] != b[..3])
+                .count();
+            assert!(changes > 100, "Release pack did not change view {view}");
+        }
+        settings.retro = true;
+        assert_eq!(
+            render(release.active(&settings), 1, "release-retro")?,
+            original
+        );
+        settings.retro = false;
+        assert_eq!(render(release.active(&settings), 1, "")?, painted);
+        settings.graphics.asset_pack = false;
+        assert_eq!(render(release.active(&settings), 1, "")?, original);
+    }
     let twice = render(None, 2, "2x")?;
     let four = render(None, 4, "4x")?;
     for view in 0..2 {

@@ -93,6 +93,17 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.notes("## Unreleased\n", "refs/heads/master")
 
+    def test_kurenai_artwork_keeps_all_four_downloads(self):
+        for game in ("tenchu2", "rfd", "kurenai"):
+            directory = self.root / "artwork" / game
+            directory.mkdir()
+            (directory / "release.json").write_text(json.dumps({"tag": f"{game}-artwork-v1"}))
+        notes = self.notes("## Unreleased\n", "refs/heads/master")
+        for archive in ("tenchu-hd", "tenchu2-hd", "tenchu-rfd-hd", "tenchu-kurenai-hd"):
+            self.assertIn(f"{archive}.tar.zst", notes)
+        self.assertIn("kurenai-artwork-v1", notes)
+        self.assertIn("SLPS-25384", notes)
+
     def archives(self, omit_source=False, unshipped_source=False):
         for i, name in enumerate(release.ARCHIVES):
             directory = self.root / "artifacts" / str(i)

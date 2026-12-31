@@ -127,6 +127,7 @@ fn kurenai_disc_scene_lens() -> Result<()> {
             .map(|y| (720..980).filter(|&x| changed(x, y)).count())
             .sum();
         assert!(count > 500, "{count}");
+        g.options.stage_blur = false;
         assert!(focused == draw(&mut g, &assets, &w, &target, "")?);
         assert_eq!(w.mission.random, seed);
     }
@@ -1503,13 +1504,17 @@ fn kurenai_disc_magic_during_hook_aim() -> Result<()> {
     let target = g.gpu.capture_target([1024, 384]);
     for owner in [0, 1] {
         let w = disguise_and_hook(owner)?;
-        let rgba = draw(&mut g, &assets, &w, &target, &format!("disguise-{owner}"))?;
-        let mut white = [0usize; 2];
-        for (i, px) in rgba.chunks_exact(4).enumerate() {
-            white[i / 512 % 2] += usize::from(px[..3] == [255; 3]);
+        for (blur, suffix) in [(true, ""), (false, "-sharp")] {
+            g.options.stage_blur = blur;
+            let name = format!("disguise-{owner}{suffix}");
+            let rgba = draw(&mut g, &assets, &w, &target, &name)?;
+            let mut white = [0usize; 2];
+            for (i, px) in rgba.chunks_exact(4).enumerate() {
+                white[i / 512 % 2] += usize::from(px[..3] == [255; 3]);
+            }
+            assert_eq!(white[owner], 512 * 384);
+            assert!(white[1 - owner] < 512 * 384 / 2, "{white:?}");
         }
-        assert_eq!(white[owner], 512 * 384);
-        assert!(white[1 - owner] < 512 * 384 / 2, "{white:?}");
     }
     Ok(())
 }
@@ -2175,5 +2180,120 @@ fn kurenai_disc_paused_guard_range() -> Result<()> {
     w.mission.game.paused = false;
     w.tick(&Default::default(), Default::default(), &mut || 7)?;
     assert!(!w.roster.get(6).unwrap().unit.model.skipped_request);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_stealth_letterbox() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::input::{Pad, Port, SQUARE};
+
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = super::weather_tests::load(&assets, 0, Vec3::new(2350., -5000., -8650.))?;
+    for _ in 0..12 {
+        super::weather_tests::step(&mut w)?;
+    }
+    let (place, _, _) = crate::kurenai::coop_tests::active_guard(&w);
+    w.mission.master.precaution = 1;
+    w.player.actor.rotation.y = 0.;
+    w.player.model.set_direction(w.player.actor.rotation);
+    w.spawn_actor(place, w.player.actor.position - Vec3::Z * 60., 0, &mut || 7)?;
+    let mut port = Port::default();
+    port.update(Pad {
+        buttons: SQUARE,
+        ..Default::default()
+    });
+    w.tick_coop(
+        [&port, &Port::default()],
+        [Control::default(); 2],
+        &mut || 7,
+    )?;
+    assert!(w.mission.stealth.event.is_some());
+    for _ in 0..12 {
+        super::weather_tests::step(&mut w)?;
+    }
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    let seed = w.mission.random;
+    g.options.hud = false;
+    let bars = draw(&mut g, &assets, &w, &target, "stealth-bars")?;
+    g.options.hud = true;
+    let hud = draw(&mut g, &assets, &w, &target, "stealth-hud")?;
+    g.options.curtains = false;
+    let open = draw(&mut g, &assets, &w, &target, "stealth-open")?;
+    let lower = 400 * 1280 * 4;
+    assert!(changed(&bars[lower..], &hud[lower..])[0] > 1000);
+    assert!(changed(&hud, &open)[0] > 1000);
+    assert_eq!(changed(&hud, &open)[1], 0);
+    g.options.widescreen = true;
+    g.options.curtains = true;
+    g.options.network_view = Some(0);
+    let wide = g.gpu.capture_target([960, 540]);
+    let wide_hud = draw(&mut g, &assets, &w, &wide, "stealth-wide")?;
+    assert!(
+        wide_hud[..960 * 4 * 10]
+            .chunks_exact(4)
+            .all(|p| p == [0, 0, 0, 255])
+    );
+    assert_eq!(w.mission.random, seed);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_stage_blur() -> Result<()> {
+    use glam::Vec3;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut w = super::weather_tests::load(&assets, 0, Vec3::new(2350., -5000., -8650.))?;
+    for _ in 0..161 {
+        super::weather_tests::step(&mut w)?;
+    }
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    let seed = w.mission.random;
+    g.options.fog = None;
+    let blurred = draw(&mut g, &assets, &w, &target, "stage-blurred")?;
+    g.options.stage_blur = false;
+    let sharp = draw(&mut g, &assets, &w, &target, "stage-sharp")?;
+    assert!(changed(&blurred, &sharp).iter().all(|&n| n > 1000));
+    // Compare the switch against a stage that requests no defocus.
+    g.options.stage_blur = true;
+    for f in [
+        &mut w.display.fog.current,
+        &mut w.partner.as_mut().unwrap().fog.current,
+    ] {
+        f.far_defocus = 0.;
+        f.near_defocus = 0.;
+    }
+    assert!(sharp == draw(&mut g, &assets, &w, &target, "")?);
+    assert_eq!(w.mission.random, seed);
+
+    // Separate temporal blur from defocus. Removing textures for the
+    // next field makes the previous image easy to distinguish.
+    super::weather_tests::step(&mut w)?;
+    g.options.textures = false;
+    let filter = assets.environment(&assets.stage(11)?)?.fog_color(0);
+    for f in [
+        &mut w.display.fog.current,
+        &mut w.partner.as_mut().unwrap().fog.current,
+    ] {
+        f.far_defocus = 0.;
+        f.near_defocus = 0.;
+        f.effects = filter.effects;
+        f.blur = filter.blur;
+    }
+    let trail = draw(&mut g, &assets, &w, &target, "")?;
+    g.options.stage_blur = false;
+    let clear = draw(&mut g, &assets, &w, &target, "")?;
+    assert!(changed(&trail, &clear).iter().all(|&n| n > 1000));
+    // Without a prior field the stage still applies its color tint.
+    let mut first = graphics()?;
+    first.options = g.options;
+    first.options.stage_blur = true;
+    let target = first.gpu.capture_target([1280, 480]);
+    assert!(clear == draw(&mut first, &assets, &w, &target, "")?);
     Ok(())
 }

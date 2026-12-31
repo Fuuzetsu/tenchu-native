@@ -191,7 +191,8 @@ impl<S: ReadAt> Assets<S> {
                 [l, t >> 1, r, b >> 1].map(|v| v as f32),
                 uv.map(|v| f32::from(v) + 0.5),
                 [128; 4],
-                Blend::Alpha,
+                // The nearer six strips write Z before the second drift.
+                Blend::DepthAlpha(if i < 6 { 0x59 } else { 0x57 }),
             );
             let a = u32_le(row, 24)?.to_le_bytes();
             let b = u32_le(row, 28)?.to_le_bytes();

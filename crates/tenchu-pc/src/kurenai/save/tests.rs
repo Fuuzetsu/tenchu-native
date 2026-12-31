@@ -616,6 +616,14 @@ fn kurenai_disc_result_panels_and_replay_records() {
         }
         assert!(r.panel.awaiting_input());
         assert!(assert_quads(&r, &art) > 36);
+        let banner = r
+            .draw(&art)
+            .into_iter()
+            .find(|q| q.page == art.extra(2))
+            .unwrap();
+        let top = [192., 144., 96., 48., 0.][rank];
+        assert_eq!(banner.uv[0], [0., top]);
+        assert_eq!(banner.uv[3], [511., top + 47.]);
         if rank == 0 {
             assert_eq!(r.panel.effects.len(), 9);
             let scene = r.preview().unwrap();

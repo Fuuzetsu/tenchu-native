@@ -442,7 +442,7 @@ impl Mesh {
     pub fn curtain(&mut self, edges: [f32; 4], max_depth: f32) {
         // _BlackBoardDisp and CrtCurtainDispTask enable GEQUAL and Z writes.
         let depth = (0xfffff0 as f32 / max_depth).min(1.);
-        self.box_draw(edges, [0., 0., 0., 1.], Mode::Curtain, depth);
+        self.box_draw(edges, [0., 0., 0., 1.], Mode::DepthOverlay, depth);
     }
 
     fn box_draw(
@@ -760,6 +760,7 @@ impl Mesh {
         let mode = match q.blend {
             Blend::ResultMask => Mode::ResultMask,
             Blend::ResultText => Mode::ResultText,
+            Blend::DepthAlpha(_) => Mode::DepthOverlay,
             blend => Mode::screen(blend.register()),
         };
         self.quad_mode(page, q, mode);
@@ -770,6 +771,10 @@ impl Mesh {
         let start = self.indices.len() as u32;
         let fill =
             q.page == tenchu_assets::kurenai::ui::SOLID && q.xy[0][0] == 0. && q.xy[1][0] == 512.;
+        let depth = match q.blend {
+            tenchu_assets::kurenai::ui::Blend::DepthAlpha(z) => f32::from(z) / 65535.,
+            _ => -f32::from(q.glyph),
+        };
         for i in 0..4 {
             let [x, y] = q.xy[i];
             let uv = std::array::from_fn(|j| {
@@ -779,7 +784,7 @@ impl Mesh {
                 position: [
                     x,
                     y,
-                    -f32::from(q.glyph),
+                    depth,
                     q.reciprocal_w.map_or(f32::from(!fill), |p| p[i]),
                 ],
                 uv,

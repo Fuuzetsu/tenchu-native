@@ -124,7 +124,7 @@ fn screen_vertex(in: Vertex, z: f32) -> Output {
     return screen_vertex(in, 1.);
 }
 
-@vertex fn curtain(in: Vertex) -> Output {
+@vertex fn depth_overlay(in: Vertex) -> Output {
     return screen_vertex(in, in.position.z);
 }
 

@@ -693,7 +693,7 @@ impl Runtime {
                     "Move with WASD and lift or lower with E and Q. Drag to look around. Turn on Always load all areas to see beyond the player’s room. The game keeps its original camera for the simulation."
                 }
                 Item::HideCinematicBars => {
-                    "Hide the letterbox bars on in-engine Kurenai story scenes."
+                    "Hide the letterbox bars during Kurenai stealth kills and in-engine story scenes. Subtitles and HUD visibility stay unchanged."
                 }
                 Item::Upscale => {
                     "Apply Scale2x or Scale4x to disc textures in the scene. Replacement artwork takes priority. Higher scales use more video memory. F8 restores disc textures."
@@ -1347,6 +1347,7 @@ impl Runtime {
         if self == Self::Kurenai {
             return match item {
                 KurenaiCharacterShadows
+                | KurenaiStageBlur
                 | KurenaiSplit
                 | KurenaiPartnerMarker
                 | KurenaiMenuGuide
@@ -1453,6 +1454,7 @@ impl Runtime {
                 | KurenaiMenuGuide
                 | KurenaiRepeatJumps
                 | KurenaiCharacterShadows
+                | KurenaiStageBlur
                 | KurenaiPlayerPools
                 | KurenaiHudSize
                 | KurenaiAllAreas

@@ -442,6 +442,10 @@ impl Item {
                 .graphics
                 .kurenai_character_shadows
                 .get_or_insert(settings.graphics.lighting.shadows),
+            Self::KurenaiStageBlur => settings
+                .graphics
+                .kurenai_stage_blur
+                .get_or_insert(settings.graphics.fog),
             Self::Performance => &mut settings.show_performance,
             #[cfg(not(target_arch = "wasm32"))]
             Self::StartupGame => &mut settings.ask_which_game,

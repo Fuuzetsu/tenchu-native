@@ -189,6 +189,7 @@ fn preset(index: u16) -> Graphics {
 fn modern(ultra: bool) -> Graphics {
     let mut g = Graphics {
         fog: false,
+        kurenai_stage_blur: Some(false),
         blob_shadows: false,
         interpolation: true,
         stealth_camera: true,
@@ -289,6 +290,23 @@ mod tests {
         assert!(item.reset_setting(&mut settings));
         assert!(settings.graphics.wall_overlap);
         assert!(!settings.graphics.fog);
+    }
+
+    #[test]
+    fn kurenai_stage_blur_is_independent_of_distance_fog_after_migration() {
+        use crate::settings::{Settings, menu::Item};
+        let mut s: Settings = serde_json::from_str(r#"{"graphics":{"fog":false}}"#).unwrap();
+        s.validate();
+        assert!(Item::Fog.change_setting(&mut s, 1));
+        assert!(s.graphics.fog && !s.graphics.stage_blur());
+        assert!(Item::KurenaiStageBlur.change_setting(&mut s, 1));
+        assert!(s.graphics.fog && s.graphics.stage_blur());
+        for preset in QUALITY {
+            s.set_visual_preset(preset);
+            assert!(!s.rendering().graphics.stage_blur());
+            s.retro = true;
+            assert!(s.rendering().graphics.stage_blur());
+        }
     }
 
     #[test]

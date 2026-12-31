@@ -5,6 +5,18 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu Kurenai
+
+- Health, items and the minimap stay visible over the black bars during
+  stealth kills. **Hide cinematic black bars** also applies to these shots.
+- Mission Select now shows the farther mist through gaps in the nearer
+  layer, reducing bright streaks across the map.
+- Turn off **F1 → Graphics → Stage blur** for a sharper view during play.
+  Modern presets turn it off. Distance fog has its own switch, and story
+  scenes keep their camera effects.
+- The Results banner now shows the earned rank for Rin and Ayame. Stored
+  scores, Mission Select and Encyclopedia rankings are unchanged.
+
 ## 0.86.0 — 2026-12-31
 
 - Tenchu Kurenai adds a separate HD artwork pack with generated character and

@@ -605,6 +605,9 @@ pub struct Graphics {
     pub hud_art: crate::tenchu1::HudArt,
     pub fog: bool,
     pub fog_distance: u16,
+    // Older profiles, including Modern presets, only stored the fog switch.
+    #[serde(default)]
+    pub kurenai_stage_blur: Option<bool>,
     pub distant_doors: bool,
     pub textures: bool,
     pub shading: bool,
@@ -651,6 +654,7 @@ impl Default for Graphics {
             hud_art: Default::default(),
             fog: true,
             fog_distance: 100,
+            kurenai_stage_blur: Some(true),
             distant_doors: true,
             textures: true,
             shading: true,
@@ -676,6 +680,10 @@ impl Default for Graphics {
 }
 
 impl Graphics {
+    pub(crate) fn stage_blur(&self) -> bool {
+        self.kurenai_stage_blur.unwrap_or(self.fog)
+    }
+
     pub(crate) fn kurenai_shadows(&self) -> bool {
         self.kurenai_character_shadows
             .unwrap_or(self.lighting.shadows)
@@ -717,6 +725,7 @@ impl Graphics {
         self.lighting.validate();
         self.kurenai_character_shadows
             .get_or_insert(self.lighting.shadows);
+        self.kurenai_stage_blur.get_or_insert(self.fog);
     }
 
     pub fn animated_presentation(&self) -> bool {

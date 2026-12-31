@@ -14,6 +14,11 @@ kicks up snow. To try it with rain, choose **Rain** in **Weather**, let
 puddles form and jump again. Use **F3** and **F4** to look at individual
 droplets and the rings spreading from your feet.
 
+For a Kurenai visibility comparison, look across the Stage 00 courtyard
+and pause with **F3**. Toggle **F1 → Graphics → Stage blur** while watching
+the distant roof edges. Modern High and Ultra leave blur off. Toggle it
+separately from distance fog to compare the same view.
+
 For [Return from Darkness](docs/rfd.md), use **F1 → General → Benchmarks**
 to compare four scenes from your Xbox disc. For an interactive comparison,
 start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle

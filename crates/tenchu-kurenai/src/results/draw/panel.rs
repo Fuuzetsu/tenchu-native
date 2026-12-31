@@ -244,7 +244,8 @@ impl Results {
         }
         if p.title_flags & 1 != 0 {
             let x = fixed(1792. + p.title_x) - 1792.;
-            let v = f32::from(self.score.rank()) * 48.;
+            // The Results banner stores Kaiden first and Monzen last.
+            let v = f32::from(4 - self.score.rank()) * 48.;
             out.push(rect(
                 art.extra(2),
                 [x, 174., x + 512., 198.],

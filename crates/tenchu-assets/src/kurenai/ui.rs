@@ -23,6 +23,8 @@ pub enum Blend {
     /// the destination high bit on each score sprite.
     ResultMask,
     ResultText,
+    /// Alpha-blended sprites with GS Z testing and writes enabled.
+    DepthAlpha(u16),
 }
 
 impl Blend {
@@ -32,6 +34,7 @@ impl Blend {
         match self {
             Self::AlphaTest(value) => (2. * f32::from(value) + 1.) / 255.,
             Self::ResultText => Self::AlphaTest(0).cutoff(), // GEQUAL 1
+            Self::DepthAlpha(_) => 2. / 255.,                // GEQUAL 1 after modulation
             _ => 0.,
         }
     }
@@ -39,7 +42,7 @@ impl Blend {
     pub const fn register(self) -> Option<u64> {
         match self {
             Self::Opaque | Self::AlphaTest(_) => None,
-            Self::Alpha | Self::ResultText => Some(0x44),
+            Self::Alpha | Self::ResultText | Self::DepthAlpha(_) => Some(0x44),
             Self::ResultMask => Some(0x4a),
             Self::Add => Some(0x48),
             Self::Subtract => Some(0x42),

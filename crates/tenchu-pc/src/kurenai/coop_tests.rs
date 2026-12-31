@@ -1693,7 +1693,7 @@ fn kurenai_disc_coop_cord_owner() -> tenchu_assets::Result<()> {
     Ok(())
 }
 
-fn active_guard(w: &World) -> (usize, u16, f32) {
+pub(crate) fn active_guard(w: &World) -> (usize, u16, f32) {
     w.actor_templates()
         .find_map(|(i, d)| {
             ((1000..5100).contains(&d.category)

@@ -381,6 +381,7 @@ pub enum Item {
     FogTint,
     Haze,
     KurenaiCharacterShadows,
+    KurenaiStageBlur,
     KurenaiPlayerPools,
     KurenaiWidescreen,
     KurenaiSplit,
@@ -3610,6 +3611,12 @@ pub fn rows_for(
             "HUD size",
             format!("{}%", s.kurenai_hud_size),
             "Resize health bars, the alert gauge and inventory for both players. Target indicators stay on the subject. F8 restores 100%.",
+        ));
+        entries.push((
+            Item::KurenaiStageBlur,
+            "Stage blur",
+            on(s.graphics.stage_blur()),
+            "Blur scenery outside the camera’s focus and blend frames in stages that use motion trails. Turn off for a clearer view during play. Distance fog and story scenes are independent.",
         ));
         entries.push((
             Item::KurenaiCharacterShadows,

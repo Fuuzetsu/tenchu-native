@@ -1060,6 +1060,7 @@ impl Session {
             hud: s.show_hud,
             curtains: !g.hide_cinematic_bars,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
+            stage_blur: g.stage_blur(),
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
             lighting: g.lighting.clone(),
@@ -1727,6 +1728,13 @@ mod tests {
         assert!(!s.options().lighting.lamps);
         s.apply_edit(Edit::Reset(Item::LampLights))?;
         assert!(s.options().lighting.lamps);
+        s.apply_edit(Edit::Change(Item::KurenaiStageBlur, 1))?;
+        assert!(!s.options().stage_blur && s.options().fog.is_some());
+        s.settings.retro = true;
+        assert!(s.options().stage_blur);
+        s.settings.retro = false;
+        s.apply_edit(Edit::Reset(Item::KurenaiStageBlur))?;
+        assert!(s.options().stage_blur);
         s.apply_edit(Edit::Change(Item::KurenaiCharacterShadows, 1))?;
         assert!(!s.options().shadows && s.options().lighting.shadows);
         s.settings.retro = true;

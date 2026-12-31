@@ -116,6 +116,7 @@ pub(super) struct Options {
     pub collision_only: bool,
     pub curtains: bool,
     pub fog: Option<f32>,
+    pub stage_blur: bool,
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub lighting: crate::settings::Lighting,
@@ -162,6 +163,7 @@ impl Default for Options {
             collision_only: false,
             curtains: true,
             fog: Some(1.),
+            stage_blur: true,
             exposure: 1.,
             post: Default::default(),
             lighting: Default::default(),
@@ -295,6 +297,12 @@ fn fade(frame: &mut Mesh, color: u32, alpha: f32) {
     if alpha >= 0.5 {
         let [r, g, b, _] = color.to_le_bytes().map(|c| f32::from(c) / 255.);
         frame.rect([0., 0., 512., 224.], [r, g, b, alpha.round() / 128.]);
+    }
+}
+
+fn trim(frame: &mut Mesh) {
+    for bar in tenchu_kurenai::messages::trim() {
+        frame.quad(Page::SOLID, &bar);
     }
 }
 
@@ -1074,6 +1082,9 @@ impl Graphics {
         if in_scene {
             fade(&mut self.frame, game.fade.color, alpha);
         }
+        if self.options.curtains && prompts.stealth_trim {
+            trim(&mut self.frame);
+        }
         if !game.hidden && self.options.hud && camera.is_none() {
             if world.show_hud {
                 stage.overlay.hud(
@@ -1118,9 +1129,7 @@ impl Graphics {
         }
         stage.overlay.quads(&mut self.frame, prompts.front);
         if self.options.curtains && in_scene && game.cutscene_status & 0xc0 == 0 {
-            for bar in tenchu_kurenai::messages::trim() {
-                self.frame.quad(Page::SOLID, &bar);
-            }
+            trim(&mut self.frame);
         }
         if game.hidden {
             self.frame.rect([0., 0., 512., 224.], [0., 0., 0., 1.]);
@@ -1186,10 +1195,13 @@ impl Graphics {
                     },
                 ),
                 blur: fog.blur,
-                effects: if camera.is_none() && !self.options.collision_only {
+                effects: if camera.is_some() || self.options.collision_only {
+                    0
+                } else if in_scene || self.options.stage_blur {
                     fog.effects
                 } else {
-                    0
+                    // Use the current frame for stage tint without a motion trail.
+                    fog.effects | 2
                 },
                 negate: stealth.negate()
                     || (game.cutscene_status & 1 != 0
@@ -1202,9 +1214,11 @@ impl Graphics {
                     [0.; 4]
                 } else if in_scene {
                     view.defocus(sky.0, fog, false)
-                } else {
+                } else if self.options.stage_blur {
                     let subject = partner.map_or(&world.camera, |p| &p.camera);
                     view.defocus(subject.view(), fog, world.gameplay())
+                } else {
+                    [0.; 4]
                 },
                 focus: std::array::from_fn(|i| {
                     let story = world.story.as_ref()?;

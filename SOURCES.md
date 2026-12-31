@@ -1,5 +1,23 @@
 # Source provenance
 
+## Kurenai screen layers and rank banners (2026-12-31)
+
+Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` at
+`8ba3a03`. In `src/character/{player_stealth_event,stealth_pause}.c`
+the priority 9 and 10 tasks submit their trim before the cockpit.
+The fixed story trim in `src/display/effects.c` follows a separate path.
+The optional stage blur switch skips gameplay defocus and selects the
+current buffer for the tint in `src/graphics/blur.c`. It leaves the
+scripted zoom in `src/graphics/blur_zoom.c` alone.
+
+In `src/menu/mission_select_{init,main,draw}.c`, MissionSelectPause
+submits twelve mist strips with the depth state from
+`src/graphics/depth_state.c`. Alpha must reach one before a strip writes
+Z. The first six strips at 0x59 precede the second six at 0x57.
+`src/menu/{result_main,result_rank_draw}.c` converts the earned rank
+to a top-down row on extra sheet 2 for all three Results presentations.
+Only the banner reverses the order of the five rows.
+
 ## Kurenai co-op boss camera draws (2026-12-30)
 
 Compared SLPS-25384 with tenchu-kurenai-decomp 8ba3a03

@@ -1,4 +1,4 @@
-use super::{GameControl, Sound, plate, trim};
+use super::{GameControl, Sound, plate};
 use crate::random::Random;
 use std::f32::consts::FRAC_PI_2;
 use tenchu_assets::kurenai::ui::{Blend, Quad, RANBU, RELOADED};
@@ -115,7 +115,7 @@ impl Cut {
                         Blend::Add,
                     ));
                 }
-                trim(out);
+                out.extend(crate::messages::trim());
             }
         }
     }

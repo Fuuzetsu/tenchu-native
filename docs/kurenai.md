@@ -484,6 +484,14 @@ Set strength to zero or press **F8** to see the original motion.
 gameplay and the Japanese disc’s stealth shots. Each hero has a separate
 transition in co-op. Modern High and Ultra enable the effect. Original
 and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
+During a stealth kill, the black bars sit behind the HUD. **Hide cinematic
+black bars** hides the bars during these shots and in-engine story scenes.
+
+Turn off **F1 → Graphics → Stage blur** to keep nearby and distant objects
+sharp while aiming or using abilities. This also removes motion trails
+from stage filters. You can keep distance fog and weather mist on.
+Modern presets turn Stage blur off. Original and **F8** restore the disc
+effect. Story scenes and stealth-kill zoom keep their own effects.
 
 Turn on **F1 → Water → Modern water** with textures and shading enabled
 to add surface ripples and sky highlights. **Reflective water** also picks

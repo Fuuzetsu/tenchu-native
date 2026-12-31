@@ -22,11 +22,11 @@ fn pauses_release_individually_and_hsync_is_a_single_bit() {
     m.stealth_pause(1, true);
     m.stealth_pause(9, false);
     assert_eq!(m.game.player_pauses, 2);
-    assert!(draw(&m).is_empty());
+    assert!(!m.stealth.letterbox());
     tick(&mut m, CIRCLE);
-    assert_eq!(draw(&m)[1].xy[0][1], 184.);
+    assert!(m.stealth.letterbox());
     tick(&mut m, 0);
-    assert!(draw(&m).is_empty());
+    assert!(!m.stealth.letterbox());
     assert_eq!(m.game.player_pauses, 1);
     assert!(!m.game.timer_stopped);
     tick(&mut m, SQUARE);

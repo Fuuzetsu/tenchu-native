@@ -98,13 +98,21 @@ pub fn prompts(world: &World, data: &Messages) -> Vec<Quad> {
 /// narration sheet and HUD queue on GIF priority 1 after the filters.
 pub struct Prompts {
     pub board: bool,
+    pub stealth_trim: bool,
     pub front: Vec<Quad>,
 }
 
 const SCREEN: [f32; 4] = [0., 0., 512., 224.];
 
 pub fn prompts_for(world: &World, data: &Messages, index: usize) -> Vec<Quad> {
-    let Prompts { board, mut front } = layers_for(world, data, index);
+    let Prompts {
+        board,
+        stealth_trim,
+        mut front,
+    } = layers_for(world, data, index);
+    if stealth_trim {
+        front.splice(..0, trim());
+    }
     if board {
         front.insert(
             0,
@@ -119,7 +127,7 @@ pub fn trim() -> [Quad; 2] {
     [(0., 24.), (184., 250.)].map(|(top, bottom)| {
         Quad::rect(
             SOLID,
-            [0., top, 640., bottom],
+            [0., top, 512., bottom],
             [0.; 4],
             [0, 0, 0, 255],
             Blend::Opaque,
@@ -173,7 +181,11 @@ pub fn layers_for(world: &World, data: &Messages, index: usize) -> Prompts {
             &mut out,
         );
     }
-    Prompts { board, front: out }
+    Prompts {
+        board,
+        stealth_trim: !g.paused && stealth.is_some_and(|s| s.letterbox()),
+        front: out,
+    }
 }
 
 fn game_messages(world: &World, data: &Messages, out: &mut Vec<Quad>) {

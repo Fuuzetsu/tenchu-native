@@ -240,6 +240,11 @@ impl Stealth {
         });
     }
 
+    pub(crate) fn letterbox(&self) -> bool {
+        let p = &self.presentation;
+        p.trim || p.pauses.iter().any(|pause| pause.drawn)
+    }
+
     pub(crate) fn draw_stealth(
         &self,
         episode: i16,
@@ -248,14 +253,8 @@ impl Stealth {
         out: &mut Vec<Quad>,
     ) {
         let p = &self.presentation;
-        if !paused && p.trim {
-            trim(out);
-        }
         if !paused && p.flash {
             plate(out, [128, 128, 128, 64], Blend::Add);
-        }
-        if !paused && p.pauses.iter().any(|pause| pause.drawn) {
-            trim(out);
         }
         for name in &p.names {
             name.draw(index, out);
@@ -284,10 +283,6 @@ fn plate(out: &mut Vec<Quad>, color: [u8; 4], blend: Blend) {
         color,
         blend,
     ));
-}
-
-fn trim(out: &mut Vec<Quad>) {
-    out.extend(crate::messages::trim());
 }
 
 fn transform(q: &mut Quad, [cx, cy]: [f32; 2], angle: f32) {

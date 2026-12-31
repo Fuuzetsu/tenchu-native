@@ -352,6 +352,51 @@ fn kurenai_disc_selector_saved_costumes() -> Result<()> {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_mission_select_mist() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let art = assets.menu_art(Screen::Missions)?;
+    let mut graphics = graphics()?;
+    let target = graphics.gpu.capture_target([640, 480]);
+    let mut mist = art.missions.mist;
+    // At 480 fields the two drifts sample different parts of the repeating page.
+    for (i, q) in mist.iter_mut().enumerate() {
+        q.page = art.page(30);
+        for uv in &mut q.uv {
+            uv[0] += if i < 6 { 166. } else { 136. };
+        }
+    }
+    let mut render = |quads: &[Quad]| {
+        graphics.menu(&art, quads, &Fade::default(), None, &target)?;
+        capture::read_pixels(&graphics.gpu.device, &graphics.gpu.queue, &target)
+    };
+    let near = render(&mist[..6])?;
+    let far = render(&mist[6..])?;
+    let both = render(&mist)?;
+    let mut overlap = 0;
+    let mut gaps = 0;
+    for ((a, b), c) in near
+        .chunks_exact(4)
+        .zip(far.chunks_exact(4))
+        .zip(both.chunks_exact(4))
+    {
+        if a[0] > 0 {
+            assert_eq!(c, a);
+            overlap += usize::from(b[0] > 0);
+        } else {
+            assert_eq!(c, b);
+            gaps += usize::from(b[0] > 0);
+        }
+    }
+    assert!(
+        overlap > 1000 && gaps > 1000,
+        "{overlap} overlaps, {gaps} gaps"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
 fn kurenai_disc_mission_select_fade() -> Result<()> {
     use tenchu_kurenai::{
         input::{CIRCLE, L1},

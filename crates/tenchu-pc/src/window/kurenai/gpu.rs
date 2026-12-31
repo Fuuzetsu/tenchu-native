@@ -64,7 +64,7 @@ pub(super) enum Mode {
     LineExcess,
     Overlay,
     Flat,
-    Curtain,
+    DepthOverlay,
     Glow,
     Darken,
     Mask,
@@ -111,7 +111,6 @@ impl Mode {
             | Self::WeaponCopy
             | Self::Clouds
             | Self::Flat
-            | Self::Curtain
             | Self::Mask
             | Self::Present
             | Self::ResultMask
@@ -615,7 +614,7 @@ impl Gpu {
             Mode::LineExcess,
             Mode::Overlay,
             Mode::Flat,
-            Mode::Curtain,
+            Mode::DepthOverlay,
             Mode::Glow,
             Mode::Darken,
             Mode::Mask,
@@ -701,8 +700,8 @@ impl Gpu {
                 "full_screen"
             } else if texture || mode == Mode::Ripples {
                 "material_sprite"
-            } else if mode == Mode::Curtain {
-                "curtain"
+            } else if mode == Mode::DepthOverlay {
+                "depth_overlay"
             } else if mode == Mode::Wound {
                 "wound_vertex"
             } else if mode == Mode::ResultMask {
@@ -826,7 +825,7 @@ impl Gpu {
                     format: w::TextureFormat::Depth32Float,
                     // The score overlay follows the last 3D preview. Reuse
                     // depth for the single bit tested by DATE=DATM=1.
-                    depth_write_enabled: matches!(mode, Mode::ResultMask | Mode::Curtain)
+                    depth_write_enabled: matches!(mode, Mode::ResultMask | Mode::DepthOverlay)
                         || !overlay
                             && !projected
                             && !matches!(
@@ -843,7 +842,8 @@ impl Gpu {
                         w::CompareFunction::Equal
                     } else if matches!(mode, Mode::NearFocus | Mode::NearDefocus) {
                         w::CompareFunction::Less
-                    } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus | Mode::Curtain) {
+                    } else if matches!(mode, Mode::FarFocus | Mode::FarDefocus | Mode::DepthOverlay)
+                    {
                         w::CompareFunction::GreaterEqual
                     } else if overlay {
                         w::CompareFunction::Always

@@ -5,6 +5,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Return from Darkness
+
+- Turn on **F1 → Movement → RB / R1 block and grab** with the default
+  Xbox layout to block on the bumper while keeping B for menu cancel
+  and the left trigger for crouch. The Controls editor now explains
+  when a binding also changes menu buttons and shows the default
+  bumpers for Xbox White and Black.
+
 ### Tenchu Kurenai
 
 - Switch **Menu language** and **Subtitle language** independently under
@@ -19,6 +27,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   US **Fatal Shadows** CHD or ISO. Choose **Fatal Shadows** on the desktop
   title screen. The port reads the US text and its separate timing for
   line breaks, pauses and two-line exchanges.
+- **Modern water** draws streams at full resolution without reapplying
+  the PS2's randomized scanlines over the waves. Original and F8 retain
+  the PS2 water effect.
 - **Hide cinematic black bars** now covers the vertical sword cut during
   stealth kills. Original framing keeps the deeper lower bar from the PS2.
 - Healing medicine now restores the drinker's base health, rather than always

@@ -1,5 +1,19 @@
 # Source provenance
 
+## Kurenai stream in Mission 00 (2026-12-31)
+
+SLPS-25384 scenery file 0, model 8, material 5 (0z_mizu) has flag
+0x80000000. The Japanese decompilation at 8ba3a030 in
+`src/model/background_display.c`, `background_water.c` and
+`background_water_parameters.c` draws the model then replaces covered
+pixels from a 128 × 112 accumulation buffer. It draws new random horizontal
+and vertical offsets on every row, with ranges 16 and 6. This explains
+the visible noise in the stream even with a stationary camera. Original
+and Retro retain this. Modern water bypasses only the stage framebuffer
+copy and still submits the geometry in the same late group. Both modes
+build the original packet rows and consume identical logic RNG. Monzen
+uses its own path.
+
 ## Kurenai framing and English text (2026-12-31)
 
 Compared Japanese SLPS-25384 with `tenchu-kurenai-decomp` at

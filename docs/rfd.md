@@ -57,9 +57,21 @@ from movement. Gamepads retain separate sticks and D-pads. Enter also sends A
 and Escape sends B. To play local co-op or versus with a keyboard and one gamepad, reserve
 port one for the keyboard and press a button on the pad. With two gamepads,
 press a button on each in player order. The touch controls under **F1 → General**
-include both sticks, stick clicks, triggers and the Black and White buttons.
+include both sticks, stick clicks, triggers and the original Xbox buttons
+**White** (default **LB / L1**) and **Black** (default **RB / R1**).
 **Menu buttons** changes confirm and back in F1 and the practice launcher.
 The default Xbox pair is A and B.
+
+**To block on RB / R1 and keep B for menu cancel**, turn on **F1 → Movement →
+RB / R1 block and grab**. Leave **Shift / Circle (Xbox B)** at **Xbox layout**
+to keep crouch on the left trigger. With the standard layout, B now cycles
+items in play. The swap uses the Xbox Black button and applies only during play.
+To put crouch on B as well, choose **Crouch**. Selecting **Block / grab** for B
+turns off the RB override.
+
+**F1 → Controls** rebinds whole Xbox buttons, including menus. If you already
+moved B there, restore **B** to the east face button (B / Circle) and **Black**
+to RB / R1 before using the Movement option.
 
 ## Choose where progress goes
 

@@ -471,8 +471,10 @@ fn kurenai_disc_water_and_monzen() -> Result<()> {
             assert!(changed(&reflective, &pixels(&graphics)?) > 100);
             graphics.options.water.reflections = 0;
             graphics.draw(&assets, &world, &target)?;
-            assert!(with == pixels(&graphics)?);
+            let still = pixels(&graphics)?;
             graphics.options.water = Default::default();
+            graphics.draw(&assets, &world, &target)?;
+            assert!(with == pixels(&graphics)?);
             assert_eq!(rng, world.mission.random);
             let stream = &mut world.streaming;
             stream.animations.tick(
@@ -485,6 +487,9 @@ fn kurenai_disc_water_and_monzen() -> Result<()> {
             graphics.draw(&assets, &world, &target)?;
             let without = pixels(&graphics)?;
             review(&graphics, &format!("{episode}-{}-off", chunk.file))?;
+            // With highlights off, Modern water retains the full-size model.
+            // Only the final framebuffer copy should differ from Original.
+            assert!(still == without);
             let count = changed(&with, &without);
             assert!(count > 100, "{wet:?} -> {count} changed pixels");
         }

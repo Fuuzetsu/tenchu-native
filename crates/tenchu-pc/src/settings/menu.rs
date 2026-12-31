@@ -995,7 +995,7 @@ pub fn rows_for(
             (
                 Item::GuardControls,
                 if xbox {
-                    "R1 (Black) guard / grab"
+                    "RB / R1 block and grab"
                 } else if ps2_actions.is_some() {
                     "R1 guard / grab"
                 } else {

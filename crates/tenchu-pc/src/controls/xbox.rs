@@ -295,7 +295,7 @@ impl Controls {
             ui.weak("Movement keys control the left stick. Arrow keys and D-pad bindings select items. Keyboard Walk reduces stick travel. Hold R1 and press L3 for an unlocked concealment skill. Use Circle to confirm in Japanese menus.");
             return;
         }
-        ui.weak("Movement keys control the left stick. [ and ] select items; the numeric keypad also controls the D-pad. These D-pad bindings are separate from movement. Enter and Escape also send A and B. The game’s own Options menu controls the Xbox button layout.");
+        ui.weak("Movement keys control the left stick. [ and ] select items; the numeric keypad also controls the D-pad. These D-pad bindings are separate from movement. Enter and Escape also send A and B. Rebinding B here also moves menu cancel. For gameplay only, use F1 → Movement → RB / R1 block and grab, or change the Xbox layout in the game’s Options.");
     }
 
     pub fn xbox_bandages(&self) -> [bool; 4] {
@@ -377,11 +377,11 @@ pub(super) fn label(target: Target) -> Option<&'static str> {
         Right => "Move right",
         DpadUp | DpadDown | DpadLeft | DpadRight => target.description().0,
         Cross => "A",
-        Circle => "B",
+        Circle => "B · Menu cancel",
         Square => "X",
         Triangle => "Y",
-        L1 => "White",
-        R1 => "Black",
+        L1 => "Xbox White · default LB / L1",
+        R1 => "Xbox Black · default RB / R1",
         L2 => "Left trigger",
         R2 => "Right trigger",
         Start => "Start",

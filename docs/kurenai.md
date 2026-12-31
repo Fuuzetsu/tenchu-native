@@ -540,7 +540,9 @@ Modern presets turn Stage blur off. Original and **F8** restore the disc
 effect. Story scenes and stealth-kill zoom keep their own effects.
 
 Turn on **F1 → Water → Modern water** with textures and shading enabled
-to add surface ripples and sky highlights. **Reflective water** also picks
+to use full-resolution water with surface ripples and sky highlights.
+It replaces the randomized scanlines that can make the stream in Mission 00
+shimmer. **Reflective water** also picks
 up light from nearby lamps. Adjust **Ripple strength**, **Reflection
 strength** and **Visual flow** independently. For waterfalls, choose
 **Waterfall curves**, **Foam** and **Waterfall spray**. **F8** restores the

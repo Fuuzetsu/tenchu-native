@@ -410,11 +410,21 @@ impl Practice {
                     Default::default()
                 } else {
                     settings.rfd_circle_action.cycle(step)
+                };
+                if settings.rfd_circle_action == tenchu_core::input::CircleAction::Guard {
+                    settings.rfd_guard_controls = false;
                 }
             }
             GuardDraw => settings.rfd_guard_draw = !reset && !settings.rfd_guard_draw,
             UnarmedGuard => settings.rfd_unarmed_guard = reset || !settings.rfd_unarmed_guard,
-            GuardControls => settings.rfd_guard_controls = !reset && !settings.rfd_guard_controls,
+            GuardControls => {
+                settings.rfd_guard_controls = !reset && !settings.rfd_guard_controls;
+                if settings.rfd_guard_controls
+                    && settings.rfd_circle_action == tenchu_core::input::CircleAction::Guard
+                {
+                    settings.rfd_circle_action = Default::default();
+                }
+            }
             SubtitleLanguage => {
                 settings.rfd_subtitles = if reset {
                     Default::default()
@@ -1248,6 +1258,19 @@ mod tests {
         assert_eq!(check(&mut game, Pad::B)?, u32::from(Pad::LEFT_TRIGGER));
         assert_eq!(check(&mut game, Pad::BLACK)?, u32::from(Pad::B));
         assert_eq!(check(&mut game, Pad::LEFT_TRIGGER)?, u32::from(Pad::BLACK));
+        assert!(practice.change(
+            &mut game,
+            &mut settings,
+            &mut debug,
+            Item::CircleAction,
+            None
+        )?);
+        assert_eq!(check(&mut game, Pad::BLACK)?, u32::from(Pad::B));
+        assert_eq!(
+            check(&mut game, Pad::LEFT_TRIGGER)?,
+            u32::from(Pad::LEFT_TRIGGER)
+        );
+        assert_eq!(check(&mut game, Pad::B)?, u32::from(Pad::BLACK));
         for _ in 0..28 {
             check(&mut game, 0)?;
         }

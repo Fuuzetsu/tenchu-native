@@ -140,6 +140,7 @@ pub(crate) fn movement_layout(mut layout: [u8; 8], tweaks: &crate::Tweaks) -> [u
             }
         }
         CircleAction::Guard => assign(GUARD, GUARD),
+        CircleAction::Moveset if tweaks.guard_controls => assign(BLACK, GUARD),
         CircleAction::Moveset => {}
     }
     layout
@@ -320,6 +321,18 @@ mod tests {
         let layout = [1, 2, 0, 7, 3, 6, 5, 4];
         let mut options = crate::Tweaks::default();
         assert_eq!(movement_layout(layout, &options), layout);
+        options.guard_controls = true;
+        assert_eq!(movement_layout(layout, &options), [4, 2, 0, 7, 3, 6, 5, 1]);
+        let standard = movement_layout([0, 1, 2, 3, 4, 5, 6, 7], &options);
+        for (key, action) in [
+            (Pad::BLACK, Pad::B),
+            (Pad::B, Pad::BLACK),
+            (Pad::LEFT_TRIGGER, Pad::LEFT_TRIGGER),
+            (Pad::BACK, Pad::BACK),
+        ] {
+            assert_eq!(remap(key.into(), standard).unwrap(), u32::from(action));
+        }
+        options.guard_controls = false;
         options.circle_action = CircleAction::Crouch;
         assert_eq!(movement_layout(layout, &options), [1, 4, 0, 7, 3, 6, 5, 2]);
         options.guard_controls = true;

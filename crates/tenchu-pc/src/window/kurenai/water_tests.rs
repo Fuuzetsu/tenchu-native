@@ -558,3 +558,53 @@ fn kurenai_disc_water_diffusion() -> Result<()> {
     assert!(tracks.stains.water(&g.options.blood).next().is_none());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_ayame_stream() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+    let mut world = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, Mission::new(0, 1), &save)?;
+    world.story = None;
+    world.mission.game.cutscene_status = 0;
+    world.mission.game.cutscene_mode = 0;
+    world.mission.game.hidden = false;
+    for _ in 0..120 {
+        world.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    world.mission.game.fade.alpha = 0.;
+    let mut g = super::screen_tests::graphics()?;
+    let target = g.gpu.capture_target([1280, 720]);
+    g.options.cinematic[0] = Some((
+        View {
+            eye: Vec3::new(1170., -1579., -7550.),
+            target: Vec3::new(1150., -1479., -7820.),
+            ..Default::default()
+        },
+        360.,
+    ));
+    g.options.hud = false;
+    let capture = |g: &mut Graphics, world: &World, modern, tag| {
+        g.options.water.enabled = modern;
+        super::screen_tests::draw(g, &assets, world, &target, tag)
+    };
+    let rng = world.mission.random;
+    let original = capture(&mut g, &world, false, "stream-original")?;
+    let modern = capture(&mut g, &world, true, "stream-modern")?;
+    assert!(original != modern);
+    // Change only the packet's random samples, holding scene and time still.
+    let stream = &mut world.streaming;
+    assert_eq!(stream.animations.water(8).len(), 112);
+    stream
+        .animations
+        .tick(&stream.layout, &stream.resident, 1 << 8, true, |_| 0);
+    assert!(modern == capture(&mut g, &world, true, "stream-modern-next")?);
+    assert!(original != capture(&mut g, &world, false, "stream-original-next")?);
+    assert_eq!(rng, world.mission.random);
+    Ok(())
+}

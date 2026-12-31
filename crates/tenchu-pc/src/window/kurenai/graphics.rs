@@ -1190,7 +1190,10 @@ impl Graphics {
         );
         language::draw(&mut self.gpu, &mut self.frame, &labels);
         let mut surfaces = Vec::new();
-        if draw_scene {
+        // In Modern water the normal foreground pass draws these same batches
+        // in place. Reapplying the PS2 scanlines would jitter the new shading.
+        let modern = self.options.water.enabled && self.options.textures && self.options.shading;
+        if draw_scene && !modern {
             for &i in &visible {
                 let model = &stage.scene.chunks[i];
                 let (_, rows) = world.streaming.animations.surface(resident, model);

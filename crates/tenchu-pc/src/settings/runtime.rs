@@ -189,7 +189,7 @@ impl Runtime {
                     "Set the opacity of hit spray, floor marks and pools. Zero hides all three. This does not change damage or the Bleeding option."
                 }
                 Item::Water => {
-                    "Add waves and highlights to stage water. Requires textures and shading. Original animated textures, framebuffer ripples and menu water retain their timing."
+                    "Draw stage water at full resolution with smooth waves and highlights. Requires textures and shading. Turn off to restore the original randomized scanlines. Menu water is unchanged."
                 }
                 Item::WaterReflective => {
                     "Add stronger glancing reflections of the night sky and highlights from nearby lights. Requires Modern water. Scene objects keep their original appearance."
@@ -1066,7 +1066,7 @@ impl Runtime {
                     "Choose what B (Shift / Circle) does during play. Xbox layout uses the game's own controls. Crouch swaps B with the current crouch binding, usually Left trigger. Block / grab puts guard and grab on B. Menus keep their usual buttons."
                 }
                 Item::GuardControls => {
-                    "With Shift / Circle set to Crouch, swap R1 (Xbox Black) with the current guard and grab binding. With the standard Xbox layout, Left trigger now cycles items. Other Circle settings keep the normal Black button."
+                    "Swap block and grab with Xbox Black (RB / R1 by default) during gameplay. On the standard layout B cycles items, Left trigger still crouches and B still cancels menus. Choose Crouch above to crouch with B instead."
                 }
                 Item::CameraRelative => {
                     "In single-player, rotate the view with the right stick or hold the right mouse button and drag. Movement follows the view. Use the middle mouse button to recenter, or click the right stick when Draw / sheathe is off. Aiming, peeking and special shots use the Xbox camera."

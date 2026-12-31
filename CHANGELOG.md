@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.86.1 — 2026-12-31
+
 ### Tenchu Kurenai
 
 - Health, items and the minimap stay visible over the black bars during

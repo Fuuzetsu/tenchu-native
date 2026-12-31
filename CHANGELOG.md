@@ -5,8 +5,6 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
-## 0.85.0 — 2026-12-30
-
 ### Tenchu Kurenai
 
 - Play the Japanese PS2 release of **Tenchu Kurenai** on desktop with your
@@ -39,6 +37,12 @@ episode exits, but a full playthrough still needs comparison with PS2
 recordings. Timing, audio and visual effects can differ. See the
 [Kurenai guide](docs/kurenai.md)
 for setup, co-op and recovery steps for known mission stalls.
+
+## 0.85.0 — 2026-12-30
+
+- The Kurenai source tag reached GitHub, but Linux test builds failed
+  before downloads could be published. The first downloadable build
+  and the full feature list are in 0.85.1.
 
 ## 0.84.4 — 2026-12-30
 

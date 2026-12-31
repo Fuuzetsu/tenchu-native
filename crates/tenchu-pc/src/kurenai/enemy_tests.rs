@@ -2388,6 +2388,8 @@ mod paired;
 mod particles;
 #[path = "enemy_tests/pickups.rs"]
 mod pickups;
+#[path = "enemy_tests/recovery.rs"]
+mod recovery;
 #[path = "enemy_tests/turn_pairs.rs"]
 mod turn_pairs;
 #[path = "enemy_tests/world.rs"]

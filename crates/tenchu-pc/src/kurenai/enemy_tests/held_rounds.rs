@@ -15,6 +15,46 @@ fn firing_range(assets: &Assets<impl ReadAt>) -> World {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_enemy_bow_restore() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let stage = assets.stage(0)?;
+    for hero in [Hero::Rin, Hero::Ayame] {
+        let mut data = Resources::load(&assets, hero)?;
+        for (selector, weapon) in [(2, 15), (15, 18), (17, 19)] {
+            for interrupt in [false, true] {
+                let (mut p, mut m, mut roster) =
+                    attacking_guard(&assets, &stage, &mut data, selector, 0x61, 500.);
+                let e = &mut roster.get_mut(1).unwrap().unit;
+                e.actor.think(6);
+                e.item.code = 0x2765;
+                assert_eq!(e.weapons.primary.kind, weapon);
+                for tick in 0..240 {
+                    if interrupt && tick == 1 {
+                        roster.get_mut(1).unwrap().unit.actor.change_action(1);
+                    }
+                    roster.tick_enemy(1, &data, &stage, &mut p, &mut m, &mut || 0)?;
+                    m.tick_items_with_roster(&stage, &data, &mut p, Some(&mut roster), &mut || 0)?;
+                    let e = &roster.get(1).unwrap().unit;
+                    if e.actor.action != 0x61 {
+                        assert_eq!(
+                            e.weapons.primary.kind, weapon,
+                            "{hero:?} selector={selector} interrupt={interrupt}"
+                        );
+                        break;
+                    }
+                    assert_eq!(e.weapons.primary.kind, 20);
+                    assert!(tick < 239, "bow action never ended");
+                    m.total_count += 1;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_guard_secret_item() -> Result<()> {
     let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
     let assets = Assets::open(crate::source::open_disc(path.as_ref()).unwrap())?;

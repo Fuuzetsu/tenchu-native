@@ -28,7 +28,7 @@ impl Player {
             0x2761 => 4,
             0x2766 => 19,
             0x2767 => 25,
-            _ => data.definition.weapon,
+            _ => data.character(&self.actor).weapon,
         })
     }
 

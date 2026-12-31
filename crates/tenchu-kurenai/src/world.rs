@@ -796,6 +796,9 @@ impl World {
         if !paused {
             if !m.game.event_active && m.game.player_pauses == 0 {
                 player.check_bow(data)?;
+                for actor in roster.actors_mut() {
+                    actor.check_bow(data)?;
+                }
                 if let Some(p) = partner.as_deref_mut().filter(|p| p.visible) {
                     p.player.check_bow(&p.data)?;
                     p.player.weapons.update_owner(

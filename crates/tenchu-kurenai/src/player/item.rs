@@ -241,7 +241,7 @@ impl Player {
                 let amount = match code {
                     0x274f => 30.0,
                     0x2750 => 50.0,
-                    _ => data.definition.life,
+                    _ => data.character(c).life,
                 };
                 c.previous_life = c.life;
                 c.life = (c.life + amount).min(c.maximum_life);

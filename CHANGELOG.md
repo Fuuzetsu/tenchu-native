@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu Kurenai
+
+- Healing medicine now restores the drinker's base health, rather than always
+  using Rin or Ayame's 100 HP. This corrects enemy healing with different health
+  values, including boosted enemy HP.
+- Restore an enemy's own weapon after temporary bow use ends or is interrupted.
+
 ## 0.86.1 — 2026-12-31
 
 ### Tenchu Kurenai

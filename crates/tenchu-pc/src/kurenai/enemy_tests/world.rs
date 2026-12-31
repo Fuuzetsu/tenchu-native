@@ -37,6 +37,39 @@ fn story(episode: u8) -> World {
 
 #[test]
 #[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_world_enemy_bow_restore() {
+    let mut w = load(0);
+    w.mission.practice.keep_active = true;
+    for _ in 0..3 {
+        w.tick(&Default::default(), Default::default(), &mut || 0)
+            .unwrap();
+    }
+    assert_eq!(w.phase(), Phase::Running);
+    let e = &mut w.roster.get_mut(1).unwrap().unit;
+    let weapon = e.weapons.primary.kind;
+    assert_ne!(weapon, 20);
+    e.actor.flags |= 0x80008000;
+    e.actor.think(6);
+    e.actor.change_action(0x61);
+    e.item.code = 0x2765;
+    w.tick(&Default::default(), Default::default(), &mut || 0)
+        .unwrap();
+    assert_eq!(w.roster.get(1).unwrap().unit.weapons.primary.kind, 20);
+
+    w.roster.get_mut(1).unwrap().unit.actor.change_action(1);
+    w.roster.get_mut(1).unwrap().state.sleep = true;
+    w.mission.game.paused = true;
+    w.tick(&Default::default(), Default::default(), &mut || 0)
+        .unwrap();
+    assert_eq!(w.roster.get(1).unwrap().unit.weapons.primary.kind, 20);
+    w.mission.game.paused = false;
+    w.tick(&Default::default(), Default::default(), &mut || 0)
+        .unwrap();
+    assert_eq!(w.roster.get(1).unwrap().unit.weapons.primary.kind, weapon);
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
 fn kurenai_disc_world_cockpit_activation() {
     let mut w = load(0);
     let field = |w: &mut World| {

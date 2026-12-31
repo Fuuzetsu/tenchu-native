@@ -1,5 +1,32 @@
 # Source provenance
 
+## Kurenai shared item users (2026-12-31)
+
+Compared the supplied `tenchu-kurenai-decomp`
+`8ba3a030ba48b422ed4e94792b8773643f04ff02` and Japanese SLPS-25384.
+`src/character/item_use_recovery_types.c::CmnJob_ItemUseSinmyoutan`
+passes the drinker's `definition->startingLife`, not the active hero's HP.
+`item_use_recovery.c` consumes it at motion event 1;
+`item_use_support.c::CmnJob_HitPointRecovery` retains the previous HP,
+clamps against maximum HP and updates the appropriate life display.
+Rice and eggs still supply fixed amounts of 30 and 50.
+The four referenced recovery/bow function hashes in `.build/matches.json`
+were independently checked against the local SLPS_253.84 executable.
+
+`src/character/item_use_arrow.c::ArrowCheckTask` runs at priority 9101
+in group 17 for any character given a temporary bow. On leaving action
+0x61 it restores that character's definition weapon, subject to the equipped
+item overrides. The native world must run this callback for enemy actors
+as well as both heroes, including an inactive enemy, while honoring pause.
+The enemy AI's ordinary item choices do not include this bow; the regression
+exercises the shared item action directly, without claiming a retail route.
+
+The existing disc-backed enemy fixtures cover healing amounts and bow
+completion/interruption, and the world fixture for pause and inactivity.
+These are isolated state checks, not PS2 ordinary-play capture/replay evidence.
+The PS1 reference repositories and existing BizHawk tools were reviewed
+read-only; no code or game data was imported from them.
+
 ## Kurenai screen layers and rank banners (2026-12-31)
 
 Checked SLPS-25384 against the supplied `tenchu-kurenai-decomp` at

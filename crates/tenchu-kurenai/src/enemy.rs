@@ -357,6 +357,7 @@ impl Roster {
             self.order.retain(|&id| id != slot);
         }
         if let Some(e) = self.get_mut(slot) {
+            e.unit.check_bow(data)?;
             e.unit
                 .weapons
                 .update_owner(&e.unit.actor, &e.unit.model, &data.weapons, m.total_count);

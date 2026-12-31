@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.86.0 — 2026-12-31
+
 - Tenchu Kurenai adds a separate HD artwork pack with generated character and
   prop paintings, material detail and disc-backed texture reconstruction.
   Download it from **F1 → Visual assets → Tenchu Kurenai HD artwork**, then

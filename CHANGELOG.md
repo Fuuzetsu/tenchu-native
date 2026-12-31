@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.87.0 — 2026-12-31
+
 ### Player models
 
 - Choose a player, search by name or ID and click a preview in **F1 →

@@ -98,22 +98,21 @@
           target = pkgs.stdenv.hostPlatform.rust.rustcTarget;
           suffix = pkgs.stdenv.hostPlatform.extensions.executable;
           command = "cargo build --offline --frozen --release --workspace --target ${target}";
+          testFlags = "--offline --frozen --profile ci --workspace --target ${target}";
           build =
             options:
             rust pkgs {
               pname = "tenchu-native";
               deps = desktopInputs pkgs;
-              build = {
-                TENCHU_ICON_DIR = icons pkgs.buildPackages;
-                dependencyCommand = command + pkgs.lib.optionalString (!windows) " --tests --bins";
-              }
-              // options;
+              build = { TENCHU_ICON_DIR = icons pkgs.buildPackages; } // options;
             };
         in
         {
           tests = build {
             pname = "tenchu-tests";
-            buildPhaseCargoCommand = "cargo test --offline --frozen --release --workspace --target ${target}";
+            dependencyCommand = "cargo build ${testFlags} --tests --bins";
+            # Avoid compiling the desktop library and its test harness concurrently.
+            buildPhaseCargoCommand = "cargo test ${testFlags} --jobs 1";
           };
           game = build {
             WINDRES = pkgs.lib.optionalString windows "${pkgs.stdenv.cc.bintools}/bin/${pkgs.stdenv.cc.targetPrefix}windres";

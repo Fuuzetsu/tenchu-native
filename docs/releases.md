@@ -28,8 +28,12 @@ This cache is for CI only. Both the action and its downloaded binary are pinned.
 
 The pinned Crane build separates Rust dependencies from the final game.
 The Linux jobs run the same `checks.<system>.tests` as `nix flake check`
-before packaging. Game and test builds reuse the same dependency cache.
-Clippy, Windows, the browser and the portable core use separate caches.
+before packaging. To fit the desktop test harness on hosted runners, the
+`ci` profile keeps release arithmetic, disables link-time optimization
+and compiles `tenchu-pc` without optimization. The final test build uses
+one Cargo job. The shipped binaries still use the optimized release profile.
+The game, tests, Clippy, Windows, browser and portable core each cache
+their own dependencies.
 The Android shell still runs Cargo through the Android build script.
 
 The **Nix cache cleanup** workflow removes unused cache data daily on `master`.

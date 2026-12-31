@@ -12,7 +12,7 @@ fn tick(m: &mut Mission, held: u16) {
 fn draw(m: &Mission) -> Vec<Quad> {
     let mut out = Vec::new();
     m.stealth.draw_stealth(m.episode, 0, false, &mut out);
-    m.stealth.draw_cuts(m.episode, 0, true, &mut out);
+    m.stealth.draw_cuts(m.episode, 0, true, true, &mut out);
     out
 }
 
@@ -56,6 +56,24 @@ fn enemy_tile_consumes_three_rolls_and_honors_held_skip() {
     tick(&mut m, SQUARE);
     assert!(draw(&m).is_empty());
     assert!(!m.stealth.hide_hud());
+}
+
+#[test]
+fn vertical_sword_cut_trims_after_the_art_only_when_bars_are_visible() {
+    let mut m = Mission::new(33, 1);
+    m.sword_slash(1);
+    for _ in 0..32 {
+        tick(&mut m, 0);
+        let mut open = Vec::new();
+        m.stealth.draw_cuts(m.episode, 0, true, false, &mut open);
+        assert_eq!(open[0].page, SOLID);
+        assert_eq!(open[1].slot(), Some(2));
+        assert!(open[1..].iter().all(|q| q.page != SOLID));
+        open.extend(crate::messages::trim());
+        assert_eq!(draw(&m), open);
+    }
+    tick(&mut m, 0);
+    assert!(draw(&m).is_empty());
 }
 
 #[test]

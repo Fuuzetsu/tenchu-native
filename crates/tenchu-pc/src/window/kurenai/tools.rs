@@ -1059,6 +1059,8 @@ impl Session {
             collision_only: false,
             hud: s.show_hud,
             curtains: !g.hide_cinematic_bars,
+            english_menus: s.kurenai_english_menus,
+            english_subtitles: s.kurenai_english_subtitles,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             stage_blur: g.stage_blur(),
             exposure: f32::from(g.exposure) / 100.,

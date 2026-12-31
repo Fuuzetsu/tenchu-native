@@ -60,7 +60,7 @@ impl Players {
         model.select(g.motions.clip(id).unwrap(), Vec3::ZERO, Vec3::ZERO, 0);
     }
 
-    fn hero(&self) -> Hero {
+    pub(super) fn hero(&self) -> Hero {
         [Hero::Rin, Hero::Ayame][self.selected]
     }
 

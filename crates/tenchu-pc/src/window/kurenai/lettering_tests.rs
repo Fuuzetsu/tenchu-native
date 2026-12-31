@@ -160,3 +160,176 @@ fn kurenai_disc_lettering() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_english_screens() -> Result<()> {
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let mut g = super::screen_tests::graphics()?;
+    let target = g.gpu.capture_target([960, 720]);
+    let save_image = |g: &Graphics, name: &str| -> Result<Vec<u8>> {
+        if !name.is_empty()
+            && let Some(path) = std::env::var_os("TENCHU_MODEL_REVIEW")
+        {
+            crate::capture::read_image(
+                &g.gpu.device,
+                &g.gpu.queue,
+                &target,
+                &Path::new(&path).join(format!("kurenai-{name}.png")),
+            )?;
+        }
+        crate::capture::read_pixels(&g.gpu.device, &g.gpu.queue, &target)
+    };
+    let mut save = Save::default();
+    let tables = assets.save_tables()?;
+    let mut random = Default::default();
+    for (name, mut menu) in [
+        ("title", Menu::title(true)),
+        ("players", Menu::players(Default::default())),
+        ("first", Menu::missions(Default::default())),
+        ("map", Menu::missions(Default::default())),
+        ("practice", Menu::practice()),
+        ("survival", Menu::survival()),
+        ("gallery", Menu::gallery(false)),
+        ("bag", Menu::items(Default::default(), &save)),
+    ] {
+        let art = assets.menu_art(menu.screen())?;
+        for _ in 0..220 {
+            menu.tick(&mut Tick {
+                save: &mut save,
+                tables: &tables,
+                art: &art,
+                port: &Default::default(),
+                music: tenchu_kurenai::audio::Status::Playing,
+                flags: &mut 0,
+                random: &mut random,
+                timer: &mut || 7,
+                events: &mut Vec::new(),
+            })?;
+        }
+        let jp = menu.draw(&save, &art);
+        g.menu(&art, &jp, menu.fade(), menu.preview(), &target)?;
+        let before = save_image(&g, &format!("{name}-jp"))?;
+        let (quads, labels) = menu.draw_english(&save, &art, false);
+        g.menu_text(&art, &quads, &labels, menu.fade(), menu.preview(), &target)?;
+        let after = save_image(&g, &format!("{name}-en"))?;
+        assert!(!labels.is_empty() && before != after, "{name}");
+        assert_eq!(jp, menu.draw(&save, &art));
+    }
+    let mut menu = Menu::title(true);
+    let mut art = assets.menu_art(menu.screen())?;
+    for field in 0..350 {
+        use tenchu_kurenai::input::{CIRCLE, Port, START};
+        let mut port = Port::default();
+        if menu.screen() == tenchu_assets::kurenai::menu::Screen::Title {
+            port.menu_repeat = START;
+            port.digital.pressed = CIRCLE;
+        } else if field == 299 {
+            port.digital.pressed = CIRCLE;
+        }
+        menu.tick(&mut Tick {
+            save: &mut save,
+            tables: &tables,
+            art: &art,
+            port: &port,
+            music: tenchu_kurenai::audio::Status::Playing,
+            flags: &mut 0,
+            random: &mut random,
+            timer: &mut || 7,
+            events: &mut Vec::new(),
+        })?;
+        if art.screen != menu.screen() {
+            art = assets.menu_art(menu.screen())?;
+        }
+        if matches!(field, 290 | 349) {
+            let (quads, labels) = menu.draw_english(&save, &art, false);
+            g.menu_text(&art, &quads, &labels, menu.fade(), menu.preview(), &target)?;
+            save_image(&g, &format!("setup-{field}"))?;
+            assert!(labels.iter().any(|l| l.text.contains(if field == 290 {
+                "Auto-save"
+            } else {
+                "Music volume"
+            })));
+        }
+    }
+    let mut theater =
+        tenchu_kurenai::world::Playhouse::load(&assets, &save, 0, 0, Default::default())?;
+    for _ in 0..800 {
+        assert!(!theater.tick(&assets, &Default::default(), &mut || 7)?);
+        let d = &theater.world.story.as_ref().unwrap().director;
+        if (d.playback.cut, d.playback.frame) == (2, 118) {
+            break;
+        }
+    }
+    let w = &theater.world;
+    g.draw(&assets, w, &target)?;
+    let jp = save_image(&g, "caption-jp")?;
+    g.options.english_subtitles = true;
+    g.draw(&assets, w, &target)?;
+    let en = save_image(&g, "caption-en")?;
+    let lower = 720 * 184 / 224 * 960 * 4;
+    assert_eq!(&jp[..lower], &en[..lower]);
+    assert!(jp[lower..] != en[lower..]);
+    let muted = super::screen_tests::draw(&mut g, &assets, w, &target, "")?;
+    assert!(muted != en);
+    g.options.english_subtitles = false;
+    assert!(muted == super::screen_tests::draw(&mut g, &assets, w, &target, "")?);
+    g.draw(&assets, w, &target)?;
+    assert!(jp == save_image(&g, "")?);
+    g.options.english_subtitles = true;
+    // Gallery unlock 11 plays the introduction with a two-line caption.
+    let mut two =
+        tenchu_kurenai::world::Playhouse::load(&assets, &save, 11, 0, Default::default())?;
+    for _ in 0..1800 {
+        assert!(!two.tick(&assets, &Default::default(), &mut || 7)?);
+        if language::subtitles(&two.world, true).len() == 2 {
+            break;
+        }
+    }
+    let lines = language::subtitles(&two.world, true);
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].center[1] < lines[1].center[1]);
+    g.options.curtains = false;
+    g.draw(&assets, &two.world, &target)?;
+    save_image(&g, "caption-two")?;
+    g.options.curtains = true;
+    g.options.english_menus = true;
+    let mut w = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, Mission::new(3, 1), &save)?;
+    for _ in 0..120 {
+        w.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    w.mission.game.paused = true;
+    let mut pause = Pause::default();
+    for _ in 0..20 {
+        pause.tick(&mut w, &Default::default(), true);
+    }
+    g.play(
+        &assets,
+        &w,
+        Interface {
+            pause: &pause,
+            subtitles: true,
+            result: None,
+            tracks: None,
+        },
+        &target,
+    )?;
+    save_image(&g, "pause-en")?;
+    let mut mission = Mission::new(32, 1);
+    mission.mode = tenchu_kurenai::mission::GameMode::Tutorial;
+    let mut training = save
+        .loadout(Hero::Rin)
+        .load_world(&assets, 0, mission, &save)?;
+    for _ in 0..48 {
+        training.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    g.draw(&assets, &training, &target)?;
+    let lesson = save_image(&g, "training-en")?;
+    g.options.english_menus = false;
+    g.draw(&assets, &training, &target)?;
+    assert!(lesson != save_image(&g, "training-jp")?);
+    Ok(())
+}

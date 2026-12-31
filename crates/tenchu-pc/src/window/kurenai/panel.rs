@@ -161,17 +161,27 @@ impl Panel {
                                     session.destination = Some(super::Destination::Tenchu2);
                                 }
                                 if !session.touch.visible(session.settings.touch) {
-                                    if ui
-                                        .add(
-                                            egui::Button::new("English menu guide")
-                                                .selected(session.settings.kurenai_menu_guide),
-                                        )
-                                        .clicked()
-                                    {
-                                        session.edit(settings::overlay::Edit::Change(
-                                            settings::menu::Item::KurenaiMenuGuide,
-                                            1,
-                                        ));
+                                    use settings::menu::Item;
+                                    for (name, item, on) in [
+                                        (
+                                            "English menus",
+                                            Item::KurenaiEnglishMenus,
+                                            session.settings.kurenai_english_menus,
+                                        ),
+                                        (
+                                            "English subtitles",
+                                            Item::KurenaiEnglishSubtitles,
+                                            session.settings.kurenai_english_subtitles,
+                                        ),
+                                        (
+                                            "English menu guide",
+                                            Item::KurenaiMenuGuide,
+                                            session.settings.kurenai_menu_guide,
+                                        ),
+                                    ] {
+                                        if ui.add(egui::Button::new(name).selected(on)).clicked() {
+                                            session.edit(settings::overlay::Edit::Change(item, 1));
+                                        }
                                     }
                                     if ui.button("Settings · F1").clicked() {
                                         session.key(super::KeyCode::F1, true);

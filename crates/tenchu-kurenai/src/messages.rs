@@ -1,7 +1,7 @@
 //! Game-control messages precede the screen fade. Pause and the shared
 //! Japanese glyph list are submitted afterwards, even when the HUD is off.
 use crate::{
-    cutscene::{Director, Phase},
+    cutscene::{Caption, Director, Phase},
     game::Screen,
     menu::sprite,
     pause::{Pause, entries},
@@ -70,20 +70,24 @@ pub fn kanji(line: &[u16], x: i16, y: i16, size: u8) -> impl Iterator<Item = Qua
 }
 
 /// _TcdTextDisp is reached only after the system commands for this tick.
-pub fn subtitles(director: &Director, enabled: bool) -> Vec<Quad> {
+pub fn active_captions(director: &Director, enabled: bool) -> impl Iterator<Item = &Caption> {
     let playback = &director.playback;
-    if !enabled
-        || !playback.show_captions
-        || !matches!(director.phase, Phase::Playing | Phase::Finish)
-    {
-        return Vec::new();
-    }
-    let lines = &director.current().captions;
-    playback
-        .captions
-        .iter()
-        .flatten()
-        .filter_map(|caption| Some(kanji(lines.get(caption.index)?, caption.x, caption.y, 3)))
+    let show = enabled
+        && playback.show_captions
+        && matches!(director.phase, Phase::Playing | Phase::Finish);
+    playback.captions.iter().flatten().filter(move |_| show)
+}
+
+pub fn subtitles(director: &Director, enabled: bool) -> Vec<Quad> {
+    active_captions(director, enabled)
+        .filter_map(|caption| {
+            Some(kanji(
+                director.current().captions.get(caption.index)?,
+                caption.x,
+                caption.y,
+                3,
+            ))
+        })
         .flatten()
         .collect()
 }
@@ -136,6 +140,16 @@ pub fn trim() -> [Quad; 2] {
 }
 
 pub fn layers_for(world: &World, data: &Messages, index: usize) -> Prompts {
+    layers_with_options(world, data, index, true, None)
+}
+
+pub fn layers_with_options(
+    world: &World,
+    data: &Messages,
+    index: usize,
+    curtains: bool,
+    english: Option<&mut Vec<crate::menu::Label>>,
+) -> Prompts {
     let mut out = Vec::new();
     let m = &world.mission;
     let g = &m.game;
@@ -168,7 +182,7 @@ pub fn layers_for(world: &World, data: &Messages, index: usize) -> Prompts {
         s.draw_stealth(m.episode, index, g.paused, &mut out);
     }
     if let Some(tutorial) = &world.tutorial {
-        out.extend_from_slice(tutorial.quads());
+        out.extend_from_slice(tutorial.menu_quads(english));
         tutorial.coop_markers(world, index, &mut out);
     } else {
         game_messages(world, data, &mut out);
@@ -178,12 +192,13 @@ pub fn layers_for(world: &World, data: &Messages, index: usize) -> Prompts {
             m.episode,
             index,
             world.show_hud && g.cutscene_status & 1 == 0,
+            curtains,
             &mut out,
         );
     }
     Prompts {
         board,
-        stealth_trim: !g.paused && stealth.is_some_and(|s| s.letterbox()),
+        stealth_trim: curtains && !g.paused && stealth.is_some_and(|s| s.letterbox()),
         front: out,
     }
 }
@@ -299,6 +314,16 @@ fn debug_line(out: &mut Vec<Quad>, y: f32, text: &str) {
 /// Paused menu, loading indicator and glyph list. Page numbers 100 and
 /// higher (except SOLID) refer to upload slots instead of resident pages.
 pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> Vec<Quad> {
+    overlay_localized(world, data, pause, enabled, None)
+}
+
+pub fn overlay_localized(
+    world: &World,
+    data: &Messages,
+    pause: &Pause,
+    enabled: bool,
+    mut english: Option<(&mut Vec<crate::menu::Label>, bool)>,
+) -> Vec<Quad> {
     let mut out = Vec::new();
     let menu = pause.visible && !world.streaming.load_pause && world.mission.game.paused;
     if menu {
@@ -312,7 +337,9 @@ pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> 
                 Blend::Alpha,
             ));
         }
-        if pause.confirming {
+        if let Some((ref mut labels, online)) = english {
+            crate::menu::pause_text(world, pause, online, labels);
+        } else if pause.confirming {
             confirmation(&mut out);
             out.push(pause_label(data.pause[6], 128));
         } else {
@@ -323,7 +350,7 @@ pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> 
                 ));
             }
         }
-        if pause.blink {
+        if pause.blink && english.is_none() {
             out.push(
                 Quad::rect(
                     PAUSE,
@@ -359,7 +386,7 @@ pub fn overlay(world: &World, data: &Messages, pause: &Pause, enabled: bool) -> 
     if let Some(story) = &world.story {
         out.extend(subtitles(&story.director, enabled));
     }
-    if menu {
+    if menu && english.is_none() {
         for (index, line) in data.objectives.iter().enumerate() {
             let y = [43, 72, 90, 108][index / 2];
             out.extend(kanji(line, 20, y, if index < 2 { 0 } else { 3 }));

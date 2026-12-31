@@ -74,6 +74,16 @@ pub(super) struct Gallery {
     media: media::Media,
 }
 
+const SECTIONS: [&str; 7] = [
+    "Rankings",
+    "Skills",
+    "Pictures",
+    "Movies",
+    "Cutscenes",
+    "Costumes",
+    "Survival",
+];
+
 fn music(tick: &mut Tick) {
     tick.events.push(Event::Music {
         id: 9,
@@ -517,15 +527,7 @@ impl Gallery {
         let hero = self.character();
         let (label, controls, locked): (_, &[&str], _) = match (self.section, self.step) {
             (Section::Top, 102) => {
-                let page = [
-                    "Rankings",
-                    "Skills",
-                    "Pictures",
-                    "Movies",
-                    "Cutscenes",
-                    "Costumes",
-                    "Survival",
-                ][self.selected];
+                let page = SECTIONS[self.selected];
                 (
                     format!("Gallery   /   {page}"),
                     choose,

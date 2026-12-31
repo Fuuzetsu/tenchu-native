@@ -1351,6 +1351,8 @@ impl Runtime {
                 | KurenaiSplit
                 | KurenaiPartnerMarker
                 | KurenaiMenuGuide
+                | KurenaiEnglishMenus
+                | KurenaiEnglishSubtitles
                 | KurenaiRepeatJumps
                 | KurenaiPlayerPools
                 | KurenaiBody(0..=1)
@@ -1452,6 +1454,8 @@ impl Runtime {
                 | KurenaiSplit
                 | KurenaiPartnerMarker
                 | KurenaiMenuGuide
+                | KurenaiEnglishMenus
+                | KurenaiEnglishSubtitles
                 | KurenaiRepeatJumps
                 | KurenaiCharacterShadows
                 | KurenaiStageBlur

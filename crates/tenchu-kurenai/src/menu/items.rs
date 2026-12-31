@@ -120,7 +120,7 @@ fn cursor(page: usize, s: ItemSprite, art: &Art, hero: Hero, frame: &ItemFrame) 
     quad
 }
 
-fn title(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect, frame: &ItemFrame) {
+fn title(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect, frame: &ItemFrame, english: bool) {
     let hero = menu.loadout.hero;
     let row = hero as usize;
     let submit = |s: ItemSprite, color| {
@@ -131,6 +131,14 @@ fn title(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect, frame: &ItemFrame) {
     };
     for s in art.items.head {
         match s.id {
+            1..=3 | 6 if english => (),
+            8 if english => out.push(Quad::rect(
+                tenchu_assets::kurenai::ui::SOLID,
+                [14., 158., 498., 218.],
+                [0.; 4],
+                [12, 4, 4, 88],
+                Blend::Alpha,
+            )),
             1 | 2 => out.push(submit(
                 s,
                 tint(f32::from(menu.title_alpha[usize::from(s.id) - 1])),
@@ -205,7 +213,7 @@ fn stock(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
     }
 }
 
-pub(super) fn draw(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
+pub(super) fn draw(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect, english: bool) {
     let Some(frame) = &menu.frame else { return };
     let fullscreen = |page, xy, alpha| {
         Quad::rect(
@@ -247,7 +255,7 @@ pub(super) fn draw(out: &mut Vec<Quad>, art: &Art, menu: &ItemSelect) {
         ));
     }
     out.push(fullscreen(27, [0., 0., 512., 224.], 128.));
-    title(out, art, menu, frame);
+    title(out, art, menu, frame, english);
     label(out, art, menu);
     out.push(part(
         art.page(3),

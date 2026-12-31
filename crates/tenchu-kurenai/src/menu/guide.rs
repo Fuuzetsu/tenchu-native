@@ -52,7 +52,7 @@ pub fn stage_label(episode: u8) -> String {
     }
 }
 
-fn objective(world: &World) -> Option<String> {
+pub(super) fn objective(world: &World) -> Option<String> {
     let m = &world.mission;
     if !matches!(
         m.mode,
@@ -81,6 +81,21 @@ fn objective(world: &World) -> Option<String> {
         episode => *OBJECTIVES.get(episode as usize)?,
     };
     Some(text.to_owned())
+}
+
+pub(super) fn pause_action(action: Option<crate::pause::Action>, online: bool) -> &'static str {
+    use crate::pause::Action;
+    match action {
+        None => "Resume",
+        Some(Action::Restart) => "Restart mission",
+        Some(Action::RestartRound) => "Restart round",
+        Some(_) if online => "Return to lobby",
+        Some(Action::Title) => "Return to title",
+        Some(Action::ItemSelect) => "Choose items",
+        Some(Action::BossSelect) => "Choose a boss",
+        Some(Action::SurvivalSelect) => "Choose a survival stage",
+        Some(Action::TutorialSelect) => "Choose a lesson",
+    }
 }
 
 pub struct Guide {
@@ -174,11 +189,7 @@ impl Guide {
         mut controls: crate::input::Controls,
         key: impl Fn(&str) -> Option<String>,
     ) -> Option<Self> {
-        use crate::{
-            game::Screen,
-            pause::{Action, entries},
-            results::RoundStatus,
-        };
+        use crate::{game::Screen, pause::entries, results::RoundStatus};
         let mission = &world.mission;
         let g = &mission.game;
         if g.paused {
@@ -189,17 +200,7 @@ impl Guide {
                 return Some(Self::new("Paused", &["Reconnect player one"]));
             }
             let action = entries(mission.mode).get(pause.line)?.1;
-            let label = match action {
-                None => "Resume",
-                Some(Action::Restart) => "Restart mission",
-                Some(Action::RestartRound) => "Restart round",
-                Some(_) if online => "Return to lobby",
-                Some(Action::Title) => "Return to title",
-                Some(Action::ItemSelect) => "Choose items",
-                Some(Action::BossSelect) => "Choose a boss",
-                Some(Action::SurvivalSelect) => "Choose a survival stage",
-                Some(Action::TutorialSelect) => "Choose a lesson",
-            };
+            let label = pause_action(action, online);
             return Some(if pause.confirming {
                 Self::prompt(&format!("{label}?"))
             } else {

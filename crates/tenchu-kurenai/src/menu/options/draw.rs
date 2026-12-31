@@ -70,6 +70,114 @@ impl Options {
         (128 - (15 - t) * 128 / 15) as u8
     }
 
+    pub(in crate::menu) fn english(
+        &self,
+        save: &Save,
+        quads: &mut Vec<Quad>,
+        labels: &mut Vec<crate::menu::Label>,
+    ) {
+        use crate::menu::Label;
+        if quads.is_empty() {
+            return;
+        }
+        if let Some(card) = &self.card {
+            if let Some(guide) = card.guide() {
+                quads.truncate(if self.state == State::SaveLoad { 2 } else { 0 });
+                Label::prompt(labels, guide);
+            }
+            return;
+        }
+        if matches!(
+            self.state,
+            State::SavePrompt | State::Saving | State::AskTutorial | State::StartTutorial
+        ) {
+            quads.clear();
+            if let Some(guide) = self.guide(save) {
+                Label::prompt(labels, guide);
+            }
+            return;
+        }
+        let (title, count) = match self.page {
+            Page::Top => (
+                if self.initial {
+                    "Initial setup"
+                } else {
+                    "Options"
+                },
+                6,
+            ),
+            Page::Memory => ("Save data", 3),
+            Page::Sound => ("Sound", 4),
+            Page::Display => ("Display", 4),
+            Page::Config => ("Controls", 11),
+            Page::Bright => return,
+        };
+        // Keep the animated backdrop and the intro's red field.
+        let intro = self.state == State::Intro;
+        quads.truncate(if intro { 3 } else { 2 });
+        if intro && self.timer < 40 {
+            return;
+        }
+        if matches!(self.state, State::Prompt | State::Confirm | State::Defaults) {
+            if let Some(guide) = self.guide(save) {
+                Label::prompt(labels, guide)
+            }
+            return;
+        }
+        let selected = if self.page == Page::Top {
+            self.row
+        } else {
+            self.sub
+        };
+        let gap = if count > 6 { 14. } else { 21. };
+        labels.push(Label::new(title, 256., 24., 340., 12.));
+        for i in 0..count {
+            if let Some(row) = self.row_text(save, i) {
+                let y = 114. + (i as f32 - (count - 1) as f32 * 0.5) * gap;
+                let mut label = Label::row(row.selection, y, selected == i);
+                if count > 6 {
+                    label.height = 7.5;
+                }
+                labels.push(label);
+                if selected == i {
+                    labels.push(Label::controls(row.controls));
+                }
+            }
+        }
+        if self.page == Page::Memory {
+            let (missions, overall) = self.completion;
+            labels.push(Label::new(
+                format!(
+                    "Missions  {:.1}%      Overall  {:.1}%",
+                    missions as f32 / 10.,
+                    overall as f32 / 10.
+                ),
+                256.,
+                162.,
+                400.,
+                7.5,
+            ));
+            let [_, _, minute, hour, _, day, month, year] = save.game.time;
+            if year != 255 {
+                labels.push(Label::new(
+                    format!("Saved  20{year:02x}-{month:02x}-{day:02x}   {hour:02x}:{minute:02x}"),
+                    256.,
+                    178.,
+                    400.,
+                    7.5,
+                ));
+            }
+        }
+        let opacity = if intro {
+            (self.timer - 40).clamp(0, 10) as u8 * 12
+        } else {
+            self.opacity()
+        };
+        for label in labels {
+            label.color[3] = label.color[3].min(opacity);
+        }
+    }
+
     fn top(&self, out: &mut Vec<Quad>, save: &Save, art: &Art) {
         let g = &art.options;
         let intro = self.state == State::Intro;

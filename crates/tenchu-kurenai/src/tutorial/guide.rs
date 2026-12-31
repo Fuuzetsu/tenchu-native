@@ -1,22 +1,65 @@
 use super::{EXPLAIN, SELECTOR, Tutorial};
 use crate::{input::Controls, menu::Guide};
 
+const LESSONS: [&str; 8] = [
+    "Basic controls",
+    "Special movement",
+    "Ninja tools",
+    "Stealth kills",
+    "Combat",
+    "Camera",
+    "Swimming",
+    "Other techniques",
+];
+
 impl Tutorial {
+    pub(crate) fn menu_quads(
+        &self,
+        english: Option<&mut Vec<crate::menu::Label>>,
+    ) -> &[tenchu_assets::kurenai::ui::Quad] {
+        use crate::menu::Label;
+        // The selector and its reward prompt share the sliding doors.
+        let Some(labels) = english.filter(|_| self.status & SELECTOR != 0 && self.quads.len() > 3)
+        else {
+            return self.quads();
+        };
+        if self.state == 6 {
+            Label::prompt(
+                labels,
+                Guide::new(
+                    "Resurrection unlocked for both ninjas",
+                    &["Cross  Continue"],
+                ),
+            );
+        } else {
+            labels.push(Label::new("Training", 256., 25., 320., 12.));
+            for (i, &name) in LESSONS.iter().enumerate() {
+                let done = if self.progress.tutorial[i] == 1 {
+                    "   /   Complete"
+                } else {
+                    ""
+                };
+                labels.push(Label::row(
+                    format!("{}   {name}{done}", i + 1),
+                    52. + 17. * i as f32,
+                    i == self.lesson,
+                ));
+            }
+            labels.push(Label::controls(&[
+                "Up / Down  Choose",
+                "Circle  Instructions",
+                "Cross  Leave training",
+            ]));
+        }
+        &self.quads[..3]
+    }
+
     pub(crate) fn guide(
         &self,
         pad: Controls,
         key: impl Fn(&str) -> Option<String>,
     ) -> Option<Guide> {
-        let name = [
-            "Basic controls",
-            "Special movement",
-            "Ninja tools",
-            "Stealth kills",
-            "Combat",
-            "Camera",
-            "Swimming",
-            "Other techniques",
-        ][self.lesson];
+        let name = LESSONS[self.lesson];
         let number = self.lesson + 1;
         if self.status & SELECTOR != 0 {
             return match self.state {

@@ -338,6 +338,7 @@ pub(crate) struct Gpu {
     clamped: w::BindGroup,
     images: w::BindGroupLayout,
     textures: Vec<Material>,
+    pub(super) font: Option<usize>,
     paint: Option<paint::Cache>,
     // Each row has repeat and clamp bindings. Trilinear, then 2x..16x.
     filters: [[w::BindGroup; 2]; 5],
@@ -496,6 +497,7 @@ impl Gpu {
             paint: None,
             images,
             textures: Vec::new(),
+            font: None,
             pipelines,
             edges,
             targets: None,
@@ -905,6 +907,7 @@ impl Gpu {
             paint: None,
             images: self.images.clone(),
             textures: vec![self.textures[0].clone()],
+            font: None,
             pipelines: self.pipelines.clone(),
             edges: self.edges.clone(),
             targets: None,
@@ -913,6 +916,7 @@ impl Gpu {
 
     pub fn release_textures(&mut self) {
         self.textures.truncate(1);
+        self.font = None;
         self.paint = None;
         self.filtering = 0;
         self.mipmaps = false;

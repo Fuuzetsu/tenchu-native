@@ -96,6 +96,34 @@ mod tests {
     };
 
     #[test]
+    fn kurenai_language_preferences_are_independent() {
+        let mut settings: Settings = serde_json::from_str("{}").unwrap();
+        let rows = rows_for(
+            Runtime::Kurenai,
+            Page::General,
+            &settings,
+            &Default::default(),
+            false,
+        );
+        for item in [Item::KurenaiEnglishMenus, Item::KurenaiEnglishSubtitles] {
+            assert!(rows.iter().any(|r| r.item == item));
+            assert!(Runtime::Darkness.unavailable(item).is_some());
+            assert!(item.change_setting(&mut settings, 1));
+        }
+        let mut saved: Settings =
+            serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap();
+        assert!(
+            saved.kurenai_english_menus
+                && saved.kurenai_english_subtitles
+                && !saved.kurenai_menu_guide
+        );
+        assert!(Item::KurenaiEnglishMenus.reset_setting(&mut saved));
+        assert!(!saved.kurenai_english_menus && saved.kurenai_english_subtitles);
+        assert!(Item::KurenaiEnglishSubtitles.reset_setting(&mut saved));
+        assert!(!saved.kurenai_english_subtitles);
+    }
+
+    #[test]
     fn kurenai_menu_guide_is_a_local_preference() {
         let mut settings: Settings = serde_json::from_str("{}").unwrap();
         let item = Item::KurenaiMenuGuide;

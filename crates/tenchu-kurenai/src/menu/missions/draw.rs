@@ -215,23 +215,102 @@ impl Missions {
         }
     }
 
-    pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art) {
+    pub(in crate::menu) fn draw(
+        &self,
+        out: &mut Vec<Quad>,
+        r: &Request,
+        save: &Save,
+        art: &Art,
+        english: Option<&mut Vec<crate::menu::Label>>,
+    ) {
         // MissionSelectInit and the First → Main handoff submit no sprites.
         if self.step == 0 {
             return;
         }
         let g = &art.missions;
-        if self.first {
-            out.push(extra(g.first, art, 9));
+        if let Some(labels) = english {
+            use crate::menu::{
+                Label,
+                guide::{difficulty, mission_label},
+            };
+            if self.first {
+                labels.push(Label::new("Choose difficulty", 256., 37., 408., 13.));
+                let help = match r.difficulty {
+                    0 => "Weaker enemies. Retry immediately if you fail a mission.",
+                    2 => "A tougher challenge for experienced players.",
+                    _ => "Standard enemies and missions. Recommended for a first run.",
+                };
+                labels.push(Label::new(help, 256., 141., 439., 8.5));
+                labels.push(Label::row(
+                    format!("L1    <    {}    >    R1", difficulty(r.difficulty)),
+                    96.,
+                    true,
+                ));
+                labels.push(Label::controls(&["Circle  Continue"]));
+                return;
+            }
+            self.map_quads(out, r, art);
+            out.push(g.panels[0].quad(art));
+            self.face_quads(out, r, art);
+            labels.push(Label::new("Mission Select", 256., 23., 245., 12.));
+            labels.push(Label::new(
+                format!("L1   {}   R1", difficulty(r.difficulty)),
+                431.,
+                22.,
+                124.,
+                7.,
+            ));
+            let name = mission_label(r.episode).unwrap_or_default();
+            let mut title = Label::row(format!("{name}   /   {:?}", r.hero), 153., true);
+            title.center[0] = 330.;
+            title.width = 292.;
+            labels.push(title);
+            let locked = self.max_layout < i16::from(r.layout);
+            if !self.alternate {
+                let progress = &save.game.missions[usize::from(r.episode)];
+                let count = if r.mode == GameMode::Story { 1 } else { 3 };
+                for i in 0..count {
+                    let rank = progress.rank[r.hero as usize][i][r.difficulty as usize];
+                    let text = if i as i16 > self.max_layout {
+                        "Locked".into()
+                    } else if (0..=4).contains(&rank) {
+                        format!("Layout {}   {}/5", i + 1, rank + 1)
+                    } else {
+                        format!("Layout {}", i + 1)
+                    };
+                    let mut row = Label::row(text, 170., i == usize::from(r.layout));
+                    row.center[0] = if count == 1 {
+                        331.
+                    } else {
+                        236. + i as f32 * 96.
+                    };
+                    row.width = 88.;
+                    row.height = 7.;
+                    labels.push(row);
+                }
+            }
+            if let Some(guide) = self.guide(r) {
+                if let Some(goal) = guide
+                    .objective
+                    .or_else(|| locked.then(|| "Locked".to_string()))
+                {
+                    labels.push(Label::new(goal, 331., 186., 298., 7.5));
+                }
+                labels.push(Label::controls(guide.controls));
+            }
+        } else {
+            if self.first {
+                out.push(extra(g.first, art, 9));
+                self.difficulty_quads(out, r, art);
+                return;
+            }
+            self.map_quads(out, r, art);
+            for s in g.panels {
+                out.push(s.quad(art));
+            }
+            self.labels(out, r, save, art);
             self.difficulty_quads(out, r, art);
-            return;
         }
-        self.map_quads(out, r, art);
-        for s in g.panels {
-            out.push(s.quad(art));
-        }
-        self.labels(out, r, save, art);
-        self.difficulty_quads(out, r, art);
         let index = self.preview as usize;
         let stage = stage(r.episode);
         out.push(extra(g.preview[index], art, stage));

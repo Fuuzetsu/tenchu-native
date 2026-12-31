@@ -26,6 +26,20 @@ pub enum Choice {
     Movie,
 }
 
+impl Choice {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Story => "Story",
+            Self::AllMissions => "All Missions",
+            Self::Tutorial => "Training",
+            Self::Practice => "Boss Practice",
+            Self::Gallery => "Gallery",
+            Self::Options => "Options",
+            Self::Movie => "Movies",
+        }
+    }
+}
+
 const CHOICES: [Choice; 6] = [
     Choice::Story,
     Choice::AllMissions,
@@ -530,6 +544,34 @@ impl Title {
 }
 
 impl Title {
+    pub(super) fn english(
+        &self,
+        save: &Save,
+        quads: &mut Vec<Quad>,
+        labels: &mut Vec<super::Label>,
+    ) {
+        use super::Label;
+        if self.draw_menu {
+            quads.retain(|q| !q.glyph);
+            for row in 0..5 {
+                let id = (self.cursor + row + 4) % 6;
+                let y = (row * 38 + 254) as i16 + self.draw_offset;
+                let mut label = Label::row(CHOICES[id].label(), f32::from(y) / 2. + 9., row == 2);
+                label.color[3] = row_alpha(y + 18, false);
+                if !save.game.title_enabled(id) {
+                    label.text.push_str("  (Locked)");
+                    label.color[..3].fill(80);
+                }
+                labels.push(label);
+            }
+        } else if self.start_alpha > 0. && self.step != 0 {
+            quads.pop();
+            let mut label = Label::new("Press Start", 256., 143., 242., 11.);
+            label.color[3] = tint(self.start_alpha)[3];
+            labels.push(label);
+        }
+    }
+
     pub(super) fn guide(&self, save: &Save) -> Option<super::Guide> {
         use super::Guide;
         if self.choice.is_some() || self.step == 0 {
@@ -539,15 +581,7 @@ impl Title {
             return matches!(self.step, 6 | 11)
                 .then(|| Guide::new("Tenchu Kurenai", &["Press Start"]));
         }
-        let label = match CHOICES[self.cursor] {
-            Choice::Story => "Story",
-            Choice::AllMissions => "All Missions",
-            Choice::Tutorial => "Training",
-            Choice::Practice => "Boss Practice",
-            Choice::Gallery => "Gallery",
-            Choice::Options => "Options",
-            Choice::Movie => return None,
-        };
+        let label = CHOICES[self.cursor].label();
         let locked = !save.game.title_enabled(self.cursor);
         let controls: &[&str] = if locked {
             &["Up / Down  Choose"]

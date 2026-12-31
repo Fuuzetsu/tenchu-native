@@ -183,6 +183,8 @@ pub struct Settings {
     pub kurenai_split: KurenaiSplit,
     pub kurenai_partner_marker: bool,
     pub kurenai_menu_guide: bool,
+    pub kurenai_english_menus: bool,
+    pub kurenai_english_subtitles: bool,
     pub kurenai_bodies: [Option<u16>; 2],
     pub kurenai_weapons: [Option<u16>; 2],
     pub kurenai_voices: [tenchu_assets::kurenai::player::Hero; 2],
@@ -326,6 +328,8 @@ impl Default for Settings {
             kurenai_split: KurenaiSplit::default(),
             kurenai_partner_marker: true,
             kurenai_menu_guide: false,
+            kurenai_english_menus: false,
+            kurenai_english_subtitles: false,
             kurenai_bodies: [None; 2],
             kurenai_weapons: [None; 2],
             kurenai_voices: [

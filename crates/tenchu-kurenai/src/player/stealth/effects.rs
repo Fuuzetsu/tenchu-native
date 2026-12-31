@@ -264,12 +264,19 @@ impl Stealth {
         }
     }
 
-    pub(crate) fn draw_cuts(&self, episode: i16, index: usize, visible: bool, out: &mut Vec<Quad>) {
+    pub(crate) fn draw_cuts(
+        &self,
+        episode: i16,
+        index: usize,
+        visible: bool,
+        curtains: bool,
+        out: &mut Vec<Quad>,
+    ) {
         self.presentation
             .sparks
             .before(index, visible && !self.hide_hud(), out);
         for cut in &self.presentation.cuts {
-            cut.draw(episode, index, out);
+            cut.draw(episode, index, curtains, out);
         }
         self.presentation.sparks.after(index, out);
     }

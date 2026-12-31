@@ -7,6 +7,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ### Tenchu Kurenai
 
+- Switch **Menu language** and **Subtitle language** independently under
+  **F1 → General** or from the desktop title screen. English replaces labels
+  in the main menus, mode selectors and pause screen. The optional English
+  guide remains separate. Japanese is the default.
+- Follow in-engine story scenes and gallery replays with new English
+  subtitles timed by the Japanese disc. Turn on **Options → Display →
+  Subtitles** in the game. Voices and pre-rendered movies stay Japanese.
+  This release still requires Japanese Kurenai (SLPS-25384).
+- **Hide cinematic black bars** now covers the vertical sword cut during
+  stealth kills. Original framing keeps the deeper lower bar from the PS2.
 - Healing medicine now restores the drinker's base health, rather than always
   using Rin or Ayame's 100 HP. This corrects enemy healing with different health
   values, including boosted enemy HP.

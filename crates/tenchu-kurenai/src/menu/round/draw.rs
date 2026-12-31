@@ -66,17 +66,27 @@ impl RoundSelector {
         }
     }
 
-    fn practice(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art, index: usize) {
+    fn practice(
+        &self,
+        out: &mut Vec<Quad>,
+        r: &Request,
+        save: &Save,
+        art: &Art,
+        index: usize,
+        english: bool,
+    ) {
         let level = r.difficulty as usize;
         let hero = r.hero as usize;
-        out.extend((0..6).map(|i| part(art, i)));
+        out.extend(((if english { 5 } else { 0 })..6).map(|i| part(art, i)));
         self.arrows(out, art, 56, 128);
         self.arrows(out, art, 62, pulse(2. * self.difficulty));
         out.push(part(art, 10));
         let mut glow = alpha(part(art, 55), pulse(self.difficulty));
         glow.blend = Blend::Add;
         out.push(glow);
-        out.push(part(art, 7 + level));
+        if !english {
+            out.push(part(art, 7 + level));
+        }
         for (i, boss) in save.game.bosses.iter().enumerate() {
             let q = part(art, 15 + i);
             out.push(if boss.status == -1 {
@@ -105,6 +115,9 @@ impl RoundSelector {
                 );
             }
         }
+        if english {
+            return;
+        }
         for id in [58, 59, if self.step == 2 { 61 } else { 60 }] {
             out.push(part(art, id));
         }
@@ -121,13 +134,21 @@ impl RoundSelector {
         }
     }
 
-    fn survival(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art, index: usize) {
-        out.extend((0..9).map(|i| part(art, i)));
-        if self.step < 100 {
+    fn survival(
+        &self,
+        out: &mut Vec<Quad>,
+        r: &Request,
+        save: &Save,
+        art: &Art,
+        index: usize,
+        english: bool,
+    ) {
+        out.extend(((if english { 8 } else { 0 })..9).map(|i| part(art, i)));
+        if self.step < 100 && !english {
             out.push(part(art, 35));
             out.push(part(art, if self.step < 2 { 36 } else { 37 }));
         }
-        if self.blink[0] & 3 == 0 {
+        if !english && self.blink[0] & 3 == 0 {
             out.push(part(art, 10 + r.hero as usize));
         }
         if self.step < 100 {
@@ -137,7 +158,7 @@ impl RoundSelector {
             out.push(alpha(part(art, 12 + i), if index == i { 128 } else { 64 }));
         }
         let stage = &save.game.survival[usize::from(r.episode - 33)];
-        if self.blink[1] & 3 == 0 {
+        if !english && self.blink[1] & 3 == 0 {
             let q = part(art, 23 + index);
             out.push(if stage.status == -1 {
                 region(q, [256., 384., 415., 423.])
@@ -156,7 +177,14 @@ impl RoundSelector {
         }
     }
 
-    pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, r: &Request, save: &Save, art: &Art) {
+    pub(in crate::menu) fn draw(
+        &self,
+        out: &mut Vec<Quad>,
+        r: &Request,
+        save: &Save,
+        art: &Art,
+        english: Option<&mut Vec<crate::menu::Label>>,
+    ) {
         if self.step == 0 {
             return;
         }
@@ -172,11 +200,61 @@ impl RoundSelector {
         if practice {
             self.portraits(out, save, art, true);
             out.push(opponent);
-            self.practice(out, r, save, art, index);
+            self.practice(out, r, save, art, index, english.is_some());
         } else {
             out.push(opponent);
             self.portraits(out, save, art, false);
-            self.survival(out, r, save, art, index);
+            self.survival(out, r, save, art, index, english.is_some());
+        }
+        if let Some(labels) = english {
+            use crate::menu::{Label, guide::difficulty};
+            let mode = if practice {
+                "Boss Practice"
+            } else {
+                "Survival"
+            };
+            labels.push(Label::new(mode, 256., 14., 280., 11.));
+            if practice {
+                labels.push(Label::new(difficulty(r.difficulty), 256., 47., 68., 7.));
+            }
+            labels.push(Label::new(
+                if practice {
+                    "Best times"
+                } else {
+                    "High scores"
+                },
+                256.,
+                if practice { 81. } else { 65. },
+                108.,
+                7.,
+            ));
+            for i in 0..3 {
+                labels.push(Label::new(
+                    format!("{}.", i + 1),
+                    222.,
+                    (if practice { 102. } else { 84. }) + 16. * i as f32,
+                    19.,
+                    6.,
+                ));
+            }
+            let opponent = if !unlocked(r, save) {
+                "Locked".to_owned()
+            } else if practice {
+                format!("Boss {}", index + 1)
+            } else if r.episode == 33 {
+                "Boss Survival".to_owned()
+            } else {
+                format!("Stage {}", index + 1)
+            };
+            for (i, name) in [format!("{:?}", r.hero), opponent].into_iter().enumerate() {
+                let mut row = Label::row(name, 180., self.step == 1 + i as u8);
+                row.center[0] = 128. + 256. * i as f32;
+                row.width = 152.;
+                labels.push(row);
+            }
+            if let Some(guide) = self.guide(r, save) {
+                labels.push(Label::controls(guide.controls));
+            }
         }
     }
 }

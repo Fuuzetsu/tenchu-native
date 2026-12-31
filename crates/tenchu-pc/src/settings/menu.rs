@@ -387,6 +387,8 @@ pub enum Item {
     KurenaiSplit,
     KurenaiPartnerMarker,
     KurenaiMenuGuide,
+    KurenaiEnglishMenus,
+    KurenaiEnglishSubtitles,
     KurenaiRepeatJumps,
     KurenaiBody(usize),
     KurenaiWeapon(usize),
@@ -3574,11 +3576,30 @@ pub fn rows_for(
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::General {
+        let language = |english| {
+            if english {
+                "English".to_string()
+            } else {
+                "Japanese".to_string()
+            }
+        };
         entries.insert(0, (
+            Item::KurenaiEnglishMenus,
+            "Menu language",
+            language(s.kurenai_english_menus),
+            "Switch menu labels, choices and pause objectives. Some text embedded in artwork stays Japanese. The menu guide is optional.",
+        ));
+        entries.insert(1, (
+            Item::KurenaiEnglishSubtitles,
+            "Subtitle language",
+            language(s.kurenai_english_subtitles),
+            "Choose the text for in-engine story scenes and gallery replays. Turn on Subtitles in the game's Display options. Movies and voices stay Japanese.",
+        ));
+        entries.insert(2, (
             Item::KurenaiMenuGuide,
             "English menu guide",
             on(s.kurenai_menu_guide),
-            "Show the current choice and PS2 buttons in English. Read mission objectives at Mission Select and during pause. The Japanese artwork, dialogue and controls stay unchanged.",
+            "Show the current choice and PS2 buttons in English. Read mission objectives at Mission Select and during pause. Works with either menu language.",
         ));
     }
     if runtime == super::runtime::Runtime::Kurenai && page == Page::Graphics {

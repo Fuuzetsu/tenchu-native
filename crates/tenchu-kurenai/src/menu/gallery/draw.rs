@@ -125,7 +125,14 @@ impl Gallery {
         out.push(moved(part(page, parts[20]), fixed(x), fixed(y * 0.5)));
     }
 
-    fn draw_media(&self, out: &mut Vec<Quad>, art: &Art, save: &Save, g: &GalleryGraphics) {
+    fn draw_media(
+        &self,
+        out: &mut Vec<Quad>,
+        art: &Art,
+        save: &Save,
+        g: &GalleryGraphics,
+        english: Option<&mut Vec<crate::menu::Label>>,
+    ) {
         let page = art.extra(17);
         let s = &g.gallery;
         let kind = match self.section {
@@ -134,7 +141,10 @@ impl Gallery {
             Section::Movies => 2,
             _ => unreachable!(),
         };
-        out.push(part(page, s[kind]));
+        let localized = english.is_some();
+        if !localized {
+            out.push(part(page, s[kind]));
+        }
         out.push(part(page, s[4]));
         arrows(out, page, &s[5..], crate::math::trig::sin(self.arrow), 128);
         let (index, status) = self.thumbnail(save);
@@ -173,7 +183,24 @@ impl Gallery {
                 .glyph(),
             );
         }
-        out.push(part(page, s[3]));
+        if let Some(labels) = english {
+            use crate::menu::Label;
+            if self.step < 302 {
+                labels.push(Label::new(
+                    ["Pictures", "Cutscenes", "Movies"][kind],
+                    256.,
+                    28.,
+                    396.,
+                    12.,
+                ));
+                if let Some(guide) = self.guide(save) {
+                    labels.push(Label::new(guide.selection, 256., 177., 440., 8.));
+                    labels.push(Label::controls(guide.controls));
+                }
+            }
+        } else {
+            out.push(part(page, s[3]));
+        }
         if self.section == Section::Pictures && self.step >= 302 {
             out.push(Quad::rect(
                 g.pictures[self.media.index],
@@ -262,7 +289,13 @@ impl Gallery {
         }
     }
 
-    pub(in crate::menu) fn draw(&self, out: &mut Vec<Quad>, save: &Save, art: &Art) {
+    pub(in crate::menu) fn draw(
+        &self,
+        out: &mut Vec<Quad>,
+        save: &Save,
+        art: &Art,
+        english: Option<&mut Vec<crate::menu::Label>>,
+    ) {
         if !self.visible() {
             return;
         }
@@ -286,12 +319,32 @@ impl Gallery {
             self.background.draw(out, art.extra(1), v);
         }
         self.background.mist(out, art.extra(0));
+        if self.section == Section::Top
+            && let Some(labels) = english
+        {
+            use crate::menu::Label;
+            labels.push(Label::new("Gallery", 256., 26., 320., 13.));
+            for (i, &name) in super::SECTIONS.iter().enumerate() {
+                let text = if self.locked(i) {
+                    format!("{name}  (Locked)")
+                } else {
+                    name.to_owned()
+                };
+                labels.push(Label::row(text, 58. + i as f32 * 20., i == self.selected));
+            }
+            labels.push(Label::controls(&[
+                "Up / Down  Choose",
+                "Circle  Open",
+                "Cross  Back",
+            ]));
+            return;
+        }
         match self.section {
             Section::Top => self.menu(out, art, g),
             Section::Ranking => self.draw_ranking(out, art.extra(4), save, g),
             Section::Ability => self.draw_ability(out, art, save, g),
             Section::Costumes => self.draw_costumes(out, art, save, g),
-            _ => self.draw_media(out, art, save, g),
+            _ => self.draw_media(out, art, save, g, english),
         }
     }
 }

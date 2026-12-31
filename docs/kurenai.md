@@ -54,8 +54,8 @@ tenchu-native play-kurenai --quick --coop
 Choose a stage, players and outfits. Use **Left** and **Right** on
 **Stage** to change episodes, then press **Enter** or click **Launch
 practice mission**. In the Japanese menus, use **P** for Start,
-**Shift** for Circle and **Space** for Cross. Enable **English menu
-guide** on the title screen or in **F1 → General** for prompts.
+**Shift** for Circle and **Space** for Cross. Choose **English menus** on the
+title screen or change **Menu language** in **F1 → General**.
 
 Missions offer three layouts. Missions and Boss Practice let you change
 difficulty. Quick launches use a temporary copy of the campaign. Return
@@ -125,11 +125,39 @@ practice copies those starting choices. Returning to the title discards
 the practice stock. Training, Boss Practice and Survival provide their
 own equipment.
 
+## Language
+
+On the desktop title screen, select **English menus** or **English subtitles**.
+You can also change **Menu language** and **Subtitle language** in
+**F1 → General** during play. On Android, open **Settings → General**.
+Both preferences start in Japanese, save locally and work independently.
+
+**English menus** replaces the choices on the title, setup, options,
+character, supply, mission, gallery hub, media, training selection, Boss
+Practice, Survival and pause
+screens. It also covers common save prompts and pause objectives. The PS2
+button assignments stay the same. Some art, subpages, tutorials and results
+still contain Japanese. The separate menu guide can help with these.
+
+**English subtitles** uses the Japanese disc's caption timing for story scenes
+and gallery replays. If no text appears, open the game's **Options → Display**
+and turn **Subtitles** on. That setting controls both languages. The English
+lines are a new translation for this port. Uncaptioned sequences, voices
+and pre-rendered movies stay as on the Japanese disc. Only **SLPS-25384** is
+supported. The port does not load or supply Fatal Shadows assets.
+
+## Stealth-kill black bars
+
+The Japanese PS2 game frames stealth kills with a deeper bar at the bottom
+than at the top. Choose **F1 → Graphics → Hide cinematic black bars** to
+remove both, including the bars on the vertical sword effect. Some finishing
+moves also use a full black background behind their artwork.
+
 ## English menu guide
 
 Select **English menu guide** on the desktop title screen or turn it on
 in **F1 → General**. The guide shows the current choice and its PS2
-controls above the Japanese menus. When player one uses the keyboard
+controls above the menus. When player one uses the keyboard
 without a connected pad or touch controls, the prompts include the bound
 keys. By default, **Shift** confirms with Circle, **Space** presses Cross
 and **P** presses Start. On the first visit to Options, press **P** or
@@ -139,8 +167,7 @@ The guide follows the title, options, card prompts, character and mission
 selection, both players’ bags, the gallery and extra mode selectors.
 It marks locked choices. On a retry prompt, **Circle** cancels the
 operation and **Cross** tries again. The guide starts off and stays
-local to your device. Artwork, movies, voices and subtitles remain
-in Japanese.
+local to your device. It works with either menu language.
 
 On the supply screen, the first line gives the total packed. The next
 line shows how many of the highlighted item you have packed, how many

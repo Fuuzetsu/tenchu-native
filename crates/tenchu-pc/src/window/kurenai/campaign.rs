@@ -1178,13 +1178,12 @@ impl Campaign {
             }
             Process::Menu(menu) => {
                 let art = self.art.as_ref().unwrap();
-                graphics.menu(
-                    art,
-                    &menu.draw(&self.save, art),
-                    menu.fade(),
-                    menu.preview(),
-                    target,
-                )
+                let (quads, labels) = if graphics.options.english_menus {
+                    menu.draw_english(&self.save, art, self.coop)
+                } else {
+                    (menu.draw(&self.save, art), Vec::new())
+                };
+                graphics.menu_text(art, &quads, &labels, menu.fade(), menu.preview(), target)
             }
             Process::Results(score, _) => {
                 let art = self.art.as_ref().unwrap();

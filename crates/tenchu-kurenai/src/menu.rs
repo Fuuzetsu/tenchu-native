@@ -2,8 +2,11 @@
 //! separately, including any requested sound or movie.
 mod card;
 pub use card::{CardReply, CardRequest};
+mod english;
 mod gallery;
 mod guide;
+pub use english::Label;
+pub(crate) use english::pause_text;
 pub use guide::{Guide, stage_label};
 mod items;
 mod loading;
@@ -420,6 +423,10 @@ impl Menu {
     }
 
     pub fn draw(&self, save: &Save, art: &Art) -> Vec<Quad> {
+        self.draw_labels(save, art, None)
+    }
+
+    fn draw_labels(&self, save: &Save, art: &Art, english: Option<&mut Vec<Label>>) -> Vec<Quad> {
         let mut out = Vec::new();
         if art.screen == self.screen() {
             match &self.state {
@@ -428,10 +435,10 @@ impl Menu {
                 State::Title(page) => page.draw(&mut out, save, art),
                 State::Players(page) => page.draw(&mut out, art),
                 State::Options(page, _) => page.draw(&mut out, save, art),
-                State::Missions(page) => page.draw(&mut out, &self.request, save, art),
-                State::Items(page, _) => items::draw(&mut out, art, page),
-                State::Gallery(page) => page.draw(&mut out, save, art),
-                State::Round(page) => page.draw(&mut out, &self.request, save, art),
+                State::Missions(page) => page.draw(&mut out, &self.request, save, art, english),
+                State::Items(page, _) => items::draw(&mut out, art, page, english.is_some()),
+                State::Gallery(page) => page.draw(&mut out, save, art, english),
+                State::Round(page) => page.draw(&mut out, &self.request, save, art, english),
             }
         }
         out

@@ -1,5 +1,30 @@
 # Source provenance
 
+## Kurenai framing and English text (2026-12-31)
+
+Compared Japanese SLPS-25384 with `tenchu-kurenai-decomp` at
+`8ba3a030ba48b422ed4e94792b8773643f04ff02`. Rechecked the six functions
+below against the executable bytes and the decompiler's match manifest.
+
+- `src/graphics/screen_cover.c` draws the black `scEffectTrim` rectangles
+  from GS Y 0x7900 to 0x7a80 and 0x8480 to 0x88a0. Relative to 0x7900 in
+  sixteenths, those are field lines 0–24 and 184–250. The viewport ends
+  at 224. The unequal visible heights are intentional in the port.
+- `Stealth_kill_event_run` and `StealthPauseMain` request trim ahead of
+  the HUD. `createSwordSlash2` schedules a separate 32-field vertical
+  effect at priority 23002. Its `StealthCutPause` branch calls the same
+  trim routine **after** drawing the slash. The local hide-bars option
+  now omits that call as well. The black backing plate, hit art, pause
+  and sound cues stay in place.
+- `_TcdTextDisp` and the native game director supply the caption visibility
+  and timing. English lines are new, concise readings of the Japanese
+  captions viewed using the local disc's font and scene tables. They use
+  the episode, scene definition ID and opcode 0x74 index. The English menu
+  labels use the existing selector state and the port's navigation text.
+  Both use the bundled OFL Tenchu UI Sans font. No Fatal Shadows game data,
+  font sheets, extracted Japanese script or disc images are distributed.
+  This adds no support for booting another disc revision.
+
 ## Kurenai shared item users (2026-12-31)
 
 Compared the supplied `tenchu-kurenai-decomp`

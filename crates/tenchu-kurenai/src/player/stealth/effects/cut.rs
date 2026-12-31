@@ -61,7 +61,7 @@ impl Cut {
         true
     }
 
-    pub(super) fn draw(&self, episode: i16, index: usize, out: &mut Vec<Quad>) {
+    pub(super) fn draw(&self, episode: i16, index: usize, curtains: bool, out: &mut Vec<Quad>) {
         plate(out, [0, 0, 0, 255], Blend::Alpha);
         match *self {
             Self::Ranbu(ref r) => r.draw(index, out),
@@ -115,7 +115,9 @@ impl Cut {
                         Blend::Add,
                     ));
                 }
-                out.extend(crate::messages::trim());
+                if curtains {
+                    out.extend(crate::messages::trim());
+                }
             }
         }
     }

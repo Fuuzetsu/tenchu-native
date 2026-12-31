@@ -452,13 +452,32 @@ impl Options {
         if let Some(card) = &self.card {
             return card.guide();
         }
+        match self.state {
+            State::Select => {
+                let mut guide = self.row_text(save, self.row)?;
+                if !(self.initial && self.row == 4) {
+                    guide.selection.insert_str(0, "Options   /   ");
+                }
+                Some(guide)
+            }
+            State::Prompt => Some(Guide::prompt("Finish setup?")),
+            State::Confirm => Some(Guide::prompt("Restore all defaults?")),
+            State::SavePrompt if self.initial => Some(Guide::prompt("Save settings?")),
+            State::AskTutorial => Some(Guide::prompt("Start training?")),
+            State::Page if self.fade.finished() => self.row_text(save, self.sub),
+            _ => None,
+        }
+    }
+
+    fn row_text(&self, save: &super::Save, index: usize) -> Option<super::Guide> {
+        use super::Guide;
         let s = &save.settings;
         let on = |v| if v { "On" } else { "Off" };
         let adjust: &[&str] = &["Up / Down  Choose", "Left / Right  Adjust", "Cross  Back"];
         let choose: &[&str] = &["Up / Down  Choose", "Circle  Select", "Cross  Back"];
-        let (label, controls): (_, &[&str]) = match self.state {
-            State::Select => {
-                if self.initial && self.row == 4 {
+        let (label, controls): (_, &[&str]) = match self.page {
+            Page::Top => {
+                if self.initial && index == 4 {
                     return Some(Guide::new(
                         format!("Auto-save   /   {}", on(s.auto_save)),
                         &[
@@ -475,19 +494,15 @@ impl Options {
                     "Controls",
                     "Save data",
                     "Restore defaults",
-                ][self.row];
+                ][index];
                 let controls: &[&str] = if self.initial {
                     &["Up / Down  Choose", "Circle  Select", "Start  Finish setup"]
                 } else {
                     choose
                 };
-                (format!("Options   /   {page}"), controls)
+                (page.to_owned(), controls)
             }
-            State::Prompt => return Some(Guide::prompt("Finish setup?")),
-            State::Confirm => return Some(Guide::prompt("Restore all defaults?")),
-            State::SavePrompt if self.initial => return Some(Guide::prompt("Save settings?")),
-            State::AskTutorial => return Some(Guide::prompt("Start training?")),
-            State::Page if self.fade.finished() => match (self.page, self.sub) {
+            page => match (page, index) {
                 (Page::Sound, 0) => (format!("Music volume   /   {}%", s.music_volume), adjust),
                 (Page::Sound, 1) => (
                     format!("Effects volume   /   {}%", s.effects_volume),
@@ -519,10 +534,11 @@ impl Options {
                         "Lock on",
                         "Look",
                         "Cycle items",
-                    ][self.sub];
+                    ][index];
                     let button = self
                         .mapping
-                        .unwrap_or_else(|| s.controls().mapping.buttons_by_action()[self.sub]);
+                        .filter(|_| self.sub == index)
+                        .unwrap_or_else(|| s.controls().mapping.buttons_by_action()[index]);
                     let name = Guide::BUTTONS[button];
                     let controls: &[&str] = if self.mapping.is_some() {
                         &["Left / Right  Button", "Circle  Assign", "Cross  Cancel"]
@@ -542,7 +558,6 @@ impl Options {
                 (Page::Config, 10) => ("Restore control defaults".into(), choose),
                 _ => return None,
             },
-            _ => return None,
         };
         Some(Guide::new(label, controls))
     }

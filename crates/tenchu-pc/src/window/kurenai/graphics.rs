@@ -32,6 +32,8 @@ mod geometry;
 mod gpu;
 #[path = "impacts.rs"]
 mod impacts;
+#[path = "language/mod.rs"]
+mod language;
 #[cfg(test)]
 #[path = "lighting_tests.rs"]
 mod lighting_tests;
@@ -115,6 +117,8 @@ pub(super) struct Options {
     pub hud: bool,
     pub collision_only: bool,
     pub curtains: bool,
+    pub english_menus: bool,
+    pub english_subtitles: bool,
     pub fog: Option<f32>,
     pub stage_blur: bool,
     pub exposure: f32,
@@ -162,6 +166,8 @@ impl Default for Options {
             hud: true,
             collision_only: false,
             curtains: true,
+            english_menus: false,
+            english_subtitles: false,
             fog: Some(1.),
             stage_blur: true,
             exposure: 1.,
@@ -400,6 +406,18 @@ impl Graphics {
         preview: Option<Preview<'_>>,
         target: &wgpu::Texture,
     ) -> Result<()> {
+        self.menu_text(art, quads, &[], transition, preview, target)
+    }
+
+    pub fn menu_text(
+        &mut self,
+        art: &Art,
+        quads: &[Quad],
+        labels: &[tenchu_kurenai::menu::Label],
+        transition: &Fade,
+        preview: Option<Preview<'_>>,
+        target: &wgpu::Texture,
+    ) -> Result<()> {
         self.gpu.set_samples(1);
         let different_art = self
             .gpu
@@ -507,6 +525,7 @@ impl Graphics {
             });
         }
         draw(&mut self.frame, &pages.pages, front)?;
+        language::draw(&mut self.gpu, &mut self.frame, labels);
         fade(&mut self.frame, transition.color, transition.alpha);
         self.frame.upload(&self.gpu);
         // Monzen's first background is the water pass. Both selector
@@ -991,7 +1010,14 @@ impl Graphics {
             stage.overlay.cloth(&mut self.frame, world, view);
         }
         let effects = self.frame.screen_boundary();
-        let prompts = tenchu_kurenai::messages::layers_for(world, &stage.messages, index);
+        let mut menu_labels = Vec::new();
+        let prompts = tenchu_kurenai::messages::layers_with_options(
+            world,
+            &stage.messages,
+            index,
+            self.options.curtains,
+            self.options.english_menus.then_some(&mut menu_labels),
+        );
         let in_scene = game.cutscene_status & 1 != 0;
         let captures = if draw_scene {
             // GIF priority 0 in task order. Moon (49), system track (60),
@@ -1082,7 +1108,7 @@ impl Graphics {
         if in_scene {
             fade(&mut self.frame, game.fade.color, alpha);
         }
-        if self.options.curtains && prompts.stealth_trim {
+        if prompts.stealth_trim {
             trim(&mut self.frame);
         }
         if !game.hidden && self.options.hud && camera.is_none() {
@@ -1128,6 +1154,7 @@ impl Graphics {
             }
         }
         stage.overlay.quads(&mut self.frame, prompts.front);
+        language::draw(&mut self.gpu, &mut self.frame, &menu_labels);
         if self.options.curtains && in_scene && game.cutscene_status & 0xc0 == 0 {
             trim(&mut self.frame);
         }
@@ -1140,10 +1167,21 @@ impl Graphics {
         if let Some(result) = ui.result {
             fade(&mut self.frame, result.fade.color, result.fade.alpha);
         }
+        let mut labels = language::subtitles(world, ui.subtitles && self.options.english_subtitles);
+        let japanese = ui.subtitles && labels.is_empty();
         stage.overlay.quads(
             &mut self.frame,
-            tenchu_kurenai::messages::overlay(world, &stage.messages, ui.pause, ui.subtitles),
+            tenchu_kurenai::messages::overlay_localized(
+                world,
+                &stage.messages,
+                ui.pause,
+                japanese,
+                self.options
+                    .english_menus
+                    .then_some((&mut labels, self.options.network_view.is_some())),
+            ),
         );
+        language::draw(&mut self.gpu, &mut self.frame, &labels);
         let mut surfaces = Vec::new();
         if draw_scene {
             for &i in &visible {

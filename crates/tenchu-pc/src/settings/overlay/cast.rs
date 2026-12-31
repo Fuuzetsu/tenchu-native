@@ -1,4 +1,4 @@
-//! Return from Darkness has independent selections for the two local players.
+//! Independent selections for the two Xbox players or the two Kurenai heroes.
 use super::*;
 use crate::visuals::appearance::picker::Source;
 
@@ -10,6 +10,7 @@ pub(crate) struct Cast {
     pub body_search: String,
     player: usize,
     source: Source,
+    initialized: bool,
     search: String,
 }
 
@@ -23,6 +24,7 @@ impl Default for Cast {
             body_search: String::new(),
             player: 0,
             source: Source::Darkness,
+            initialized: false,
             search: String::new(),
         }
     }
@@ -45,197 +47,215 @@ fn style(id: &str) -> Option<&str> {
     }
 }
 
-pub(super) fn show(ui: &mut Ui, menu: &mut Menu, settings: &Settings, edits: &mut Vec<Edit>) {
-    if menu.reveal_row && menu.row == 0 {
-        ui.scroll_to_cursor(Some(egui::Align::TOP));
-        menu.reveal_row = false;
-    }
+pub(super) fn show(
+    ui: &mut Ui,
+    menu: &mut Menu,
+    settings: &Settings,
+    edits: &mut Vec<Edit>,
+    kurenai: bool,
+) {
+    use crate::visuals::appearance::picker;
     let cast = &mut menu.cast;
     let models = &menu.player_models;
+    let styles = &menu.moveset_models;
+    if !cast.initialized {
+        if kurenai {
+            cast.source = Source::Kurenai;
+        }
+        cast.initialized = true;
+    }
+    let previous = (cast.player, cast.source, cast.search.clone());
+    let top = ui.cursor().top();
     ui.horizontal_wrapped(|ui| {
         ui.strong("Choose a character");
-        ui.selectable_value(&mut cast.player, 0, "Player 1");
-        ui.selectable_value(&mut cast.player, 1, "Player 2");
+        let players = if kurenai {
+            ["Rin", "Ayame"]
+        } else {
+            ["Player 1", "Player 2"]
+        };
+        for (i, label) in players.into_iter().enumerate() {
+            ui.selectable_value(&mut cast.player, i, label);
+        }
+        let item = if kurenai {
+            Item::KurenaiBody(cast.player)
+        } else {
+            Item::RfdBody(cast.player)
+        };
+        if ui
+            .button(if kurenai {
+                "Equipped outfit"
+            } else {
+                "Original body"
+            })
+            .clicked()
+        {
+            edits.push(Edit::Reset(item));
+        }
+        if !kurenai && ui.button("Original moves").clicked() {
+            edits.push(Edit::Reset(Item::RfdMoveset(cast.player)));
+        }
     });
     let slot = cast.player;
-    let selected = &settings.rfd_bodies[slot];
-    let styles = &menu.moveset_models;
-    let moveset = settings.rfd_style(slot);
-    let current_moves = styles.iter().position(|(id, _)| id == moveset).unwrap_or(0);
+    let selected = if kurenai {
+        settings.kurenai_model(slot)
+    } else {
+        settings.rfd_bodies[slot].clone()
+    };
     let current = models
         .iter()
-        .position(|(key, _)| key == selected)
+        .position(|(key, _)| key == &selected)
+        .unwrap_or(0);
+    let current_moves = styles
+        .iter()
+        .position(|(id, _)| id == settings.rfd_style(slot))
         .unwrap_or(0);
     ui.horizontal_wrapped(|ui| {
         for tab in [
-            Source::Darkness,
             Source::Gaisen,
             Source::Demo,
             Source::Japan,
             Source::Europe,
+            Source::Darkness,
+            Source::Wrath,
+            Source::Kurenai,
         ] {
-            if tab == Source::Demo && !models.iter().any(|(id, _)| source(id) == tab) {
-                continue;
-            }
-            if ui
-                .selectable_value(&mut cast.source, tab, tab.name())
-                .changed()
+            if models
+                .iter()
+                .any(|(id, _)| !id.is_empty() && source(id) == tab)
+                && ui
+                    .selectable_value(&mut cast.source, tab, tab.name())
+                    .changed()
             {
                 cast.search.clear();
             }
         }
     });
     if cast.loading {
-        ui.weak("Reading connected PlayStation discs…");
+        ui.weak("Reading connected discs…");
+        ui.ctx().request_repaint();
     }
     if !cast.status.is_empty() {
         ui.weak(&cast.status);
     }
-    ui.horizontal_wrapped(|ui| {
-        ui.add(
-            egui::TextEdit::singleline(&mut cast.search)
-                .hint_text("Search characters…")
-                .desired_width(190.),
-        );
-        if ui.button("Original body").clicked() {
-            edits.push(Edit::Reset(Item::RfdBody(slot)));
-        }
-        if ui.button("Original moves").clicked() {
-            edits.push(Edit::Reset(Item::RfdMoveset(slot)));
-        }
-    });
+    picker::search(ui, &mut cast.search);
     let query = cast.search.to_lowercase();
-    let mut found = false;
     let mut choices = Vec::new();
+    let mut indices = Vec::new();
     for (index, (id, name)) in models.iter().enumerate() {
         if id.is_empty() || source(id) != cast.source {
             continue;
         }
-        found = true;
-        let mut add = |label, moves| {
-            if query.split_whitespace().all(|term| {
-                str::to_lowercase(label).contains(term) || id.to_lowercase().contains(term)
-            }) {
-                choices.push((index, id, label, moves));
+        let mut add = |label: &str, moves: Option<&str>| {
+            if query
+                .split_whitespace()
+                .all(|term| label.to_lowercase().contains(term) || id.to_lowercase().contains(term))
+            {
+                choices.push((id.clone(), label.to_owned()));
+                indices.push((
+                    index,
+                    moves.and_then(|key| styles.iter().position(|(id, _)| id == key)),
+                ));
             }
         };
+        if kurenai {
+            add(name, None);
+            continue;
+        }
         let primary = style(id);
         add(name, primary);
-        // A single body can have several distinct action tables. All rows
-        // address the same model selection and portrait.
+        // Several RfD action tables can share a single body.
         for fighter in tenchu_assets::darkness::arena::FIGHTERS {
             if fighter.body == id && Some(fighter.name) != primary {
                 add(fighter.name, Some(fighter.name));
             }
         }
     }
-    if !found && cast.loading {
-        ui.spinner();
-    } else if !found {
-        ui.label(if cast.source == Source::Gaisen {
-            "Open Shinobi Gaisen once from the launcher to add its characters."
-        } else {
-            "Connect this disc in the launcher to add its characters."
-        });
-    } else if choices.is_empty() {
-        ui.label("No matching characters.");
-    } else {
-        let height = ui.spacing().interact_size.y;
-        let list_height = height * 5.5;
-        let preview_width = (ui.available_width() - 234.).clamp(0., list_height * 160. / 208.);
-        let portrait = egui::vec2(preview_width, preview_width * 208. / 160.);
-        let active = choices.iter().find(|(_, id, _, _)| *id == selected);
-        let mut preview = None;
-        ui.horizontal_top(|ui| {
-            let (frame, _) = ui.allocate_exact_size(portrait, egui::Sense::hover());
-            ui.vertical(|ui| {
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical()
-                    .id_salt(("rfd-characters", cast.source.name(), slot, &query))
-                    .max_height(list_height)
-                    .auto_shrink([false, true])
-                    .show_rows(ui, height, choices.len(), |ui, rows| {
-                        for row in rows {
-                            let (index, id, name, key) = choices[row];
-                            if preview.is_none() {
-                                preview = Some(active.map_or(id, |(_, key, _, _)| *key));
-                            }
-                            let moves =
-                                key.and_then(|key| styles.iter().position(|(id, _)| id == key));
-                            let mut body = false;
-                            let mut attack = false;
-                            let line = ui.horizontal(|ui| {
-                                let text = name
-                                    .split(" · Tenchu 2 (")
-                                    .next()
-                                    .unwrap_or(name)
-                                    .trim_end_matches(" · Shinobi Gaisen");
-                                let width = (ui.available_width() - 144.).max(48.);
-                                body = ui
-                                    .add_sized(
-                                        [width, height],
-                                        egui::Button::new(text)
-                                            .selected(id == selected)
-                                            .frame(id == selected)
-                                            .truncate(),
-                                    )
-                                    .on_hover_text(format!("{name} · {id}"))
-                                    .clicked();
-                                body |= ui.selectable_label(id == selected, "Body").clicked();
-                                if let Some(at) = moves {
-                                    attack =
-                                        ui.selectable_label(at == current_moves, "Moves").clicked();
-                                    if ui.button("Both").clicked() {
-                                        body = true;
-                                        attack = true;
-                                    }
-                                }
-                            });
-                            if line.response.contains_pointer() || body || attack {
-                                preview = Some(id);
-                            }
-                            if body {
-                                edits.push(Edit::Change(
-                                    Item::RfdBody(slot),
-                                    index as i32 - current as i32,
-                                ));
-                            }
-                            if let Some(at) = moves
-                                && attack
-                            {
-                                edits.push(Edit::Change(
-                                    Item::RfdMoveset(slot),
-                                    at as i32 - current_moves as i32,
-                                ));
-                            }
-                        }
-                    });
-            });
-            if let Some(id) = preview
-                && frame.width() > 0.
-            {
-                match cast.portraits.get(id) {
-                    Some(Ok(texture)) => {
-                        ui.painter().image(
-                            texture.id(),
-                            frame,
-                            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
-                            Color32::WHITE,
-                        );
-                    }
-                    Some(Err(message)) => {
-                        ui.interact(frame, ui.id().with("model-preview"), egui::Sense::hover())
-                            .on_hover_text(message);
-                    }
-                    None => {
-                        cast.requested = Some(id.clone());
-                        ui.ctx().request_repaint();
-                    }
-                };
+    let mut action = |ui: &mut Ui, index: usize| {
+        let (body, moves) = indices[index];
+        let mut change = ui.selectable_label(body == current, "Body").clicked();
+        let mut attack = false;
+        if let Some(at) = moves {
+            attack = ui.selectable_label(at == current_moves, "Moves").clicked();
+            if ui.button("Both").clicked() {
+                change = true;
+                attack = true;
             }
-        });
+        }
+        if change {
+            edits.push(Edit::Change(
+                Item::RfdBody(slot),
+                body as i32 - current as i32,
+            ));
+        }
+        if let Some(at) = moves
+            && attack
+        {
+            edits.push(Edit::Change(
+                Item::RfdMoveset(slot),
+                at as i32 - current_moves as i32,
+            ));
+        }
+    };
+    let reset = previous.0 != slot || previous.1 != cast.source || previous.2 != cast.search;
+    if reset && !menu.model_picker {
+        ui.scroll_to_rect(
+            egui::Rect::from_min_size(egui::pos2(ui.min_rect().left(), top), egui::Vec2::ZERO),
+            Some(egui::Align::TOP),
+        );
     }
-    ui.weak("Bodies change on the next tick. Moves start on the next mission load. Retro hides cosmetic changes.");
+    let gallery = picker::gallery(
+        ui,
+        &choices,
+        &selected,
+        reset,
+        menu.model_picker,
+        if kurenai { None } else { Some(&mut action) },
+    );
+    if let Some(id) = gallery.clicked
+        && let Some(index) = models.iter().position(|(key, _)| key == &id)
+    {
+        let item = if kurenai {
+            Item::KurenaiBody(slot)
+        } else {
+            Item::RfdBody(slot)
+        };
+        edits.push(Edit::Change(item, index as i32 - current as i32));
+    }
+    let painter = ui.painter().with_clip_rect(gallery.viewport);
+    for (id, rect) in gallery.tiles {
+        match cast.portraits.get(&id) {
+            Some(Ok(texture)) => {
+                let size = texture.size_vec2();
+                let scale = (rect.width() / size.x).min(rect.height() / size.y);
+                painter.image(
+                    texture.id(),
+                    egui::Rect::from_center_size(rect.center(), size * scale),
+                    egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
+                    Color32::WHITE,
+                );
+            }
+            Some(Err(message)) => {
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Unavailable",
+                    egui::FontId::proportional(11.),
+                    Color32::LIGHT_RED,
+                );
+                ui.interact(rect, ui.id().with(("preview", &id)), egui::Sense::hover())
+                    .on_hover_text(message);
+            }
+            None if cast.requested.is_none() => {
+                cast.requested = Some(id);
+                ui.ctx().request_repaint();
+            }
+            None => {}
+        }
+    }
+    if choices.is_empty() && !cast.loading {
+        ui.label("No matching characters.");
+    }
+    ui.weak(if kurenai {"Appearance only. Retro uses the equipped outfit."} else {"Bodies change on the next tick. Moves start on the next mission load. Retro hides cosmetic changes."});
     ui.separator();
 }
 
@@ -243,10 +263,118 @@ pub(super) fn show(ui: &mut Ui, menu: &mut Menu, settings: &Settings, edits: &mu
 mod tests {
     use super::*;
 
-    #[test]
-    fn source_tabs_route_model_and_style_to_the_selected_player() {
+    fn driver(
+        mut menu: Menu,
+        settings: Settings,
+        runtime: Runtime,
+    ) -> impl FnMut(&str) -> Vec<Edit> {
         let ctx = egui::Context::default();
         ctx.style_mut(|style| style.animation_time = 0.);
+        let mut frame = 0;
+        move |label: &str| {
+            let mut edits = Vec::new();
+            let mut pos = egui::Pos2::ZERO;
+            for i in 0..5 {
+                let mut events = Vec::new();
+                if i >= 3 {
+                    events.push(egui::Event::PointerMoved(pos));
+                    events.push(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: i == 3,
+                        modifiers: Default::default(),
+                    });
+                }
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(900., 720.),
+                    )),
+                    time: Some(f64::from(frame) * 0.1),
+                    events,
+                    ..Default::default()
+                };
+                frame += 1;
+                let output = ctx.run(input, |ctx| {
+                    edits = super::super::show(
+                        ctx,
+                        &mut menu,
+                        State {
+                            runtime,
+                            settings: &settings,
+                            debug: &Debug::default(),
+                            paused: true,
+                            lights: 0,
+                            samples: &[1],
+                        },
+                        None,
+                        None,
+                    );
+                });
+                if i == 2 {
+                    pos = output
+                        .shapes
+                        .iter()
+                        .find_map(|shape| match &shape.shape {
+                            egui::Shape::Text(text) if text.galley.job.text == label => {
+                                let center = text.pos + text.galley.size() * 0.5;
+                                shape.clip_rect.contains(center).then_some(center)
+                            }
+                            _ => None,
+                        })
+                        .unwrap_or_else(|| panic!("{label} missing from Player model"));
+                }
+            }
+            edits
+        }
+    }
+
+    #[test]
+    fn kurenai_gallery_routes_hero_and_restores_equipment() {
+        let mut menu = Menu {
+            open: true,
+            model_picker: true,
+            ..Default::default()
+        };
+        menu.select_page(Page::PlayerModel);
+        menu.player_models = [
+            ("", "Equipped outfit"),
+            ("pack:kurenai/0", "Rin Original"),
+            ("pack:kurenai/9", "Ayame Alternate 3"),
+            ("disc:0", "Rikimaru"),
+        ]
+        .map(|(id, name)| (id.into(), name.into()))
+        .into();
+        let settings = Settings {
+            kurenai_bodies: [Some(0), None],
+            kurenai_imported_bodies: [String::new(), "disc:0".into()],
+            ..Default::default()
+        };
+        let mut click = driver(menu, settings, Runtime::Kurenai);
+        use Item::KurenaiBody;
+        assert!(matches!(
+            click("Ayame Alternate 3").as_slice(),
+            [Edit::Change(KurenaiBody(0), 1)]
+        ));
+        assert!(click("Ayame").is_empty());
+        assert!(matches!(
+            click("Rin Original").as_slice(),
+            [Edit::Change(KurenaiBody(1), -2)]
+        ));
+        assert!(click("Rin").is_empty());
+        assert!(click("Shinobi Gaisen").is_empty());
+        assert!(matches!(
+            click("Rikimaru").as_slice(),
+            [Edit::Change(KurenaiBody(0), 2)]
+        ));
+        assert!(matches!(
+            click("Equipped outfit").as_slice(),
+            [Edit::Reset(KurenaiBody(0))]
+        ));
+    }
+
+    #[test]
+    fn source_tabs_route_model_and_style_to_the_selected_player() {
         let mut menu = Menu {
             open: true,
             ..Default::default()
@@ -278,63 +406,7 @@ mod tests {
             rfd_styles: ["disc:0".into(), String::new()],
             ..Default::default()
         };
-        let mut frame = 0;
-        let mut click = |label: &str| {
-            let mut edits = Vec::new();
-            let mut pos = egui::Pos2::ZERO;
-            for i in 0..5 {
-                let mut events = Vec::new();
-                if i >= 3 {
-                    events.push(egui::Event::PointerMoved(pos));
-                    events.push(egui::Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed: i == 3,
-                        modifiers: Default::default(),
-                    });
-                }
-                let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(900., 720.),
-                    )),
-                    time: Some(f64::from(frame) * 0.1),
-                    events,
-                    ..Default::default()
-                };
-                frame += 1;
-                let output = ctx.run(input, |ctx| {
-                    edits = super::super::show(
-                        ctx,
-                        &mut menu,
-                        State {
-                            runtime: Runtime::Darkness,
-                            settings: &settings,
-                            debug: &Debug::default(),
-                            paused: true,
-                            lights: 0,
-                            samples: &[1],
-                        },
-                        None,
-                        None,
-                    );
-                });
-                if i == 2 {
-                    pos = output
-                        .shapes
-                        .iter()
-                        .find_map(|shape| match &shape.shape {
-                            egui::Shape::Text(text) if text.galley.job.text == label => {
-                                let center = text.pos + text.galley.size() * 0.5;
-                                shape.clip_rect.contains(center).then_some(center)
-                            }
-                            _ => None,
-                        })
-                        .unwrap_or_else(|| panic!("{label} missing from Player model"));
-                }
-            }
-            edits
-        };
+        let mut click = driver(menu, settings, Runtime::Darkness);
         use Item::{RfdBody, RfdMoveset};
         assert!(matches!(
             click("Onikage").as_slice(),

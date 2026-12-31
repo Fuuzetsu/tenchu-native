@@ -98,6 +98,11 @@ impl Panel {
             } else if session.panel.open || session.rewind.preview {
                 if session.panel.open {
                     session.navigation(ctx);
+                    if session.panel.page == settings::menu::Page::PlayerModel {
+                        session
+                            .wardrobe
+                            .gallery(&session.campaign.assets, &mut session.panel, ctx);
+                    }
                     if session.panel.page == settings::menu::Page::Actor {
                         session.actor_catalog();
                     }

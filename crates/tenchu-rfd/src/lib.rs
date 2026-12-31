@@ -49,6 +49,7 @@ mod map;
 mod math;
 mod menu;
 mod model;
+pub use model::outfit::{imported::fit_body, playstation::playstation_character};
 mod movie;
 mod pool;
 mod rain;

@@ -594,6 +594,16 @@ fn kurenai_disc_ayame_stream() -> Result<()> {
         super::screen_tests::draw(g, &assets, world, &target, tag)
     };
     let rng = world.mission.random;
+    let options = std::mem::take(&mut g.options);
+    for (retro, tag) in [(true, "stream-retro"), (false, "stream-high")] {
+        g.options = super::super::live::high_preset(retro);
+        g.options.cinematic = options.cinematic;
+        g.options.all_areas = true;
+        g.options.hud = false;
+        assert_ne!(g.options.water.enabled, retro);
+        super::screen_tests::draw(&mut g, &assets, &world, &target, tag)?;
+    }
+    g.options = options;
     let original = capture(&mut g, &world, false, "stream-original")?;
     let modern = capture(&mut g, &world, true, "stream-modern")?;
     assert!(original != modern);

@@ -5,6 +5,20 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Player models
+
+- Choose a player, search by name or ID and click a preview in **F1 →
+  Player model**. Kurenai and Return from Darkness now use the same gallery
+  grid as Shinobi Gaisen and Tenchu 2.
+- Try connected PlayStation, Xbox and Wrath of Heaven characters on Rin
+  and Ayame. Kurenai's eight player outfits are also available in the
+  other games. Connect both Wrath of Heaven and Return from Darkness to
+  browse their models side by side in separate tabs.
+- The gallery now appears above the settings rows on smaller desktop
+  windows. Gaisen’s alternate maid model has its missing clothing restored.
+  Choose **T1 demo** for the textured TUZI model. The blank Gaisen entry
+  has been removed from the picker.
+
 ### Return from Darkness
 
 - Turn on **F1 → Movement → RB / R1 block and grab** with the default
@@ -32,9 +46,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   the PS2 water effect.
 - **Hide cinematic black bars** now covers the vertical sword cut during
   stealth kills. Original framing keeps the deeper lower bar from the PS2.
-- Healing medicine now restores the drinker's base health, rather than always
-  using Rin or Ayame's 100 HP. This corrects enemy healing with different health
-  values, including boosted enemy HP.
+- Healing medicine now restores the drinker's base health. Enemies with
+  different health values, including boosted HP, previously healed to
+  Rin or Ayame's 100 HP.
 - Restore an enemy's own weapon after temporary bow use ends or is interrupted.
 
 ## 0.86.1 — 2026-12-31

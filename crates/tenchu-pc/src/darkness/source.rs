@@ -76,7 +76,13 @@ pub fn known_discs() -> Vec<(Edition, PathBuf)> {
             {
                 return Some((edition, path.clone()));
             }
-            let path = edition.remembered()?;
+            let key = match edition {
+                Edition::Xbox => "TENCHU_RFD_DISC",
+                Edition::Ps2 => "TENCHU_WOH_DISC",
+            };
+            let path = std::env::var_os(key)
+                .map(PathBuf::from)
+                .or_else(|| edition.remembered())?;
             path.exists().then_some((edition, path))
         })
         .collect()
@@ -126,7 +132,19 @@ pub fn include_models(pack: &mut Pack) -> Result<()> {
     if path().is_none() {
         return Ok(());
     }
-    let source = connected_models()?;
+    for (edition, disc) in known_discs() {
+        if Some(&disc) != path().as_ref() {
+            match crate::source::open_disc(&disc).and_then(|d| super::models::load(&d)) {
+                Ok(other) => include_pack(pack, &other),
+                Err(error) => eprintln!("{} models unavailable: {error}", edition.name()),
+            }
+        }
+    }
+    include_pack(pack, connected_models()?.as_ref());
+    Ok(())
+}
+
+fn include_pack(pack: &mut Pack, source: &Pack) {
     pack.textures.extend(
         source
             .textures
@@ -163,7 +181,6 @@ pub fn include_models(pack: &mut Pack) -> Result<()> {
             .iter()
             .map(|(id, value)| (id.clone(), value.clone())),
     );
-    Ok(())
 }
 
 fn load(path: PathBuf) -> Result<Connected> {

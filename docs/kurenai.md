@@ -1125,7 +1125,18 @@ replacement files stay on your device.
 ## Local artwork
 
 In **F1 → Player model**, choose a look for Rin and Ayame separately.
-Each can use any of the eight player outfits on the Japanese disc.
+Select the hero, open a game tab and search by name or ID. Click a
+preview to wear that model or choose **Equipped outfit** to reset it.
+Each hero can wear any of the Japanese disc’s eight player outfits.
+Connect other discs through the launcher to add models from Shinobi
+Gaisen, the first game’s demo, Tenchu 2, Wrath of Heaven and Return
+from Darkness. Saving a choice stores its model ID. If its disc is
+unavailable the hero falls back to the equipped outfit.
+
+The eight Kurenai outfits also appear in the other games’ galleries.
+Imported models follow the receiving game’s skeleton. Hair attachments
+from Kurenai follow their mount when worn outside Kurenai.
+
 The choice follows the hero if you swap the lead. It applies on this
 device in solo play, local co-op and network rooms. **F8** shows the
 equipped outfit. Story scenes and disguises keep their own models.

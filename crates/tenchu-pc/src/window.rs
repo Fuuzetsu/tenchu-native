@@ -17,10 +17,14 @@ mod multiplayer;
 mod navigation;
 pub(crate) mod overlay;
 mod playback;
+#[cfg(not(target_arch = "wasm32"))]
+mod portrait;
 mod randomizer;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod retail;
 mod rewind;
+#[cfg(not(target_arch = "wasm32"))]
+mod roster;
 mod savestate;
 mod settings_reset;
 #[cfg(not(target_arch = "wasm32"))]

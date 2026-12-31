@@ -213,8 +213,9 @@ RFD1-AQ9Db3VydHlhcmQgVHJpYWxkUANkZAIuATIBBWRkLgFGAQVkZHhkAjABUAEKZGQvASgBBWRklgF
   can hold that pose indefinitely. Modern presets enable recovery; enable it in
   F1 for existing custom settings. Original/F8 retain the retail expression.
 - **Player model** has separate choices for both local players. Pick the
-  player, open a game tab and search for a character. Point at a row to
-  preview the model without changing the game. **Body** changes the
+  player, open a game tab and search by name or ID. Click a preview to
+  wear that model. Connected Kurenai and Wrath of Heaven discs supply
+  additional models. **Body** changes the
   appearance on the next game tick. **Moves** changes the fighting style
   on the next mission load. **Both** sets the two together. You can mix
   them across games, choose a different weapon model or voice, or restore

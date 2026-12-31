@@ -4,8 +4,11 @@ use super::*;
 use glam::{Mat3, Mat4};
 use std::collections::BTreeMap;
 use tenchu_assets::{
-    darkness::characters::{PSX_JOINTS, PSX_SCALE, psx_rest_angle},
+    darkness::characters::{
+        Character, Mesh, PSX_JOINTS, PSX_SCALE, Triangle, Vertex, psx_rest_angle,
+    },
     model::{Face, Part, Texture},
+    pixels::Image,
     texture::{Vram, rgba8},
 };
 
@@ -107,11 +110,11 @@ impl Tile {
 
     fn pixel(self, vram: &Vram, uv: [u16; 2]) -> [u8; 4] {
         match self {
-            Self::Color([r, g, b]) => [b, g, r, 255],
+            Self::Color([r, g, b]) => [r, g, b, 255],
             Self::Page(t) => {
                 let word = vram.texel(t.page, t.palette, uv);
                 let [r, g, b, _] = rgba8(word);
-                [b, g, r, if word == 0 { 0 } else { 255 }]
+                [r, g, b, if word == 0 { 0 } else { 255 }]
             }
         }
     }
@@ -177,31 +180,15 @@ impl Atlas {
         })
     }
 
-    fn append(&self, bytes: &mut Vec<u8>, vram: &Vram) {
-        let side = self.side as u32;
-        let mut header = [0u32; 32];
-        header[..8].copy_from_slice(&[
-            u32::from_le_bytes(*b"DDS "),
-            124,
-            0x100f,
-            side,
-            side,
-            side * 4,
-            0,
-            1,
-        ]);
-        header[19..28]
-            .copy_from_slice(&[32, 0x41, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000, 0x1000]);
-        bytes.extend_from_slice(bytes_of(&header));
-        let start = bytes.len();
-        bytes.resize(start + self.side * self.side * 4, 0);
+    fn image(&self, vram: &Vram) -> Image {
+        let mut bytes = vec![0; self.side * self.side * 4];
         for (&tile, region) in &self.tiles {
             let [w, h] = region.extent();
             let [u, v] = region.lo.map(u16::from);
             for y in 0..h {
                 let row = (region.origin[1] + y - 2) * self.side + region.origin[0] - 2;
                 for x in 0..w {
-                    let at = start + 4 * (row + x);
+                    let at = 4 * (row + x);
                     let uv = [
                         u + x.clamp(2, w - 3) as u16 - 2,
                         v + y.clamp(2, h - 3) as u16 - 2,
@@ -209,6 +196,10 @@ impl Atlas {
                     bytes[at..at + 4].copy_from_slice(&tile.pixel(vram, uv));
                 }
             }
+        }
+        Image {
+            size: [self.side as u32; 2],
+            rgba: bytes,
         }
     }
 }
@@ -220,10 +211,22 @@ impl Region {
 }
 
 fn convert(template: &[u8], parts: &[Part], vram: &Vram) -> Result<Vec<u8>> {
+    let (rig, skeleton) = characters::player_skeleton(template)?;
+    let model = playstation_character("", parts, vram, rig.inverse_bind)?;
+    super::imported::encode(&model.mesh, &model.textures, skeleton)
+}
+
+/// Fit a fifteen-part PlayStation actor to a destination bind pose.
+/// Kurenai supplies equivalent anchors without requiring an Xbox disc.
+pub fn playstation_character(
+    id: &str,
+    parts: &[Part],
+    vram: &Vram,
+    inverse_bind: [[f32; 16]; 31],
+) -> Result<Character> {
     if parts.len() != PSX_JOINTS.len() {
         return Err("Expected a fifteen-part PlayStation character".into());
     }
-    let (rig, skeleton) = characters::player_skeleton(template)?;
     let atlas = Atlas::new(parts)?;
     let mut roots = [Vec3::ZERO; 15];
     let mut bind = [Vec3::ZERO; 15];
@@ -242,7 +245,7 @@ fn convert(template: &[u8], parts: &[Part], vram: &Vram) -> Result<Vec<u8>> {
         if p.parent >= 0 {
             return Err("Cyclic PlayStation joints".into());
         }
-        bind[i] = Mat4::from_cols_array(&rig.inverse_bind[PSX_JOINTS[i]])
+        bind[i] = Mat4::from_cols_array(&inverse_bind[PSX_JOINTS[i]])
             .inverse()
             .w_axis
             .truncate();
@@ -269,20 +272,19 @@ fn convert(template: &[u8], parts: &[Part], vram: &Vram) -> Result<Vec<u8>> {
         }
     }
     let spine = [8, 9, 10].map(|joint| {
-        Mat4::from_cols_array(&rig.inverse_bind[joint])
+        Mat4::from_cols_array(&inverse_bind[joint])
             .inverse()
             .w_axis
             .y
     });
-    let reflect = Vec3::new(1., -1., 1.);
-    let mut bytes = vec![0; 8];
+    let mut triangles = Vec::new();
     for (i, part) in parts.iter().enumerate() {
         for g in &part.geometry {
             for face in g.faces.iter().take_while(|f| f.flags & 1 != 0) {
                 let tile = Tile::of(face);
                 let mut points = [Vec3::ZERO; 4];
-                let mut slots = [[0u16; 4]; 4];
-                let mut weights = [[1f32, 0., 0.]; 4];
+                let mut slots = [[8u8; 2]; 4];
+                let mut weights = [[1f32, 0.]; 4];
                 for (k, c) in face.corners.iter().enumerate() {
                     let vertex = usize::from(c.vertex);
                     let xyz = g.vertices.get(vertex).ok_or("Invalid PlayStation vertex")?;
@@ -294,15 +296,15 @@ fn convert(template: &[u8], parts: &[Part], vram: &Vram) -> Result<Vec<u8>> {
                         .ok_or("Invalid PlayStation influence")?;
                     let local = Vec3::from(xyz.map(f32::from)) + roots[i] - roots[joint];
                     let position = bind[joint] + rest[joint] * local / PSX_SCALE;
-                    points[k] = position * reflect;
-                    slots[k] = [(*anchor - 8) as u16; 4];
+                    points[k] = position;
+                    slots[k] = [*anchor as u8; 2];
                     // The PS1 torso is one rigid part. Its upper vertices must
                     // bend with the S4 chest or the head separates on twists.
                     if joint == 1 {
                         let i = usize::from(position.y < spine[1]);
                         let t = ((spine[i] - position.y) / (spine[i] - spine[i + 1])).clamp(0., 1.);
-                        slots[k] = [i as u16, i as u16 + 1, 0, 0];
-                        weights[k] = [1. - t, t, 0.];
+                        slots[k] = [8 + i as u8, 9 + i as u8];
+                        weights[k] = [1. - t, t];
                     }
                 }
                 let order: &[usize] = if face.corners.len() == 4 {
@@ -315,44 +317,37 @@ fn convert(template: &[u8], parts: &[Part], vram: &Vram) -> Result<Vec<u8>> {
                     let Some(normal) = (b - a).cross(c - a).try_normalize() else {
                         continue;
                     };
-                    for &k in tri {
-                        let uv = atlas.uv(tile, face.corners[k].uv);
-                        bytes.extend_from_slice(bytes_of(&points[k].to_array()));
-                        bytes.extend_from_slice(bytes_of(&normal.to_array()));
-                        bytes.extend_from_slice(bytes_of(&uv));
-                        bytes.extend_from_slice(bytes_of(&weights[k]));
-                        bytes.extend_from_slice(bytes_of(&slots[k]));
-                    }
+                    // The S4 file mirrors Y. Its stored cross product is
+                    // negated again when converted back to world space.
+                    triangles.push(Triangle {
+                        vertices: std::array::from_fn(|j| {
+                            let k = tri[j];
+                            Vertex {
+                                position: points[k].to_array(),
+                                normal: (-normal).to_array(),
+                                uv: atlas.uv(tile, face.corners[k].uv),
+                                weights: weights[k],
+                                joints: slots[k],
+                            }
+                        }),
+                        texture: 0,
+                    });
                 }
-                if bytes.len() > 8 + 52 * u16::MAX as usize {
+                if triangles.len() > u16::MAX as usize / 3 {
                     return Err("Too many PlayStation outfit vertices".into());
                 }
             }
         }
     }
-    let count = ((bytes.len() - 8) / 52) as u32;
-    if count == 0 {
+    if triangles.is_empty() {
         return Err("Empty PlayStation body".into());
     }
-    bytes[..8].copy_from_slice(bytes_of(&[1, count]));
-    bytes.extend_from_slice(bytes_of(&count));
-    for index in 0..count as u16 {
-        bytes.extend_from_slice(bytes_of(&index));
-    }
-    let mut material = material::Material::default();
-    material.option = 1;
-    material.primitives = (count / 3) as u16;
-    material.vertices = count as i32;
-    material.name[..4].copy_from_slice(b"Body");
-    material.texture[..4].copy_from_slice(b"skin");
-    bytes.extend_from_slice(bytes_of(&1u32));
-    bytes.extend_from_slice(bytes_of(&material));
-    bytes.extend_from_slice(skeleton);
-    let size = (atlas.side * atlas.side * 4 + 128) as u32;
-    bytes.extend_from_slice(bytes_of(&[0u32, size, 1, size]));
-    let mut filename = [0u8; 32];
-    filename[..8].copy_from_slice(b"skin.dds");
-    bytes.extend_from_slice(&filename);
-    atlas.append(&mut bytes, vram);
-    Ok(bytes)
+    Ok(Character {
+        id: id.to_owned(),
+        mesh: Mesh {
+            inverse_bind,
+            triangles,
+        },
+        textures: vec![atlas.image(vram)],
+    })
 }

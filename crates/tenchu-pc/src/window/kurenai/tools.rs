@@ -197,6 +197,7 @@ impl Session {
     pub(super) fn close(&mut self) {
         self.close_audio();
         self.panel.open = false;
+        self.panel.model_picker = false;
         self.panel.touch_controls = false;
         self.panel.layout_editor = None;
         self.panel.campaigns.open = false;
@@ -215,6 +216,8 @@ impl Session {
         }
         if self.panel.combat_sounds.open {
             self.close_audio();
+        } else if self.panel.model_picker {
+            self.panel.model_picker = false;
         } else if self.panel.touch_controls {
             if self.panel.layout_editor.take().is_none() {
                 self.panel.touch_controls = false;
@@ -659,6 +662,14 @@ impl Session {
             }
             return;
         }
+        if self.panel.model_picker {
+            if let Some(controls::Command::Menu(Action::Back)) =
+                controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
+            {
+                self.panel.model_picker = false;
+            }
+            return;
+        }
         if self.panel.touch_controls || self.controls.capturing() {
             return;
         }
@@ -680,6 +691,7 @@ impl Session {
             || self.presets.open
             || self.panel.campaigns.open
             || self.panel.touch_controls
+            || self.panel.model_picker
             || ctx.wants_keyboard_input()
         {
             return;
@@ -985,6 +997,27 @@ impl Session {
                         );
                         self.settings.graphics.samples =
                             settings::edit::cycle(value, counts, delta);
+                    }
+                    Edit::Change(KurenaiBody(hero @ 0..=1), delta)
+                        if !self.panel.player_models.is_empty() =>
+                    {
+                        let choices = &self.panel.player_models;
+                        let current = self.settings.kurenai_model(hero);
+                        let pos = choices
+                            .iter()
+                            .position(|(id, _)| id == &current)
+                            .unwrap_or(0);
+                        let index = (pos as i32 + delta).rem_euclid(choices.len() as i32) as usize;
+                        let id = &choices[index].0;
+                        let native = id
+                            .strip_prefix("pack:kurenai/")
+                            .and_then(|v| v.parse().ok());
+                        self.settings.kurenai_bodies[hero] = native;
+                        self.settings.kurenai_imported_bodies[hero] = if native.is_some() {
+                            String::new()
+                        } else {
+                            id.clone()
+                        };
                     }
                     Edit::Reset(Antialiasing) => self.settings.graphics.samples = 1,
                     Edit::Change(item, delta) => {

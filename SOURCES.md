@@ -1,5 +1,32 @@
 # Source provenance
 
+## Player model gallery (2027-01-01)
+
+The local SLPS-25384 player archives and the existing TgMD decoder
+supply the eight Rin and Ayame outfits. Compare the inverse bind matrices
+in `kurenai::motion::Rig` with the S4 player skeleton returned by
+`darkness::characters::player_skeleton`. The upper body uses matching
+joint indices through 20. The leg chains 21–23 and 24–26 correspond to
+S4 chains 22–24 and 27–29. The Japanese skinning path repeats 10 and 11
+in the last two slots. The gallery maps the extra S4 hip and toe joints
+to the pelvis and feet, respectively. Imported hair uses the mount’s
+pose. These mappings are local presentation choices.
+
+The PlayStation conversion shares the existing RfD atlas, joint mapping
+and two-weight torso calculation. The S4 material writer follows the
+project’s reader and the template from the connected Xbox disc. Kurenai
+uses the original selection animation from its player screen to pose
+previews. Neither the gallery nor its tests ship game content.
+
+Compared the alternate Gaisen JOCHU2 mesh against JOCHU directly on
+SLPS-01901. All 15 parts match face by face, including every corner
+index. The former only has partial texture coverage, so the picker can
+use the latter’s UVs and palettes in the same way as the bear cub.
+TUZI’s unused Gaisen mesh references page 13 with no populated texture
+samples at any of its 657 corners across the disc TPD files. Leave
+its internal ID and motion records intact and offer the separate
+PAPX-90029 demo body when connected.
+
 ## Kurenai stream in Mission 00 (2026-12-31)
 
 SLPS-25384 scenery file 0, model 8, material 5 (0z_mizu) has flag

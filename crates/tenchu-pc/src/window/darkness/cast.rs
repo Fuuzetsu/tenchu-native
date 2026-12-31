@@ -1,77 +1,21 @@
 mod preview;
 use super::{Destination, Game, Menu, Result};
 use crate::darkness::movesets::playstation;
-use crate::visuals::appearance::{library::Library, picker::Source};
-use std::{path::Path, sync::Arc, thread::JoinHandle};
-use tenchu_assets::{darkness::motions, executable::Executable};
+use crate::visuals::appearance::picker::Source;
+use crate::window::roster::Roster;
+use std::{path::Path, sync::Arc};
+use tenchu_assets::darkness::motions;
 
 #[derive(Default)]
 pub(super) struct Cast {
-    discs: Option<Discs>,
+    roster: Roster,
     heroes: Vec<motions::Hero>,
-    loading: Option<JoinHandle<Discs>>,
-}
-
-#[derive(Default)]
-struct Discs {
-    library: Library,
-    splines: Vec<(Source, [[i16; 4]; 33])>,
-    errors: Vec<String>,
-}
-
-impl Discs {
-    fn read() -> Self {
-        let mut discs = Self::default();
-        if let Err(error) = discs.gaisen() {
-            discs.errors.push(format!("Shinobi Gaisen · {error}"));
-        }
-        if let Some(path) = crate::tenchu1::discs::path(tenchu_assets::tenchu1::Edition::Demo)
-            && let Err(error) =
-                crate::source::open_disc(&path).and_then(|disc| discs.library.load_demo(&disc))
-        {
-            discs.errors.push(format!("T1 demo · {error}"));
-        }
-        for (edition, path) in crate::tenchu2::menu::known_discs() {
-            if let Err(error) = discs.tenchu2(&path, Source::of(edition.model_prefix())) {
-                discs.errors.push(format!("{} · {error}", edition.name()));
-            }
-        }
-        discs
-    }
-
-    fn gaisen(&mut self) -> Result<()> {
-        if let Some(path) = Destination::Gaisen.connected()? {
-            let assets = crate::startup::open(&path)?;
-            self.library = Library::load_gaisen(&assets)?;
-            let basis = Executable::new(&assets.executable)?.math_tables()?.hermite;
-            self.splines.push((Source::Gaisen, basis));
-        }
-        Ok(())
-    }
-
-    fn tenchu2(&mut self, path: &Path, source: Source) -> Result<()> {
-        let disc = crate::source::open_disc(path)?;
-        self.library.load_tenchu2(&disc)?;
-        self.splines.push((
-            source,
-            tenchu_assets::tenchu2::motions::spline_basis(&disc)?,
-        ));
-        Ok(())
-    }
-
-    fn basis(&self, id: &str) -> Option<&[[i16; 4]; 33]> {
-        let source = Source::of(id);
-        self.splines
-            .iter()
-            .find(|(s, _)| *s == source)
-            .map(|(_, basis)| basis)
-    }
 }
 
 impl Cast {
     pub(super) fn randomizer_catalog(&self) -> crate::randomizer::Catalog {
         let mut catalog = crate::randomizer::Catalog::darkness();
-        if let Some(discs) = &self.discs {
+        if let Some(discs) = &self.roster.discs {
             catalog.darkness_bodies(&discs.library);
         }
         catalog
@@ -81,6 +25,7 @@ impl Cast {
         for (slot, id) in bodies.iter().enumerate() {
             let Some(id) = id else { continue };
             let body = self
+                .roster
                 .discs
                 .as_ref()
                 .and_then(|discs| discs.library.get(id))
@@ -96,68 +41,14 @@ impl Cast {
     }
 
     pub(super) fn load(&mut self, menu: &mut Menu, wait: bool) {
-        if self.discs.is_some() {
+        if self.roster.discs.is_some() {
             return;
         }
-        if self.loading.is_none() {
-            match std::thread::Builder::new()
-                .name("Player models".into())
-                .stack_size(8 << 20)
-                .spawn(Discs::read)
-            {
-                Ok(job) => self.loading = Some(job),
-                Err(error) => {
-                    menu.cast.status = error.to_string();
-                    self.discs = Some(Discs::default());
-                    return;
-                }
-            }
+        let discs = self.roster.load(Destination::Darkness, wait);
+        menu.cast.loading = discs.is_none();
+        if let Some(discs) = discs {
+            discs.populate(menu, true);
         }
-        if !wait && self.loading.as_ref().is_some_and(|job| !job.is_finished()) {
-            menu.cast.loading = true;
-            return;
-        }
-        menu.cast.loading = false;
-        let discs = self
-            .loading
-            .take()
-            .unwrap()
-            .join()
-            .unwrap_or_else(|_| Discs {
-                errors: vec!["Could not read the PlayStation character library.".into()],
-                ..Default::default()
-            });
-        menu.cast.status = discs.errors.join("\n");
-        let library = &discs.library;
-        let mut bodies: Vec<_> = library.bodies.iter().collect();
-        bodies.sort_by_key(|body| match body.id.split_once(':').map(|(_, name)| name) {
-            Some("0" | "rikimaru") => 0,
-            Some("1" | "ayame") => 1,
-            Some("tatumaru") => 2,
-            _ => 3,
-        });
-        for body in bodies {
-            if body.parts.len() != 15
-                || !body
-                    .parts
-                    .iter()
-                    .flat_map(|p| &p.geometry)
-                    .any(|g| !g.faces.is_empty())
-            {
-                continue;
-            }
-            let source = Source::of(&body.id).name();
-            let name = if body.is_tenchu2() {
-                body.name.clone()
-            } else {
-                format!("{} · {source}", body.name)
-            };
-            if discs.basis(&body.id).is_some() && playstation::compatible(library, body) {
-                menu.moveset_models.push((body.id.clone(), name.clone()));
-            }
-            menu.player_models.push((body.id.clone(), name));
-        }
-        self.discs = Some(discs);
     }
 
     fn load_heroes(&mut self, xbox: &Path) -> Result<()> {
@@ -175,7 +66,11 @@ impl Cast {
         id: &str,
     ) -> Result<usize> {
         self.load_heroes(xbox)?;
-        let discs = self.discs.as_ref().ok_or("Character library unavailable")?;
+        let discs = self
+            .roster
+            .discs
+            .as_ref()
+            .ok_or("Character library unavailable")?;
         let library = &discs.library;
         let body = library.get(id).ok_or_else(|| {
             format!(
@@ -195,7 +90,11 @@ impl Cast {
         if !id.contains(':') {
             return game.set_player_body(slot, id);
         }
+        if let Some(character) = self.roster.discs.as_ref().and_then(|d| d.character(id)) {
+            return game.set_imported_body(slot, character);
+        }
         let body = self
+            .roster
             .discs
             .as_ref()
             .and_then(|d| d.library.get(id))
@@ -258,7 +157,7 @@ mod tests {
             dressed.tick([Some(Pad::default()), Some(Pad::default()), None, None])?;
             assert_eq!(dressed.player_body(0), Some(id.as_str()));
         }
-        println!("Loaded {} PS1 outfits", menu.player_models.len());
+        println!("Loaded {} connected outfits", menu.player_models.len());
         let mut original = open()?;
         let mut game = open()?;
         for (id, _) in &menu.moveset_models {
@@ -307,7 +206,7 @@ mod tests {
     #[ignore = "requires TENCHU_DISC and TENCHU_RFD_DISC"]
     fn borrowed_sword_power_reaches_a_guard_and_survives_rewind() -> Result<()> {
         let xbox = std::path::PathBuf::from(std::env::var_os("TENCHU_RFD_DISC").unwrap());
-        let mut discs = Discs::default();
+        let mut discs = crate::window::roster::Discs::default();
         discs.gaisen()?;
         let body = discs.library.get("disc:1").unwrap();
         let heroes = motions::load(&crate::source::open_disc(&xbox)?)?;

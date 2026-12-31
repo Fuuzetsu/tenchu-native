@@ -2297,3 +2297,47 @@ fn kurenai_disc_stage_blur() -> Result<()> {
     assert!(clear == draw(&mut first, &assets, &w, &target, "")?);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires Kurenai, Gaisen, T2 JP, RFD and a graphics adapter"]
+fn kurenai_disc_connected_outfits() -> Result<()> {
+    use super::super::wardrobe::{PLAYERS, Wardrobe};
+    use crate::settings::Settings;
+    let (mut g, assets, w) = coop()?;
+    let target = g.gpu.capture_target([1280, 480]);
+    g.options.hud = false;
+    let mut wardrobe = Wardrobe::default();
+    let random = w.mission.random;
+    let original = draw(&mut g, &assets, &w, &target, "connected-original")?;
+    for (i, models) in [
+        ["disc:0", "tenchu2-jp:tatumaru"],
+        ["pack:rfd/pl00", "pack:rfd/pl01"],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let settings = Settings {
+            kurenai_imported_bodies: models.map(String::from),
+            ..Default::default()
+        };
+        wardrobe.fit(&assets, &w, &settings)?;
+        g.poses.dress(&wardrobe, 1.);
+        for actor in PLAYERS {
+            assert!(g.poses.replacement(actor).unwrap().resource >= 0x8000);
+        }
+        let image = draw(&mut g, &assets, &w, &target, &format!("connected-{i}"))?;
+        assert!(
+            changed(&original, &image)
+                .into_iter()
+                .all(|count| count > 800)
+        );
+        assert_eq!(random, w.mission.random);
+    }
+    let unavailable = Settings {
+        kurenai_imported_bodies: ["disc:missing".into(), String::new()],
+        ..Default::default()
+    };
+    wardrobe.fit(&assets, &w, &unavailable)?;
+    assert!(wardrobe.heroes.iter().all(Option::is_none));
+    Ok(())
+}

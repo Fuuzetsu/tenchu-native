@@ -225,6 +225,9 @@ impl Pack {
         #[cfg(not(target_arch = "wasm32"))]
         let pack = {
             let mut pack = self;
+            if let Err(error) = crate::kurenai::models::include_models(&mut pack) {
+                eprintln!("Kurenai models unavailable: {error}");
+            }
             if let Err(error) = crate::darkness::include_models(&mut pack) {
                 eprintln!("Resource disc models unavailable: {error}");
             }

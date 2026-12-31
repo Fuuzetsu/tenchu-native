@@ -112,6 +112,7 @@ pub fn choices(
             library
                 .bodies
                 .iter()
+                .filter(|b| b.has_player_texture())
                 .map(|b| (b.id.clone(), b.name.clone())),
         );
     } else {
@@ -124,7 +125,8 @@ pub fn choices(
         }
     }
     for (id, body) in &pack.player_models {
-        let name = if id.starts_with("rfd/") || id.starts_with("woh/") {
+        let name = if id.starts_with("rfd/") || id.starts_with("woh/") || id.starts_with("kurenai/")
+        {
             body.name.clone()
         } else {
             format!("{} — folder", body.name)

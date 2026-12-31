@@ -1,7 +1,9 @@
 //! Local player models share the live pose, never the campaign's equipment.
 //! Extra attachment chains use the same hair physics on a private RNG copy.
+mod gallery;
 use super::campaign::{Campaign, Disc};
 use crate::settings::Settings;
+use crate::{startup::Destination, window::roster::Roster};
 use std::sync::Arc;
 use tenchu_assets::{
     Result,
@@ -16,11 +18,16 @@ use tenchu_kurenai::{
 #[derive(Default)]
 pub(super) struct Wardrobe {
     generation: u64,
+    roster: Roster,
+    stance: Option<Box<Model>>,
+    missing: [Option<String>; 2],
     pub heroes: [Option<Look>; 2],
 }
 
 pub(super) struct Look {
     pub skin: Arc<Skin>,
+    imported: String,
+    hero: usize,
     pub model: Box<Model>,
     pub previous: Attachments,
     field: u32,
@@ -45,15 +52,19 @@ pub(super) fn hero(world: &World, owner: usize) -> Option<tenchu_assets::kurenai
     (player.actor.model_resource == data.definition.model).then_some(data.definition.hero)
 }
 
-fn selected<'a>(world: &'a World, index: usize, settings: &Settings) -> Option<(u16, &'a Model)> {
-    let id = settings.kurenai_bodies[hero(world, index)? as usize]?;
+fn selected<'a>(world: &'a World, index: usize, settings: &Settings) -> Option<(usize, &'a Model)> {
+    let hero = hero(world, index)? as usize;
     let (model, equipped) = if index == 0 {
         (&world.player.model, world.display.player_archive)
     } else {
         let p = world.partner.as_deref()?;
         (&p.player.model, p.archive())
     };
-    (id != equipped).then_some((id, model))
+    let changed = settings.kurenai_bodies[hero].map_or_else(
+        || !settings.kurenai_imported_bodies[hero].is_empty(),
+        |id| id != equipped,
+    );
+    changed.then_some((hero, model))
 }
 
 impl Wardrobe {
@@ -82,16 +93,44 @@ impl Wardrobe {
 
     pub fn fit(&mut self, assets: &Disc, world: &World, settings: &Settings) -> Result<()> {
         for (index, entry) in self.heroes.iter_mut().enumerate() {
-            let Some((id, model)) = selected(world, index, settings) else {
+            let Some((hero, model)) = selected(world, index, settings) else {
                 *entry = None;
                 continue;
             };
-            if entry.as_ref().is_none_or(|look| look.skin.resource != id) {
-                let skin = assets.skin(id)?.ok_or("Missing Kurenai player model")?;
+            let native = settings.kurenai_bodies[hero];
+            let imported = &settings.kurenai_imported_bodies[hero];
+            if entry.as_ref().is_none_or(|look| {
+                look.hero != hero
+                    || native
+                        .map_or_else(|| look.imported != *imported, |id| look.skin.resource != id)
+            }) {
+                let skin = if let Some(id) = native {
+                    assets.skin(id)?.ok_or("Missing Kurenai player model")?
+                } else {
+                    if self.missing[hero].as_ref() == Some(imported) {
+                        *entry = None;
+                        continue;
+                    }
+                    let discs = self
+                        .roster
+                        .load(Destination::Kurenai, true)
+                        .ok_or("Missing library")?;
+                    match discs.outfit(assets, hero, imported) {
+                        Ok(skin) => skin,
+                        Err(error) => {
+                            eprintln!("Player model {imported} unavailable: {error}");
+                            self.missing[hero] = Some(imported.clone());
+                            *entry = None;
+                            continue;
+                        }
+                    }
+                };
                 let mut pose = Box::new(model.clone());
                 pose.attachments = Attachments::default();
                 *entry = Some(Look {
                     skin: Arc::new(skin),
+                    imported: imported.clone(),
+                    hero,
                     model: pose,
                     previous: Attachments::default(),
                     field: world.mission.total_count.wrapping_sub(1),
@@ -216,4 +255,16 @@ fn kurenai_body_settings_follow_the_hero() {
     s.validate();
     assert_eq!(s.kurenai_bodies, [None; 2]);
     assert_eq!(s.kurenai_weapons, [None; 2]);
+    s.kurenai_imported_bodies = ["disc:0".into(), "pack:rfd/pl01".into()];
+    let mut restored: Settings = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+    restored.validate();
+    assert_eq!(restored.kurenai_model(1), "pack:rfd/pl01");
+    restored.retro = true;
+    assert!(restored.rendering().kurenai_model(1).is_empty());
+    restored.retro = false;
+    assert!(Item::KurenaiBody(0).change_setting(&mut restored, 1));
+    assert_eq!(restored.kurenai_model(0), "pack:kurenai/0");
+    assert!(Item::KurenaiBody(0).reset_setting(&mut restored));
+    assert!(restored.kurenai_model(0).is_empty());
+    assert_eq!(restored.kurenai_model(1), "pack:rfd/pl01");
 }

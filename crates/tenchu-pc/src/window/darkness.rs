@@ -364,6 +364,7 @@ impl Session {
 
     fn toggle(&mut self) {
         self.panel.touch_controls = false;
+        self.panel.model_picker = false;
         self.panel.campaigns.open = false;
         self.panel.open = !self.panel.open;
         if self.panel.open {
@@ -467,6 +468,8 @@ impl Session {
             KeyCode::Escape if self.panel.open => {
                 if self.panel.touch_controls {
                     self.panel.touch_controls = false;
+                } else if self.panel.model_picker {
+                    self.panel.model_picker = false;
                 } else if self.panel.campaigns.open {
                     self.panel.campaigns.open = false;
                 } else if self.controls.editor.open {
@@ -511,6 +514,7 @@ impl Session {
             }
             KeyCode::F6 => {
                 self.launcher = !self.launcher;
+                self.panel.model_picker = false;
                 self.panel.campaigns.open = false;
                 self.controls.close_editor();
                 self.presets.open = false;

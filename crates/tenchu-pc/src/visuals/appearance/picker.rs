@@ -43,6 +43,7 @@ pub(crate) enum Source {
     Japan,
     Darkness,
     Wrath,
+    Kurenai,
     Folder,
 }
 
@@ -58,6 +59,8 @@ impl Source {
             Self::Darkness
         } else if id.starts_with("pack:woh/") {
             Self::Wrath
+        } else if id.starts_with("pack:kurenai/") {
+            Self::Kurenai
         } else if id.starts_with("pack:") {
             Self::Folder
         } else {
@@ -74,10 +77,148 @@ impl Source {
             Self::Darkness => "Return from Darkness",
             Self::Wrath => "Wrath of Heaven",
             Self::Folder => "Custom folder",
+            Self::Kurenai => "Tenchu Kurenai",
         }
     }
 }
 
+pub(crate) struct Gallery {
+    pub viewport: egui::Rect,
+    pub tiles: Vec<(String, egui::Rect)>,
+    pub clicked: Option<String>,
+    pub hovered: bool,
+}
+
+type TileActions<'a> = &'a mut dyn FnMut(&mut egui::Ui, usize);
+
+pub(crate) fn gallery(
+    ui: &mut egui::Ui,
+    choices: &[(String, String)],
+    selected: &str,
+    reset: bool,
+    modal: bool,
+    mut actions: Option<TileActions<'_>>,
+) -> Gallery {
+    let height = if actions.is_some() { 176. } else { 152. };
+    let mut clicked = None;
+    let mut hovered = false;
+    let columns = ((ui.available_width() + 6.0) / 112.0).floor().max(1.0) as usize;
+
+    let mut tiles = Vec::new();
+    let mut scroll = egui::ScrollArea::vertical()
+        .id_salt("model-gallery")
+        .auto_shrink([false, true])
+        .max_height(if modal {
+            (ui.ctx().screen_rect().height() - 208.0).clamp(120.0, 420.0)
+        } else {
+            (ui.ctx().screen_rect().bottom() - ui.cursor().top() - 100.0).clamp(120.0, 420.0)
+        });
+    if reset {
+        scroll = scroll.vertical_scroll_offset(0.0);
+    }
+    let result = scroll.show_rows(ui, height, choices.len().div_ceil(columns), |ui, rows| {
+        let width = (ui.available_width() - 6.0 * (columns - 1) as f32) / columns as f32;
+        for row in rows {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (index, (id, name)) in
+                    choices.iter().enumerate().skip(row * columns).take(columns)
+                {
+                    let (key, bounds) = ui.allocate_space(egui::vec2(width, height));
+                    let rect = egui::Rect::from_min_size(bounds.min, egui::vec2(width, 152.));
+                    let response = ui.interact(rect, key, egui::Sense::click());
+                    if !ui.is_rect_visible(bounds) {
+                        continue;
+                    }
+
+                    if let Some(actions) = &mut actions {
+                        let controls = egui::Rect::from_min_max(rect.left_bottom(), bounds.max);
+                        let mut child = ui.new_child(
+                            egui::UiBuilder::new()
+                                .id_salt(index)
+                                .max_rect(controls)
+                                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                        );
+                        child.spacing_mut().item_spacing.x = 1.;
+                        child.spacing_mut().button_padding.x = 2.;
+                        actions(&mut child, index);
+                    }
+                    let active = id == selected;
+                    let color = if active {
+                        egui::Color32::from_rgb(61, 77, 94)
+                    } else {
+                        egui::Color32::from_rgb(31, 37, 44)
+                    };
+                    ui.painter().rect_filled(rect.shrink(1.0), 4.0, color);
+                    if active || response.hovered() {
+                        ui.painter().rect_stroke(
+                            rect.shrink(1.0),
+                            4.0,
+                            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(234, 198, 133)),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
+                    let label = if id.is_empty() {
+                        "Original"
+                    } else {
+                        name.split(" · ").next().unwrap_or(name)
+                    };
+                    let galley = ui.painter().layout(
+                        label.into(),
+                        egui::FontId::proportional(12.0),
+                        egui::Color32::WHITE,
+                        width - 8.0,
+                    );
+                    ui.painter().galley(
+                        egui::pos2(
+                            rect.center().x - galley.size().x / 2.0,
+                            rect.bottom() - 32.0,
+                        ),
+                        galley,
+                        egui::Color32::WHITE,
+                    );
+                    if response.clicked() {
+                        clicked = Some(id.clone());
+                    }
+                    if response.hovered() {
+                        hovered = true;
+                    }
+                    response.on_hover_text(format!("{name}\n{id}\nClick to apply"));
+                    tiles.push((
+                        id.clone(),
+                        egui::Rect::from_min_max(
+                            rect.min + egui::vec2(4.0, 4.0),
+                            rect.max - egui::vec2(4.0, 34.0),
+                        ),
+                    ));
+                }
+            });
+        }
+    });
+    let viewport = result.inner_rect;
+
+    Gallery {
+        viewport,
+        tiles,
+        clicked,
+        hovered,
+    }
+}
+
+pub(crate) fn search(ui: &mut egui::Ui, search: &mut String) {
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.small_button("Clear").clicked() {
+                search.clear();
+            }
+            ui.add(
+                egui::TextEdit::singleline(search)
+                    .hint_text("Search model name or ID…")
+                    .desired_width(f32::INFINITY),
+            );
+        });
+    });
+}
 pub struct State<'a> {
     pub picker: &'a mut Picker,
     pub library: Option<&'a Library>,
@@ -423,7 +564,14 @@ impl State<'_> {
             self.picker.selection = Some(settings.player_model.clone());
         }
         let previous_source = self.picker.source;
-        if matches!(previous_source, Source::Darkness | Source::Wrath) {
+        if matches!(
+            previous_source,
+            Source::Darkness | Source::Wrath | Source::Kurenai
+        ) && !menu
+            .player_models
+            .iter()
+            .any(|(id, _)| Source::of(id) == previous_source)
+        {
             self.picker.source = menu
                 .player_models
                 .iter()
@@ -439,6 +587,7 @@ impl State<'_> {
                 Source::Japan,
                 Source::Darkness,
                 Source::Wrath,
+                Source::Kurenai,
                 Source::Folder,
             ] {
                 if source == Source::Gaisen
@@ -468,18 +617,7 @@ impl State<'_> {
             });
         }
         let previous_search = self.picker.search.clone();
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Clear").clicked() {
-                    self.picker.search.clear();
-                }
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.picker.search)
-                        .hint_text("Search model name or ID…")
-                        .desired_width(f32::INFINITY),
-                );
-            });
-        });
+        search(ui, &mut self.picker.search);
         let query = self.picker.search.to_lowercase();
         let choices: Vec<_> = menu
             .player_models
@@ -505,87 +643,27 @@ impl State<'_> {
             .library
             .and_then(|l| l.get(&settings.player_model))
             .map_or(settings.player_model.as_str(), |b| b.id.as_str());
-        let columns = ((ui.available_width() + 6.0) / 112.0).floor().max(1.0) as usize;
-        let mut visible = BTreeSet::new();
-        let mut tiles = Vec::new();
-        let mut scroll = egui::ScrollArea::vertical()
-            .id_salt("model-gallery")
-            .auto_shrink([false, true])
-            .max_height(if menu.model_picker {
-                (ui.ctx().screen_rect().height() - 208.0).clamp(120.0, 420.0)
-            } else {
-                (ui.ctx().screen_rect().bottom() - ui.cursor().top() - 100.0).clamp(120.0, 420.0)
-            });
-        if previous_search != self.picker.search || previous_source != self.picker.source {
-            scroll = scroll.vertical_scroll_offset(0.0);
+        let Gallery {
+            tiles,
+            viewport,
+            clicked,
+            hovered,
+        } = gallery(
+            ui,
+            &choices,
+            selected,
+            previous_search != self.picker.search || previous_source != self.picker.source,
+            menu.model_picker,
+            None,
+        );
+        if let Some(id) = clicked {
+            edits.push(Edit::Preference(Preference::PlayerModel(id)));
         }
-        let result = scroll.show_rows(ui, 152.0, choices.len().div_ceil(columns), |ui, rows| {
-            let width = (ui.available_width() - 6.0 * (columns - 1) as f32) / columns as f32;
-            for row in rows {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    for (id, name) in choices.iter().skip(row * columns).take(columns) {
-                        let (rect, response) =
-                            ui.allocate_exact_size(egui::vec2(width, 152.0), egui::Sense::click());
-                        if !ui.is_rect_visible(rect) {
-                            continue;
-                        }
-                        visible.insert(id.clone());
-                        let active = id == selected;
-                        let color = if active {
-                            egui::Color32::from_rgb(61, 77, 94)
-                        } else {
-                            egui::Color32::from_rgb(31, 37, 44)
-                        };
-                        ui.painter().rect_filled(rect.shrink(1.0), 4.0, color);
-                        if active || response.hovered() {
-                            ui.painter().rect_stroke(
-                                rect.shrink(1.0),
-                                4.0,
-                                egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(234, 198, 133)),
-                                egui::StrokeKind::Inside,
-                            );
-                        }
-                        let label = if id.is_empty() {
-                            "Original"
-                        } else {
-                            name.split(" · ").next().unwrap_or(name)
-                        };
-                        let galley = ui.painter().layout(
-                            label.into(),
-                            egui::FontId::proportional(12.0),
-                            egui::Color32::WHITE,
-                            width - 8.0,
-                        );
-                        ui.painter().galley(
-                            egui::pos2(
-                                rect.center().x - galley.size().x / 2.0,
-                                rect.bottom() - 32.0,
-                            ),
-                            galley,
-                            egui::Color32::WHITE,
-                        );
-                        if response.clicked() {
-                            edits.push(Edit::Preference(Preference::PlayerModel(id.clone())));
-                        }
-                        if response.hovered() {
-                            menu.hovered = Some(Item::PlayerModel);
-                            menu.row = 0;
-                        }
-                        response
-                            .on_hover_text(format!("{name}\n{id}\nClick to apply · R: Original"));
-                        tiles.push((
-                            id.clone(),
-                            egui::Rect::from_min_max(
-                                rect.min + egui::vec2(4.0, 4.0),
-                                rect.max - egui::vec2(4.0, 34.0),
-                            ),
-                        ));
-                    }
-                });
-            }
-        });
-        let viewport = result.inner_rect;
+        if hovered {
+            menu.hovered = Some(Item::PlayerModel);
+            menu.row = 0;
+        }
+        let visible: BTreeSet<_> = tiles.iter().map(|(id, _)| id.clone()).collect();
         let mut frame = Frame::new(
             [
                 viewport.width().ceil() as usize,

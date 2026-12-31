@@ -250,7 +250,8 @@ impl Library {
                 native: None,
             });
         }
-        share_bear_textures(&mut library.bodies);
+        share_textures(&mut library.bodies, ["HUMAN/KOGUMA.MAD", "HUMAN/KUMA.MAD"]);
+        share_textures(&mut library.bodies, ["HUMAN/JOCHU2.MAD", "HUMAN/JOCHU.MAD"]);
         let mut extra_clips = BTreeMap::new();
         for path in assets
             .archive
@@ -375,19 +376,19 @@ fn idle(
         .find_map(|r| clips.iter().position(|c| c.id == r.clip))
 }
 
-// KOGUMA has KUMA's topology at a different size. Its texture page is
-// empty in the bear's mission VRAM. Use the matching UVs and palettes.
-fn share_bear_textures(bodies: &mut [Body]) {
-    let [Some(cub), Some(bear)] = ["HUMAN/KOGUMA.MAD", "HUMAN/KUMA.MAD"]
-        .map(|path| bodies.iter().position(|b| b.resource == path))
+// KOGUMA and JOCHU2 have absent or incomplete texture pages. Borrow
+// UVs and palettes only if every face matches the complete model.
+fn share_textures(bodies: &mut [Body], pair: [&str; 2]) {
+    let [Some(alternate), Some(original)] =
+        pair.map(|path| bodies.iter().position(|b| b.resource == path))
     else {
         return;
     };
-    let Ok([cub, bear]) = bodies.get_disjoint_mut([cub, bear]) else {
+    let Ok([alternate, original]) = bodies.get_disjoint_mut([alternate, original]) else {
         return;
     };
-    let mut parts = cub.parts.clone();
-    let mut adult = bear
+    let mut parts = alternate.parts.clone();
+    let mut faces = original
         .parts
         .iter()
         .flat_map(|p| &p.geometry)
@@ -397,7 +398,7 @@ fn share_bear_textures(bodies: &mut [Body]) {
         .flat_map(|p| &mut p.geometry)
         .flat_map(|g| &mut g.faces)
     {
-        let Some(source) = adult.next() else { return };
+        let Some(source) = faces.next() else { return };
         if !face
             .corners
             .iter()
@@ -411,9 +412,9 @@ fn share_bear_textures(bodies: &mut [Body]) {
             corner.uv = original.uv;
         }
     }
-    if adult.next().is_none() {
-        cub.parts = parts;
-        cub.vram = bear.vram.clone();
+    if faces.next().is_none() {
+        alternate.parts = parts;
+        alternate.vram = original.vram.clone();
     }
 }
 
@@ -455,6 +456,12 @@ fn label(name: &str) -> String {
 }
 
 impl Body {
+    pub(crate) fn has_player_texture(&self) -> bool {
+        // Gaisen kept the unused boss mesh but omitted its palettes.
+        // The demo's textured TUZI has its own resource and remains selectable.
+        self.resource != "HUMAN/TUZI.MAD"
+    }
+
     pub fn is_tenchu2(&self) -> bool {
         self.resource.starts_with("tenchu2/")
     }

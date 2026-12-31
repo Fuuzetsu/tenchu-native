@@ -21,11 +21,13 @@ const SIGNATURE: &str = "kurenai-jp-19";
 // Keep jp-19's array length and the optional tracks position. Older readers
 // ignore the new member inside the graphics object. Default views (including
 // room sync) still write the original bytes.
-#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Players {
     split: KurenaiSplit,
     hide_partner: bool,
     bodies: [Option<u16>; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    imported: Option<[String; 2]>,
     weapons: [Option<u16>; 2],
     all_areas: bool,
 }
@@ -54,6 +56,11 @@ impl<G, T> Visuals<G, T> {
             split: s.kurenai_split,
             hide_partner: !s.kurenai_partner_marker,
             bodies: s.kurenai_bodies,
+            imported: s
+                .kurenai_imported_bodies
+                .iter()
+                .any(|id| !id.is_empty())
+                .then(|| s.kurenai_imported_bodies.clone()),
             weapons: s.kurenai_weapons,
             all_areas: s.kurenai_all_areas,
         };
@@ -90,6 +97,7 @@ impl View {
         s.kurenai_split = players.split;
         s.kurenai_partner_marker = !players.hide_partner;
         s.kurenai_bodies = players.bodies;
+        s.kurenai_imported_bodies = players.imported.unwrap_or_default();
         s.kurenai_weapons = players.weapons;
         s.kurenai_all_areas = players.all_areas;
         s.validate_kurenai_view();

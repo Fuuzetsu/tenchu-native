@@ -52,20 +52,30 @@ pub(super) fn rest_rotation(joint: usize) -> Mat3 {
 
 fn include(pack: &mut Pack, character: Character, edition: super::Edition) -> Result<()> {
     let id = format!("{}/{}", edition.prefix(), character.id);
-    let (name, humanoid) = match edition {
-        super::Edition::Xbox => (
-            super::catalog::name(&character.id),
-            super::catalog::humanoid(&character.id),
-        ),
+    let (name, humanoid) = label(&character.id, edition)?;
+    include_character(pack, character, id, name, humanoid)
+}
+
+pub(crate) fn label(key: &str, edition: super::Edition) -> Result<(String, bool)> {
+    Ok(match edition {
+        super::Edition::Xbox => (super::catalog::name(key), super::catalog::humanoid(key)),
         super::Edition::Ps2 => {
-            let offset =
-                usize::from_str_radix(&character.id, 16).map_err(|_| "Invalid PS2 model offset")?;
+            let offset = usize::from_str_radix(key, 16).map_err(|_| "Invalid PS2 model offset")?;
             let name = super::catalog::ps2::name(offset)
                 .map(str::to_owned)
                 .unwrap_or_else(|| format!("Model {offset:08X}"));
             (name, super::catalog::ps2::humanoid(offset))
         }
-    };
+    })
+}
+
+pub(crate) fn include_character(
+    pack: &mut Pack,
+    character: Character,
+    id: String,
+    name: String,
+    humanoid: bool,
+) -> Result<()> {
     let positions: Vec<Vec3> = ANCHORS
         .iter()
         .map(|&joint| {
@@ -119,7 +129,7 @@ fn include(pack: &mut Pack, character: Character, edition: super::Edition) -> Re
         })
         .collect();
     for (i, texture) in character.textures.into_iter().enumerate() {
-        let material = format!("darkness/{}/{i}", character.id);
+        let material = format!("darkness/{id}/{i}");
         pack.images.insert(
             material.clone(),
             Arc::new(Image {
@@ -171,7 +181,7 @@ fn include(pack: &mut Pack, character: Character, edition: super::Edition) -> Re
         weights[part].extend(skin);
         triangles[part].push(obj::Triangle {
             corners,
-            material: format!("darkness/{}/{}", character.id, triangle.texture),
+            material: format!("darkness/{id}/{}", triangle.texture),
         });
     }
     for (i, (triangles, weights)) in triangles.into_iter().zip(weights).enumerate() {

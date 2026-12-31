@@ -806,6 +806,7 @@ impl Item {
                     );
                 }
                 Item::KurenaiBody(hero @ 0..=1) => {
+                    settings.kurenai_imported_bodies[hero].clear();
                     settings.kurenai_bodies[hero] = cycle(
                         settings.kurenai_bodies[hero],
                         &super::menu::KURENAI_BODIES.map(|(id, _)| id),
@@ -920,7 +921,10 @@ impl Item {
                 Item::Filtering => settings
                     .graphics
                     .set_filtering(defaults.graphics.filtering()),
-                Item::KurenaiBody(hero @ 0..=1) => settings.kurenai_bodies[hero] = None,
+                Item::KurenaiBody(hero @ 0..=1) => {
+                    settings.kurenai_bodies[hero] = None;
+                    settings.kurenai_imported_bodies[hero].clear();
+                }
                 Item::KurenaiWeapon(hero @ 0..=1) => settings.kurenai_weapons[hero] = None,
                 Item::KurenaiVoice(hero @ 0..=1) => {
                     settings.kurenai_voices[hero] = defaults.kurenai_voices[hero];

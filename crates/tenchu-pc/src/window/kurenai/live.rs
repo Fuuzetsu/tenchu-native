@@ -68,6 +68,14 @@ use winit::{
     window::{Fullscreen, Window, WindowId},
 };
 
+#[cfg(test)]
+pub(super) fn high_preset(retro: bool) -> super::graphics::Options {
+    let mut settings = Settings::default();
+    settings.set_visual_preset(crate::settings::presets::MODERN_HIGH);
+    settings.retro = retro;
+    Session::render_options(&settings.rendering(), None)
+}
+
 fn ms(start: Instant) -> f32 {
     start.elapsed().as_secs_f32() * 1000.
 }

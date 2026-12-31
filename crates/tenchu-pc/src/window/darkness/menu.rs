@@ -497,7 +497,11 @@ impl Session {
         if self.controls.capturing() {
             return;
         }
-        if self.panel.campaigns.open || self.panel.combat_sounds.open || self.panel.touch_controls {
+        if self.panel.campaigns.open
+            || self.panel.combat_sounds.open
+            || self.panel.touch_controls
+            || self.panel.model_picker
+        {
             if let Some(controls::Command::Menu(Action::Back)) =
                 controls::gamepad_command(pressed, false, false, self.settings.menu_buttons())
             {
@@ -505,6 +509,7 @@ impl Session {
                     self.close_audio();
                 } else {
                     self.panel.campaigns.open = false;
+                    self.panel.model_picker = false;
                     self.panel.touch_controls = false;
                 }
             }
@@ -525,6 +530,7 @@ impl Session {
         if self.presets.open
             || self.controls.editor.open
             || self.panel.campaigns.open
+            || self.panel.model_picker
             || ctx.wants_keyboard_input()
         {
             return;

@@ -185,6 +185,7 @@ pub struct Settings {
     pub kurenai_menu_guide: bool,
     pub kurenai_english_menus: bool,
     pub kurenai_english_subtitles: bool,
+    pub kurenai_imported_bodies: [String; 2],
     pub kurenai_bodies: [Option<u16>; 2],
     pub kurenai_weapons: [Option<u16>; 2],
     pub kurenai_voices: [tenchu_assets::kurenai::player::Hero; 2],
@@ -330,6 +331,7 @@ impl Default for Settings {
             kurenai_menu_guide: false,
             kurenai_english_menus: false,
             kurenai_english_subtitles: false,
+            kurenai_imported_bodies: Default::default(),
             kurenai_bodies: [None; 2],
             kurenai_weapons: [None; 2],
             kurenai_voices: [
@@ -371,6 +373,13 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub(crate) fn kurenai_model(&self, hero: usize) -> String {
+        self.kurenai_bodies[hero].map_or_else(
+            || self.kurenai_imported_bodies[hero].clone(),
+            |id| format!("pack:kurenai/{id}"),
+        )
+    }
+
     pub(crate) fn style_id(&self) -> Option<&str> {
         self.model_moveset
             .then_some(if self.moveset_model.is_empty() {
@@ -563,6 +572,7 @@ impl Settings {
         original.kurenai_widescreen = false;
         original.kurenai_all_areas = false;
         original.kurenai_hud_size = 100;
+        original.kurenai_imported_bodies = Default::default();
         original.kurenai_bodies = [None; 2];
         original.kurenai_weapons = [None; 2];
         original.player_model.clear();

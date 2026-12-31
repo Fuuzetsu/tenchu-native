@@ -138,7 +138,11 @@ fn show_on_screen(
         }
         return edits;
     }
-    if menu.model_picker && runtime.unavailable(Item::PlayerModel).is_none() {
+    let cast_picker = matches!(runtime, Runtime::Darkness | Runtime::Kurenai);
+    if menu.model_picker
+        && menu.page == Page::PlayerModel
+        && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none())
+    {
         egui::Modal::new("player-model-gallery".into()).show(ctx, |ui| {
             ui.set_width((ctx.screen_rect().width() - 48.0).min(640.0));
             ui.horizontal(|ui| {
@@ -147,7 +151,9 @@ fn show_on_screen(
                     menu.model_picker = false;
                 }
             });
-            if let Some(models) = &mut models {
+            if cast_picker {
+                cast::show(ui, menu, settings, &mut edits, runtime == Runtime::Kurenai);
+            } else if let Some(models) = &mut models {
                 models.show(ui, menu, settings, &mut edits);
             }
         });
@@ -313,6 +319,7 @@ fn show_on_screen(
                     ui.set_width(ui.available_width());
                     egui::ScrollArea::vertical()
                         .id_salt(("settings-page", menu.page))
+                        .drag_to_scroll(mobile || menu.page!=Page::PlayerModel || ctx.input(|i|i.any_touches()))
                         .max_height(body_height)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
@@ -392,8 +399,21 @@ fn show_on_screen(
                         crate::online::ui::artwork(ui, runtime);
                         ui.separator();
                     }
-                    if runtime == Runtime::Darkness && menu.page == Page::PlayerModel {
-                        cast::show(ui, menu, settings, &mut edits);
+                    if menu.page == Page::PlayerModel && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none()) {
+                        if menu.reveal_row && menu.row==0 {
+                            ui.scroll_to_cursor(Some(egui::Align::TOP));
+                            menu.reveal_row=false;
+                        }
+                        if ui.button("Choose player model…").clicked() {
+                            menu.model_picker=true;
+                        }
+                        if !compact {
+                            if cast_picker {
+                                cast::show(ui, menu, settings, &mut edits, runtime==Runtime::Kurenai);
+                            } else if let Some(models)=&mut models {
+                                models.show(ui, menu, settings, &mut edits);
+                            }
+                        }
                     }
                     if matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) && menu.page == Page::PlayerModel {
                         available_ui(ui, runtime, Item::PlayerModel, |ui| {
@@ -402,9 +422,6 @@ fn show_on_screen(
                             {
                                 menu.mix_editor = Some(super::mix::Editor::new(library, &menu.moveset_models, settings));
                             }
-                            if ui.button("Choose player model…").clicked() {
-                                menu.model_picker = true;
-                            }
                             available_ui(ui, runtime, Item::ReloadModels, |ui| {
                                 ui.label("Model folder (optional)");
                                 ui.add(
@@ -412,7 +429,7 @@ fn show_on_screen(
                                         .desired_width(f32::INFINITY)
                                         .hint_text("Path to an exported or custom model pack"),
                                 );
-                                ui.weak("Choose a body below. Folder edits apply on Load / reload.");
+                                ui.weak("Folder edits apply on Load / reload.");
                             });
                             if runtime == Runtime::Tenchu2 {
                                 ui.weak("Bodies also apply to 3D cutscenes. Moveset and equipment swaps apply when standing or crouching during gameplay. Weapons and voices can follow the moveset or use independent choices. Items, paired kills and unsupported scripted attacks retain host behavior.");
@@ -436,6 +453,11 @@ fn show_on_screen(
                         ui.separator();
                     }
                     let mut rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
+                    if runtime == Runtime::Kurenai && !menu.player_models.is_empty() {
+                        for row in &mut rows {
+                            if let Item::KurenaiBody(hero)=row.item { row.value=settings.kurenai_model(hero); }
+                        }
+                    }
                     if runtime == Runtime::Kurenai && let Some(row) = rows.iter_mut().find(|r|r.item == Item::Antialiasing) {
                         row.value = menu::sample_label(super::edit::supported_samples(samples, settings.graphics.samples));
                     }
@@ -545,7 +567,6 @@ fn show_on_screen(
                         ui.separator();
                         if let Some(models) = &mut models {
                             models.show_deaths(ui, settings);
-                            if !compact { models.show(ui, menu, settings, &mut edits); }
                         }
                     }
             ui.separator();
@@ -640,10 +661,11 @@ fn widget(
             | Item::VoiceModel
             | Item::RfdBody(_)
             | Item::RfdMoveset(_)
-    ) {
+    ) || (matches!(item, Item::KurenaiBody(_)) && !menu.player_models.is_empty())
+    {
         let styles;
         let (choices, search, fallback) = match item {
-            Item::RfdBody(_) => (
+            Item::RfdBody(_) | Item::KurenaiBody(_) => (
                 &menu.player_models,
                 &mut menu.cast.body_search,
                 "Unavailable body",
@@ -673,6 +695,7 @@ fn widget(
                 },
             ),
         };
+
         let selected = choices
             .iter()
             .find(|(id, _)| id == &row.value)
@@ -696,7 +719,7 @@ fn widget(
                         && ui.selectable_label(id == &row.value, name).clicked()
                     {
                         edits.push(match item {
-                            Item::RfdBody(_) | Item::RfdMoveset(_) => {
+                            Item::RfdBody(_) | Item::RfdMoveset(_) | Item::KurenaiBody(_) => {
                                 let current = choices
                                     .iter()
                                     .position(|(id, _)| *id == row.value)

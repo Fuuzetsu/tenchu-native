@@ -9,6 +9,10 @@ fn darkness_character_gallery() {
     assert!(Pack::bodies(missing.to_str().unwrap()).is_err());
     let bodies = Pack::remembered_bodies(missing.to_str().unwrap());
     assert!(bodies.player_models.len() >= if disc.is_xbox() { 98 } else { 89 });
+    if std::env::var_os("TENCHU_KURENAI_DISC").is_some() {
+        assert!(bodies.player_models.contains_key("kurenai/0"));
+        assert!(bodies.player_models.contains_key("kurenai/5"));
+    }
     let assets = tenchu_assets::game::GameAssets::open(
         crate::source::open_disc(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap(),
     )
@@ -35,14 +39,13 @@ fn darkness_character_gallery() {
         };
         for id in bodies.player_models.keys() {
             let selection = format!("pack:{id}");
-            assert!(
-                Source::of(&selection)
-                    == if disc.is_xbox() {
-                        Source::Darkness
-                    } else {
-                        Source::Wrath
-                    }
-            );
+            let expected = match id.split_once('/').unwrap().0 {
+                "rfd" => Source::Darkness,
+                "woh" => Source::Wrath,
+                "kurenai" => Source::Kurenai,
+                other => panic!("Unrecognized model source {other}"),
+            };
+            assert!(Source::of(&selection) == expected);
             let mut preview = Preview::new(&selection, &state).unwrap();
             for (pose, time) in [0.0, 0.5, 1.0].into_iter().enumerate() {
                 let mut canvas = crate::frontend::raster::Canvas::with_size([384, 384]);

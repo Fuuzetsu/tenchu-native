@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.91.0 — 2027-01-01
+
 ### Tenchu 1
 
 - Choose the **US Stealth Assassins title screen**, **RNK item screen** and

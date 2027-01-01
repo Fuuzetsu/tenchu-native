@@ -1,20 +1,23 @@
 # Tenchu Native
 
+<a href="https://recomplauncher.com/game/tenchu-native"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A portable Rust engine for **Tenchu: Shinobi Gaisen**, **Tenchu 2**,
 **Return from Darkness** and **Tenchu Kurenai** with original game logic
 and optional modern graphics.
 
 **Each game runs with its own disc.** Choose the
 game you want to play. The launcher remembers your selection on desktop.
+[RecompLauncher setup](docs/install.md#recomplauncher) gives each game its own library tile.
 
 | Game | Disc to select |
 | --- | --- |
 | [Shinobi Gaisen](docs/install.md) | Japanese PlayStation SLPS-019.01 |
 | [Tenchu 2](docs/tenchu2-native.md) | Japanese PlayStation SLPS-030.40 |
 | [Return from Darkness](docs/rfd.md) | Xbox USA/Asia 41560026, full ISO or game-partition XISO |
-| [Tenchu Kurenai](docs/kurenai.md) · desktop and Android preview | Japanese PlayStation 2 SLPS-25384 ISO |
+| [Tenchu Kurenai](docs/kurenai.md) · desktop and Android preview | Japanese PlayStation 2 SLPS-25384 ISO or CHD |
 
-Keep PlayStation **.cue** files with their referenced **.bin** files.
+Keep PlayStation **.cue** files with their referenced **.bin** files, or use a raw CD **.chd**.
 No PlayStation BIOS is needed. Original game data is not included.
 The browser and experimental homebrew builds for [PlayStation Vita](docs/vita.md),
 [PlayStation 2](docs/ps2.md), [PlayStation 4](docs/ps4.md) and [PlayStation 5](docs/ps5.md) support

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.90.0 — 2027-01-01
+
 ### Settings
 
 - **F1** now opens a searchable index in the grey and amber of stage select.

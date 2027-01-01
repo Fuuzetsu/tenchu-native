@@ -161,6 +161,7 @@ public final class LauncherActivity extends Activity {
     startActivity(
         new Intent(this, GameActivity.class)
             .putExtra("game", game)
+            .putExtra("RECOMPLAUNCHER", getIntent().getStringExtra("RECOMPLAUNCHER"))
             .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
   }
 

@@ -88,6 +88,14 @@ impl Run {
     fn new() -> Result<Self> {
         let root = UserFile::CrashReports.path()?;
         let (dir, lease) = journal::create(&root)?;
+        if storage::launcher_data().is_some() {
+            let latest = root.join("tenchu.log");
+            let previous = root.join("tenchu-previous.log");
+            let _ = storage::replace_file(&previous, &root.join("tenchu-older.log"));
+            let _ = storage::replace_file(&latest, &previous);
+            let _ =
+                storage::atomic_write(&latest, format!("{}\n", diagnostics::build()).as_bytes());
+        }
         let path = dir.join(SNAPSHOT);
         let (sender, rx) = mpsc::sync_channel::<Option<Sample>>(1);
         let writer = thread::Builder::new()
@@ -147,6 +155,20 @@ impl Run {
     }
 }
 
+pub(crate) fn launcher_log(message: &str) {
+    if let Some(recorder) = RECORDER.get()
+        && storage::launcher_data().is_some()
+        && let Some(root) = recorder.dir.parent()
+        && let Ok(mut log) = fs::OpenOptions::new()
+            .append(true)
+            .open(root.join("tenchu.log"))
+    {
+        let mut text = Value::String(message.chars().take(4096).collect());
+        diagnostics::redact_paths(&mut text, &recorder.paths);
+        let _ = writeln!(log, "{}", text.as_str().unwrap_or_default());
+    }
+}
+
 fn fatal(error: &str) {
     if RECORDER.get().is_some() && !FAILED.swap(true, Ordering::AcqRel) {
         record_fault("game-error", error, None);
@@ -170,6 +192,7 @@ fn record_fault(kind: &str, message: &str, location: Option<String>) {
     diagnostics::redact_paths(&mut cause, &recorder.paths);
     let _ = writeln!(file, "{cause}");
     let _ = file.sync_all();
+    launcher_log(&cause.to_string());
     let trace = Backtrace::force_capture().to_string();
     let mut trace = Value::String(trace.chars().take(MAX_TRACE as usize).collect());
     diagnostics::redact_paths(&mut trace, &recorder.paths);

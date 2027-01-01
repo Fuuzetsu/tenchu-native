@@ -325,10 +325,11 @@ mod tests {
                         app.frontend_action(Action::Right);
                         assert!(app.native_tenchu2.is_some(), "{}", app.tenchu2.notice);
                         assert_eq!(Destination::last_played(), Some(Destination::Tenchu2));
-                        let (_, next) =
-                            crate::startup::select(None, false, |_, _| panic!("Valid last game"))
-                                .unwrap()
-                                .unwrap();
+                        let (_, next) = crate::startup::select(None, None, false, |_, _| {
+                            panic!("Valid last game")
+                        })
+                        .unwrap()
+                        .unwrap();
                         assert_eq!(next.destination(), Destination::Tenchu2);
                         app.back_from_native_tenchu2().unwrap();
                         assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
@@ -352,7 +353,7 @@ mod tests {
                     Current::Darkness(app) => self.window = app.check_title(),
                     Current::Kurenai(app) => {
                         assert_eq!(target, Destination::Kurenai);
-                        let (saved, next) = crate::startup::select(None, false, |_, _| {
+                        let (saved, next) = crate::startup::select(None, None, false, |_, _| {
                             panic!("Registered Kurenai")
                         })
                         .unwrap()

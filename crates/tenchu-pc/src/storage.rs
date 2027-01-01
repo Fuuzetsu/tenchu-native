@@ -8,8 +8,25 @@ use std::{
 use tenchu_assets::Result;
 use tenchu_core::progress::save::Save;
 
+pub(crate) fn launcher_data() -> Option<PathBuf> {
+    std::env::var_os("RECOMPLAUNCHER_DATA")
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
-pub fn cache_directory() -> Result<PathBuf> {
+pub(crate) fn cache_path(variable: &str, folder: &str) -> Result<PathBuf> {
+    if let Some(root) = launcher_data() {
+        return Ok(root.join("cache").join(folder));
+    }
+    if let Some(path) = std::env::var_os(variable) {
+        return Ok(path.into());
+    }
+    Ok(cache_directory()?.join(folder))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn cache_directory() -> Result<PathBuf> {
     #[cfg(target_os = "android")]
     let root = crate::android::data_dir()?.join("cache");
     #[cfg(not(target_os = "android"))]
@@ -354,6 +371,18 @@ impl UserFile {
                 ".local/share",
             ),
         };
+        if let Some(root) = launcher_data() {
+            // Keep campaign catalogs and their sidecars with the game the
+            // launcher backs up. Settings and disc registrations are shared.
+            let directory = match self {
+                Self::Progress | Self::Randomizer | Self::Trials => "saves/gaisen",
+                Self::Tenchu2Progress | Self::Tenchu2Randomizer => "saves/tenchu2",
+                Self::DarknessProgress | Self::DarknessRandomizer => "saves/rfd",
+                Self::KurenaiProgress | Self::KurenaiRandomizer => "saves/kurenai",
+                _ => "",
+            };
+            return Ok(root.join(directory).join(name));
+        }
         if let Some(path) = std::env::var_os(override_env) {
             return Ok(path.into());
         }

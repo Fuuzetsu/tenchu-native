@@ -15,6 +15,10 @@ pub fn update_notice(ui: &mut egui::Ui) {
 }
 
 pub fn update_settings(ui: &mut egui::Ui, enabled: bool, edits: &mut Vec<Edit>) {
+    if super::updates::managed() {
+        ui.weak("RecompLauncher manages game updates.");
+        return;
+    }
     let mut value = enabled;
     if ui.checkbox(&mut value, "Check for game updates at startup").on_hover_text("One background request to GitHub per game launch. Checks stable releases only; never installs game updates.").changed() {
         edits.push(Edit::Preference(Preference::CheckForUpdates(value)));

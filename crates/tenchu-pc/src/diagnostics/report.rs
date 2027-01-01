@@ -80,6 +80,7 @@ pub(super) fn paths(
             "TMP",
             "XDG_CONFIG_HOME",
             "XDG_DATA_HOME",
+            "RECOMPLAUNCHER_DATA",
         ] {
             if let Some(path) = std::env::var_os(key) {
                 paths.push(path.to_string_lossy().into_owned());

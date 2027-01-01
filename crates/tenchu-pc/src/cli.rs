@@ -392,7 +392,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "play" && args.get(1).is_some_and(|s| s == "--help") {
         println!(
-            "tenchu-native play [DISC] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME] [--mode MODE]]\nModes: coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill.\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, BIN, ISO, PlayStation CHD, disc folder, ZIP or compressed TAR. Select Shinobi Gaisen (SLPS-019.01) or Japanese Tenchu 2 (SLPS-030.40) directly. Tenchu 2 opens its own title and campaign. Use --quick for mission selection. Use --tenchu2 DISC to connect extra resources.\nReturn from Darkness accepts a full Xbox ISO or game-partition XISO (41560026) and --quick. Kurenai needs a Japanese PS2 ISO or DVD CHD (SLPS-25384).\nWithout a DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Each game requires only its own disc. F1: settings and benchmarks."
+            "tenchu-native play [DISC] [--game gaisen|tenchu2|rfd|kurenai] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME] [--mode MODE]]\nModes: coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill.\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, BIN, ISO, PlayStation CHD, disc folder, ZIP or compressed TAR. Select Shinobi Gaisen (SLPS-019.01) or Japanese Tenchu 2 (SLPS-030.40) directly. Tenchu 2 opens its own title and campaign. Use --quick for mission selection. Use --tenchu2 DISC to connect extra resources.\nReturn from Darkness accepts a full Xbox ISO or game-partition XISO (41560026) and --quick. Kurenai needs a Japanese PS2 ISO or DVD CHD (SLPS-25384).\nUse --game with a DISC to require a specific title. Without a DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Each game requires only its own disc. F1: settings and benchmarks."
         );
         return Ok(());
     }
@@ -403,6 +403,7 @@ fn run() -> Result<()> {
         let mut launch = Vec::new();
         let mut recordings = None;
         let mut imported_discs = Vec::new();
+        let mut expected = None;
         let mut relay = None;
         let mut room = None;
         let mut players = None;
@@ -416,7 +417,12 @@ fn run() -> Result<()> {
                 continue;
             }
             let value = arguments.next().ok_or("Launch options require a value")?;
-            if key == "--relay" {
+            if key == "--game" {
+                expected = Some(
+                    crate::startup::Destination::from_key(value.as_encoded_bytes())
+                        .ok_or("--game needs gaisen, tenchu2, rfd or kurenai")?,
+                );
+            } else if key == "--relay" {
                 relay = Some(value.to_string_lossy().into_owned());
             } else if key == "--room" {
                 room = Some(value.to_string_lossy().into_owned());
@@ -470,6 +476,7 @@ fn run() -> Result<()> {
             .then_some(options.difficulty);
         let selected = crate::startup::select(
             disc.map(std::path::Path::new),
+            expected,
             dropped,
             |titles, buttons| {
                 #[cfg(not(target_os = "android"))]
@@ -489,6 +496,7 @@ fn run() -> Result<()> {
         let Some((path, assets)) = selected else {
             return Ok(());
         };
+        crate::diagnostics::crash::launcher_log(assets.destination().name());
         return match assets {
             crate::startup::Game::Gaisen(assets) => {
                 window::run(*assets, options, &path, recordings, None, startup)
@@ -652,6 +660,10 @@ pub fn main() {
         ) && second.is_some_and(|arg| arg != "--help" && arg != "--list"));
     let guard = game.then(crate::diagnostics::crash::start).flatten();
     let result = run();
+    crate::diagnostics::crash::launcher_log(match &result {
+        Ok(()) => "Closed normally",
+        Err(error) => error,
+    });
     let reported = guard.is_some_and(crate::diagnostics::crash::Run::finish);
     if let Err(error) = result {
         eprintln!("{error}");

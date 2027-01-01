@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- RecompLauncher can start each of the four desktop games directly with
+  its own disc. Launcher sessions keep settings, logs and per-game saves
+  in `recompdata` and leave standalone profiles in place. RecompLauncher
+  handles game updates during these sessions.
 - Desktop and Android players can open Shinobi Gaisen and Japanese Tenchu 2
   from raw CD CHDs, and Tenchu Kurenai from a DVD CHD. The game reads
   the compressed disc in place.

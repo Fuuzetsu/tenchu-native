@@ -56,10 +56,7 @@ pub(crate) fn is_archive(path: &Path) -> bool {
 }
 
 pub(crate) fn cache_directory() -> Result<PathBuf> {
-    match std::env::var_os("TENCHU_DISC_CACHE") {
-        Some(path) => Ok(PathBuf::from(path)),
-        None => Ok(crate::storage::cache_directory()?.join("discs")),
-    }
+    crate::storage::cache_path("TENCHU_DISC_CACHE", "discs")
 }
 
 fn source_marker(path: &Path) -> String {

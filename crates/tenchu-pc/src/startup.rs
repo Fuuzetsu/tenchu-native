@@ -25,7 +25,7 @@ pub(crate) enum Destination {
 impl Destination {
     const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Shinobi Gaisen",
             Self::Tenchu2 => "Tenchu 2",
@@ -49,6 +49,10 @@ impl Destination {
 
     pub(crate) fn last_played() -> Option<Self> {
         let bytes = storage::read(&UserFile::LaunchTitle.path().ok()?).ok()?;
+        Self::from_key(&bytes)
+    }
+
+    pub(crate) fn from_key(bytes: &[u8]) -> Option<Self> {
         Self::ALL.into_iter().find(|title| title.key() == bytes)
     }
 
@@ -215,9 +219,14 @@ fn save_path(file: &Path, path: &Path) -> Result<()> {
 
 pub(crate) fn select(
     explicit: Option<&Path>,
+    expected: Option<Destination>,
     dropped: bool,
     pick: impl FnOnce(&[Destination], crate::settings::MenuButtons) -> Result<Option<Destination>>,
 ) -> Result<Option<(PathBuf, Game)>> {
+    if let Some(title) = expected {
+        let path = explicit.ok_or("Pass a disc path before --game")?;
+        return Ok(Some((path.to_owned(), open_registered(title, path)?)));
+    }
     resolve(
         explicit,
         dropped,
@@ -261,8 +270,9 @@ fn open_registered(title: Destination, path: &Path) -> Result<Game> {
     let game = load_game(path)?;
     if game.destination() != title {
         return Err(format!(
-            "The game at {} has changed. Reconnect its disc.",
-            path.display()
+            "Expected {} but found {}. Reconnect the correct disc.",
+            title.name(),
+            game.destination().name()
         ));
     }
     Ok(game)

@@ -35,6 +35,13 @@ pub struct Updates {
 
 pub static UPDATES: LazyLock<Updates> = LazyLock::new(Updates::default);
 
+pub(super) fn managed() -> bool {
+    #[cfg(target_os = "android")]
+    return crate::android::launcher_managed();
+    #[cfg(not(target_os = "android"))]
+    return std::env::var_os("RECOMPLAUNCHER").as_deref() == Some("1".as_ref());
+}
+
 impl Updates {
     pub fn status(&self) -> Status {
         self.status.lock().unwrap().clone()
@@ -50,7 +57,7 @@ impl Updates {
     }
 
     pub fn start(&self, enabled: bool) {
-        if !enabled || !self.begin() {
+        if !enabled || managed() || !self.begin() {
             return;
         }
         let status = Arc::clone(&self.status);

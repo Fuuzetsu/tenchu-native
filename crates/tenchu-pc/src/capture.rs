@@ -14,8 +14,9 @@ pub mod sprites;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn screenshot_path(prefix: &str) -> Result<std::path::PathBuf> {
-    let directory = std::env::var_os("TENCHU_SCREENSHOTS")
-        .map(std::path::PathBuf::from)
+    let directory = crate::storage::launcher_data()
+        .map(|root| root.join("screenshots"))
+        .or_else(|| std::env::var_os("TENCHU_SCREENSHOTS").map(std::path::PathBuf::from))
         .unwrap_or_else(|| "screenshots".into());
     std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
     let time = std::time::SystemTime::now()

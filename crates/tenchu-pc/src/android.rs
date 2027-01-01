@@ -12,6 +12,11 @@ use winit::platform::android::activity::AndroidApp;
 static DATA: OnceLock<PathBuf> = OnceLock::new();
 static APP: OnceLock<AndroidApp> = OnceLock::new();
 static PRESENTED: AtomicBool = AtomicBool::new(false);
+static LAUNCHER_MANAGED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn launcher_managed() -> bool {
+    LAUNCHER_MANAGED.load(Ordering::Relaxed)
+}
 
 pub fn graphics_backend() -> wgpu::Backends {
     match data_dir()
@@ -134,6 +139,11 @@ fn android_main(app: AndroidApp) {
         std::env::set_current_dir(&root).map_err(|e| e.to_string())?;
         let mut name = "disc-path.txt";
         activity(|env, activity| {
+            LAUNCHER_MANAGED.store(
+                env.call_method(activity, jni_str!("launcherManaged"), jni_sig!("()Z"), &[])?
+                    .z()?,
+                Ordering::Relaxed,
+            );
             if env
                 .call_method(activity, jni_str!("launchDarkness"), jni_sig!("()Z"), &[])?
                 .z()?

@@ -29,6 +29,10 @@ public final class GameActivity extends NativeActivity {
   private AlertDialog graphicsDialog;
   private ControllerInput controllers;
 
+  public boolean launcherManaged() {
+    return "1".equals(getIntent().getStringExtra("RECOMPLAUNCHER"));
+  }
+
   public boolean launchKurenai() {
     return "kurenai-path".equals(getIntent().getStringExtra("game"));
   }

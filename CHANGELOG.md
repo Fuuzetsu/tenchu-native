@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### RecompLauncher and disc images
+
 - RecompLauncher can start each of the four desktop games directly with
   its own disc. Launcher sessions keep settings, logs and per-game saves
   in `recompdata` and leave standalone profiles in place. RecompLauncher

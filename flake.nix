@@ -42,6 +42,7 @@
           fileset = lib.fileset.unions [
             ./Cargo.toml
             ./Cargo.lock
+            ./recomplauncher.json
             ./crates
             ./vendor
             ./artwork/release.json
@@ -357,12 +358,18 @@
           tests = (desktop pkgs).tests;
           browser = web pkgs;
           ci =
+            let
+              launcherSchema = pkgs.fetchurl {
+                url = "https://raw.githubusercontent.com/elripalda/RecompLauncher/09429a970a28b227b0f29d3efe984c018dc254e1/docs/recomplauncher.schema.json";
+                hash = "sha256-Mzg8vwjh5Jia37cFdEFbeERpFeFZKhXb9RmEFCW/qm4=";
+              };
+            in
             pkgs.runCommand "tenchu-ci-check"
               {
                 nativeBuildInputs = [
                   pkgs.actionlint
                   pkgs.shellcheck
-                  pkgs.python3
+                  (pkgs.python3.withPackages (p: [ p.jsonschema ]))
                   pkgs.git
                   pkgs.cargo
                   pkgs.rustc
@@ -376,6 +383,11 @@
                 shellcheck ${./packaging/ps4/package.sh}
                 shellcheck ${./release.sh}
                 shellcheck ${./tools/build-android.sh}
+                python3 - <<'PY'
+                import json, jsonschema
+                with open("${./recomplauncher.json}") as profile, open("${launcherSchema}") as schema:
+                    jsonschema.validate(json.load(profile), json.load(schema))
+                PY
                 cp -R ${./packaging} packaging
                 python3 -m unittest discover -s packaging -p 'test_*.py'
                 shellcheck ${./tools/package-artwork.sh}

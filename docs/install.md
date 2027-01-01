@@ -6,6 +6,40 @@ For **PlayStation 4** homebrew, see [PKG and shadPS4 setup](ps4.md).
 For **PlayStation 5** homebrew, see [PS5 RetroArch setup](ps5.md).
 These console builds use the raw Shinobi Gaisen Track 1 BIN and open at mission selection.
 
+## RecompLauncher
+
+Install [Tenchu Native](https://recomplauncher.com/game/tenchu-native) once
+on Windows or Linux. In a release with `recomplauncher.json`, **Easy Setup**
+asks for just the disc of the game you pick. Keep that file in place. Each
+library tile opens its game directly, even if you usually ask for a game
+chooser at startup.
+
+| Tile | Your disc | Save folder in `recompdata/saves` |
+| --- | --- | --- |
+| Shinobi Gaisen | Japanese SLPS-01901 · CUE, BIN, CHD or ISO | `gaisen` |
+| Tenchu 2 | Japanese SLPS-03040 · CUE, BIN, CHD or ISO | `tenchu2` |
+| Return from Darkness | Xbox USA/Asia 41560026 · ISO or XISO | `rfd` |
+| Tenchu Kurenai | Japanese SLPS-25384 · ISO or CHD | `kurenai` |
+
+For PlayStation CDs, select the CUE with its BIN tracks beside it or use a
+raw Mode 2 CHD. An ISO with 2048-byte sectors omits XA audio and movie
+data. Optional regional discs still connect inside the game. The verified
+dump badge requires an exact match with a known dump. The game checks the
+disc again on startup, including the Xbox title ID.
+
+RecompLauncher manages game updates and sets `RECOMPLAUNCHER_DATA` to
+`recompdata` in the installation folder. Each game has its own campaigns and
+save states. **Open Saves Folder** shows all four locations once used.
+Existing standalone saves stay where they are. To bring a campaign across,
+close the game and copy its save file and any matching `.campaigns` directory
+into the folder above. Back up any files already there first.
+
+The launcher and **F1** share `recompdata/settings.json`. Big Picture starts
+in fullscreen until you set a window preference. **Open Mods Folder** accepts
+the same named [HD artwork archives](#add-hd-artwork) as the standalone game.
+**Open Crash Reports** includes the last three launch logs when crash
+reporting is enabled. Android uses its own disc importer and app storage.
+
 ## First run
 
 1. Open the [latest versioned release](https://github.com/Fuuzetsu/tenchu-native/releases/latest)

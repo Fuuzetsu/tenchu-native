@@ -110,7 +110,7 @@ impl Menu {
         ui.separator();
         ui.strong("T1 resource discs");
         ui.small(
-            "Demo characters and regional HUD artwork. Shinobi Gaisen remains the T1 game disc.",
+            "Demo characters, patrols and regional artwork. Choose T1 menu artwork in F1 → General and HUD artwork in Graphics. Shinobi Gaisen remains the game disc.",
         );
         for edition in tenchu_assets::tenchu1::Edition::ALL {
             let connected = crate::tenchu1::discs::path(edition).is_some_and(|p| p.exists());

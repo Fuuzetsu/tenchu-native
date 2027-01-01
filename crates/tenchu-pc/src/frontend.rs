@@ -11,6 +11,7 @@ mod movie;
 mod paint;
 mod preparation;
 pub(crate) mod raster;
+mod regional;
 mod results;
 mod room;
 pub(crate) mod showcase;
@@ -116,6 +117,7 @@ pub struct Frontend {
     tables: Tables,
     title: Title,
     title_images: Vec<Image>,
+    regional: regional::Artwork,
     visual_random: tenchu_core::random::Random,
     blood_colors: [u16; 9],
     character_images: Vec<Image>,
@@ -209,6 +211,7 @@ impl Frontend {
             tables,
             title: Title::default(),
             title_images: archive("DEMO/OPEN/TITLE.ARC")?,
+            regional: Default::default(),
             visual_random: tenchu_core::random::Random::new(1),
             blood_colors: [0; 9],
             character_images: archive(&format!("DEMO/PLAYER/PLAY_{suffix}.ARC"))?,
@@ -580,6 +583,11 @@ impl Frontend {
             }
             Page::Title => match action {
                 Action::Up | Action::Down => {
+                    let delta = if self.regional.title.is_some() {
+                        regional::title_delta(self.title.selection, delta)
+                    } else {
+                        delta
+                    };
                     if self.title.navigate(delta) {
                         self.events.push(Event::Effect(3));
                     }
@@ -634,6 +642,14 @@ impl Frontend {
                     self.set_page(Page::Character);
                 }
                 _ => (),
+            },
+            Page::Options if self.regional.options.is_some() => match action {
+                Action::Back => self.enter_title(assets)?,
+                Action::Confirm if self.option_selection == regional::EXIT => {
+                    self.enter_title(assets)?
+                }
+                Action::Confirm => self.open_option(campaign),
+                _ => self.option_selection = regional::move_option(self.option_selection, action),
             },
             Page::Options => match action {
                 Action::Up if !self.option_selection.is_multiple_of(5) => {

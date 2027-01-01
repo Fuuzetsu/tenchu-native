@@ -1689,6 +1689,11 @@ impl Runtime {
                 _ => Some("This tool is unavailable during Return from Darkness play."),
             };
         }
+        if matches!(item, UsTitle | RnkItems | RnkOptions)
+            && (self != Self::Gaisen || cfg!(target_arch = "wasm32"))
+        {
+            return Some("Regional menu artwork uses connected T1 discs on desktop and Android.");
+        }
         if cfg!(target_arch = "wasm32") && matches!(item, RikimaruSheath | PreferT2Fists) {
             return Some("Importing Tenchu 2 discs is available on desktop and Android.");
         }

@@ -172,6 +172,9 @@ impl Application {
                     return Ok(());
                 }
                 let result = entry.remove();
+                if let Some(frontend) = &mut self.frontend {
+                    frontend.invalidate_regional_art();
+                }
                 self.tenchu2.refresh_discs();
                 let menu = &mut self.tenchu2;
                 if let Some(path) = &entry.path {
@@ -256,6 +259,9 @@ impl Application {
                     }
                     if tenchu_assets::tenchu1::Edition::detect(&disc).is_ok() {
                         let edition = crate::tenchu1::discs::connect(&path)?;
+                        if let Some(frontend) = &mut self.frontend {
+                            frontend.invalidate_regional_art();
+                        }
                         self.tenchu2.path.clear();
                         self.tenchu2.refresh_discs();
                         if let Some(view) = &mut self.view {
@@ -271,7 +277,7 @@ impl Application {
                         let hint = if edition == tenchu_assets::tenchu1::Edition::Demo {
                             "Choose demo characters in F1 → Player model → T1 demo."
                         } else {
-                            "Choose its patrols under Layout in the Gaisen quick launcher."
+                            "Choose patrols under Layout in F6 and regional menu artwork in F1 → General."
                         };
                         self.tenchu2.notice = format!(
                             "{} connected. {hint} Choose T1 HUD artwork in F1 → Graphics.",

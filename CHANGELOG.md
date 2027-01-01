@@ -5,6 +5,20 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu 1
+
+- Choose the **US Stealth Assassins title screen**, **RNK item screen** and
+  **RNK options screen** separately in **F1 → General → T1 menu artwork**.
+  All three start off. The Mission editor, Gaisen equipment and extra
+  settings stay available.
+- Set **Pre-mission hints** to **RNK mission logos** for the painted Japanese
+  headings, including the skull and trident in *Destroy the Foreign Pirates*.
+  Japanese uses the full RNK panel. English, French and Italian keep their
+  translated tips. Missions 4 and 5 use Gaisen.
+- Connect your US *Stealth Assassins* or Japanese *Rittai Ninja Katsugeki*
+  disc in **F6** on desktop or Android. Missing artwork falls back to Gaisen.
+  Existing hint and graphics settings are preserved.
+
 ### RecompLauncher and disc images
 
 - RecompLauncher can start each of the four desktop games directly with

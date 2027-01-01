@@ -289,7 +289,8 @@ a mission from 1–10, no camera/recording, and for example:
 ```
 
 Pages are `title`, `character`, `missions`, `options`, `controls`, `volume`,
-`language`, `shop` and `briefing`; language codes are `en` (default), `ja`, `fr` and `it`. The clip's
+`language`, `shop`, `briefing`, `mission-hint` and `game-over`.
+Language codes are `en` (default), `ja`, `fr` and `it`. The clip's
 mission and character select the preview and ninja. Each clip starts from the
 same settled page and animation state, then runs the original menu timing on the
 60 Hz presentation timeline. Gameplay and campaign progress stay frozen, and
@@ -298,6 +299,13 @@ Briefing clips begin halfway through their scroll, without narration, so short
 comparisons start at identical text positions. `briefing-lettering-before` and
 `briefing-lettering-after` compare the old filtered lettering with the sharper
 disc-derived calligraphy, over the same Mission 5 artwork.
+
+Run `demo --clips us-title,rnk-hints,rnk-items,rnk-options` to compare
+Gaisen with the connected US and Japanese discs. Each `regional-menus`
+clip switches halfway through. The hint clip shows the skull and trident
+in *Destroy the Foreign Pirates*. Connect *Stealth Assassins* (USA) for
+the title and *Rittai Ninja Katsugeki* (Japan) for the other screens in
+**F6**. Missing artwork keeps the Gaisen image on both sides.
 
 ## Campaign artwork recording
 

@@ -6,6 +6,8 @@ use tenchu_assets::{frontend::mission::Screens, stage::MissionAssets};
 
 pub(super) struct MissionHint {
     pub background: Image,
+    order: usize,
+    language: Language,
     prompts: [Image; 2],
 }
 
@@ -47,6 +49,8 @@ impl Frontend {
         let id = draw::identity(&draw::pixels(&background));
         self.mission_hint = Some(MissionHint {
             background,
+            order: campaign.options.mission,
+            language: self.language,
             prompts: [b"PRESS X TO CONTINUE", b"PRESS O TO CONTINUE"].map(|s| prompt(mission, s)),
         });
         self.set_page(Page::MissionHint);
@@ -61,7 +65,26 @@ impl Frontend {
 
     pub(super) fn paint_mission_hint(&mut self) {
         let hint = self.mission_hint.as_ref().unwrap();
-        self.canvas.sprite(Sprite::new(&hint.background, 0.0, 0.0));
+        if let Some(panel) = self.regional.hints.get(&hint.order) {
+            if hint.language == Language::Japanese {
+                // GAME.EXE 800307e4 draws two 128-wide halves at (-128,-86) and (0,-86).
+                self.canvas.sprite(Sprite::new(panel, 0.0, -17.5));
+            } else {
+                // Keep the complete painted heading and the localized Gaisen tips.
+                // The empty band between them differs by mission and language.
+                let top = match (hint.order, hint.language) {
+                    (1, Language::English) => 88,
+                    (7, _) => 100,
+                    _ => 94,
+                };
+                self.canvas
+                    .sprite(Sprite::new(panel, 0.0, -60.0).region([0, 0, 256, 80]));
+                self.canvas
+                    .sprite(Sprite::new(&hint.background, 0.0, 60.0).region([0, top, 320, 140]));
+            }
+        } else {
+            self.canvas.sprite(Sprite::new(&hint.background, 0.0, 0.0));
+        }
         self.canvas
             .sprite(Sprite::new(&self.mission_art.logo, 84.0, 82.0));
 

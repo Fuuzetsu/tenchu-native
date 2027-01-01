@@ -465,7 +465,10 @@ impl Item {
             Self::Focus => &mut settings.pause_on_defocus,
             Self::MenuPause => &mut settings.pause_in_menu,
             Self::MusicWhilePaused => &mut settings.music_while_paused,
-            Self::MissionHints => &mut settings.mission_hints,
+            Self::UsTitle => &mut settings.t1_menu.us_title,
+            Self::RnkItems => &mut settings.t1_menu.rnk_items,
+            Self::RnkOptions => &mut settings.t1_menu.rnk_options,
+            Self::MissionHints if cfg!(target_arch = "wasm32") => &mut settings.mission_hints,
             Self::T2GameOver => &mut settings.t2_game_over,
             Self::WaitAfterDeath => &mut settings.wait_after_death,
             Self::LiveDeathScene => &mut settings.live_death_scene,
@@ -662,6 +665,13 @@ impl Item {
                     ];
                     let current = settings.graphics.blood.preset().unwrap_or(0) as i32;
                     settings.graphics.blood = presets[(current + direction).rem_euclid(3) as usize];
+                }
+                Item::MissionHints => {
+                    (settings.mission_hints, settings.t1_menu.rnk_hints) = cycle(
+                        (settings.mission_hints, settings.t1_menu.rnk_hints),
+                        &[(false, false), (true, false), (true, true)],
+                        direction,
+                    );
                 }
                 Item::HudArt => {
                     settings.graphics.hud_art = cycle(
@@ -885,6 +895,10 @@ impl Item {
         } else {
             match self {
                 Item::BloodPreset => settings.graphics.blood = Default::default(),
+                Item::MissionHints => {
+                    settings.mission_hints = false;
+                    settings.t1_menu.rnk_hints = false;
+                }
                 Item::MenuButtons => settings.set_menu_buttons(Default::default()),
                 Item::CircleAction => settings.circle_action = defaults.circle_action,
                 Item::StealthChoice => settings.stealth_choice = defaults.stealth_choice,

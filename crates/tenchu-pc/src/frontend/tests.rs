@@ -1068,3 +1068,214 @@ fn menu_conventions_update_prompts_and_preserve_gameplay() {
         assert_eq!(crate::session::tests::state(&campaign.game), before);
     }
 }
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn regional_menu_settings_are_independent_and_keep_legacy_hints() {
+    use crate::settings::{Settings, menu::Item, presets, runtime::Runtime};
+    use crate::tenchu1::MenuArt;
+
+    let mut s: Settings = serde_json::from_str(r#"{"mission_hints":true}"#).unwrap();
+    assert!(s.mission_hints);
+    assert_eq!(s.t1_menu, MenuArt::default());
+    for item in [
+        Item::UsTitle,
+        Item::MissionHints,
+        Item::RnkItems,
+        Item::RnkOptions,
+    ] {
+        assert!(Runtime::Gaisen.unavailable(item).is_none());
+        assert!(Runtime::Tenchu2.unavailable(item).is_some());
+        assert!(Runtime::Darkness.unavailable(item).is_some());
+        assert!(item.change_setting(&mut s, 1));
+    }
+    let mut saved: Settings = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+    for index in [presets::MODERN_HIGH, presets::MODERN_ULTRA, 0] {
+        saved.set_visual_preset(index);
+        assert!(saved.mission_hints);
+        assert_eq!(
+            saved.t1_menu,
+            MenuArt {
+                us_title: true,
+                rnk_hints: true,
+                rnk_items: true,
+                rnk_options: true
+            }
+        );
+    }
+    assert!(Item::MissionHints.change_setting(&mut saved, 1));
+    assert!(!saved.mission_hints && !saved.t1_menu.rnk_hints);
+    assert!(Item::MissionHints.change_setting(&mut saved, -1));
+    assert!(Item::MissionHints.reset_setting(&mut saved));
+    assert!(!saved.mission_hints && !saved.t1_menu.rnk_hints);
+    assert!(Item::RnkItems.reset_setting(&mut saved));
+    assert!(!saved.t1_menu.rnk_items && saved.t1_menu.rnk_options && saved.t1_menu.us_title);
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+#[ignore = "requires TENCHU_DISC and connected US and RNK discs"]
+fn regional_menu_navigation_and_missions() {
+    use crate::campaign::Screen;
+    use crate::tenchu1::MenuArt;
+    use std::collections::BTreeSet;
+
+    let path = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(path.as_ref()).unwrap();
+    let mut campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    let mut frontend =
+        Frontend::new(&assets, path.as_ref(), &campaign, Default::default()).unwrap();
+    frontend.regional_art(
+        MenuArt {
+            us_title: true,
+            rnk_hints: true,
+            rnk_items: true,
+            rnk_options: true,
+        },
+        &campaign,
+    );
+    assert!(frontend.regional.title.is_some());
+    assert!(frontend.regional.items.is_some());
+    assert!(frontend.regional.options.is_some());
+    assert_eq!(frontend.regional.hints.len(), 9);
+    frontend.set_page(Page::Title);
+    frontend.title.activate();
+    for wanted in [1, 3, 2, 0] {
+        let down = frontend.click(0., 60., &campaign).unwrap();
+        frontend.action(down, &mut campaign, &assets).unwrap();
+        assert_eq!(frontend.title.selection, Some(wanted));
+    }
+    fn check_reachable(start: usize, count: usize, mut step: impl FnMut(usize, Action) -> usize) {
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![start];
+        while let Some(index) = pending.pop() {
+            if seen.insert(index) {
+                for action in [Action::Up, Action::Down, Action::Left, Action::Right] {
+                    pending.push(step(index, action));
+                }
+            }
+        }
+        assert_eq!(seen, (0..count).collect());
+    }
+
+    frontend.set_page(Page::Options);
+    frontend.ticks = 20;
+    check_reachable(
+        frontend.option_selection,
+        regional::EXIT + 1,
+        |index, action| {
+            frontend.option_selection = index;
+            frontend.action(action, &mut campaign, &assets).unwrap();
+            frontend.option_selection
+        },
+    );
+    let exit = frontend.click(-100., 90., &campaign).unwrap();
+    frontend.action(exit, &mut campaign, &assets).unwrap();
+    assert_eq!(frontend.page, Page::Title);
+
+    campaign.progress.stock[0][19] = 1;
+    campaign.inventory();
+    frontend.prepare(&campaign, &assets, false).unwrap();
+    frontend.ticks = 20;
+    check_reachable(campaign.cursor, 19, |index, action| {
+        campaign.cursor = index;
+        frontend.action(action, &mut campaign, &assets).unwrap();
+        campaign.cursor
+    });
+    let take = frontend.click(128., 22., &campaign).unwrap();
+    frontend.action(take, &mut campaign, &assets).unwrap();
+    assert_eq!(campaign.shop.order[campaign.cursor], 19);
+    let Screen::Inventory(loadout) = &campaign.screen else {
+        panic!()
+    };
+    assert_eq!(loadout.selected[19], 1);
+    frontend
+        .action(Action::Replay, &mut campaign, &assets)
+        .unwrap();
+    let Screen::Inventory(loadout) = &campaign.screen else {
+        panic!()
+    };
+    assert_eq!(loadout.selected[19], 0);
+
+    for language in [
+        Language::Japanese,
+        Language::English,
+        Language::French,
+        Language::Italian,
+    ] {
+        frontend.language(&assets, language).unwrap();
+        for stage in &campaign.stages {
+            let mission = stage.order as usize;
+            campaign.options.mission = mission;
+            frontend.enter_mission_hint(&campaign, &assets).unwrap();
+            frontend.ticks = 36;
+            frontend.paint(&campaign);
+            let mut expected = Canvas::new(320);
+            expected.clear();
+            let source = format!("STAGE/{}/TITLE.TIM", stage.directory);
+            if matches!(mission, 4 | 5) {
+                expected.sprite(raster::Sprite::new(
+                    &frontend.mission_hint.as_ref().unwrap().background,
+                    0.,
+                    0.,
+                ));
+            } else {
+                let panel = crate::tenchu1::discs::resource(
+                    tenchu_assets::tenchu1::Edition::Rittai,
+                    |res| Image::parse(&res.asset(&source)?),
+                )
+                .unwrap();
+                expected.sprite(raster::Sprite::new(
+                    &panel,
+                    0.,
+                    if language == Language::Japanese {
+                        -17.5
+                    } else {
+                        -31.5
+                    },
+                ));
+            }
+            let rows = if language == Language::Japanese || matches!(mission, 4 | 5) {
+                180
+            } else {
+                96
+            };
+            let end = rows * 320 * 4;
+            assert!(
+                frontend.canvas.pixels[..end] == expected.pixels[..end],
+                "{language:?} {source}"
+            );
+            if let Some(directory) = std::env::var_os("TENCHU_FRONTEND_CAPTURE") {
+                capture(
+                    &frontend.canvas,
+                    Path::new(&directory),
+                    &format!("rnk-{language:?}-{mission:02}"),
+                );
+            }
+        }
+    }
+    frontend.invalidate_regional_art();
+    assert!(frontend.regional.title.is_none() && frontend.regional.hints.is_empty());
+    assert!(frontend.regional.items.is_none() && frontend.regional.options.is_none());
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+#[ignore = "requires TENCHU_DISC and missing or wrong-region US and RNK resource paths"]
+fn unavailable_regional_menus_keep_gaisen() {
+    let path = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(path.as_ref()).unwrap();
+    let campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    let mut front = Frontend::new(&assets, path.as_ref(), &campaign, Default::default()).unwrap();
+    front.regional_art(
+        crate::tenchu1::MenuArt {
+            us_title: true,
+            rnk_hints: true,
+            rnk_items: true,
+            rnk_options: true,
+        },
+        &campaign,
+    );
+    assert!(front.regional.title.is_none() && front.regional.hints.is_empty());
+    assert!(front.regional.items.is_none() && front.regional.options.is_none());
+    assert_eq!(front.shop_positions(&campaign), campaign.shop.positions);
+}

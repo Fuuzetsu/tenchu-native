@@ -50,7 +50,9 @@ impl Frontend {
         settings: &crate::settings::Settings,
     ) -> Option<Action> {
         self.subtitle_language = settings.subtitle_language;
-        let lighting = (self.page == Page::Shop)
+        #[cfg(not(target_arch = "wasm32"))]
+        self.regional_art(settings.t1_menu, campaign);
+        let lighting = (self.page == Page::Shop && self.regional.items.is_none())
             .then(|| {
                 room::Lighting::sample(
                     &settings.graphics,
@@ -140,6 +142,22 @@ impl Frontend {
             return None;
         }
         let label = self.description(campaign);
+        #[cfg(not(target_arch = "wasm32"))]
+        let label = match self.page {
+            Page::Title if settings.t1_menu.us_title && self.regional.title.is_none() => {
+                format!("{label} · Gaisen (connect US disc in F6)")
+            }
+            Page::Shop if settings.t1_menu.rnk_items && self.regional.items.is_none() => {
+                format!("{label} · Gaisen (connect RNK in F6)")
+            }
+            Page::Options if settings.t1_menu.rnk_options && self.regional.options.is_none() => {
+                format!("{label} · Gaisen (connect RNK in F6)")
+            }
+            Page::MissionHint if settings.t1_menu.rnk_hints && self.regional.hints.is_empty() => {
+                format!("{label} · Gaisen (connect RNK in F6)")
+            }
+            _ => label,
+        };
         #[cfg(target_os = "android")]
         let label = label
             .replace("Enter", "Confirm")
@@ -307,10 +325,23 @@ impl Frontend {
                 if y > 83.0 && x < 0.0 {
                     return Some(Action::Start);
                 }
+                let width = if self.regional.items.is_some() {
+                    17.0
+                } else {
+                    20.0
+                };
                 self.shop_clicked =
-                    Some(campaign.shop.positions.iter().position(|&[cx, cy]| {
-                        (x - f32::from(cx)).abs() <= 20.0 && (y - f32::from(cy)).abs() <= 20.0
+                    Some(self.shop_positions(campaign).iter().position(|&[cx, cy]| {
+                        (x - f32::from(cx)).abs() <= width && (y - f32::from(cy)).abs() <= 20.0
                     })?);
+            }
+            Page::Title if self.regional.title.is_some() && self.title.selection.is_some() => {
+                return match (x.abs(), y) {
+                    (..=56.0, 16.0..34.0) => Some(Action::Up),
+                    (..=56.0, 34.0..54.0) => Some(Action::Confirm),
+                    (..=56.0, 54.0..=72.0) => Some(Action::Down),
+                    _ => None,
+                };
             }
             Page::Title => {
                 if self.title.selection.is_some()
@@ -322,6 +353,9 @@ impl Frontend {
             }
             Page::Character if !self.characters.confirming => {
                 self.characters.select(usize::from(x >= 0.0), &self.tables)
+            }
+            Page::Options if self.regional.options.is_some() => {
+                self.option_selection = regional::option_at(x, y)?;
             }
             Page::Options => {
                 self.option_selection =
@@ -399,6 +433,9 @@ impl Frontend {
 
     fn description(&self, campaign: &Campaign) -> String {
         match self.page {
+            Page::Title if self.regional.title.is_some() && self.title.selection.is_none() => {
+                "Tenchu: Stealth Assassins — press Enter".into()
+            }
             Page::Title => {
                 self.title
                     .selection
@@ -421,6 +458,7 @@ impl Frontend {
                 campaign.stages[stage_id(campaign, self.mission)].name,
                 self.layout + 1
             ),
+            Page::Options if self.option_selection == regional::EXIT => "Exit settings".into(),
             Page::Options => OPTIONS[self.option_selection].into(),
             Page::Choice(option) => format!(
                 "{} — {}",
@@ -596,18 +634,24 @@ impl Frontend {
     }
 
     fn paint_title(&mut self) {
-        let blood_count = self.title.frames[6].max(0) as usize / 3;
-        for index in 0..16 {
-            let color = self
-                .tables
-                .blood_order
-                .iter()
-                .position(|&i| i == index)
-                .filter(|&i| i < blood_count)
-                .map_or(0, |i| self.blood_colors[i]);
-            self.title_images[1].recolor(index, color);
-        }
-        for image in &mut self.title_images[5..7] {
+        let (images, seals_at) = if let Some(us) = &mut self.regional.title {
+            us.recolor(&self.title, self.visual_random);
+            (&mut us.images, 4)
+        } else {
+            let blood_count = self.title.frames[6].max(0) as usize / 3;
+            for index in 0..16 {
+                let color = self
+                    .tables
+                    .blood_order
+                    .iter()
+                    .position(|&i| i == index)
+                    .filter(|&i| i < blood_count)
+                    .map_or(0, |i| self.blood_colors[i]);
+                self.title_images[1].recolor(index, color);
+            }
+            (&mut self.title_images, 5)
+        };
+        for image in &mut images[seals_at..seals_at + 2] {
             if let Some(color) = image.palette_color(14) {
                 image.recolor(
                     14,
@@ -620,9 +664,13 @@ impl Frontend {
                 );
             }
         }
-        let images = &self.title_images;
         let title = &self.title;
         let [logo, genre, seal, subtitle, kunai, copyright, blood] = title.frames;
+        let images = self
+            .regional
+            .title
+            .as_ref()
+            .map_or(&self.title_images, |us| &us.images);
         let image = &images[0];
         let point = |x: usize, y: usize| {
             let p = Vec2::new(x as f32 * 20.0 - 160.0, y as f32 * 15.0 - 120.0);
@@ -660,7 +708,7 @@ impl Frontend {
                     / 4096.0;
                 canvas.sprite(
                     Sprite::new(
-                        &images[5 + i % 2],
+                        &images[seals_at + i % 2],
                         radius * angle.cos(),
                         radius * angle.sin() - 24.0,
                     )
@@ -672,6 +720,14 @@ impl Frontend {
         };
         if seal >= 200 {
             seals(&mut self.canvas);
+        }
+        if let Some(us) = &self.regional.title {
+            us.paint(&mut self.canvas, title);
+            if (0..200).contains(&seal) {
+                seals(&mut self.canvas);
+            }
+            self.canvas.fade(title.fade);
+            return;
         }
         if logo >= 0 {
             let scale = 1.0 + (128 - logo) as f32 * 40.0 / 4096.0;
@@ -864,11 +920,19 @@ impl Frontend {
         } else {
             &ORIGINAL_OPTIONS
         };
+        let background = match &self.regional.options {
+            Some(rnk) if self.page != Page::Editor => &rnk.sunset,
+            _ => &images[0],
+        };
         self.canvas.sprite(Sprite::new(
-            &images[0],
+            background,
             0.0,
-            (images[0].size[1] as f32 - 240.0) / 2.0,
+            (background.size[1] as f32 - 240.0) / 2.0,
         ));
+        if self.page == Page::Options && self.regional.options.is_some() {
+            self.paint_rnk_options(campaign, options);
+            return;
+        }
         if self.page == Page::Editor {
             return;
         }

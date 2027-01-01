@@ -44,6 +44,7 @@ pub enum Feature {
     StealthCamera,
     DemoCharacters,
     RegionalHud,
+    RegionalMenus,
     SecondaryMotion,
     Breeze,
     Blood,
@@ -253,15 +254,26 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Clip>> {
         if c.shot == Shot::Gameplay && c.recording.is_none() && c.randomizer.is_none() {
             return Err(format!("Demo '{}' gameplay shot needs a recording", c.id));
         }
+        if c.feature == Feature::RegionalMenus {
+            use crate::frontend::showcase::Menu;
+            if !matches!(
+                c.frontend.as_ref().map(|scene| scene.page),
+                Some(Menu::Title | Menu::Options | Menu::Shop | Menu::MissionHint)
+            ) {
+                return Err(format!("Demo '{}' needs a regional menu page", c.id));
+            }
+        }
         if let Some(scene) = &c.frontend {
             scene.validate()?;
-            if !matches!(c.feature, Feature::Artwork | Feature::ShopLighting)
-                || c.shot != Shot::Wide
+            if !matches!(
+                c.feature,
+                Feature::Artwork | Feature::ShopLighting | Feature::RegionalMenus
+            ) || c.shot != Shot::Wide
                 || c.camera.is_some()
                 || !(1..=10).contains(&c.mission)
             {
                 return Err(format!(
-                    "Demo '{}' frontend needs artwork/shop-lighting, wide, mission 1–10 and no camera",
+                    "Demo '{}' frontend needs artwork, shop-lighting or regional-menus, wide, mission 1–10 and no camera",
                     c.id
                 ));
             }

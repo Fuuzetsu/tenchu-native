@@ -1071,6 +1071,54 @@
     "frontend": {"page": "game-over", "language": "en"}
   },
   {
+    "id": "us-title",
+    "title": "US Stealth Assassins title",
+    "description": "Compare the two titles. Connect Stealth Assassins (USA) in F6, then choose US Stealth Assassins title screen in F1 → General.",
+    "seconds": 8,
+    "mission": 7,
+    "character": 0,
+    "preset": 0,
+    "feature": "regional-menus",
+    "shot": "wide",
+    "frontend": {"page": "title", "language": "en"}
+  },
+  {
+    "id": "rnk-hints",
+    "title": "RNK pirate mission logo",
+    "description": "Look for the skull and trident above the Japanese tips. Connect Rittai Ninja Katsugeki (Japan) in F6 and set Pre-mission hints to RNK mission logos in F1 → General.",
+    "seconds": 8,
+    "mission": 7,
+    "character": 0,
+    "preset": 0,
+    "feature": "regional-menus",
+    "shot": "wide",
+    "frontend": {"page": "mission-hint", "language": "ja"}
+  },
+  {
+    "id": "rnk-items",
+    "title": "RNK item screen",
+    "description": "Compare the two equipment rooms. Connect Rittai Ninja Katsugeki (Japan) in F6 and turn on RNK item screen in F1 → General.",
+    "seconds": 8,
+    "mission": 7,
+    "character": 0,
+    "preset": 0,
+    "feature": "regional-menus",
+    "shot": "wide",
+    "frontend": {"page": "shop", "language": "ja"}
+  },
+  {
+    "id": "rnk-options",
+    "title": "RNK options screen",
+    "description": "Compare the Gaisen menu with RNK’s sunset and wooden signs. Connect Rittai Ninja Katsugeki (Japan) in F6 and turn on RNK options screen in F1 → General.",
+    "seconds": 8,
+    "mission": 7,
+    "character": 0,
+    "preset": 0,
+    "feature": "regional-menus",
+    "shot": "wide",
+    "frontend": {"page": "options", "language": "ja"}
+  },
+  {
     "id": "english-title",
     "title": "English title labels",
     "description": "English title actions with High-definition text. The original title artwork and navigation remain; Original retains its disc lettering.",

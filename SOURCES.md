@@ -1,5 +1,28 @@
 # Source provenance
 
+## T1 regional menu artwork (2027-01-01)
+
+- US SLUS-00706 Rev 1 `MENU.EXE` at `80018e30`, `80019808` and `80019ebc`
+  supplies the title archive order, sprite transforms, selector and timing.
+  The palette sequence is at `8004ee50`. Read `DEMO/OPEN/TITLE.ARC` and
+  the four TIM entries in `DEMO/OPEN/TTL_N.ARC` from the connected disc.
+  The port draws the selected label flat between the arrows and adds
+  Gaisen’s Mission editor. It keeps its own title clock and navigation.
+- Japanese SLPS-01272 `GAME.EXE` at `800307e4` draws the two halves of
+  `STAGE/<directory>/TITLE.TIM`. Read the complete panel for Japanese.
+  The translated layouts combine its painted heading with the text
+  bands measured on Gaisen’s localized title images. The prompt follows
+  `tenchu-decomp/src/main.exe/FILEIO.C` as before.
+- RNK `GAME.EXE` at `80044934` and `80045384` supplies the equipment room,
+  number atlas and two shelf grids. `SLPS_012.72` at `8003bb0c` and
+  `8003b03c` loads and places the `DEMO/OPEN04.ARC` sunset, plaques and
+  values. The armour slot, extra settings and localized labels are port
+  additions. Checked the Japanese layouts against BizHawk input captures.
+- Cross-checked the existing archive reader with `tenchu-viewer/src/archive.rs`
+  and the base menu behaviour with `tenchu-decomp/src/menu.exe/{TITLE,OPTIONS}.C`.
+  Used the research repository’s BizHawk runner for comparison. All source
+  images and verification captures remain local.
+
 ## Menu controls, inventory and execution effects (2027-01-01)
 
 - Compared the Japanese L2 repeat and cursor rules against

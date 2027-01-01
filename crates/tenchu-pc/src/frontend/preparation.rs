@@ -227,7 +227,25 @@ impl Frontend {
         self.events.push(Event::Music(None));
     }
 
+    pub(super) fn shop_positions(&self, campaign: &Campaign) -> [[i16; 2]; 19] {
+        if self.regional.items.is_none() {
+            return campaign.shop.positions;
+        }
+        // RNK GAME.EXE 80045384. Map by item, keeping the Gaisen cursor and stock indices.
+        campaign.shop.order.map(|item| {
+            if item == 19 {
+                return [128, 22]; // Gaisen armour beside the lower right shelf.
+            }
+            let slot = item as i16 - 1;
+            [
+                -90 + slot / 9 * 116 + slot % 3 * 34,
+                -58 + slot % 9 / 3 * 40,
+            ]
+        })
+    }
+
     pub(super) fn shop_action(&mut self, action: Action, campaign: &mut Campaign) {
+        let positions = self.shop_positions(campaign);
         let crate::campaign::Screen::Inventory(loadout) = &mut campaign.screen else {
             return;
         };
@@ -242,7 +260,7 @@ impl Frontend {
             _ => None,
         };
         if let Some(direction) = direction {
-            campaign.cursor = navigate(&campaign.shop.positions, campaign.cursor, direction);
+            campaign.cursor = navigate(&positions, campaign.cursor, direction);
             self.shop_help = None;
             self.events.push(Event::Effect(0x0b));
             return;
@@ -355,12 +373,24 @@ impl Frontend {
         let crate::campaign::Screen::Inventory(loadout) = &campaign.screen else {
             return;
         };
+        let positions = self.shop_positions(campaign);
+        let rnk = self.regional.items.is_some();
+        let (room, prompt_y, prompt_width) = if let Some(items) = &self.regional.items {
+            (&items.room, 218, 168)
+        } else {
+            (&self.mission_art.shop, 207, 192)
+        };
+        // Both discs bake a controller legend into the room.
+        let height = if rnk { 12 } else { 20 };
+        let x = prompt_width as f32 / 2.0 - 160.0;
+        let y = (prompt_y + height / 2) as f32 - 120.0;
+        let below = prompt_y + height;
         self.canvas
-            .background_without(&self.mission_art.shop, [0, 207, 192, 20]);
+            .background_without(room, [0, prompt_y, prompt_width, height]);
         self.canvas.sprite(
-            Sprite::new(&self.mission_art.shop, -64.0, 97.0)
-                .region([0, 227, 192, 13])
-                .scale(1.0, 20.0 / 13.0),
+            Sprite::new(room, x, y)
+                .region([0, below, prompt_width, 240 - below])
+                .scale(1.0, height as f32 / (240 - below) as f32),
         );
         if let Some(lighting) = self.shop_lighting
             && let Some(frame) = &mut self.canvas.frame
@@ -368,11 +398,11 @@ impl Frontend {
             frame.light_room(lighting);
         }
         self.canvas.text_label(
-            Sprite::new(&self.mission_art.shop, -64.0, 97.0).region([0, 207, 192, 12]),
+            Sprite::new(room, x, y).region([0, prompt_y, prompt_width, 12]),
             labels::shop_buttons(self.language, self.menu_buttons),
             egui::Color32::LIGHT_GRAY,
         );
-        for (&item, &[x, y]) in campaign.shop.order.iter().zip(&campaign.shop.positions) {
+        for (&item, &[x, y]) in campaign.shop.order.iter().zip(&positions) {
             if loadout.stock[item] == LOCKED {
                 continue;
             }
@@ -385,7 +415,7 @@ impl Frontend {
                 self.shop_number(loadout.stock[item], f32::from(x) + 26.0, f32::from(y) + 8.0);
             }
         }
-        let [x, y] = campaign.shop.positions[campaign.cursor];
+        let [x, y] = positions[campaign.cursor];
         self.canvas.sprite(
             Sprite::new(&self.mission_art.cursor, f32::from(x), f32::from(y))
                 .angle(-(self.ticks as f32) * 3.0f32.to_radians())
@@ -425,20 +455,30 @@ impl Frontend {
             if count == 0 {
                 continue;
             }
-            self.canvas.sprite(Sprite::new(
-                &self.mission_art.icons[item],
-                140.0 - shown as f32 * 25.0,
-                90.0,
-            ));
+            let x = 140.0 - shown as f32 * if rnk { 29.0 } else { 25.0 };
+            let y = if rnk { 98.0 } else { 90.0 };
+            self.canvas
+                .sprite(Sprite::new(&self.mission_art.icons[item], x, y));
             if count != INFINITE {
-                self.shop_number(count, 166.0 - shown as f32 * 25.0, 98.0);
+                self.shop_number(count, x + 26.0, y + 8.0);
             }
             shown += 1;
+        }
+        let remaining = i32::from(loadout.capacity - loadout.taken);
+        if let Some(items) = &self.regional.items {
+            for (i, digit) in remaining.to_string().bytes().rev().enumerate() {
+                self.canvas.sprite(
+                    Sprite::new(&items.numbers, 114.0 - i as f32 * 12.0, -92.0)
+                        .region([usize::from(digit - b'0') * 16, 0, 16, 16])
+                        .blend(Blend::Add),
+                );
+            }
+            return;
         }
         digits(
             &mut self.canvas,
             &self.result_numbers,
-            i32::from(loadout.capacity - loadout.taken),
+            remaining,
             34.0,
             -50.0,
             12.0,

@@ -909,3 +909,117 @@ fn gallery_and_death_viewer_keep_their_own_images() {
     assert_eq!(center(160), [0, 255, 0]);
     assert_eq!(center(480), [255, 0, 0]);
 }
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+#[ignore = "requires TENCHU_DISC, connected US and RNK discs, and GPU"]
+fn regional_menu_review() {
+    use crate::{
+        campaign::Campaign,
+        frontend::{
+            Frontend,
+            showcase::{Menu, Scene},
+        },
+        settings::Settings,
+        tenchu1::MenuArt,
+    };
+
+    let disc = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(disc.as_ref()).unwrap();
+    let mut campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    let mut frontend =
+        Frontend::new(&assets, disc.as_ref(), &campaign, Default::default()).unwrap();
+    let state = crate::session::tests::state(&campaign.game);
+    let progress = campaign.progress.clone();
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let mut capture = Capture::new([960, 720]);
+    let mut settings = Settings::default();
+    for (page, name, art) in [
+        (
+            Menu::Title,
+            "title",
+            MenuArt {
+                us_title: true,
+                ..Default::default()
+            },
+        ),
+        (
+            Menu::Options,
+            "options",
+            MenuArt {
+                rnk_options: true,
+                ..Default::default()
+            },
+        ),
+        (
+            Menu::Shop,
+            "items",
+            MenuArt {
+                rnk_items: true,
+                ..Default::default()
+            },
+        ),
+        (
+            Menu::MissionHint,
+            "hint",
+            MenuArt {
+                rnk_hints: true,
+                ..Default::default()
+            },
+        ),
+    ] {
+        campaign.options.mission = 7;
+        for language in ["en", "ja"] {
+            frontend
+                .stage_showcase(
+                    &Scene {
+                        page,
+                        language: language.into(),
+                    },
+                    &assets,
+                    &mut campaign,
+                )
+                .unwrap();
+            for sharp in [false, true] {
+                settings.sharp_text = sharp;
+                settings.graphics.asset_pack = sharp;
+                let mut baseline = None;
+                for (label, selected) in [
+                    ("gaisen", MenuArt::default()),
+                    ("regional", art),
+                    ("restored", MenuArt::default()),
+                ] {
+                    settings.t1_menu = selected;
+                    let output = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(960.0, 720.0),
+                            )),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            frontend.show(ctx, &campaign, false, true, &settings);
+                        },
+                    );
+                    let frame = capture.draw_output(&ctx, output);
+                    if label != "restored" {
+                        capture.save(&format!("{name}-{language}-sharp{sharp}-{label}"));
+                    }
+                    if let Some(previous) = &baseline {
+                        assert_eq!(
+                            &frame == previous,
+                            label == "restored",
+                            "{name} {language} {sharp} {label}"
+                        );
+                    } else {
+                        baseline = Some(frame);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(state, crate::session::tests::state(&campaign.game));
+    assert_eq!(progress, campaign.progress);
+}

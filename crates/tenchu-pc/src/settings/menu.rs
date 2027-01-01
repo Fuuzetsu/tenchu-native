@@ -229,7 +229,10 @@ pub enum Item {
     MenuButtons,
     #[cfg(not(target_arch = "wasm32"))]
     StartupGame,
+    UsTitle,
     MissionHints,
+    RnkItems,
+    RnkOptions,
     T2GameOver,
     WaitAfterDeath,
     LiveDeathScene,
@@ -2656,10 +2659,40 @@ pub fn rows_for(
                 "Keep in-mission music playing during F3/F4, settings-menu and defocus pauses. Gameplay sounds stay paused; movies and narration still pause normally.",
             ),
             (
+                Item::UsTitle,
+                "US Stealth Assassins title screen",
+                on(s.t1_menu.us_title),
+                "Connect Stealth Assassins (USA) in F6 for the western title, seals and menu. The Mission editor stays available. A missing disc keeps the Gaisen title.",
+            ),
+            (
                 Item::MissionHints,
                 "Pre-mission hints",
-                on(s.mission_hints),
-                "Show Gaisen’s original mission title and tips after equipment selection, including retries and Training. Press the menu confirm button, Enter or tap to continue.",
+                match (
+                    s.mission_hints,
+                    s.t1_menu.rnk_hints && !cfg!(target_arch = "wasm32"),
+                ) {
+                    (false, _) => "Off",
+                    (true, false) => "Shinobi Gaisen",
+                    (true, true) => "RNK mission logos",
+                }
+                .into(),
+                if cfg!(target_arch = "wasm32") {
+                    "Show Gaisen’s original mission title and tips after equipment selection, including retries and Training. Press the menu confirm button, Enter or tap to continue."
+                } else {
+                    "Show the mission title and tips after equipment selection. Connect Rittai Ninja Katsugeki (Japan) in F6 for RNK’s painted logos. Missions 4 and 5 or a missing disc use Gaisen. Confirm or tap to continue."
+                },
+            ),
+            (
+                Item::RnkItems,
+                "RNK item screen",
+                on(s.t1_menu.rnk_items),
+                "Connect Rittai Ninja Katsugeki (Japan) in F6 for its equipment room and shelves. Keeps Gaisen’s items, limits and help. Missing artwork uses Gaisen.",
+            ),
+            (
+                Item::RnkOptions,
+                "RNK options screen",
+                on(s.t1_menu.rnk_options),
+                "Connect Rittai Ninja Katsugeki (Japan) in F6 for the sunset and wooden menu signs in Options. All Gaisen settings stay available. Missing artwork uses Gaisen.",
             ),
             (
                 Item::T2GameOver,

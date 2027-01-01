@@ -3,6 +3,15 @@ pub mod discs;
 pub mod hud;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct MenuArt {
+    pub us_title: bool,
+    pub rnk_hints: bool,
+    pub rnk_items: bool,
+    pub rnk_options: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HudArt {
     #[default]
     Gaisen,

@@ -276,6 +276,18 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
         Feature::DemoCharacters => {
             g.interpolation = true;
         }
+        Feature::RegionalMenus => {
+            use crate::frontend::showcase::Menu;
+            let page = player.clip().frontend.as_ref().unwrap().page;
+            settings.t1_menu = crate::tenchu1::MenuArt {
+                us_title: p >= 0.5 && matches!(page, Menu::Title),
+                rnk_hints: p >= 0.5 && matches!(page, Menu::MissionHint),
+                rnk_items: p >= 0.5 && matches!(page, Menu::Shop),
+                rnk_options: p >= 0.5 && matches!(page, Menu::Options),
+            };
+            g.asset_pack = false;
+            g.shop_lighting = false;
+        }
         Feature::RegionalHud => {
             g.hud_art = crate::tenchu1::HudArt::ALL[section(p, 3)];
         }
@@ -1001,6 +1013,13 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
             "Original targeting · the closer guard behind is selected · same positions and inputs"
         }.into()),
         Feature::DemoCharacters => text("PAPX-90029 models and textures · F1 → Player model → T1 demo".into()),
+        Feature::RegionalMenus => text(if s.t1_menu == Default::default() {
+            "Shinobi Gaisen".into()
+        } else if s.t1_menu.us_title {
+            "US title · requires Stealth Assassins (USA) in F6".into()
+        } else {
+            "RNK artwork · requires Rittai Ninja Katsugeki (Japan) in F6".into()
+        }),
         Feature::RegionalHud => text(format!("{} · connect its retail disc in F6 · missing artwork keeps Gaisen", g.hud_art.label())),
         Feature::StealthCamera => text("Smooth T1 stealth-kill camera · F1 → Graphics · source gameplay timing".into()),
         Feature::UnarmedKills => text("Blades stay stowed during the unarmed paired kill · F1 → Player model · off by default".into()),

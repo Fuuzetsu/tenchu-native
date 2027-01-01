@@ -1128,14 +1128,33 @@ spending stock. The original carry/type limits and localized item-help images
 apply. F6/`--quick` and retries skip the briefing; training starts with its fixed
 loadout. No game assets are bundled; narration and artwork come from the disc.
 
-**F1 → General → Pre-mission hints** restores Gaisen’s illustrated title and
-tips after you choose equipment. It also works on retries and in Training.
-Each screen uses the game language. The prompt in the lower right cycles
-through the original loading colors while you read. Press **X** (Cross),
-press **Enter**, click or tap to begin. If you use Circle to confirm menus,
-the prompt shows **O** instead. There’s no time limit. This option starts
-off and graphics presets leave it alone. Preview it with
-`demo --clips mission-hints`.
+**F1 → General → T1 menu artwork** lets you choose each screen separately.
+All four options start off. Graphics presets leave these choices alone.
+On desktop and Android, connect your other discs under **F6 → T1 resource
+discs**. Shinobi Gaisen remains the game disc and supplies any missing
+artwork.
+
+- **US Stealth Assassins title screen** uses the US disc for the western
+  logo and menu. Use Up/Down or tap the arrows to cycle through Start,
+  Training, Options and the Gaisen Mission editor.
+- **Pre-mission hints** shows the illustrated mission title and tips after
+  equipment selection, on retries and in Training. Choose **Shinobi Gaisen**
+  for the original localized screen, or connect the Japanese *Rittai Ninja
+  Katsugeki* (RNK) disc and choose **RNK mission logos**. Japanese uses
+  RNK’s entire painted panel. English, French and Italian keep their tips
+  below the Japanese heading. Missions 4 and 5 use Gaisen because RNK
+  lacks those missions. The prompt cycles through the original loading
+  colors. Press **Enter**, click, tap or use your menu confirm button
+  (**X** or **O**) to begin. There’s no time limit.
+- **RNK item screen** uses the Japanese equipment room and shelf layout.
+  Gaisen’s ninja armour has an extra slot at the lower right. Item help,
+  stock and carry limits stay the same. Window lighting applies only to
+  the Gaisen room.
+- **RNK options screen** uses the Japanese sunset and wooden signs. The
+  right column keeps Records, Controller, Auto Save and Language available.
+
+Preview the screens with `demo --clips us-title,rnk-hints,rnk-items,rnk-options`.
+The `mission-hints` clip shows the Gaisen hints.
 
 **F1 → General → Shop window and lighting** adapts the window to the game's sky
 and fog colors, using **Sky lighting** / **Time of day** for light direction,

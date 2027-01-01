@@ -45,18 +45,25 @@ pub fn hud(style: super::HudArt) -> Option<tenchu_assets::tenchu1::Hud> {
         }
         super::HudArt::Rittai => &[Edition::Rittai],
     };
-    editions.iter().find_map(|&edition| {
-        let path = path(edition)?;
-        let load = || {
-            let disc = crate::source::open_disc(&path)?;
-            let resources = Resources::open(&disc)?;
-            if resources.edition != edition {
-                return Err("Resource disc edition changed".into());
-            }
-            resources.hud()
-        };
-        load()
-            .map_err(|e: String| eprintln!("{} HUD: {e}", edition.name()))
-            .ok()
-    })
+    editions
+        .iter()
+        .find_map(|&edition| resource(edition, |res| res.hud()))
+}
+
+pub(crate) fn resource<T>(
+    edition: Edition,
+    read: impl FnOnce(&Resources<'_, crate::source::DiscSource>) -> Result<T>,
+) -> Option<T> {
+    let path = path(edition)?;
+    let load = || {
+        let disc = crate::source::open_disc(&path)?;
+        let resources = Resources::open(&disc)?;
+        if resources.edition != edition {
+            return Err("Resource disc edition changed".into());
+        }
+        read(&resources)
+    };
+    load()
+        .map_err(|e| eprintln!("{}: {e}", edition.name()))
+        .ok()
 }

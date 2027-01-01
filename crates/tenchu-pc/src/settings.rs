@@ -8,6 +8,7 @@ pub(crate) mod edit;
 pub mod menu;
 pub mod overlay;
 pub mod runtime;
+pub(crate) mod surface;
 pub(crate) use blood::palette as blood_palette;
 pub use blood::{Blood, Style as BloodStyle};
 pub(crate) mod sight;

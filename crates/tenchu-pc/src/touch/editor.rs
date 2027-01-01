@@ -104,10 +104,12 @@ impl Editor {
                     .align_size_within_rect(vec2(296., 223.), bounds)
                     .min,
             )
-            .resizable(false)
+            .default_size([285., 223.])
+            .max_size((bounds.size() - vec2(32., 58.)).max(vec2(130., 100.)))
+            .resizable(true)
+            .vscroll(true)
             .collapsible(true)
             .show(ctx, |ui| {
-                ui.set_max_width((bounds.width() - 32.).clamp(155., 285.));
                 ui.horizontal_wrapped(|ui| {
                     if ui.button("Save").clicked() {
                         *settings = self.draft;

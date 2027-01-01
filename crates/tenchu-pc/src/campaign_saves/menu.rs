@@ -230,16 +230,14 @@ impl Manager {
         let mut selected = None;
         let mut action = None;
         let mut choose = None;
-        let id = egui::Id::new("campaign-saves");
-        let response = egui::Modal::new(id)
-            .area(egui::Modal::default_area(id).default_height(ctx.screen_rect().height() - 48.0))
-            .show(ctx, |ui| {
-            ui.set_width((ctx.screen_rect().width() - 48.0).min(600.0));
-            ui.horizontal(|ui| {
-                ui.heading("Campaign saves");
-                if ui.button("Done").clicked() { self.open = false; }
-            });
-            egui::ScrollArea::vertical().id_salt("campaign-body").max_height((ctx.screen_rect().height() - 100.0).max(100.0)).show(ui, |ui| {
+        let closed = crate::settings::surface::editor(
+            ctx,
+            "Campaign saves",
+            "campaign-saves",
+            [680., 560.],
+            |ui| {
+                let list_height = (ui.available_height() - 198.).max(108.);
+                egui::ScrollArea::vertical().id_salt("campaign-body").show(ui, |ui| {
             ui.label(self.game.name());
             ui.weak(match self.game {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -249,7 +247,7 @@ impl Manager {
                 _ => "The game saves records and supplies automatically to the active campaign at checkpoints.",
             });
             let active = self.catalog.as_ref().map(|c| c.index.active);
-            egui::ScrollArea::vertical().id_salt("campaign-list").max_height((ctx.screen_rect().height() * 0.4).max(100.0)).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("campaign-list").max_height(list_height).show(ui, |ui| {
                 for card in &self.cards {
                     let label = if active == Some(card.id) { format!("{}  ·  Active", card.name) } else { card.name.clone() };
                     egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -280,8 +278,9 @@ impl Manager {
             if !self.notice.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &self.notice); }
             if !notice.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, notice); }
             });
-        });
-        if response.should_close() {
+            },
+        );
+        if closed || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.open = false;
         }
         if let Some(id) = choose {

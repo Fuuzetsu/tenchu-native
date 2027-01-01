@@ -364,43 +364,27 @@ impl Launcher {
     }
 
     fn show(&mut self, ctx: &egui::Context, title: bool, game: &super::Game) -> Option<Row> {
-        let screen = ctx.screen_rect();
-        let width = (screen.width() - 48.).clamp(265., if self.waves.open { 710. } else { 510. });
-        let compact = screen.height() < 620. || screen.width() < 470.;
-        let bottom = if compact || self.waves.open {
-            12.
-        } else if title {
-            (screen.height() * 0.07).max(12.)
-        } else {
-            ((screen.height() - 354.) * 0.5).max(12.)
-        };
         let mut result = None;
-        let frame = egui::Frame::new()
-            .inner_margin(if compact { 10 } else { 16 })
-            .fill(INK)
-            .stroke(Stroke::new(1.0_f32, Color32::from_rgb(147, 109, 74)))
-            .corner_radius(5);
-        egui::Area::new("rfd-launcher".into())
-            .anchor(Align2::CENTER_BOTTOM, [0., -bottom])
-            .movable(false)
+        let (id, size) = if self.waves.open {
+            ("rfd-waves", [724., 600.])
+        } else {
+            ("rfd-launcher", [536., 440.])
+        };
+        crate::settings::surface::window(ctx, "Quick launcher · F6", id, size)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                frame.show(ui, |ui| {
-                    ui.set_width(width);
-                    let height = (screen.height() - bottom - 52.).max(100.);
-                    ui.set_max_height(height);
-                    ui.spacing_mut().item_spacing = vec2(6., if compact { 2. } else { 5. });
-                    ui.spacing_mut().interact_size.y = if compact { 24. } else { 29. };
-                    egui::ScrollArea::vertical()
-                        .max_height(height)
-                        .show(ui, |ui| {
-                            result = if self.waves.open {
-                                self.waves.show(ui, self.mission, game)
-                            } else {
-                                self.body(ui, title)
-                            };
-                        });
-                });
+                let compact = ui.available_height() < 360. || ui.available_width() < 450.;
+                ui.spacing_mut().item_spacing = vec2(6., if compact { 2. } else { 5. });
+                ui.spacing_mut().interact_size.y = if compact { 24. } else { 29. };
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        result = if self.waves.open {
+                            self.waves.show(ui, self.mission, game)
+                        } else {
+                            self.body(ui, title)
+                        };
+                    });
             });
         result
     }

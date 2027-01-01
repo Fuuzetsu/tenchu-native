@@ -104,12 +104,22 @@ impl Editor {
 
     pub fn show(&mut self, ctx: &egui::Context) -> Vec<Event> {
         let mut edits = Vec::new();
-        egui::Modal::new("combat-sounds".into()).show(ctx, |ui| {
-            ui.set_max_width((ctx.screen_rect().width() - 48.0).min(780.0));
-            egui::ScrollArea::vertical()
-                .max_height((ctx.screen_rect().height() - 96.0).max(120.0))
-                .show(ui, |ui| {
-                    ui.heading("Custom audio");
+        let closed = crate::settings::surface::editor(
+            ctx,
+            "Custom audio",
+            "combat-sounds",
+            [800., (ctx.screen_rect().height() - 96.).clamp(480., 1080.)],
+            |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Stop preview").clicked() {
+                        edits.push(Event::Stop);
+                    }
+                    if ui.button("Done").clicked() {
+                        self.open = false;
+                    }
+                });
+                ui.separator();
+                egui::ScrollArea::vertical().show(ui, |ui| {
                     let rfd=!self.library.shortcuts.is_empty();
                     let kurenai = self.kurenai_store.is_some();
                     #[cfg(not(target_arch = "wasm32"))]
@@ -125,7 +135,6 @@ impl Editor {
                         if ui.selectable_value(&mut self.legacy, true, if rfd{"RFD combat / music"}else{"Combat / music shortcuts"}).changed() && kurenai {
                             edits.push(Event::Stop);
                         }
-                        if ui.button("Done").clicked() { self.open = false; edits.push(Event::Stop); }
                     });
                     if !self.legacy || rfd {
                         edits.extend(self.library.show(ui,self.legacy).into_iter().map(Event::Library));
@@ -178,17 +187,13 @@ impl Editor {
                     if !self.notice.is_empty() {
                         ui.label(&self.notice);
                     }
-                    ui.horizontal(|ui| {
-                        if ui.button("Stop preview").clicked() {
-                            edits.push(Event::Stop);
-                        }
-                        if ui.button("Done").clicked() {
-                            self.open = false;
-                            edits.push(Event::Stop);
-                        }
-                    });
                 });
-        });
+            },
+        );
+        if closed || !self.open {
+            self.open = false;
+            edits.push(Event::Stop);
+        }
         edits
     }
 

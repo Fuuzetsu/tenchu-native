@@ -118,15 +118,8 @@ impl Editor {
         let before = self.setup.clone();
         let mut open = true;
         let mut event = None;
-        let screen = ctx.screen_rect();
-        egui::Window::new("Randomizer")
+        crate::settings::surface::window(ctx, "Randomizer", "randomizer", [750.,620.])
             .open(&mut open)
-            .collapsible(false)
-            .default_size([750.0, 620.0])
-            .default_pos([24.0, 24.0])
-            .min_width(480.0)
-            .max_width((screen.width() - 24.0).max(480.0))
-            .max_height((screen.height() - 30.0).max(250.0))
             .vscroll(true)
             .show(ctx, |ui| {
                 ui.label(
@@ -223,7 +216,7 @@ impl Editor {
                 };
                 egui::ScrollArea::vertical()
                     .id_salt("randomizer-body")
-                    .max_height((screen.height() - 300.0).clamp(180.0, 480.0))
+                    .max_height((ui.clip_rect().bottom() - ui.cursor().top() - 24.0).max(166.))
                     .auto_shrink([false, false])
                     .show(ui, |ui| match self.tab {
                         0 => self.setup(ui, catalog),

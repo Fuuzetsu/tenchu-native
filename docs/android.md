@@ -64,6 +64,16 @@ Select the Japanese PS2 ISO (SLPS-25384). The app copies about 2.9 GiB
 into private storage. Once the import finishes, tap **Play Tenchu Kurenai**
 again. This game works independently of the other discs.
 
+For the optional [Kurenai HD pack](kurenai-artwork.md), open **Settings →
+Visual assets** in the game. Tap **Download and install** under **Tenchu
+Kurenai HD artwork**. Turn on **Replacement artwork** and leave retro
+comparison off. This works from v0.86.0.
+
+If you already have `tenchu-kurenai-hd.tar.zst`, return to the launcher
+and tap **Import Tenchu Kurenai HD artwork (.tar.zst)…**. Pick the
+archive as it is, then reopen Kurenai. Choose **Use local pack** in
+**Visual assets** if a downloaded pack is selected.
+
 Use **Settings** to configure the touch controls, **Quick** to start a
 practice episode, and Android **Back** to close a panel or open settings.
 At the title screen, **Back** returns to the launcher. Suspending the game
@@ -103,9 +113,9 @@ The Xbox **Back** button on the overlay goes to the game.
    BIN when prompted. Android restricts selecting the Downloads root itself,
    so use a subfolder. Import needs roughly 750 MB of free space.
 3. Optional HD artwork: after starting the game, open **Settings → Visual assets →
-   Download and install** for either game. Version, size, progress and cancellation
+   Download and install** for the game you want. Version, size, progress and cancellation
    are shown; files are verified before activation. For an offline import, choose
-   **Import HD artwork (.tar.zst)…** in the launcher and select the existing
+   **Import Shinobi Gaisen HD artwork (.tar.zst)…** in the launcher and select the existing
    [HD pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/artwork-v5).
    It is validated and unpacked during import. Allow room for both the archive and
    its extracted contents. **Use local pack** in Settings switches from a downloaded

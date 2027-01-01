@@ -227,7 +227,7 @@ fn custom_audio_panel_exposes_slots_and_original_fallback_in_shared_settings() {
                 );
             }));
         }
-        assert!(text.contains("Custom audio…"));
+        assert!(text.contains("Custom audio  ›"));
         for size in [
             egui::vec2(960.0, 1200.0),
             egui::vec2(960.0, 720.0),

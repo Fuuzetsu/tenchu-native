@@ -171,21 +171,13 @@ impl Menu {
         }
         let mut event = None;
         let mut open = true;
-        let width = (ctx.screen_rect().width() - 32.0).clamp(240.0, 540.0);
-        egui::Window::new("Connect game discs")
+        crate::settings::surface::window(ctx, "Connect game discs", "connect-discs", [600., 590.])
             .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .default_width(width)
-            .default_height((ctx.screen_rect().height() - 70.0).clamp(160.0, 650.0))
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .max_width(width)
             .show(ctx, |ui| {
-                ui.set_width(width);
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::ui::theme::style(ui);
-                let list_height = (ctx.screen_rect().height() - 124.0).clamp(100.0, 600.0);
+                let list_height = (ui.available_height() - 44.).max(100.);
                 egui::ScrollArea::vertical()
                     .max_height(list_height)
                     .show(ui, |ui| {
@@ -226,11 +218,8 @@ impl Menu {
             0.0,
             egui::Color32::BLACK,
         );
-        egui::Window::new("Tenchu 2")
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .collapsible(false)
-            .resizable(false)
-            .max_width((ctx.screen_rect().width() - 32.0).clamp(240.0, 520.0))
+        crate::settings::surface::window(ctx, "Tenchu 2", "tenchu-2-import", [520., 300.])
+            .vscroll(true)
             .show(ctx, |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                 ui.label("Import your Japanese Tenchu 2 disc to open its title menu and campaign.");

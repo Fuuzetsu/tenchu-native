@@ -45,16 +45,13 @@ pub fn update_settings(ui: &mut egui::Ui, enabled: bool, edits: &mut Vec<Edit>) 
 
 pub fn artwork(ui: &mut egui::Ui, runtime: crate::settings::runtime::Runtime) {
     use crate::settings::runtime::Runtime;
-    ui.weak("Install a pack for each game you play. Turn on Replacement artwork to see it. Each game still requires your disc.");
     let first = match runtime {
         Runtime::Gaisen => Artwork::Gaisen,
         Runtime::Tenchu2 => Artwork::Tenchu2,
         Runtime::Darkness => Artwork::Darkness,
         Runtime::Kurenai => Artwork::Kurenai,
     };
-    let mut order = Artwork::ALL;
-    order.sort_by_key(|&artwork| artwork != first);
-    for artwork in order {
+    let pack = |ui: &mut egui::Ui, artwork: Artwork| {
         let release = artwork.release();
         ui.label(format!(
             "{} · {} · {:.1} MiB",
@@ -66,7 +63,16 @@ pub fn artwork(ui: &mut egui::Ui, runtime: crate::settings::runtime::Runtime) {
         download(ui, artwork);
         #[cfg(target_arch = "wasm32")]
         ui.hyperlink_to("Download archive for desktop / Android", release.url());
-    }
+    };
+    pack(ui, first);
+    ui.weak("Enable Replacement artwork below to use this pack. Keep the original disc connected.");
+    ui.collapsing("HD artwork for other games", |ui| {
+        for artwork in Artwork::ALL {
+            if artwork != first {
+                pack(ui, artwork);
+            }
+        }
+    });
     #[cfg(target_arch = "wasm32")]
     ui.weak("The browser game uses artwork supplied by its host. Local archive installation is available in desktop and Android builds.");
     ui.hyperlink_to(
@@ -89,7 +95,7 @@ fn download(ui: &mut egui::Ui, artwork: Artwork) {
         .map(|root| super::download::destination(&root, artwork.release()));
     let selected = artwork.installed();
     let installed = current.is_some() && selected == current;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if ui
             .add_enabled(
                 !busy && !installed,

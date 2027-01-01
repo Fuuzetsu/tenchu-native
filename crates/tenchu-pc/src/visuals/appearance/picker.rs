@@ -109,7 +109,7 @@ pub(crate) fn gallery(
         .id_salt("model-gallery")
         .auto_shrink([false, true])
         .max_height(if modal {
-            (ui.ctx().screen_rect().height() - 208.0).clamp(120.0, 420.0)
+            (ui.available_height() - 14.).max(88.)
         } else {
             (ui.ctx().screen_rect().bottom() - ui.cursor().top() - 100.0).clamp(120.0, 420.0)
         });
@@ -848,22 +848,22 @@ mod tests {
                         assert!(edits.is_empty());
                     },
                 );
-                let rect = ctx
-                    .memory(|m| {
-                        m.area_rect(egui::Id::new(if menu.model_picker {
-                            "player-model-gallery"
-                        } else {
-                            "Settings & tools"
-                        }))
-                    })
-                    .unwrap();
+                let id = crate::settings::surface::id_for_screen(
+                    &ctx,
+                    if menu.model_picker {
+                        "player-model-gallery"
+                    } else {
+                        "settings-tools"
+                    },
+                );
+                let rect = ctx.memory(|m| m.area_rect(id)).unwrap();
                 if menu.model_picker {
                     assert!(rect.height() < size.y, "gallery exceeds phone height");
                 }
                 if frame == 10 {
                     settled_width = rect.width();
                     assert!(
-                        settled_width < 750.0,
+                        settled_width < size.x.min(920.0),
                         "unexpected gallery width: {settled_width}"
                     );
                 } else if frame > 10 {

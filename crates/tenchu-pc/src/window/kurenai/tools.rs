@@ -229,7 +229,9 @@ impl Session {
         } else if self.presets.open {
             self.presets.open = false;
         } else if self.menu_active() {
-            self.close();
+            if !self.panel.search.clear() {
+                self.close();
+            }
         } else if self.cancel_pick() {
             self.notice = None;
             self.reset_input();
@@ -446,165 +448,157 @@ impl Launcher {
     ) -> Option<Action> {
         let r = self.request;
         let mut action = None;
-        let screen = ctx.screen_rect();
-        let width = (screen.width() - 40.).clamp(228., 414.);
-        let height = (screen.height() - 72.).max(120.);
-        egui::Window::new("Kurenai · Quick launch")
-            .id("kurenai-launcher".into())
-            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
-            .collapsible(false)
-            .resizable(false)
-            .default_size([width, height])
-            .max_size([width, height])
-            .show(ctx, |ui| {
-                ui.set_width(width);
-                if self.supply.is_some() {
-                    egui::ScrollArea::vertical()
-                        .id_salt("supplies")
-                        .max_height(height)
-                        .show(ui, |ui| self.pack_ui(ui));
-                    return;
-                }
-                let footer = if can_retry { 139. } else { 106. };
+        crate::settings::surface::window(
+            ctx,
+            "Quick launcher · F6",
+            "kurenai-launcher",
+            [500., 570.],
+        )
+        .show(ctx, |ui| {
+            let height = ui.available_height();
+            let width = ui.available_width();
+            if self.supply.is_some() {
                 egui::ScrollArea::vertical()
-                    .id_salt("stages")
-                    .max_height((height - footer).max(42.))
-                    .show(ui, |ui| {
-                        ui.label("Practice leaves campaign progress unchanged.");
-                        ui.separator();
-                        let gap = if width < 340. { 4. } else { 9. };
-                        let value_width = (ui.available_width() - 160. - gap * 3.).max(84.);
-                        egui::Grid::new("launch-fields")
-                            .min_row_height(33.)
-                            .spacing([gap, 6.])
-                            .show(ui, |ui| {
-                                for (i, (name, text)) in [
-                                    (
-                                        "Mode",
-                                        match r.mode {
-                                            GameMode::BossPractice => "Boss Practice",
-                                            GameMode::Survival => "Survival",
-                                            GameMode::Tutorial => "Training",
-                                            _ => "Missions",
-                                        }
-                                        .to_string(),
-                                    ),
-                                    ("Stage", stage_label(r.episode)),
-                                    ("Layout", (r.layout + 1).to_string()),
-                                    (
-                                        "Difficulty",
-                                        ["Easy", "Normal", "Hard"][r.difficulty as usize]
-                                            .to_string(),
-                                    ),
-                                    (
-                                        "Players",
-                                        match self.players {
-                                            Players::Solo => "Single player",
-                                            Players::Keyboard => "Keys / touch + pad",
-                                            Players::Controllers => "Two controllers",
-                                        }
-                                        .to_string(),
-                                    ),
-                                    (
-                                        "Play as",
-                                        if self.lead.is_none() && r.episode < 18 {
-                                            format!("Story · {:?}", r.hero)
-                                        } else {
-                                            format!("{:?}", r.hero)
-                                        },
-                                    ),
-                                    ("Rin outfit", self.outfit(Hero::Rin)),
-                                    ("Ayame outfit", self.outfit(Hero::Ayame)),
-                                ]
-                                .into_iter()
-                                .enumerate()
-                                {
-                                    if !self.available(i) {
-                                        continue;
+                    .id_salt("supplies")
+                    .max_height(height)
+                    .show(ui, |ui| self.pack_ui(ui));
+                return;
+            }
+            let footer = if can_retry { 139. } else { 106. };
+            egui::ScrollArea::vertical()
+                .id_salt("stages")
+                .max_height((height - footer).max(42.))
+                .show(ui, |ui| {
+                    ui.label("Practice leaves campaign progress unchanged.");
+                    ui.separator();
+                    let gap = if width < 340. { 4. } else { 9. };
+                    let value_width = (ui.available_width() - 160. - gap * 3.).max(84.);
+                    egui::Grid::new("launch-fields")
+                        .min_row_height(33.)
+                        .spacing([gap, 6.])
+                        .show(ui, |ui| {
+                            for (i, (name, text)) in [
+                                (
+                                    "Mode",
+                                    match r.mode {
+                                        GameMode::BossPractice => "Boss Practice",
+                                        GameMode::Survival => "Survival",
+                                        GameMode::Tutorial => "Training",
+                                        _ => "Missions",
                                     }
-                                    let row = ui.selectable_label(self.row == i, name);
-                                    if self.scroll && self.row == i {
-                                        row.scroll_to_me(None);
+                                    .to_string(),
+                                ),
+                                ("Stage", stage_label(r.episode)),
+                                ("Layout", (r.layout + 1).to_string()),
+                                (
+                                    "Difficulty",
+                                    ["Easy", "Normal", "Hard"][r.difficulty as usize].to_string(),
+                                ),
+                                (
+                                    "Players",
+                                    match self.players {
+                                        Players::Solo => "Single player",
+                                        Players::Keyboard => "Keys / touch + pad",
+                                        Players::Controllers => "Two controllers",
                                     }
-                                    if row.clicked() {
-                                        self.row = i;
-                                    }
-                                    for (label, by) in [("◀", -1), (text.as_str(), 1), ("▶", 1)]
-                                    {
-                                        if ui
-                                            .add_sized(
-                                                [
-                                                    if label == text { value_width } else { 28. },
-                                                    27.,
-                                                ],
-                                                egui::Button::new(label),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.row = i;
-                                            self.change(by);
-                                        }
-                                    }
-                                    ui.end_row();
+                                    .to_string(),
+                                ),
+                                (
+                                    "Play as",
+                                    if self.lead.is_none() && r.episode < 18 {
+                                        format!("Story · {:?}", r.hero)
+                                    } else {
+                                        format!("{:?}", r.hero)
+                                    },
+                                ),
+                                ("Rin outfit", self.outfit(Hero::Rin)),
+                                ("Ayame outfit", self.outfit(Hero::Ayame)),
+                            ]
+                            .into_iter()
+                            .enumerate()
+                            {
+                                if !self.available(i) {
+                                    continue;
                                 }
-                            });
-                        for i in [FIRST_BAG, SECOND_BAG] {
-                            if !self.available(i) {
-                                continue;
+                                let row = ui.selectable_label(self.row == i, name);
+                                if self.scroll && self.row == i {
+                                    row.scroll_to_me(None);
+                                }
+                                if row.clicked() {
+                                    self.row = i;
+                                }
+                                for (label, by) in [("◀", -1), (text.as_str(), 1), ("▶", 1)] {
+                                    if ui
+                                        .add_sized(
+                                            [if label == text { value_width } else { 28. }, 27.],
+                                            egui::Button::new(label),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.row = i;
+                                        self.change(by);
+                                    }
+                                }
+                                ui.end_row();
                             }
-                            let hero = self.bag_hero(i);
-                            let n = self.bags[hero as usize].items().len();
-                            let button = ui.add(
-                                egui::Button::new(format!("{hero:?} supplies · {n}/7"))
-                                    .selected(self.row == i)
-                                    .min_size(egui::vec2(ui.available_width(), 30.)),
-                            );
-                            if self.scroll && self.row == i {
-                                button.scroll_to_me(None);
-                            }
-                            if button.clicked() {
-                                self.row = i;
-                                action = Some(Action::Confirm);
-                            }
+                        });
+                    for i in [FIRST_BAG, SECOND_BAG] {
+                        if !self.available(i) {
+                            continue;
                         }
+                        let hero = self.bag_hero(i);
+                        let n = self.bags[hero as usize].items().len();
+                        let button = ui.add(
+                            egui::Button::new(format!("{hero:?} supplies · {n}/7"))
+                                .selected(self.row == i)
+                                .min_size(egui::vec2(ui.available_width(), 30.)),
+                        );
+                        if self.scroll && self.row == i {
+                            button.scroll_to_me(None);
+                        }
+                        if button.clicked() {
+                            self.row = i;
+                            action = Some(Action::Confirm);
+                        }
+                    }
 
-                        if r.mode == GameMode::AllMissions {
-                            ui.weak("The other hero uses All Missions scene skips.");
-                        }
-                        if let Some(message) = notice {
-                            ui.label(message);
-                        }
-                    });
-                ui.separator();
-                for (i, name) in [
-                    (
-                        LAUNCH,
-                        match r.mode {
-                            GameMode::BossPractice => "Launch Boss Practice",
-                            GameMode::Survival => "Launch Survival",
-                            GameMode::Tutorial => "Launch Training",
-                            _ => "Launch practice mission",
-                        },
-                    ),
-                    (RETRY, "Retry current session"),
-                    (TITLE, "Go to title with selected players"),
-                ] {
-                    if i == RETRY && !can_retry {
-                        continue;
+                    if r.mode == GameMode::AllMissions {
+                        ui.weak("The other hero uses All Missions scene skips.");
                     }
-                    let button = ui.add(
-                        egui::Button::new(name)
-                            .selected(self.row == i)
-                            .min_size(egui::vec2(ui.available_width(), 30.)),
-                    );
-                    if button.clicked() {
-                        self.row = i;
-                        action = Some(Action::Confirm);
+                    if let Some(message) = notice {
+                        ui.label(message);
                     }
+                });
+            ui.separator();
+            for (i, name) in [
+                (
+                    LAUNCH,
+                    match r.mode {
+                        GameMode::BossPractice => "Launch Boss Practice",
+                        GameMode::Survival => "Launch Survival",
+                        GameMode::Tutorial => "Launch Training",
+                        _ => "Launch practice mission",
+                    },
+                ),
+                (RETRY, "Retry current session"),
+                (TITLE, "Go to title with selected players"),
+            ] {
+                if i == RETRY && !can_retry {
+                    continue;
                 }
-                self.scroll = false;
-                ui.weak("Arrow keys adjust · Enter selects · Esc closes");
-            });
+                let button = ui.add(
+                    egui::Button::new(name)
+                        .selected(self.row == i)
+                        .min_size(egui::vec2(ui.available_width(), 30.)),
+                );
+                if button.clicked() {
+                    self.row = i;
+                    action = Some(Action::Confirm);
+                }
+            }
+            self.scroll = false;
+            ui.weak("Arrow keys adjust · Enter selects · Esc closes");
+        });
         action
     }
 }
@@ -692,6 +686,7 @@ impl Session {
             || self.panel.campaigns.open
             || self.panel.touch_controls
             || self.panel.model_picker
+            || self.panel.search.active()
             || ctx.wants_keyboard_input()
         {
             return;
@@ -703,7 +698,8 @@ impl Session {
             if keys.consume_key(M::NONE, K::Tab) || keys.consume_key(M::NONE, K::PageDown) {
                 self.page(1);
             }
-            if keys.consume_key(M::NONE, K::R)
+            if !self.panel.tools.active()
+                && keys.consume_key(M::NONE, K::R)
                 && let Some(item) = self
                     .panel
                     .hovered

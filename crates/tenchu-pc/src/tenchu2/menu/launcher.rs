@@ -406,12 +406,7 @@ impl Menu {
         }
         let mut event = None;
         let mut options = campaign.options;
-        let width = (ctx.screen_rect().width() - 40.0).clamp(260.0, 560.0);
-        egui::Window::new("Quick launcher · F6")
-            .id("quick-launcher".into())
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .collapsible(false).resizable(false)
-            .fixed_size(egui::vec2(width, (ctx.screen_rect().height() - 70.0).min(590.0)))
+        crate::settings::surface::window(ctx, "Quick launcher · F6", "quick-launcher", [600.,590.])
             .show(ctx, |ui| {
                 crate::ui::theme::style(ui);
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);

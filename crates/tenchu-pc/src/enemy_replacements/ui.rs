@@ -55,15 +55,16 @@ impl Editor {
                 .map_or_else(|| id.to_owned(), |b| b.name.clone())
         };
         let mut edits = Vec::new();
-        egui::Modal::new("enemy-replacements".into()).show(ctx, |ui| {
-            ui.set_width((ctx.screen_rect().width() - 40.0).min(760.0));
-
-            ui.horizontal(|ui| {
-                ui.heading("Mission enemy replacements");
-                if ui.button("Done").clicked() { self.open = false; }
-            });
+        let closed = crate::settings::surface::editor(
+            ctx,
+            "Mission enemy replacements",
+            "enemy-replacements",
+            [800., 620.],
+            |ui| {
+                let height = ui.available_height();
+                egui::ScrollArea::vertical().id_salt("replacement-scroll").show(ui, |ui| {
             ui.label(format!("Mission {} · {} · layout {} · {} actors", self.mission, label(&format!("disc:{}", game.player().kind)), game.mission.layout_index + 1, rows.len()));
-            if ctx.screen_rect().height() >= 600.0 { ui.weak("Saved separately for this mission, protagonist and layout. Bosses retain their story role; replacements bring their own moves, health and voice."); }
+            if height >= 500.0 { ui.weak("Saved separately for this mission, protagonist and layout. Bosses retain their story role; replacements bring their own moves, health and voice."); }
             if !self.allowed { ui.weak("This lineup can be inspected here. Apply replacements in a regular T1 campaign, outside demos, TRIAL, Studio and Randomizer."); }
             ui.horizontal_wrapped(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Find original name or actor #…").desired_width(210.0));
@@ -84,7 +85,7 @@ impl Editor {
                 (!self.changed_only || self.draft.contains_key(&id)) && format!("#{id} {name}").to_lowercase().contains(&query)
             }).collect();
             if self.selected.is_none() { self.selected = self.draft.keys().copied().find(|id| filtered.contains(id)).or_else(|| filtered.first().copied()); }
-            egui::ScrollArea::vertical().id_salt("replacement-content").max_height((ctx.screen_rect().height()-260.0).max(80.0)).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("replacement-content").max_height((height-218.0).max(170.0)).show(ui, |ui| {
                 let list = |ui: &mut egui::Ui, this: &mut Self, models: &mut picker::State<'_>| {
                     egui::ScrollArea::vertical().id_salt("replacement-list").max_height(340.0).show(ui, |ui| {
                         for &id in &filtered {
@@ -151,7 +152,12 @@ impl Editor {
             });
             ui.small("Restart retains your current equipment. View location changes only the camera; press F1 to return to this table. Choices are reapplied on retry.");
             if !notice.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED,notice); }
-        });
+            });
+            },
+        );
+        if closed {
+            self.open = false;
+        }
         edits
     }
 

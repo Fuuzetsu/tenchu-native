@@ -101,7 +101,8 @@ For **Tenchu Kurenai**, use v0.86.0 or newer and open **F1 → Visual assets →
 Tenchu Kurenai HD artwork → Download and install**. Enable **Replacement
 artwork**. For manual installation, put `tenchu-kurenai-hd.tar.zst` from
 [kurenai-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/kurenai-artwork-v1)
-beside the executable or Linux launcher. The Japanese PS2 disc is still
+beside the executable or Linux launcher. On Android, select **Import Tenchu
+Kurenai HD artwork** in the launcher. The Japanese PS2 disc is still
 required. See [Kurenai artwork](kurenai-artwork.md) for coverage and local edits.
 
 For Return from Darkness on v0.62.0 or later, use the in-game downloader below or place

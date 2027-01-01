@@ -339,25 +339,23 @@ impl Editor {
         edits: &mut Vec<Edit>,
     ) -> bool {
         let mut done = false;
-        egui::Modal::new("fighting-styles".into()).show(ctx, |ui| {
-            ui.set_width((ctx.screen_rect().width() - 48.).clamp(220., 665.));
-            ui.horizontal_wrapped(|ui| {
-                ui.heading("Mix fighting styles");
-                if ui.button("Cancel").clicked() {
-                    done = true;
-                }
-            });
-            egui::ScrollArea::vertical()
-                .max_height((ctx.screen_rect().height() - 110.).max(110.))
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    done |= self.presets(ui, settings, edits);
-                    if !self.deleting {
-                        self.moves(ui);
-                    }
-                });
-        });
-        done
+        let closed = crate::settings::surface::editor(
+            ctx,
+            "Mix fighting styles",
+            "fighting-styles",
+            [720., 590.],
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        done |= self.presets(ui, settings, edits);
+                        if !self.deleting {
+                            self.moves(ui);
+                        }
+                    });
+            },
+        );
+        done || closed
     }
 }
 

@@ -3,27 +3,27 @@ pub enum Page {
     #[default]
     General,
     Graphics,
-    Overlays,
-    Camera,
-    Actor,
-    Simulation,
-    Lighting,
-    Assets,
-    Sky,
-    ImageEffects,
+    Movement,
+    Vibration,
     PlayerModel,
-    PersistentEffects,
+    Assets,
+    ModelRefinement,
+    SecondaryMotion,
+    Lighting,
+    Sky,
     Time,
     Weather,
     Water,
-    ModelRefinement,
-    SecondaryMotion,
-    Experiment,
+    ImageEffects,
+    PersistentEffects,
     ContactEffects,
-    Vibration,
-    Movement,
+    Simulation,
     EnemyBehavior,
     Bleeding,
+    Camera,
+    Actor,
+    Overlays,
+    Experiment,
     Tenchu2,
 }
 
@@ -31,29 +31,50 @@ impl Page {
     pub const ALL: [Self; 24] = [
         Self::General,
         Self::Graphics,
-        Self::Overlays,
-        Self::Camera,
-        Self::Actor,
-        Self::Simulation,
-        Self::Lighting,
-        Self::Assets,
-        Self::Sky,
-        Self::ImageEffects,
+        Self::Movement,
+        Self::Vibration,
         Self::PlayerModel,
-        Self::PersistentEffects,
+        Self::Assets,
+        Self::ModelRefinement,
+        Self::SecondaryMotion,
+        Self::Lighting,
+        Self::Sky,
         Self::Time,
         Self::Weather,
         Self::Water,
-        Self::ModelRefinement,
-        Self::SecondaryMotion,
-        Self::Experiment,
+        Self::ImageEffects,
+        Self::PersistentEffects,
         Self::ContactEffects,
-        Self::Vibration,
-        Self::Movement,
+        Self::Simulation,
         Self::EnemyBehavior,
         Self::Bleeding,
+        Self::Camera,
+        Self::Actor,
+        Self::Overlays,
+        Self::Experiment,
         Self::Tenchu2,
     ];
+
+    pub fn group(self) -> &'static str {
+        match self {
+            Self::General | Self::Graphics | Self::Movement | Self::Vibration => "Essentials",
+            Self::PlayerModel | Self::Assets | Self::ModelRefinement | Self::SecondaryMotion => {
+                "Appearance"
+            }
+            Self::Lighting
+            | Self::Sky
+            | Self::Time
+            | Self::Weather
+            | Self::Water
+            | Self::ImageEffects
+            | Self::PersistentEffects
+            | Self::ContactEffects => "World & effects",
+            Self::Simulation | Self::EnemyBehavior | Self::Bleeding => "Gameplay",
+            Self::Camera | Self::Actor | Self::Overlays | Self::Experiment | Self::Tenchu2 => {
+                "Tools"
+            }
+        }
+    }
 
     pub fn title(self) -> &'static str {
         match self {

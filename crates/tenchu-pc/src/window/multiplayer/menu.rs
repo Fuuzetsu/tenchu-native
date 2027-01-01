@@ -22,19 +22,15 @@ impl Multiplayer {
         } else {
             390.0
         };
-        let size = egui::vec2(
-            (available.width() - 32.0).clamp(240.0, 560.0),
-            (available.height() - 64.0).clamp(220.0, max_height),
-        );
         let can_hide =
             self.title == Title::Gaisen || self.client.as_ref().is_none_or(Client::running);
-        let mut window = egui::Window::new("Network multiplayer")
-            .id(egui::Id::new("network-multiplayer"))
-            .collapsible(false)
-            .resizable(false)
-            .fixed_size(size)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .vscroll(true);
+        let mut window = crate::settings::surface::window(
+            context,
+            "Network multiplayer",
+            "network-multiplayer",
+            [640., max_height],
+        )
+        .vscroll(true);
         if can_hide {
             window = window.open(&mut open);
         }

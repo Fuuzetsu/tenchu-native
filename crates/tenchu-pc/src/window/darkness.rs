@@ -477,7 +477,7 @@ impl Session {
                     self.controls.close_editor();
                 } else if self.presets.open {
                     self.presets.open = false;
-                } else {
+                } else if !self.panel.search.clear() {
                     self.toggle();
                 }
             }

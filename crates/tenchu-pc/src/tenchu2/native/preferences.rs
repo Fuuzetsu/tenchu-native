@@ -451,7 +451,7 @@ impl Menu {
             self.panel.touch_controls = false;
         } else if self.panel.model_picker {
             self.panel.model_picker = false;
-        } else {
+        } else if !self.panel.search.clear() {
             self.panel.open = false;
             self.diagnostics = false;
         }
@@ -516,6 +516,7 @@ impl Menu {
         self.panel.row = self.panel.row.min(rows.len() - 1);
         match navigation {
             Navigation::Page(delta) => self.panel.page(delta),
+            Navigation::Reset if self.panel.search.active() || self.panel.tools.active() => {}
             Navigation::Reset => {
                 return Some(Edit::Reset(
                     self.panel.hovered.unwrap_or(rows[self.panel.row].item),
@@ -589,7 +590,8 @@ impl Menu {
             }
         }
         let mut navigation = self.pending.take();
-        if !ctx.wants_keyboard_input()
+        if !self.panel.search.active()
+            && !ctx.wants_keyboard_input()
             && !state.controls.editor.open
             && !state.presets.open
             && !self.panel.touch_controls

@@ -1487,7 +1487,8 @@ impl ApplicationHandler for Application {
                     return;
                 }
                 if self.menu.open {
-                    if self.menu.edit.is_some()
+                    if self.menu.search.active()
+                        || self.menu.edit.is_some()
                         || self.view.as_ref().is_some_and(|v| v.overlay.editing())
                     {
                         return;

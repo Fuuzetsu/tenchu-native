@@ -387,7 +387,10 @@ impl Application {
     }
 
     pub(super) fn settings_action(&mut self, action: Action) {
-        if self.menu.combat_sounds.open || self.menu.mix_editor.is_some() {
+        if self.menu.search.active()
+            || self.menu.combat_sounds.open
+            || self.menu.mix_editor.is_some()
+        {
             self.menu.action(action, 0);
             self.controls.clear();
             self.sync_pause();

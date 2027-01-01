@@ -5,6 +5,22 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Settings and tools
+
+- Search the current game’s **F1** menu by name or topic. Press **Ctrl+F**
+  or tap the search box. Pick a result to see the setting and its current
+  value. **Results** takes you back to your matches.
+- All four games use the same section order. **General** groups tools
+  separately from settings. Use the section list on the left or the
+  selector beside search on small screens. Tap a setting name for help.
+- Resize the controls, audio, campaign, model and touch editors, quick
+  launchers and network window. **Controls** filters by action or binding.
+  The input tester and player assignments are under **Setup & help**.
+- Android now has **Import Tenchu Kurenai HD artwork (.tar.zst)…** in the
+  launcher. All four artwork buttons name their game. Inside **Visual
+  assets**, the current game’s pack comes first. Other downloads are
+  under **HD artwork for other games**.
+
 ## 0.88.0 — 2027-01-01
 
 ### Controls and camera

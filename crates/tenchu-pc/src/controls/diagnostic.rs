@@ -329,8 +329,7 @@ impl Controls {
     }
 
     pub(super) fn controller_ui(&mut self, ui: &mut egui::Ui) {
-        self.test_keyboard_active = false;
-        ui.collapsing("Controller connection and input test", |ui| {
+        ui.scope(|ui| {
             self.test_keyboard_active = !ui.ctx().wants_keyboard_input();
             let mut backend = self.backend;
             egui::ComboBox::from_id_salt("controller-backend").selected_text(backend.label()).show_ui(ui, |ui| {
@@ -347,7 +346,7 @@ impl Controls {
                     for device in &devices { ui.selectable_value(&mut selected, Some(device.id), format!("#{} {}", device.id, device.name)); }
                 });
             if selected != self.selected_device { self.select_device(selected); }
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button("Retry connection").clicked() { self.start_backend(self.backend); }
                 if ui.button("Release stuck input").clicked() { self.pad.suppress(); self.stop_rumble(); }
             });

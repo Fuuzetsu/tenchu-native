@@ -5,7 +5,10 @@ Use Tenchu Native **v0.86.0 or newer** with the Japanese PS2 release,
 Download and install**, then enable **Replacement artwork**. The game
 checks the download's size and SHA-256 before activating it.
 
-For manual installation, download `tenchu-kurenai-hd.tar.zst` from
+On Android, **Settings** opens the same menu. For offline installation,
+select **Import Tenchu Kurenai HD artwork (.tar.zst)…** in the [launcher](android.md#play-tenchu-kurenai).
+
+For manual installation on desktop, download `tenchu-kurenai-hd.tar.zst` from
 [kurenai-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/kurenai-artwork-v1)
 and put it beside the executable or Linux launcher. You can also unpack it
 into a folder and set `TENCHU_KURENAI_ASSET_PACK` to that folder.

@@ -456,6 +456,8 @@ pub struct Row {
 
 #[derive(Default)]
 pub struct Menu {
+    pub(crate) search: super::overlay::search::Search,
+    pub(crate) tools: super::overlay::tools::Focus,
     pub enemy_replacements: crate::enemy_replacements::Editor,
     pub kurenai_patrols: crate::enemy_replacements::kurenai::Editor,
     pub(crate) combat_sounds: crate::audio::replacements::Editor,
@@ -473,6 +475,8 @@ pub struct Menu {
     pub notice: String,
     pub edit: Option<(Item, String)>,
     pub reveal_row: bool,
+    pub(crate) reveal_top: bool,
+    pub(crate) details: Option<Item>,
     pub player_models: Vec<(String, String)>,
     pub moveset_models: Vec<(String, String)>,
     pub moveset_search: String,
@@ -3737,7 +3741,11 @@ impl Menu {
     }
 
     pub fn select_page(&mut self, page: Page) {
+        self.search = Default::default();
+        self.tools.clear();
         self.page = page;
+        self.details = None;
+        self.reveal_top = false;
         self.row = 0;
         self.hovered = None;
         self.reveal_row = true;
@@ -3746,6 +3754,9 @@ impl Menu {
     }
 
     pub fn action(&mut self, action: Action, count: usize) -> Option<i32> {
+        if self.search.navigate(action) {
+            return None;
+        }
         if self.mix_editor.is_some() {
             if matches!(action, Action::Back) {
                 self.mix_editor = None;
@@ -3762,6 +3773,10 @@ impl Menu {
             if matches!(action, Action::Back) {
                 self.campaigns.open = false;
             }
+            return None;
+        }
+        if self.page == Page::General && self.tools.navigate(action, self.row) {
+            self.reveal_row = !self.tools.active();
             return None;
         }
         match action {

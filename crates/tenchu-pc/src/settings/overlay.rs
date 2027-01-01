@@ -1,6 +1,9 @@
 mod actors;
 pub(crate) mod cast;
 mod rewind;
+mod rows;
+pub(crate) mod search;
+pub(crate) mod tools;
 pub(crate) mod weather;
 use super::{
     Settings,
@@ -68,6 +71,57 @@ pub fn show(
     )
 }
 
+fn heading(ui: &mut Ui, title: &str) {
+    ui.add_space(5.);
+    ui.label(
+        RichText::new(title)
+            .strong()
+            .color(Color32::from_rgb(237, 201, 143)),
+    );
+    ui.add_space(1.);
+}
+
+fn pages(ui: &mut Ui, menu: &mut Menu, runtime: Runtime, narrow: bool) {
+    let selected = menu.page.title();
+    let choices = |ui: &mut Ui| {
+        let mut group = "";
+        for &page in runtime.pages() {
+            if page.group() != group {
+                group = page.group();
+                heading(ui, group);
+            }
+            let response = ui.selectable_label(menu.page == page, page.title());
+            if menu.page == page && (menu.reveal_row || menu.reveal_top) {
+                response.scroll_to_me(Some(egui::Align::Center));
+            }
+            if response.clicked() {
+                menu.select_page(page);
+                menu.reveal_top = true;
+                if narrow {
+                    ui.close_menu();
+                }
+            }
+        }
+    };
+    if narrow {
+        egui::ComboBox::from_id_salt("settings-category")
+            .selected_text(selected)
+            .width((ui.available_width() * 0.48).min(204.))
+            .truncate()
+            .show_ui(ui, choices);
+    } else {
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), choices);
+    }
+}
+
+fn label(runtime: Runtime, row: &Row) -> &'static str {
+    match (runtime, row.item) {
+        (Runtime::Darkness | Runtime::Kurenai, Item::GiveItems) => "Pack six supplies",
+        (Runtime::Darkness, Item::BlobShadows) => "Xbox stencil shadows",
+        _ => row.label,
+    }
+}
+
 fn show_on_screen(
     ctx: &egui::Context,
     menu: &mut Menu,
@@ -103,6 +157,8 @@ fn show_on_screen(
     menu.hovered = None;
     if !menu.open {
         menu.mix_editor = None;
+        menu.search.clear();
+        menu.tools.clear();
         if menu.combat_sounds.open {
             menu.combat_sounds.open = false;
             edits.push(Edit::CombatSound(crate::audio::replacements::Event::Stop));
@@ -143,20 +199,22 @@ fn show_on_screen(
         && menu.page == Page::PlayerModel
         && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none())
     {
-        egui::Modal::new("player-model-gallery".into()).show(ctx, |ui| {
-            ui.set_width((ctx.screen_rect().width() - 48.0).min(640.0));
-            ui.horizontal(|ui| {
-                ui.heading("Player model");
-                if ui.button("Done").clicked() {
-                    menu.model_picker = false;
+        let closed = super::surface::editor(
+            ctx,
+            "Player model",
+            "player-model-gallery",
+            [820., 640.],
+            |ui| {
+                if cast_picker {
+                    cast::show(ui, menu, settings, &mut edits, runtime == Runtime::Kurenai);
+                } else if let Some(models) = &mut models {
+                    models.show(ui, menu, settings, &mut edits);
                 }
-            });
-            if cast_picker {
-                cast::show(ui, menu, settings, &mut edits, runtime == Runtime::Kurenai);
-            } else if let Some(models) = &mut models {
-                models.show(ui, menu, settings, &mut edits);
-            }
-        });
+            },
+        );
+        if closed {
+            menu.model_picker = false;
+        }
         return edits;
     }
     if menu.touch_controls {
@@ -175,11 +233,13 @@ fn show_on_screen(
                 menu.layout_editor = None;
             }
         } else {
-            egui::Modal::new("touch-settings".into()).show(ctx, |ui| {
-                let screen = ctx.screen_rect();
-                ui.set_max_width((screen.width() - 48.0).min(440.0));
-                ui.heading("Touch controls");
-                egui::ScrollArea::vertical().max_height((screen.height() - 90.).max(64.)).show(ui, |ui| {
+            let closed = super::surface::editor(
+                ctx,
+                "Touch controls",
+                "touch-settings",
+                [500., 430.],
+                |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
                     use crate::touch::{Style, Visibility};
                     ui.horizontal_wrapped(|ui| {
                         for (mode, label) in [(Visibility::Auto, "Automatic"), (Visibility::Always, "Always"), (Visibility::Hidden, "Hidden")] {
@@ -217,7 +277,11 @@ fn show_on_screen(
                         "Enable camera-relative movement for the right camera stick. Settings remains accessible when controls are hidden."
                     });
                 });
-            });
+                },
+            );
+            if closed {
+                menu.touch_controls = false;
+            }
         }
         if value != settings.touch {
             edits.push(Edit::Preference(Preference::Touch(value)));
@@ -226,17 +290,25 @@ fn show_on_screen(
     }
     let mut open = true;
     let screen = ctx.screen_rect();
-    let compact = screen.height() < 560.0 || screen.width() < 720.0;
-    let window = egui::Window::new("Settings & tools")
+    let title = if mobile && screen.width() < 460. {
+        "Settings".to_owned()
+    } else {
+        format!("Settings  ·  {}", runtime.title())
+    };
+    let window = egui::Window::new(title)
+        .id(super::surface::id_for_screen(ctx, "settings-tools"))
         .open(&mut open)
-        .default_pos(if mobile { [12.0, 64.0] } else { [24.0, 24.0] })
+        .default_pos(egui::pos2(
+            (screen.width() - 914.).max(24.) * 0.5,
+            (screen.height() - 830.).max(36.) * 0.5,
+        ))
         .default_size([
-            610.0_f32.min(screen.width() - 40.0),
-            (screen.height() - 80.0).max(64.0),
+            900.0_f32.min(screen.width() - 48.0),
+            (screen.height() - 88.0).clamp(120., 780.),
         ])
-        .min_width(280.0_f32.min(screen.width() - 40.0))
-        .min_height(64.0)
-        .max_height(screen.height() - if mobile { 80.0 } else { 24.0 })
+        .min_width(278.0_f32.min(screen.width() - 40.0))
+        .min_height(128.0)
+        .max_height(screen.height() - if mobile { 80.0 } else { 54.0 })
         .vscroll(false)
         .constrain_to(screen.shrink(8.0))
         .max_width(screen.width() - 32.0)
@@ -250,70 +322,34 @@ fn show_on_screen(
         window
     };
     window.show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(if paused || settings.pause_in_menu {
-                    "Paused"
-                } else {
-                    "Game running"
+            super::surface::style(ui);
+            let narrow = ui.available_width() < 654.0;
+            let compact = ui.available_height() < 420. || ui.available_width() < 600.;
+            if search::show(ui,menu,state,&mut edits,narrow,mobile) {return;}
+            if !compact {
+                ui.horizontal_wrapped(|ui| {
+                    ui.weak(if paused || settings.pause_in_menu { "Paused" } else { "Game running" });
+                    ui.weak(if mobile { "Back to close    ·    Swipe to scroll" } else { "Tab to change section    ·    Arrows to adjust    ·    R to reset    ·    Esc to close" });
+                    crate::online::ui::update_notice(ui);
                 });
-                ui.weak(if mobile { "Back: close · Swipe to scroll" } else { "F1 / Esc: close · Tab / Shift+Tab: category" });
-            });
-            crate::online::ui::update_notice(ui);
-            if runtime==Runtime::Darkness {ui.weak("Return from Darkness · Xbox");}
-            if runtime==Runtime::Kurenai {ui.weak("Tenchu Kurenai · PS2 Japan · F6 quick launch");}
-            if ui.button("Campaign saves…").clicked() {
-                menu.notice.clear();
-                use crate::campaign_saves::Game;
-                let game = match runtime {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Runtime::Tenchu2 => Game::Tenchu2,
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Runtime::Darkness => Game::Darkness,
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Runtime::Kurenai => Game::Kurenai,
-                    _ => Game::Tenchu1,
-                };
-                if let Err(error) = menu.campaigns.open(game) { menu.notice = error; }
-            }
-            if runtime == Runtime::Tenchu2 {
-                ui.weak("Native Tenchu 2 JP · Dimmed controls are unavailable here; hover or select one for details.");
+            } else {
+                crate::online::ui::update_notice(ui);
             }
             if settings.retro {
-                ui.label("Retro comparison is on. F8 restores your selected graphics; edits below are kept for that view.");
+                ui.label("Retro comparison is on. F8 restores your selected graphics.");
             }
             ui.separator();
-            let narrow = ui.available_width() < 570.0;
-            if narrow {
-                egui::ComboBox::from_id_salt("settings-category")
-                    .selected_text(menu.page.title())
-                    .width(ui.available_width().min(280.0))
-                    .show_ui(ui, |ui| {
-                        for &page in runtime.pages() {
-                            if ui.selectable_label(menu.page == page, page.title()).clicked() {
-                                menu.select_page(page);
-                            }
-                        }
-                    });
-                ui.separator();
-            }
             let body_height = ui.available_height().max(24.0);
             ui.horizontal_top(|ui| {
-                if !narrow { ui.vertical(|ui| {
-                    ui.set_width(if compact { 110.0 } else { 126.0 });
-                    egui::ScrollArea::vertical().id_salt("settings-categories").max_height(body_height).show(ui, |ui| {
-                    for &page in runtime.pages() {
-                        let response = ui.selectable_label(menu.page == page, page.title());
-                        if menu.page == page && menu.reveal_row {
-                            response.scroll_to_me(Some(egui::Align::Center));
-                        }
-                        if response.clicked() {
-                            menu.select_page(page);
-                            ctx.memory_mut(|m| m.surrender_focus(ui.id()));
-                        }
-                    }
+                if !narrow {
+                    ui.vertical(|ui| {
+                        ui.set_width(166.);
+                        egui::ScrollArea::vertical().id_salt("settings-categories").max_height(body_height).show(ui, |ui| {
+                            if !mobile { ui.spacing_mut().interact_size.y=23.; }
+                            pages(ui,menu,runtime,false);
+                        });
                     });
-                });
-                ui.add_space(10.0);
+                    ui.separator();
                 }
                 ui.vertical(|ui| {
                     ui.set_width(ui.available_width());
@@ -321,8 +357,21 @@ fn show_on_screen(
                         .id_salt(("settings-page", menu.page))
                         .drag_to_scroll(mobile || menu.page!=Page::PlayerModel || ctx.input(|i|i.any_touches()))
                         .max_height(body_height)
-                        .auto_shrink([false, true])
+                        .auto_shrink([false,false])
                         .show(ui, |ui| {
+                    if std::mem::take(&mut menu.reveal_top) {
+                        ui.scroll_to_cursor(Some(egui::Align::TOP));
+                        menu.reveal_row = false;
+                    }
+                    if !narrow {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.heading(menu.page.title());
+                            ui.weak("Select a setting name for help");
+                        });
+                    }
+                    if runtime == Runtime::Tenchu2 && menu.page == Page::General {
+                        ui.weak("Dimmed controls are unavailable here. Select them for details.");
+                    }
                     ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
                     if menu.page == Page::Sky && settings.graphics.sky.enabled {
                         super::backdrop::colors(ui, &settings.graphics.sky, &mut edits);
@@ -349,19 +398,9 @@ fn show_on_screen(
                         }
                     }
                     if menu.page == Page::General {
+                        tools::shortcuts(ui,menu,runtime,&mut edits);
+                        heading(ui, "Updates");
                         crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
-                        ui.horizontal_wrapped(|ui| {
-                            action_button(ui, "Benchmarks…", Edit::Benchmark, runtime, &mut edits);
-                            action_button(ui, "Presets / save as…", Edit::PresetLibrary, runtime, &mut edits);
-                            action_button(ui, "Controls…", Edit::Controls, runtime, &mut edits);
-                            action_button(ui, "Network multiplayer…", Edit::Multiplayer, runtime, &mut edits);
-                            if ui.button("Custom audio…").clicked() { menu.combat_sounds.open(runtime==Runtime::Darkness); }
-                            action_button(ui, "Randomizer… (F7)", Edit::Randomizer, runtime, &mut edits);
-                            if ui.button("Touch controls…").clicked() { menu.layout_editor = None; menu.touch_controls = true; }
-                            action_button(ui, "Save diagnostic report…", Edit::Diagnostics, runtime, &mut edits)
-                                .on_hover_text("Save settings, version, hardware, recent inputs/timings and gameplay state as readable JSON. No game assets or raw memory. Personal paths are redacted; review before sharing.");
-                            action_button(ui, "Import rewind recording…", Edit::ImportRewind, runtime, &mut edits);
-                        });
                         if runtime == Runtime::Tenchu2 {
                             ui.weak("Presets are shared with Gaisen. Only available graphics apply here; disabled values are kept for Gaisen.");
                         }
@@ -395,8 +434,10 @@ fn show_on_screen(
                         ui.separator();
                     }
                     if menu.page == Page::Assets {
-                        ui.label(&menu.artwork_status);
                         crate::online::ui::artwork(ui, runtime);
+                        if !menu.artwork_status.is_empty() {
+                            ui.collapsing("Artwork details",|ui|{ui.label(&menu.artwork_status);});
+                        }
                         ui.separator();
                     }
                     if menu.page == Page::PlayerModel && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none()) {
@@ -486,67 +527,10 @@ fn show_on_screen(
                         }
                         ui.separator();
                     }
-                            ui.vertical(|ui| {
-                                if menu.page == Page::Actor {
-                                    actors::show(ui, menu, models.as_deref(), runtime, &mut edits);
-                                }
-                                for (index, row) in rows.iter().enumerate() {
-                                    ui.push_id(index, |ui| {
-                                        available_ui(ui, runtime, row.item, |ui| { ui.allocate_ui_with_layout(
-                                            egui::vec2(ui.available_width(), 25.0),
-                                            if ui.available_width() < 380.0 && row.value != "On" && row.value != "Off" { egui::Layout::top_down(egui::Align::Min) }
-                                            else { egui::Layout::left_to_right(egui::Align::Center) }, |ui| {
-                                            ui.set_min_height(25.0);
-                                            let selected = menu.row == index;
-                                            let text =
-                                                RichText::new(match (runtime, row.item) {
-                                                    (Runtime::Darkness|Runtime::Kurenai, Item::GiveItems) => "Pack six supplies",
-                                                    (Runtime::Darkness, Item::BlobShadows) => "Xbox stencil shadows",
-                                                    _ => row.label,
-                                                }).color(if selected {
-                                                    Color32::from_rgb(234, 198, 133)
-                                                } else {
-                                                    ui.visuals().text_color()
-                                                });
-                                            let label = ui.allocate_ui_with_layout(
-                                                    egui::vec2(190.0_f32.min(ui.available_width()), 22.0),
-                                                    egui::Layout::top_down(egui::Align::Min),
-                                                    |ui| ui.add(egui::Label::new(text).wrap()),
-                                                ).inner
-                                                .on_hover_text(runtime.help(row.item, row.help));
-                                            let response = if row.item == Item::Preset && let Some(library) = library {
-                                                preset_widget(ui, library, settings, &mut edits)
-                                            } else {
-                                                widget(ui, row, menu, samples, runtime, &mut edits)
-                                            };
-                                            let rect = label.rect.union(response.rect);
-                                            if label.contains_pointer() || response.contains_pointer() {
-                                                menu.hovered = Some(row.item);
-                                            }
-                                            if ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO)
-                                                && (label.contains_pointer() || response.contains_pointer())
-                                            {
-                                                menu.row = index;
-                                            }
-                                            if menu.reveal_row && selected {
-                                                ui.scroll_to_rect(rect, Some(egui::Align::Center));
-                                                menu.reveal_row = false;
-                                            }
-                                            response
-                                                .on_hover_text(format!(
-                                                    "{}\nR or right-click: reset this value",
-                                                    runtime.help(row.item, row.help)
-                                                ))
-                                                .context_menu(|ui| {
-                                                    if ui.add_enabled(runtime.unavailable(row.item).is_none(), egui::Button::new("Reset to default")).clicked() {
-                                                        edits.push(Edit::Reset(row.item));
-                                                        ui.close_menu();
-                                                    }
-                                                });
-                                        }); });
-                                    });
-                                }
-                            });
+                    if menu.page == Page::Actor {
+                        actors::show(ui, menu, models.as_deref(), runtime, &mut edits);
+                    }
+                    rows::show(ui,menu,state,&rows,library,&mut edits);
                     ui.separator();
                     let selected = &rows[menu.row.min(rows.len() - 1)];
                     let help = runtime.unavailable(selected.item).unwrap_or(runtime.help(selected.item, selected.help));
@@ -571,9 +555,8 @@ fn show_on_screen(
                     }
             ui.separator();
             ui.horizontal_wrapped(|ui| {
-                let rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
                 action_button(ui, if mobile { "Reset selected" } else { "Reset selected (R)" }, Edit::Reset(rows[menu.row.min(rows.len()-1)].item), runtime, &mut edits);
-                if !mobile { ui.weak("Arrows / D-pad: select & change · Double-click numbers to type"); }
+                if !mobile { ui.weak("Double-click a number to type a value."); }
             });
             if !menu.notice.is_empty() {
                 ui.label(
@@ -782,7 +765,7 @@ fn widget(
         )
     {
         let mut on = row.value == "On";
-        let response = ui.checkbox(&mut on, "");
+        let response = ui.checkbox(&mut on, &row.value);
         if response.changed() {
             edits.push(Edit::Change(item, 1));
         }
@@ -1059,11 +1042,14 @@ fn widget(
             .response;
     }
     ui.horizontal(|ui| {
-        if ui.small_button("−").clicked() {
+        if ui.add_sized([30., 26.], egui::Button::new("−")).clicked() {
             edits.push(Edit::Change(item, -1));
         }
-        ui.label(&row.value);
-        if ui.small_button("+").clicked() {
+        ui.add_sized(
+            [(ui.available_width() - 40.).clamp(62., 142.), 26.],
+            egui::Label::new(&row.value).wrap(),
+        );
+        if ui.add_sized([30., 26.], egui::Button::new("+")).clicked() {
             edits.push(Edit::Change(item, 1));
         }
     })
@@ -1301,7 +1287,12 @@ mod tests {
             for (page, last) in [
                 (Page::Experiment, false),
                 (Page::Experiment, true),
+                (Page::General, false),
                 (Page::General, true),
+                (Page::Movement, false),
+                (Page::Assets, false),
+                (Page::Graphics, false),
+                (Page::Camera, false),
                 (Page::EnemyBehavior, true),
                 #[cfg(not(target_arch = "wasm32"))]
                 (Page::Actor, false),
@@ -1347,12 +1338,17 @@ mod tests {
                         Some(&guards),
                     );
                 }
+                if page == Page::Camera {
+                    menu.search.query = "camera".into();
+                }
+                let mut controls = crate::controls::Controls::default();
+                controls.editor.open = page == Page::Movement;
                 let mut overlay =
                     egui_wgpu::Renderer::new(&renderer.device, format, None, 1, false);
                 let mut free = Vec::new();
                 let mut jobs = Vec::new();
                 for frame in 0..8 {
-                    menu.reveal_row = page != Page::Actor;
+                    menu.reveal_row = last;
                     let output = ctx.run(
                         egui::RawInput {
                             screen_rect: Some(egui::Rect::from_min_size(
@@ -1367,7 +1363,10 @@ mod tests {
                                 ctx,
                                 &mut menu,
                                 State {
-                                    runtime: if page == Page::Actor {
+                                    runtime: if matches!(
+                                        page,
+                                        Page::Actor | Page::Camera | Page::Graphics | Page::Assets
+                                    ) {
                                         Runtime::Kurenai
                                     } else {
                                         Runtime::Gaisen
@@ -1382,6 +1381,7 @@ mod tests {
                                 None,
                                 size[0] < 1000,
                             );
+                            controls.show_bindings(ctx);
                         },
                     );
                     renderer.update_overlay_textures(

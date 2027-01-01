@@ -6,6 +6,20 @@ in individual feature notes refer to **Original**. See
 [quality presets and automatic tuning](performance.md) for current defaults.
 For downloaded builds, see [installation, HD artwork and updates](install.md).
 
+Open **F1** (**Settings** on touch screens) to search the current game.
+Type a few words such as **invert camera**, **mission music** or
+**HD artwork**. **Ctrl+F** focuses search. Use **↑/↓** and **Enter** or
+select a result to jump to a setting. **Results** returns to the list.
+**Clear** leaves search. Visiting a setting keeps its current value.
+
+On wider screens the sections appear on the left. On a small screen use
+the section selector beside search. **Tab** and **Shift+Tab** switch
+sections. Tap a setting name to read its help. From the first setting
+in **General**, press **Up** on the D-pad or keyboard to reach the tools.
+In **General** you can open the controls, audio, saves, network
+and preset editors. Drag their title bars to move them and their borders
+to resize them. Controls has its own filter for action names and bindings.
+
 On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md),
 [Return from Darkness](rfd.md) or [Tenchu Kurenai](kurenai.md) with just
 that game's disc. The Gaisen instructions below use your PlayStation
@@ -2948,7 +2962,7 @@ the original. Without this field the Player models demo keeps cycling choices.
 
 ### Controller troubleshooting
 
-**F1 → General → Controls → Controller connection and input test** switches
+**F1 → General → Controls → Setup & help → Controller connection and input test** switches
 between gilrs and SDL on desktop. Windows additionally offers
 XInput-only and WGI-only comparisons. Select a device explicitly if several are
 listed, test its buttons/sticks, and save one report after comparing backends.

@@ -30,33 +30,18 @@ impl Runtime {
     pub fn pages(self) -> &'static [super::menu::Page] {
         use super::menu::Page;
         if self == Self::Kurenai {
-            &[
-                Page::General,
-                Page::Graphics,
-                Page::ImageEffects,
-                Page::Water,
-                Page::Weather,
-                Page::Assets,
-                Page::PlayerModel,
-                Page::ModelRefinement,
-                Page::SecondaryMotion,
-                Page::Lighting,
-                Page::Sky,
-                Page::Time,
-                Page::Overlays,
-                Page::Camera,
-                Page::Actor,
-                Page::Simulation,
-                Page::Experiment,
-                Page::Movement,
-                Page::EnemyBehavior,
-                Page::Bleeding,
-                Page::PersistentEffects,
-                Page::ContactEffects,
-                Page::Vibration,
-            ]
+            &Page::ALL[..Page::Tenchu2 as usize]
         } else {
             &Page::ALL
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Gaisen => "Shinobi Gaisen",
+            Self::Tenchu2 => "Tenchu 2",
+            Self::Darkness => "Return from Darkness",
+            Self::Kurenai => "Tenchu Kurenai",
         }
     }
 

@@ -2,6 +2,9 @@ use super::*;
 
 impl Application {
     pub(super) fn reset_selected_setting(&mut self) {
+        if self.menu.tools.active() || self.menu.search.active() {
+            return;
+        }
         let item = self.menu.hovered.unwrap_or_else(|| {
             settings::menu::rows(self.menu.page, &self.settings, &self.debug, self.paused)
                 [self.menu.row]

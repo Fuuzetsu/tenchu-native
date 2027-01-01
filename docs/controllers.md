@@ -4,7 +4,12 @@
 resets apply only to that game. Each game starts with your existing bindings
 until you save changes in its editor.
 
-Open **F1 → General → Controls → Controller connection and input test**.
+Choose **Keyboard** or **Controller** and type an action or key into the
+filter. Click a slot to assign it or **×** to clear it. Press **Escape**
+to cancel capture. You can drag the window edges to see more rows.
+
+Open **F1 → General → Controls → Setup & help** for player assignments
+and **Controller connection and input test**.
 The backend selector applies immediately and remembers the choice for the next
 launch. **SDL automatic** is the Windows default. A saved choice takes priority
 when you upgrade. Other desktops and the browser default to **gilrs**.

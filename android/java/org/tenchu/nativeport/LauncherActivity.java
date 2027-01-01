@@ -48,9 +48,24 @@ public final class LauncherActivity extends Activity {
   private LinearLayout content;
   private TextView status;
   private boolean busy;
-  private static final int DISC = 10, ARTWORK = 11, TENCHU2 = 12, TENCHU2_ARTWORK = 13;
-  private static final int DISC_ARCHIVE = 14, TENCHU2_ARCHIVE = 15;
-  private static final int STARTUP_REPORT = 16, RFD_ARTWORK = 17, CRASH_REPORT = 18;
+  private static final int DISC = 10, TENCHU2 = 12, DISC_ARCHIVE = 14, TENCHU2_ARCHIVE = 15;
+  private static final int STARTUP_REPORT = 16, CRASH_REPORT = 18;
+
+  private enum Artwork {
+    GAISEN(11, "Shinobi Gaisen", "tenchu-hd.tar.zst"),
+    TENCHU2(13, "Tenchu 2", "tenchu2-hd.tar.zst"),
+    DARKNESS(17, "Return from Darkness", "tenchu-rfd-hd.tar.zst"),
+    KURENAI(19, "Tenchu Kurenai", "tenchu-kurenai-hd.tar.zst");
+
+    final int request;
+    final String title, archive;
+
+    Artwork(int request, String title, String archive) {
+      this.request = request;
+      this.title = title;
+      this.archive = archive;
+    }
+  }
 
   @Override
   public void onCreate(Bundle state) {
@@ -75,26 +90,18 @@ public final class LauncherActivity extends Activity {
     button("Import Shinobi Gaisen…", () -> chooseDisc(false));
     button("Import Tenchu 2, Kurenai, Xbox game or another disc…", () -> chooseDisc(true));
     button("Manage discs…", this::manageDiscs);
-    button(
-        "Import HD artwork (.tar.zst)…",
-        () ->
-            startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .setType("*/*")
-                    .addCategory(Intent.CATEGORY_OPENABLE),
-                ARTWORK));
+    label("HD artwork", 20);
+    label("Choose an archive below, or open Settings → Visual assets in a game to download its pack.", 16);
+    for (Artwork pack : Artwork.values()) {
+      button(
+          "Import " + pack.title + " HD artwork (.tar.zst)…",
+          () -> startActivityForResult(
+              new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                  .addCategory(Intent.CATEGORY_OPENABLE), pack.request));
+    }
+    label("Tools", 20);
     button("Graphics compatibility…", this::graphicsBackend);
     button("Startup/crash report…", this::startupReport);
-    button(
-        "Import Tenchu 2 HD artwork (.tar.zst)…",
-        () -> startActivityForResult(
-            new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
-                .addCategory(Intent.CATEGORY_OPENABLE), TENCHU2_ARTWORK));
-    button(
-        "Import Return from Darkness HD artwork (.tar.zst)…",
-        () -> startActivityForResult(
-            new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
-                .addCategory(Intent.CATEGORY_OPENABLE), RFD_ARTWORK));
     label(
         "Touch: hold Move and tap actions with another finger. Settings opens the F1 menu. Pause"
             + " and Back are always on screen. Camera-relative controls add a right camera stick."
@@ -311,26 +318,22 @@ public final class LauncherActivity extends Activity {
       status.setText("Cannot load the game: " + LIBRARY_ERROR);
       return;
     }
-    File path = new File(getFilesDir(), "disc-path.txt");
-    status.setText(
-        (path.isFile()
-            ? "Shinobi Gaisen imported. "
-                + (new File(getFilesDir(), "tenchu-hd.tar.zst").isFile()
-                    ? "HD artwork installed."
-                    : "Original artwork. HD pack is optional.")
-            : "")
-            + (new File(getFilesDir(), "tenchu2-japan-path.txt").isFile()
-                ? " Tenchu 2 (Japan) imported." : "")
-            + (new File(getFilesDir(), "tenchu2-europe-path.txt").isFile()
-                ? " European Tenchu 2 resources imported. The campaign needs the Japanese disc." : "")
-            + (new File(getFilesDir(), "tenchu2-hd.tar.zst").isFile()
-                ? " Tenchu 2 HD artwork installed." : "")
-            + (new File(getFilesDir(), "kurenai-path.txt").isFile()
-                ? " Tenchu Kurenai imported." : "")
-            + (new File(getFilesDir(), "darkness-path.txt").isFile()
-                ? " Return from Darkness imported." : "")
-            + (new File(getFilesDir(), "tenchu-rfd-hd.tar.zst").isFile()
-                ? " Return from Darkness HD artwork installed." : ""));
+    StringBuilder summary = new StringBuilder();
+    if (new File(getFilesDir(), "disc-path.txt").isFile())
+      summary.append("Shinobi Gaisen imported. ");
+    if (new File(getFilesDir(), "tenchu2-japan-path.txt").isFile())
+      summary.append("Tenchu 2 (Japan) imported. ");
+    if (new File(getFilesDir(), "tenchu2-europe-path.txt").isFile())
+      summary.append("European Tenchu 2 resources imported. The campaign needs the Japanese disc. ");
+    if (new File(getFilesDir(), "darkness-path.txt").isFile())
+      summary.append("Return from Darkness imported. ");
+    if (new File(getFilesDir(), "kurenai-path.txt").isFile())
+      summary.append("Tenchu Kurenai imported. ");
+    for (Artwork pack : Artwork.values()) {
+      if (new File(getFilesDir(), pack.archive).isFile())
+        summary.append(pack.title).append(" HD artwork installed. ");
+    }
+    status.setText(summary.toString().trim());
   }
 
   private void graphicsBackend() {
@@ -465,26 +468,28 @@ public final class LauncherActivity extends Activity {
     if (request == DISC || request == TENCHU2) work(() -> importDisc(uri, request == TENCHU2));
     if (request == DISC_ARCHIVE || request == TENCHU2_ARCHIVE)
       work(() -> importDiscArchive(uri, request == TENCHU2_ARCHIVE));
-    if (request == ARTWORK || request == TENCHU2_ARTWORK || request == RFD_ARTWORK)
-      work(
-          () -> {
-            File temporary = new File(getFilesDir(), "artwork-import.tar.zst");
-            try {
-              copy(uri, temporary, 512L * 1024 * 1024);
-              runOnUiThread(() -> status.setText("Checking and unpacking artwork…"));
-              String error =
-                  prepareArtwork(getFilesDir().getAbsolutePath(), temporary.getAbsolutePath());
-              if (error != null) throw new IOException(error);
-              Files.move(
-                  temporary.toPath(),
-                  new File(getFilesDir(), request == RFD_ARTWORK ? "tenchu-rfd-hd.tar.zst"
-                      : request == TENCHU2_ARTWORK ? "tenchu2-hd.tar.zst" : "tenchu-hd.tar.zst")
-                      .toPath(),
-                  StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-              temporary.delete();
-            }
-          });
+    for (Artwork pack : Artwork.values()) {
+      if (request == pack.request) {
+        work(() -> importArtwork(uri, pack));
+        return;
+      }
+    }
+  }
+
+  private void importArtwork(Uri uri, Artwork pack) throws Exception {
+    File temporary = new File(getFilesDir(), "artwork-import.tar.zst");
+    try {
+      copy(uri, temporary, 512L * 1024 * 1024);
+      runOnUiThread(() -> status.setText("Checking and unpacking " + pack.title + " artwork…"));
+      String error = prepareArtwork(getFilesDir().getAbsolutePath(), temporary.getAbsolutePath());
+      if (error != null) throw new IOException(error);
+      Files.move(
+          temporary.toPath(),
+          new File(getFilesDir(), pack.archive).toPath(),
+          StandardCopyOption.REPLACE_EXISTING);
+    } finally {
+      temporary.delete();
+    }
   }
 
   private void importDisc(Uri tree, boolean tenchu2) throws Exception {

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.89.0 — 2027-01-01
+
 ### Settings and tools
 
 - Search the current game’s **F1** menu by name or topic. Press **Ctrl+F**

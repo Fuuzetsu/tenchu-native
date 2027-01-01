@@ -56,10 +56,7 @@ pub(crate) fn is_archive(path: &Path) -> bool {
 }
 
 pub(crate) fn cache_directory() -> Result<PathBuf> {
-    match std::env::var_os("TENCHU_DISC_CACHE") {
-        Some(path) => Ok(PathBuf::from(path)),
-        None => Ok(crate::storage::cache_directory()?.join("discs")),
-    }
+    crate::storage::cache_path("TENCHU_DISC_CACHE", "discs")
 }
 
 fn source_marker(path: &Path) -> String {
@@ -179,7 +176,7 @@ fn find_disc(root: &Path) -> Result<PathBuf> {
                     .as_deref()
                 {
                     Some("cue") => cues.push(path),
-                    Some("bin" | "iso" | "xiso") => images.push(path),
+                    Some("bin" | "iso" | "chd" | "xiso") => images.push(path),
                     _ => {}
                 }
             }
@@ -188,7 +185,7 @@ fn find_disc(root: &Path) -> Result<PathBuf> {
     let mut choices = if cues.is_empty() { images } else { cues };
     match choices.len() {
         1 => Ok(choices.remove(0)),
-        0 => Err("No CUE/BIN, ISO or XISO found in the disc folder/archive".into()),
+        0 => Err("No CUE/BIN, CHD, ISO or XISO found in the disc folder/archive".into()),
         _ => Err("More than one disc found. Choose its CUE explicitly, or use a folder/archive containing one disc".into()),
     }
 }

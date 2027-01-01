@@ -291,8 +291,13 @@ impl Catalog {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn state_directory(game: Game) -> Result<PathBuf> {
-    let directory = storage::UserFile::States.path()?;
-    let active = Catalog::active(game.path()?)?;
+    let base = game.path()?;
+    let directory = if storage::launcher_data().is_some() {
+        base.with_file_name("states")
+    } else {
+        storage::UserFile::States.path()?
+    };
+    let active = Catalog::active(base)?;
     Ok(if active == 0 {
         directory
     } else {

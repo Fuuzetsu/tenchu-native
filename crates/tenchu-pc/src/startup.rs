@@ -12,7 +12,7 @@ pub(crate) mod chooser;
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the full PS2 ISO. For PlayStation 1 games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
+const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the PS2 ISO or DVD CHD. For PlayStation 1 games, select the CUE with its BIN files nearby or a raw CD CHD. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {
@@ -25,7 +25,7 @@ pub(crate) enum Destination {
 impl Destination {
     const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
 
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Shinobi Gaisen",
             Self::Tenchu2 => "Tenchu 2",
@@ -49,6 +49,10 @@ impl Destination {
 
     pub(crate) fn last_played() -> Option<Self> {
         let bytes = storage::read(&UserFile::LaunchTitle.path().ok()?).ok()?;
+        Self::from_key(&bytes)
+    }
+
+    pub(crate) fn from_key(bytes: &[u8]) -> Option<Self> {
         Self::ALL.into_iter().find(|title| title.key() == bytes)
     }
 
@@ -215,9 +219,14 @@ fn save_path(file: &Path, path: &Path) -> Result<()> {
 
 pub(crate) fn select(
     explicit: Option<&Path>,
+    expected: Option<Destination>,
     dropped: bool,
     pick: impl FnOnce(&[Destination], crate::settings::MenuButtons) -> Result<Option<Destination>>,
 ) -> Result<Option<(PathBuf, Game)>> {
+    if let Some(title) = expected {
+        let path = explicit.ok_or("Pass a disc path before --game")?;
+        return Ok(Some((path.to_owned(), open_registered(title, path)?)));
+    }
     resolve(
         explicit,
         dropped,
@@ -261,8 +270,9 @@ fn open_registered(title: Destination, path: &Path) -> Result<Game> {
     let game = load_game(path)?;
     if game.destination() != title {
         return Err(format!(
-            "The game at {} has changed. Reconnect its disc.",
-            path.display()
+            "Expected {} but found {}. Reconnect the correct disc.",
+            title.name(),
+            game.destination().name()
         ));
     }
     Ok(game)

@@ -1,18 +1,18 @@
 # Tenchu Kurenai
 
 This work in progress reads the Japanese PlayStation 2 release **SLPS-25384**.
-The game logic, disc readers and renderer run in Rust. Bring your own ISO.
+The game logic, disc readers and renderer run in Rust. Bring your own ISO or DVD CHD.
 No BIOS or extracted game files are needed.
 
 ## Starting a session
 
 On [Android](android.md#play-tenchu-kurenai), tap **Play Tenchu Kurenai** in
-the launcher to import your ISO. Use **Settings** on the touchscreen for F1
+the launcher to import your image. Use **Settings** on the touchscreen for F1
 and **Quick** for the episode launcher.
 
 On desktop, choose **Tenchu Kurenai** on the Gaisen, Tenchu 2 or
 Return from Darkness title screen. The first time, select the Japanese
-PS2 ISO. From Return from Darkness you can also press **Right**.
+PS2 ISO or DVD CHD. From Return from Darkness you can also press **Right**.
 From Shinobi Gaisen press **Left**. Cancelling leaves the current game open.
 
 In Gaisen’s **F6** launcher, choose **Play Tenchu Kurenai…** to switch

@@ -3,10 +3,15 @@ Tenchu Native — Windows x64
 Extract the whole archive. Double-click tenchu-native.exe and choose
 your own disc for the game you want to play.
 
-  Tenchu Kurenai         Japanese PS2 ISO (SLPS-25384)
+  Tenchu Kurenai         Japanese PS2 ISO or CHD (SLPS-25384)
   Return from Darkness   Xbox ISO or XISO (41560026)
-  Tenchu 2               Japanese CUE (SLPS-030.40)
-  Shinobi Gaisen         Japanese CUE (SLPS-019.01)
+  Tenchu 2               Japanese CUE or raw CD CHD (SLPS-030.40)
+  Shinobi Gaisen         Japanese CUE or raw CD CHD (SLPS-019.01)
+
+With RecompLauncher, select your disc in Easy Setup for the game you want.
+Each library tile opens its game directly. RecompLauncher sessions keep
+settings, logs and separate saves for each game under recompdata/. Existing
+standalone profiles stay in place.
 
 To start directly from PowerShell, use the matching command.
   .\tenchu-native.exe play-kurenai 'C:\Games\Tenchu\Tenchu Kurenai.iso'
@@ -49,7 +54,7 @@ the executable/launcher. It is found and cached automatically. F1 > Visual asset
 controls it. TENCHU_ASSET_PACK also accepts an archive or unpacked directory;
 an empty value disables pack loading.
 Mixed textures are reconstructed from your disc in Rust; Python is not needed.
-Saves/settings use %APPDATA%\tenchu-native, unless TENCHU_SAVE or
+Standalone saves/settings use %APPDATA%\tenchu-native, unless TENCHU_SAVE or
 TENCHU_SETTINGS overrides the paths. No original disc assets or FFmpeg are bundled.
 If that directory is absent, the existing %APPDATA%\tenchu-shinobi-gaisen-pc
 directory is used for both reading and writing, including all campaign folders.

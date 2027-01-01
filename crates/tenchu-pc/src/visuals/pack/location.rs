@@ -28,6 +28,11 @@ fn configured(variable: &str, names: (&str, &str), artwork: Option<Artwork>) -> 
     if let Some(path) = artwork.and_then(|pack| pack.installed()) {
         return Some(path);
     }
+    if let Some(root) = crate::storage::launcher_data()
+        && let Some(pack) = discover(None, Some(&root.join("mods")), names)
+    {
+        return Some(pack);
+    }
     let executable = std::env::current_exe().ok();
     #[cfg(not(target_os = "android"))]
     let directory = std::env::current_dir().ok();

@@ -388,3 +388,68 @@ fn kurenai_disc_registered_launch() -> Result<()> {
     assert!(open_registered(Darkness, &path).is_err());
     Ok(())
 }
+
+#[test]
+#[cfg(not(target_os = "android"))]
+fn recomplauncher_profile() -> Result<()> {
+    use crate::{
+        campaign_saves::{Game as Campaign, state_directory},
+        online::updates::{Status, UPDATES},
+        settings::Store,
+    };
+
+    // Isolate the process-wide environment and exercise the manifest's
+    // literal {data} paths without reading or writing a player's profile.
+    if storage::launcher_data().as_deref() != Some(Path::new("{data}")) {
+        let fixture = Fixture::new();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "startup::tests::recomplauncher_profile"])
+            .current_dir(&fixture.0)
+            .env("RECOMPLAUNCHER", "1")
+            .env("RECOMPLAUNCHER_DATA", "{data}")
+            .env("RECOMPLAUNCHER_MODE", "bigpicture")
+            .env("TENCHU_SAVE", "standalone.sav")
+            .env("TENCHU_SETTINGS", "standalone.json")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return Ok(());
+    }
+
+    let profile: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../recomplauncher.json")).unwrap();
+    let games = profile["games"].as_array().unwrap();
+    assert_eq!(games.len(), Destination::ALL.len());
+    for title in Destination::ALL {
+        let id = std::str::from_utf8(title.key()).unwrap();
+        let game = games.iter().find(|g| g["id"] == id).unwrap();
+        let campaign = match title {
+            Gaisen => Campaign::Tenchu1,
+            Tenchu2 => Campaign::Tenchu2,
+            Darkness => Campaign::Darkness,
+            Kurenai => Campaign::Kurenai,
+        };
+        let saves = Path::new(game["saves"][0].as_str().unwrap());
+        assert!(campaign.path()?.starts_with(saves));
+        assert!(state_directory(campaign)?.starts_with(saves));
+    }
+
+    let store = Store::new()?;
+    let path = profile["config"][0]["file"][0]["path"].as_str().unwrap();
+    assert_eq!(store.path, Path::new(path));
+    let mut initial = store.load()?;
+    assert!(initial.fullscreen);
+    initial.fullscreen = false;
+    store.write(&initial)?;
+    assert_eq!(store.load()?, initial);
+    let defaults = serde_json::to_value(initial).unwrap();
+    for setting in profile["settings"].as_array().unwrap() {
+        for (key, value) in setting["defaults"].as_object().unwrap() {
+            let actual = defaults.pointer(&format!("/{key}")).unwrap();
+            assert_eq!(actual.to_string(), value.as_str().unwrap(), "{key}");
+        }
+    }
+    UPDATES.start(true);
+    assert!(matches!(UPDATES.status(), Status::NotChecked));
+    Ok(())
+}

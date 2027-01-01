@@ -70,6 +70,7 @@ let
             )
           )}
         mkdir -p "$out/share/X11" "$out/licenses"
+        cp ${../recomplauncher.json} "$out/recomplauncher.json"
         cp -RL ${pkgs.xkeyboard_config}/share/X11/xkb "$out/share/X11/"
         cp -RL ${pkgs.alsa-lib}/share/alsa "$out/share/"
         cp -R ${native}/share/doc/tenchu-native/. "$out/licenses/"
@@ -89,6 +90,7 @@ let
   '';
   win = pkgs.runCommand "tenchu-windows-x86_64" { } ''
     mkdir -p "$out/licenses"
+    cp ${../recomplauncher.json} "$out/recomplauncher.json"
     cp ${windows}/bin/tenchu-native.exe ${windows}/bin/SDL3.dll "$out/"
     cp "$out/tenchu-native.exe" "$out/tenchu-pc.exe"
     cp -R ${windows}/share/doc/tenchu-native/. "$out/licenses/"

@@ -4,77 +4,12 @@ use crate::{
     source,
     storage::{self, UserFile},
 };
-use chd::{Chd, read::ChdReader};
 use sha2::{Digest, Sha256};
-use std::{
-    cell::RefCell,
-    fs::File,
-    io::{BufReader, Read, Seek, SeekFrom},
-    path::Path,
-};
-use tenchu_assets::{
-    ReadAt, Result, check_span,
-    disc::{Disc, SectorFormat},
-    kurenai::cutscene::fatal_shadows::Captions,
-};
-
-struct ChdIso {
-    reader: RefCell<ChdReader<BufReader<File>>>,
-    stride: u64,
-    len: u64,
-}
-
-impl ChdIso {
-    fn open(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let chd = Chd::open(BufReader::new(file), None).map_err(|e| format!("CHD: {e}"))?;
-        let stride = u64::from(chd.header().unit_bytes());
-        // DVD and single-track MODE1 images both start with the 2048 data
-        // bytes. CD CHDs pad each unit with the raw sector tail and subcode.
-        if !matches!(stride, 2048 | 2448) {
-            return Err("Expected a DVD or MODE1 Fatal Shadows CHD".into());
-        }
-        let len = chd.header().logical_bytes() / stride * 2048;
-        Ok(Self {
-            reader: RefCell::new(ChdReader::new(chd)),
-            stride,
-            len,
-        })
-    }
-}
-
-impl ReadAt for ChdIso {
-    fn byte_len(&self) -> u64 {
-        self.len
-    }
-
-    fn read_exact_at(&self, mut offset: u64, mut output: &mut [u8]) -> Result<()> {
-        check_span(offset, output.len() as u64, self.len)?;
-        let mut reader = self.reader.borrow_mut();
-        while !output.is_empty() {
-            let within = offset % 2048;
-            let pos = (offset / 2048) * self.stride + within;
-            let count = output.len().min((2048 - within) as usize);
-            reader
-                .seek(SeekFrom::Start(pos))
-                .and_then(|_| reader.read_exact(&mut output[..count]))
-                .map_err(|e| format!("Reading Fatal Shadows CHD: {e}"))?;
-            output = &mut output[count..];
-            offset += count as u64;
-        }
-        Ok(())
-    }
-}
+use std::{fs::File, io::Read, path::Path};
+use tenchu_assets::{Result, kurenai::cutscene::fatal_shadows::Captions};
 
 pub(crate) fn read(path: &Path) -> Result<Captions> {
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("chd"))
-    {
-        Captions::import(&Disc::open(ChdIso::open(path)?, SectorFormat::Iso, 0)?)
-    } else {
-        Captions::import(&source::open_disc(path)?)
-    }
+    Captions::import(&source::open_disc(path)?)
 }
 
 pub(crate) fn import(path: &Path) -> Result<Captions> {

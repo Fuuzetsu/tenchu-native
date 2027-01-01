@@ -1,7 +1,7 @@
 # Japanese Tenchu 2 native play
 
 You only need the **Japanese Tenchu 2 disc (SLPS-030.40)** for the campaign
-and two-player co-op. On desktop, select its CUE in the disc picker, drag it
+and two-player co-op. On desktop, select its CUE or raw CD CHD, drag it
 onto the executable, or run `tenchu-native play "/path/to/Tenchu 2.cue"`.
 Keep the BIN tracks with the CUE. On Android choose **Play Tenchu 2** to
 [import the disc](android.md#tenchu-2-disc), then tap it again to play.

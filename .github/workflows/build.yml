@@ -104,6 +104,9 @@ jobs:
           cp -L result/* dist/
           cd dist
           sha256sum --check SHA256SUMS
+      - name: Check Windows RecompLauncher profile
+        if: matrix.package == 'windows-archive'
+        run: unzip -p dist/*.zip tenchu-windows-x86_64/recomplauncher.json | cmp recomplauncher.json -
       - name: Test Linux archive without the Nix store
         if: startsWith(matrix.target, 'linux-')
         run: |
@@ -111,6 +114,7 @@ jobs:
           mkdir unpacked
           tar -xzf dist/*.tar.gz -C unpacked
           bundle=$(realpath unpacked/tenchu-linux-*)
+          cmp recomplauncher.json "$bundle/recomplauncher.json"
           for program in tenchu-native tenchu-pc; do
             sudo "$bwrap" --ro-bind / / --tmpfs /nix --dev-bind /dev /dev --proc /proc \
               --unsetenv LD_LIBRARY_PATH -- "$bundle/$program" --help

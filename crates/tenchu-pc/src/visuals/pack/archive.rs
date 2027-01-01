@@ -66,10 +66,7 @@ pub(super) fn directory(path: &Path) -> Result<PathBuf> {
 }
 
 fn cache_root() -> Result<PathBuf> {
-    if let Some(root) = std::env::var_os("TENCHU_ASSET_CACHE") {
-        return Ok(root.into());
-    }
-    Ok(crate::storage::cache_directory()?.join("packs"))
+    crate::storage::cache_path("TENCHU_ASSET_CACHE", "packs")
 }
 
 fn complete(root: &Path) -> bool {

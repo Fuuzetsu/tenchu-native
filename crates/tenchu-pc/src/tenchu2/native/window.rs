@@ -1618,7 +1618,9 @@ impl Application {
 fn japanese_disc_alone_reopens_the_saved_campaign() -> Result<()> {
     use crate::startup::{open, remember};
     let select = |path: Option<&std::path::Path>| {
-        crate::startup::select(path, false, |_, _| panic!("Only one game is playable"))
+        crate::startup::select(path, None, false, |_, _| {
+            panic!("Only one game is playable")
+        })
     };
     use std::path::Path;
     use tenchu_core::ai::Difficulty;

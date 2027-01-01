@@ -765,7 +765,7 @@ impl Session {
         if self.practice_edit(&edit)? {
             return Ok(());
         }
-        if matches!(edit, Edit::Benchmark | Edit::Multiplayer)
+        if matches!(edit, Edit::Benchmark | Edit::Multiplayer | Edit::Title(_))
             && self.rewind.viewer_settings().is_some()
         {
             self.rewind_action(Edit::RecordedVisuals(false))?;
@@ -807,8 +807,19 @@ impl Session {
                 self.dialog.start("tenchu-kurenai.json".into(), bytes);
                 self.reset_input();
             }
-            Edit::Campaign(id) => {
-                self.campaign.switch(&mut self.panel.campaigns, id)?;
+            Edit::Title(target) if target != RUNTIME => {
+                self.destination = Some(target.destination());
+            }
+            Edit::Campaign(_) | Edit::Title(_) => {
+                if let Edit::Campaign(id) = edit {
+                    self.campaign.switch(&mut self.panel.campaigns, id)?;
+                } else {
+                    self.restore_death()?;
+                    if self.randomizer.active() {
+                        self.end_randomizer();
+                    }
+                    self.campaign.main_menu()?;
+                }
                 self.death = Default::default();
                 self.cinematic = Default::default();
                 self.motion = Default::default();
@@ -1367,6 +1378,15 @@ mod tests {
         assert_eq!(s.campaign.quick_request(), request);
         assert!(w.gameplay() && !w.mission.game.event_active);
         assert_eq!(w.mission.game.judgment, 0);
+        s.panel.open = true;
+        s.apply_edit(Edit::Title(Runtime::Darkness))?;
+        assert_eq!(
+            s.destination.take(),
+            Some(crate::startup::Destination::Darkness)
+        );
+        assert!(s.campaign.world().is_some() && s.panel.open);
+        s.apply_edit(Edit::Title(Runtime::Kurenai))?;
+        assert!(s.campaign.at_title() && !s.panel.open);
         std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
         Ok(())
     }

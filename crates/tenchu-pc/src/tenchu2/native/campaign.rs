@@ -245,7 +245,7 @@ impl<S: ReadAt> Playback<S> {
         Ok(playback)
     }
 
-    fn show_title(&mut self) -> Result<()> {
+    pub(super) fn show_title(&mut self) -> Result<()> {
         self.content = Content::Title(Box::new(super::title::Title::load(&self.disc)?));
         self.origin = Origin::Campaign;
         self.generation += 1;

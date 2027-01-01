@@ -826,6 +826,9 @@ impl Application {
             rewind_action = actions.rewind;
             open_randomizer = actions.open_randomizer;
             campaign_action = actions.campaign;
+            if let Some(title) = actions.switch_title {
+                self.switch_title = Some(title);
+            }
             randomizer_action = native.menu.show_randomizer(ctx, &native.playback);
             if actions.clear_blood {
                 native.drawing.as_mut().unwrap().clear_blood();

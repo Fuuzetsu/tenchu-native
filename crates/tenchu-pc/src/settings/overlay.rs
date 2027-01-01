@@ -21,6 +21,7 @@ pub enum Edit {
     CombatSound(crate::audio::replacements::Event),
     WeatherPreview(u16),
     Campaign(u64),
+    Title(Runtime),
     Preference(Preference),
     Change(Item, i32),
     Preset(super::library::Choice),
@@ -1507,19 +1508,7 @@ mod tests {
                                 ctx,
                                 &mut menu,
                                 State {
-                                    runtime: if matches!(
-                                        page,
-                                        Page::Actor
-                                            | Page::Camera
-                                            | Page::Graphics
-                                            | Page::Assets
-                                            | Page::Vibration
-                                            | Page::Overlays
-                                    ) {
-                                        Runtime::Kurenai
-                                    } else {
-                                        Runtime::Gaisen
-                                    },
+                                    runtime,
                                     settings: &settings,
                                     debug: &debug,
                                     paused: false,

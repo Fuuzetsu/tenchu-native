@@ -948,6 +948,9 @@ impl Application {
                 randomizer_action = action.randomizer;
             }
             campaign_action = action.campaign;
+            if let Some(title) = action.switch_title {
+                self.destination = Some(title);
+            }
             if let Some(bodies) = action.models
                 && let Some(gallery) = &mut self.gallery
             {

@@ -992,7 +992,11 @@ impl Application {
     }
     pub(in crate::window) fn switch_error(&mut self, error: String) {
         eprintln!("{error}");
-        self.session.notice = Some(error);
+        if self.session.panel.open {
+            self.session.panel.notice = error;
+        } else {
+            self.session.notice = Some(error);
+        }
         self.session.reset_input();
     }
     #[cfg(all(test, target_os = "linux"))]

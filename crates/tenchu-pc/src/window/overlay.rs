@@ -807,6 +807,7 @@ impl super::Application {
                     Ok(())
                 }
                 Edit::Campaign(id) => self.select_campaign(id),
+                Edit::Title(target) => self.go_to_title(target),
                 Edit::Preference(change) => {
                     let previously = self.settings.environment_sight;
                     change.apply(&mut self.settings);

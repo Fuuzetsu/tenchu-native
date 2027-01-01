@@ -132,7 +132,7 @@ impl Session {
         Ok(())
     }
 
-    fn end_randomizer(&mut self) {
+    pub(super) fn end_randomizer(&mut self) {
         if let Some(setup) = &mut self.randomizer.setup {
             setup.editor.open = false;
             setup.editor.notice.clear();

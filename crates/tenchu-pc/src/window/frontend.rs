@@ -4,6 +4,26 @@ use tenchu_assets::frontend::Movie;
 
 impl Application {
     pub(super) fn select_campaign(&mut self, id: u64) -> Result<()> {
+        self.enter_campaign_title(Some(id))
+    }
+
+    pub(super) fn go_to_title(&mut self, target: crate::settings::runtime::Runtime) -> Result<()> {
+        if self.multiplayer.client.is_some() {
+            return Err("Leave the network room before changing games.".into());
+        }
+        if target == crate::settings::runtime::Runtime::Gaisen {
+            return self.enter_campaign_title(None);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.switch_title = Some(target.destination());
+            Ok(())
+        }
+        #[cfg(target_arch = "wasm32")]
+        Err("Only Shinobi Gaisen is available in the browser.".into())
+    }
+
+    fn enter_campaign_title(&mut self, id: Option<u64>) -> Result<()> {
         if self.studio_previous.is_some() {
             return Err("Return from Level Studio before switching campaigns".into());
         }
@@ -15,7 +35,11 @@ impl Application {
             return Err("Wait for the savestate operation to finish".into());
         }
         self.save();
-        let storage = Storage::at(self.menu.campaigns.path(id)?);
+        let storage = if let Some(id) = id {
+            Storage::at(self.menu.campaigns.path(id)?)
+        } else {
+            Storage::new()?
+        };
         let saved = storage.load()?;
         let mut campaign = Campaign::new(&self.assets, self.campaign.options, saved)?;
         if let Some(save) = &campaign.saved {
@@ -30,7 +54,9 @@ impl Application {
         )?;
         frontend.enter_title(&self.assets)?;
         let debug = crate::debug::Debug::new(&campaign.game)?;
-        self.menu.campaigns.activate(id)?;
+        if let Some(id) = id {
+            self.menu.campaigns.activate(id)?;
+        }
         self.finish_recording();
         self.clear_rewind();
         campaign.frontend = true;

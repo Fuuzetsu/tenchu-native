@@ -98,12 +98,18 @@ pub struct State<'a> {
     pub models: Option<crate::visuals::appearance::picker::State<'a>>,
 }
 
+pub enum CampaignAction {
+    Slot(u64),
+    Title,
+}
+
 #[derive(Default)]
 pub struct Action {
     pub combat_sound: Option<crate::audio::replacements::Event>,
     pub difficulty: Option<tenchu_core::ai::Difficulty>,
     pub english_cinematics: Option<bool>,
-    pub campaign: Option<u64>,
+    pub campaign: Option<CampaignAction>,
+    pub switch_title: Option<crate::startup::Destination>,
     pub spawn: Option<super::spawning::Request>,
     pub leave: bool,
     pub select_mission: bool,
@@ -172,9 +178,17 @@ impl Menu {
     pub fn select_campaign(
         &mut self,
         playback: &mut super::campaign::Playback<impl tenchu_assets::ReadAt>,
-        id: u64,
+        target: CampaignAction,
     ) -> tenchu_assets::Result<()> {
-        playback.select_campaign(self.panel.campaigns.catalog()?, id)?;
+        match target {
+            CampaignAction::Slot(id) => {
+                playback.select_campaign(self.panel.campaigns.catalog()?, id)?
+            }
+            CampaignAction::Title => {
+                playback.end_randomizer();
+                playback.show_title()?;
+            }
+        }
         self.panel.campaigns.open = false;
         self.panel.open = false;
         self.fast_forward = false;
@@ -753,8 +767,16 @@ impl Menu {
                 action.difficulty = Some(self.tools.debug.tenchu2_difficulty);
                 Ok(())
             }
+            Edit::Title(target) => {
+                if target == Runtime::Tenchu2 {
+                    action.campaign = Some(CampaignAction::Title);
+                } else {
+                    action.switch_title = Some(target.destination());
+                }
+                Ok(())
+            }
             Edit::Campaign(id) => {
-                action.campaign = Some(id);
+                action.campaign = Some(CampaignAction::Slot(id));
                 Ok(())
             }
             Edit::Preference(change) => {

@@ -15,6 +15,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   open directly from the sidebar. On small screens, use the selector beside
   search. **Tools** contains campaign saves, network multiplayer, benchmarks,
   recording import and diagnostic reports.
+- **Tools → Back to title menu** returns to the current game's title.
+  **Jump to another game** opens the selected game's main menu directly
+  on desktop and Android. Both actions warn before leaving a session.
 
 ## 0.89.0 — 2027-01-01
 

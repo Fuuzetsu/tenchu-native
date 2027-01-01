@@ -2,6 +2,8 @@ use super::{Edit, Menu, Page, Runtime, Ui};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tool {
+    Title,
+    Jump,
     Controls,
     Touch,
     Audio,
@@ -16,7 +18,15 @@ pub(super) enum Tool {
 use Tool::*;
 
 impl Tool {
-    const ACTIONS: [Self; 5] = [Saves, Multiplayer, Benchmark, Recording, Diagnostics];
+    const ACTIONS: &[Self] = &[
+        Title,
+        Jump,
+        Saves,
+        Multiplayer,
+        Benchmark,
+        Recording,
+        Diagnostics,
+    ];
     pub(super) const EDITORS: [(Page, Self); 4] = [
         (Page::General, Audio),
         (Page::Graphics, Presets),
@@ -35,11 +45,13 @@ impl Tool {
         Self::EDITORS
             .into_iter()
             .map(|(_, editor)| editor)
-            .chain(Self::ACTIONS)
+            .chain(Self::ACTIONS.iter().copied())
     }
 
     pub(super) fn name(self) -> &'static str {
         match self {
+            Title => "Back to title menu",
+            Jump => "Jump to another game",
             Controls => "Controls",
             Touch => "Touch controls",
             Audio => "Custom audio",
@@ -54,6 +66,10 @@ impl Tool {
 
     pub(super) fn keywords(self) -> &'static str {
         match self {
+            Title => "return main menu quit exit mission title screen",
+            Jump => {
+                "quick switch game title menu shinobi gaisen tenchu 2 kurenai return from darkness rfd"
+            }
             Controls => {
                 "controller gamepad keyboard buttons key bindings mapping remap rebind pad connection input test SDL XInput"
             }
@@ -78,11 +94,15 @@ impl Tool {
             Benchmark => Edit::Benchmark,
             Diagnostics => Edit::Diagnostics,
             Recording => Edit::ImportRewind,
-            Touch | Audio | Saves => return None,
+            Touch | Audio | Saves | Title | Jump => return None,
         })
     }
 
     pub(super) fn unavailable(self, runtime: Runtime) -> Option<&'static str> {
+        #[cfg(target_arch = "wasm32")]
+        if self == Jump {
+            return Some("The browser build only runs Shinobi Gaisen.");
+        }
         self.edit().and_then(|edit| runtime.unavailable_edit(&edit))
     }
 
@@ -91,6 +111,11 @@ impl Tool {
             return;
         }
         match self {
+            Title | Jump => {
+                menu.tools.prompt = Some(self);
+                menu.tools.selected = 0;
+                menu.tools.scroll = true;
+            }
             Saves => {
                 menu.notice.clear();
                 use crate::campaign_saves::Game;
@@ -116,21 +141,22 @@ impl Tool {
         }
     }
 
-    pub(super) fn file_action(self) -> bool {
-        matches!(self, Diagnostics | Recording)
+    pub(super) fn needs_selection(self) -> bool {
+        matches!(self, Diagnostics | Recording | Title | Jump)
     }
 }
 
 #[derive(Default)]
 pub(crate) struct Focus {
     selected: usize,
-    columns: usize,
+    prompt: Option<Tool>,
     activate: bool,
     scroll: bool,
 }
 
 impl Focus {
     pub(super) fn select(&mut self, action: Option<Tool>) {
+        self.prompt = None;
         self.selected = action
             .and_then(|a| Tool::ACTIONS.iter().position(|&tool| tool == a))
             .unwrap_or(0);
@@ -139,19 +165,20 @@ impl Focus {
     }
 
     pub(crate) fn at_top(&self) -> bool {
-        self.selected < self.columns.max(1)
+        self.selected == 0 && self.prompt.is_none()
     }
 
     pub(crate) fn navigate(&mut self, action: crate::campaign::Action) {
         use crate::campaign::Action;
-        let end = Tool::ACTIONS.len();
+        let end = match self.prompt {
+            Some(Title) => 2,
+            Some(Jump) => 4,
+            _ => Tool::ACTIONS.len(),
+        };
         let i = self.selected;
-        let columns = self.columns.max(1);
         self.selected = match action {
-            Action::Up => i.saturating_sub(columns),
-            Action::Down if i + columns < end => i + columns,
-            Action::Left => (i + end - 1) % end,
-            Action::Right => (i + 1) % end,
+            Action::Up | Action::Left => (i + end - 1) % end,
+            Action::Down | Action::Right => (i + 1) % end,
             Action::Confirm | Action::Start => {
                 self.activate = true;
                 i
@@ -163,56 +190,95 @@ impl Focus {
 }
 
 pub(super) fn shortcuts(ui: &mut Ui, menu: &mut Menu, runtime: Runtime, edits: &mut Vec<Edit>) {
-    let width = ui.available_width();
-    let columns = if width >= 556. {
-        3
-    } else if width >= 310. {
-        2
-    } else {
-        1
-    };
-    let gap = ui.spacing().item_spacing.x;
-    let cell = (width + gap) / columns as f32 - gap;
     let focus = &mut menu.tools;
-    focus.columns = columns;
     let scroll = std::mem::take(&mut focus.scroll);
     let activate = std::mem::take(&mut focus.activate);
-    let mut open = None;
-    for (row_index, row) in Tool::ACTIONS.chunks(columns).enumerate() {
-        ui.horizontal(|ui| {
-            for (column, &tool) in row.iter().enumerate() {
-                let i = row_index * columns + column;
-                let selected = focus.selected == i && !menu.index.in_sidebar();
-                let reason = tool.unavailable(runtime);
-                let mark = if tool.file_action() { "…" } else { "  ›" };
-                let name = match tool {
-                    Recording if cell < 180. => "Import recording",
-                    Diagnostics if cell < 180. => "Save diagnostics",
-                    _ => tool.name(),
-                };
-                let button = egui::Button::new(format!("{name}{mark}"))
-                    .min_size(egui::vec2(cell, 32.))
-                    .selected(selected);
-                let response = ui.add_enabled(reason.is_none(), button);
-                if scroll && selected {
-                    response.scroll_to_me(Some(egui::Align::Center));
-                }
-                if let Some(reason) = reason {
-                    response.on_disabled_hover_text(reason);
-                } else {
-                    if response.clicked() || selected && activate {
-                        open = Some(tool);
-                    }
-                    if tool == Diagnostics {
-                        response.on_hover_text("Save a JSON file with settings, version, hardware, recent inputs, timings and game state. Personal paths are redacted. Review before sharing.");
-                    }
+    let sidebar = menu.index.in_sidebar();
+    let row = |ui: &mut Ui, i: usize, label: &str, reason: Option<&str>| {
+        let selected = !sidebar && focus.selected == i;
+        let response = ui.add_enabled(
+            reason.is_none(),
+            egui::Button::new(label)
+                .min_size(egui::vec2(ui.available_width(), 35.))
+                .selected(selected),
+        );
+        if scroll && selected {
+            response.scroll_to_me(Some(egui::Align::Center));
+        }
+        if let Some(reason) = reason {
+            response.on_disabled_hover_text(reason);
+            false
+        } else {
+            response.clicked() || selected && activate
+        }
+    };
+    if let Some(tool) = focus.prompt {
+        super::heading(ui, tool.name());
+        ui.label("Leaving ends the current session. Unsaved progress will be lost.");
+        let mut done = row(ui, 0, "Cancel", None);
+        if tool == Title {
+            if row(
+                ui,
+                1,
+                &format!("Return to {} title menu", runtime.title()),
+                None,
+            ) {
+                edits.push(Edit::Title(runtime));
+                done = true;
+            }
+        } else {
+            for (i, target) in other_games(runtime).enumerate() {
+                if row(ui, i + 1, target.title(), None) {
+                    edits.push(Edit::Title(target));
+                    done = true;
                 }
             }
-        });
+        }
+        if done {
+            focus.select(Some(tool));
+        }
+        return;
     }
+    let mut open = None;
+    for (i, &tool) in Tool::ACTIONS.iter().enumerate() {
+        if tool == Title {
+            super::heading(ui, "Game navigation");
+        }
+        if tool == Saves {
+            super::heading(ui, "Saves & multiplayer");
+        }
+        if tool == Benchmark {
+            super::heading(ui, "Performance & diagnostics");
+        }
+        let mark = if tool.needs_selection() {
+            "…"
+        } else {
+            "  ›"
+        };
+        if row(
+            ui,
+            i,
+            &format!("{}{mark}", tool.name()),
+            tool.unavailable(runtime),
+        ) {
+            open = Some(tool);
+        }
+    }
+    ui.weak("Diagnostic reports include settings, hardware, recent inputs, timings and game state. Review the file before sharing it.");
     if let Some(tool) = open {
         tool.open(runtime, menu, edits);
     }
+}
+
+fn other_games(runtime: Runtime) -> impl Iterator<Item = Runtime> {
+    [
+        Runtime::Gaisen,
+        Runtime::Tenchu2,
+        Runtime::Darkness,
+        Runtime::Kurenai,
+    ]
+    .into_iter()
+    .filter(move |&game| game != runtime)
 }
 
 #[cfg(test)]
@@ -280,6 +346,24 @@ mod tests {
             assert!(draw(&mut menu).is_empty());
             super::super::index::Index::select(&mut menu, super::super::index::View::Tools);
             draw(&mut menu);
+            menu.action(Action::Confirm, count);
+            assert!(draw(&mut menu).is_empty());
+            menu.action(Action::Down, count);
+            menu.action(Action::Confirm, count);
+            assert!(matches!(&*draw(&mut menu),[Edit::Title(game)] if *game==runtime));
+            for (i, game) in other_games(runtime).enumerate() {
+                menu.tools.select(Some(Jump));
+                menu.action(Action::Confirm, count);
+                assert!(draw(&mut menu).is_empty());
+                for _ in 0..=i {
+                    menu.action(Action::Down, count);
+                }
+                menu.action(Action::Confirm, count);
+                assert!(
+                    matches!(&*draw(&mut menu),[Edit::Title(target)] if *target==game&&*target!=runtime)
+                );
+            }
+            menu.tools.select(Some(Saves));
             menu.action(Action::Right, count);
             menu.action(Action::Confirm, count);
             let edits = draw(&mut menu);

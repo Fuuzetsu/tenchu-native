@@ -10,6 +10,16 @@ pub enum Runtime {
 }
 
 impl Runtime {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn destination(self) -> crate::startup::Destination {
+        use crate::startup::Destination;
+        match self {
+            Self::Gaisen => Destination::Gaisen,
+            Self::Tenchu2 => Destination::Tenchu2,
+            Self::Darkness => Destination::Darkness,
+            Self::Kurenai => Destination::Kurenai,
+        }
+    }
     pub(super) fn filters(self) -> [&'static str; 7] {
         let original = match self {
             Self::Darkness => "Xbox",
@@ -1922,6 +1932,7 @@ impl Runtime {
                     | Edit::Controls
                     | Edit::CombatSound(_)
                     | Edit::Campaign(_)
+                    | Edit::Title(_)
                     | Edit::Diagnostics
                     | Edit::Preference(_)
                     | Edit::Reset(_)
@@ -1943,7 +1954,7 @@ impl Runtime {
             _ if self == Self::Gaisen => None,
             Edit::Preference(change) => change.capability().and_then(|item| self.unavailable(item)),
             Edit::Preset(_) | Edit::PresetLibrary | Edit::Controls | Edit::Campaign(_) => None,
-            Edit::Multiplayer => None,
+            Edit::Multiplayer | Edit::Title(_) => None,
             Edit::EnemyReplacements(_) if self == Self::Kurenai => None,
             Edit::EnemyReplacements(_) => Some("Mission replacements support Gaisen and Kurenai."),
             Edit::Coordinate(axis, _) => self.unavailable(Item::Target(*axis)),

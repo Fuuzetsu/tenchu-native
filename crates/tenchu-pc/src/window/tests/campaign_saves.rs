@@ -31,6 +31,18 @@ fn campaign_selection_restores_independent_progress_and_titles() {
     assert_eq!(app.storage.load().unwrap().unwrap(), saved);
     assert!(!app.controls.held(KeyCode::Enter));
     assert_eq!(Catalog::active(path.clone()).unwrap(), id);
+    use crate::settings::runtime::Runtime;
+    app.menu.open = true;
+    app.go_to_title(Runtime::Kurenai).unwrap();
+    assert_eq!(
+        app.switch_title.take(),
+        Some(crate::startup::Destination::Kurenai)
+    );
+    assert!(app.menu.open);
+    app.go_to_title(Runtime::Gaisen).unwrap();
+    assert!(!app.menu.open && app.frontend.as_ref().unwrap().page == crate::frontend::Page::Title);
+    assert_eq!(app.campaign.progress, saved.progress);
+    assert_eq!(Catalog::active(path.clone()).unwrap(), id);
     app.campaign.checkpoint(app.campaign.options);
     app.save();
     assert_eq!(Storage::at(path.clone()).load().unwrap().unwrap(), original);
@@ -62,7 +74,13 @@ fn campaign_selection_restores_independent_progress_and_titles() {
         .unwrap();
     let disc =
         crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
-    let mut playback = Playback::title(disc, 2, 1, Some(SaveFile::new().unwrap())).unwrap();
+    let mut playback = Playback::menu(disc, 2, 1, Some(SaveFile::new().unwrap())).unwrap();
+    use crate::tenchu2::native::preferences::{CampaignAction, Menu};
+    let mut menu = Menu::default();
+    menu.panel.open = true;
+    menu.select_campaign(&mut playback, CampaignAction::Title)
+        .unwrap();
+    assert!(!menu.panel.open && matches!(playback.content, Content::Title(_)));
     playback.select_campaign(&mut t2_catalog, t2_id).unwrap();
     assert!(matches!(playback.content, Content::Title(_)));
     assert_eq!(playback.run.progress.records[2][1], selected.records[2][1]);

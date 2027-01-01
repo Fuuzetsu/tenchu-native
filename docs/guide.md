@@ -25,6 +25,11 @@ sidebar.
   **Custom audio** and **Presets / save as** are under **Essentials**.
   Use **Tools** to manage campaign saves, play online, run benchmarks,
   import a recording or save a diagnostic report.
+- Choose **Tools → Back to title menu** to return to the current game's
+  title. **Jump to another game** lists the other three games. Selecting
+  one ends the current session and opens that game's title screen. Save
+  your progress first. Desktop can prompt for a missing disc. On Android,
+  import the game in the launcher. The browser supports Shinobi Gaisen only.
 
 **Tab** and **Shift+Tab** switch sections. Press **Up** from the first
 setting to focus the sidebar. Use **Up/Down** to browse and **Confirm**

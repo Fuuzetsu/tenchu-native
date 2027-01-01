@@ -303,6 +303,17 @@ impl Session {
                 }
                 self.controls.clear();
             }
+            Edit::Title(Runtime::Darkness) => {
+                match self.restart(None) {
+                    Ok(()) => self.panel.open = false,
+                    Err(error) => self.notice(error),
+                }
+                return;
+            }
+            Edit::Title(target) => {
+                self.destination = Some(target.destination());
+                return;
+            }
             Edit::Campaign(id) => {
                 if let Err(error) = self.select_campaign(id) {
                     self.notice(error);

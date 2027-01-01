@@ -149,6 +149,10 @@ impl Current {
             Self::Kurenai(app) => app.switch_error(error),
             Self::Tenchu2(app) => app.switch_error(error),
             Self::Gaisen(app) => {
+                if app.menu.open {
+                    app.menu.notice = error;
+                    return;
+                }
                 if let Some(native) = &mut app.native_tenchu2 {
                     native.menu.notice(error);
                     return;

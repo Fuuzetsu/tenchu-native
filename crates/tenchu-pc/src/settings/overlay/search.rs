@@ -254,7 +254,7 @@ fn matches(state: State<'_>, query: &str) -> Vec<Hit> {
 fn jump(menu: &mut Menu, state: State<'_>, target: Target, edits: &mut Vec<Edit>) {
     let query = std::mem::take(&mut menu.search.query);
     match target {
-        Target::Tool(tool) if !tool.file_action() => {
+        Target::Tool(tool) if !tool.needs_selection() => {
             menu.search.clear();
             tool.open(state.runtime, menu, edits);
         }

@@ -589,6 +589,17 @@ mod tests {
         tenchu_rfd::fixtures::wait_for_mission(&mut session.game, session.quick.mission)?;
         session.choose(Row::Title);
         assert!(!session.quick.practicing);
+        use crate::settings::{overlay::Edit, runtime::Runtime};
+        session.restart(Some(session.quick.mission))?;
+        session.panel.open = true;
+        session.edit(Edit::Title(Runtime::Tenchu2));
+        assert_eq!(
+            session.destination.take(),
+            Some(crate::startup::Destination::Tenchu2)
+        );
+        assert!(session.quick.practicing && session.panel.open);
+        session.edit(Edit::Title(Runtime::Darkness));
+        assert!(session.title() && !session.panel.open && !session.quick.practicing);
         assert_eq!(super::super::load(&session.save_path)?, before);
         Ok(())
     }

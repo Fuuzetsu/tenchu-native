@@ -1,5 +1,6 @@
 mod actors;
 pub(crate) mod cast;
+pub(crate) mod index;
 mod rewind;
 mod rows;
 pub(crate) mod search;
@@ -81,39 +82,6 @@ fn heading(ui: &mut Ui, title: &str) {
     ui.add_space(1.);
 }
 
-fn pages(ui: &mut Ui, menu: &mut Menu, runtime: Runtime, narrow: bool) {
-    let selected = menu.page.title();
-    let choices = |ui: &mut Ui| {
-        let mut group = "";
-        for &page in runtime.pages() {
-            if page.group() != group {
-                group = page.group();
-                heading(ui, group);
-            }
-            let response = ui.selectable_label(menu.page == page, page.title());
-            if menu.page == page && (menu.reveal_row || menu.reveal_top) {
-                response.scroll_to_me(Some(egui::Align::Center));
-            }
-            if response.clicked() {
-                menu.select_page(page);
-                menu.reveal_top = true;
-                if narrow {
-                    ui.close_menu();
-                }
-            }
-        }
-    };
-    if narrow {
-        egui::ComboBox::from_id_salt("settings-category")
-            .selected_text(selected)
-            .width((ui.available_width() * 0.48).min(204.))
-            .truncate()
-            .show_ui(ui, choices);
-    } else {
-        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), choices);
-    }
-}
-
 fn label(runtime: Runtime, row: &Row) -> &'static str {
     match (runtime, row.item) {
         (Runtime::Darkness | Runtime::Kurenai, Item::GiveItems) => "Pack six supplies",
@@ -135,8 +103,7 @@ fn show_on_screen(
         settings,
         debug,
         paused,
-        lights,
-        samples,
+        ..
     } = state;
     let mut edits = Vec::new();
     if let Some(image) = super::backdrop::poll() {
@@ -158,7 +125,7 @@ fn show_on_screen(
     if !menu.open {
         menu.mix_editor = None;
         menu.search.clear();
-        menu.tools.clear();
+        menu.index.leave_sidebar();
         if menu.combat_sounds.open {
             menu.combat_sounds.open = false;
             edits.push(Edit::CombatSound(crate::audio::replacements::Event::Stop));
@@ -288,48 +255,57 @@ fn show_on_screen(
         }
         return edits;
     }
+    use egui::vec2;
     let mut open = true;
-    let screen = ctx.screen_rect();
-    let title = if mobile && screen.width() < 460. {
+    let mut bounds = ctx.screen_rect().shrink(6.);
+    if mobile {
+        bounds.min.y += 38.;
+    }
+    let title = if mobile && bounds.width() < 460. {
         "Settings".to_owned()
     } else {
         format!("Settings  ·  {}", runtime.title())
     };
-    let window = egui::Window::new(title)
+    let max = (bounds.size() - vec2(20., 52.)).max(vec2(100., 80.));
+    let min = vec2(290., 155.).min(max);
+    let size = vec2(1120., 760.).min(max - vec2(10., 12.)).max(min);
+    let frame = egui::Frame::window(&ctx.style())
+        .fill(Color32::from_rgb(28, 29, 31))
+        .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(108, 94, 74)));
+    egui::Window::new(RichText::new(title).color(crate::ui::theme::WARM_WHITE))
         .id(super::surface::id_for_screen(ctx, "settings-tools"))
         .open(&mut open)
-        .default_pos(egui::pos2(
-            (screen.width() - 914.).max(24.) * 0.5,
-            (screen.height() - 830.).max(36.) * 0.5,
-        ))
-        .default_size([
-            900.0_f32.min(screen.width() - 48.0),
-            (screen.height() - 88.0).clamp(120., 780.),
-        ])
-        .min_width(278.0_f32.min(screen.width() - 40.0))
-        .min_height(128.0)
-        .max_height(screen.height() - if mobile { 80.0 } else { 54.0 })
-        .vscroll(false)
-        .constrain_to(screen.shrink(8.0))
-        .max_width(screen.width() - 32.0)
+        .default_pos(bounds.center() - size * 0.5 - vec2(7., 21.))
+        .default_size(size)
+        .min_size(min)
+        .max_size(max)
+        .constrain_to(bounds)
+        .frame(frame)
+        .movable(true)
         .resizable(true)
-        .collapsible(false);
-    let window = if mobile {
-        window
-            .fixed_pos([12.0, 64.0])
-            .fixed_size([screen.width() - 40.0, (screen.height() - 112.0).max(120.0)])
-    } else {
-        window
-    };
-    window.show(ctx, |ui| {
-            super::surface::style(ui);
-            let narrow = ui.available_width() < 654.0;
+        .collapsible(false)
+        .show(ctx, |ui| {
+            index::style(ui, mobile);
+            ui.set_min_size(ui.available_size());
+            let narrow = ui.available_width() < 690.;
             let compact = ui.available_height() < 420. || ui.available_width() < 600.;
-            if search::show(ui,menu,state,&mut edits,narrow,mobile) {return;}
             if !compact {
                 ui.horizontal_wrapped(|ui| {
-                    ui.weak(if paused || settings.pause_in_menu { "Paused" } else { "Game running" });
-                    ui.weak(if mobile { "Back to close    ·    Swipe to scroll" } else { "Tab to change section    ·    Arrows to adjust    ·    R to reset    ·    Esc to close" });
+                    ui.colored_label(
+                        crate::ui::theme::AMBER,
+                        if paused || settings.pause_in_menu {
+                            "Paused"
+                        } else {
+                            "Game running"
+                        },
+                    );
+                    ui.separator();
+                    let hint = if mobile {
+                        "Back to close    ·    Swipe to scroll"
+                    } else {
+                        "Tab sections    ·    Arrows adjust    ·    R resets    ·    Esc closes"
+                    };
+                    ui.weak(hint);
                     crate::online::ui::update_notice(ui);
                 });
             } else {
@@ -338,240 +314,389 @@ fn show_on_screen(
             if settings.retro {
                 ui.label("Retro comparison is on. F8 restores your selected graphics.");
             }
-            ui.separator();
-            let body_height = ui.available_height().max(24.0);
+            let body_height = ui.available_height().max(24.);
             ui.horizontal_top(|ui| {
                 if !narrow {
                     ui.vertical(|ui| {
-                        ui.set_width(166.);
-                        egui::ScrollArea::vertical().id_salt("settings-categories").max_height(body_height).show(ui, |ui| {
-                            if !mobile { ui.spacing_mut().interact_size.y=23.; }
-                            pages(ui,menu,runtime,false);
-                        });
+                        ui.set_width(174.);
+                        egui::ScrollArea::vertical()
+                            .id_salt("settings-categories")
+                            .max_height(body_height)
+                            .show(ui, |ui| {
+                                index::navigation(ui, menu, runtime, &mut edits, false)
+                            });
                     });
                     ui.separator();
                 }
                 ui.vertical(|ui| {
                     ui.set_width(ui.available_width());
-                    egui::ScrollArea::vertical()
-                        .id_salt(("settings-page", menu.page))
-                        .drag_to_scroll(mobile || menu.page!=Page::PlayerModel || ctx.input(|i|i.any_touches()))
-                        .max_height(body_height)
-                        .auto_shrink([false,false])
-                        .show(ui, |ui| {
-                    if std::mem::take(&mut menu.reveal_top) {
-                        ui.scroll_to_cursor(Some(egui::Align::TOP));
-                        menu.reveal_row = false;
-                    }
-                    if !narrow {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.heading(menu.page.title());
-                            ui.weak("Select a setting name for help");
-                        });
-                    }
-                    if runtime == Runtime::Tenchu2 && menu.page == Page::General {
-                        ui.weak("Dimmed controls are unavailable here. Select them for details.");
-                    }
-                    ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
-                    if menu.page == Page::Sky && settings.graphics.sky.enabled {
-                        super::backdrop::colors(ui, &settings.graphics.sky, &mut edits);
-                    }
-                    if menu.page == Page::Time {
-                        super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, &mut edits);
-                    }
-                    if menu.page == Page::PersistentEffects {
-                        super::blood_palette::show(ui, &settings.graphics.blood, &mut edits);
-                    }
-                    if matches!(menu.page,Page::General|Page::Simulation) && settings.cutscene_speed!=1 {
-                        let speed=if settings.cutscene_speed==0 {"Max".into()} else {format!("{}×",settings.cutscene_speed)};
-                        ui.horizontal_wrapped(|ui|{
-                            ui.label(format!("Cutscenes at {speed} mute audio."));
-                            if ui.button("Restore 1× with sound").clicked() {
-                                edits.push(Edit::Preference(Preference::FastPresetCutscenes(false)));
-                            }
-                        });
-                    }
-                    if menu.page==Page::Simulation && !(runtime==Runtime::Kurenai && debug.kurenai.seeded) {
-                        let mut fast=settings.fast_preset_cutscenes;
-                        if ui.checkbox(&mut fast,"Use 4× cutscenes with guard presets").on_hover_text("Living world, Keen guards and Relaxed stealth normally select 1×. Enable this to accelerate and mute their cutscenes.").changed() {
-                            edits.push(Edit::Preference(Preference::FastPresetCutscenes(fast)));
-                        }
-                    }
-                    if menu.page == Page::General {
-                        tools::shortcuts(ui,menu,runtime,&mut edits);
-                        heading(ui, "Updates");
-                        crate::online::ui::update_settings(ui, settings.check_for_updates, &mut edits);
-                        if runtime == Runtime::Tenchu2 {
-                            ui.weak("Presets are shared with Gaisen. Only available graphics apply here; disabled values are kept for Gaisen.");
-                        }
-                        ui.separator();
-                    }
-                    if menu.page == Page::Tenchu2 {
-                        ui.label("Native JP mission selection and integration tools.");
-                        ui.weak("Cutscene speed is in Simulation. Display, artwork, post-processing and controls use the shared categories.");
-                    }
-                    if menu.page == Page::Simulation && !matches!(runtime,Runtime::Darkness|Runtime::Kurenai)
-                        && let Some(rules) = settings.environment_sight.controls(ui) {
-                        edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
-                    }
-                    if menu.page == Page::PlayerModel && matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) {
-                        let mut enabled = settings.model_transitions;
-                        if ui.add_enabled(!settings.model_moveset, egui::Checkbox::new(&mut enabled, "Use model’s draw and sheathe animations")).changed() {
-                            edits.push(Edit::Preference(Preference::ModelTransitions(enabled)));
-                        }
-                        ui.weak("Uses playable transitions when available. A selected moveset or custom mix takes priority.");
-                    }
-                    if menu.page == Page::Weather {
-                        if settings.graphics.weather.mode == super::WeatherMode::Random
-                            && let Some(forecast) = settings.graphics.weather.forecast.controls(ui) {
-                            edits.push(Edit::Preference(Preference::Forecast(forecast)));
-                        }
-                        ui.add_enabled_ui(settings.graphics.weather.mode != super::WeatherMode::Original, |ui| {
-                            if let Some(seconds) = weather::preview(ui, &mut menu.weather_preview_seconds) {
-                                edits.push(Edit::WeatherPreview(seconds));
-                            }
-                        });
-                        ui.separator();
-                    }
-                    if menu.page == Page::Assets {
-                        crate::online::ui::artwork(ui, runtime);
-                        if !menu.artwork_status.is_empty() {
-                            ui.collapsing("Artwork details",|ui|{ui.label(&menu.artwork_status);});
-                        }
-                        ui.separator();
-                    }
-                    if menu.page == Page::PlayerModel && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none()) {
-                        if menu.reveal_row && menu.row==0 {
-                            ui.scroll_to_cursor(Some(egui::Align::TOP));
-                            menu.reveal_row=false;
-                        }
-                        if ui.button("Choose player model…").clicked() {
-                            menu.model_picker=true;
-                        }
-                        if !compact {
-                            if cast_picker {
-                                cast::show(ui, menu, settings, &mut edits, runtime==Runtime::Kurenai);
-                            } else if let Some(models)=&mut models {
-                                models.show(ui, menu, settings, &mut edits);
-                            }
-                        }
-                    }
-                    if matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) && menu.page == Page::PlayerModel {
-                        available_ui(ui, runtime, Item::PlayerModel, |ui| {
-                            if let Some(library) = models.as_ref().and_then(|m| m.library)
-                                && ui.button("Mix fighting styles…").clicked()
-                            {
-                                menu.mix_editor = Some(super::mix::Editor::new(library, &menu.moveset_models, settings));
-                            }
-                            available_ui(ui, runtime, Item::ReloadModels, |ui| {
-                                ui.label("Model folder (optional)");
-                                ui.add(
-                                    egui::TextEdit::singleline(&mut menu.model_directory)
-                                        .desired_width(f32::INFINITY)
-                                        .hint_text("Path to an exported or custom model pack"),
-                                );
-                                ui.weak("Folder edits apply on Load / reload.");
-                            });
-                            if runtime == Runtime::Tenchu2 {
-                                ui.weak("Bodies also apply to 3D cutscenes. Moveset and equipment swaps apply when standing or crouching during gameplay. Weapons and voices can follow the moveset or use independent choices. Items, paired kills and unsupported scripted attacks retain host behavior.");
-                            }
-                        });
-                        ui.separator();
-                    }
-                    if menu.page == Page::Movement && runtime != Runtime::Darkness {
-                        ui.horizontal_wrapped(|ui| {
-                            action_button(ui, "Import Tatsumaru moves…", Edit::ImportUnarmed, runtime, &mut edits);
-                            action_button(ui, "Import Wang Xiaohai moves…", Edit::ImportWang, runtime, &mut edits);
-                            action_button(ui, if runtime == Runtime::Tenchu2 { "Export selected T2 moves…" } else { "Export imported moves…" }, Edit::ExportUnarmed, runtime, &mut edits);
-                        });
-                        ui.weak(if runtime == Runtime::Tenchu2 {
-                            "Native T2 reads Tatsumaru and Wang Xiaohai from this JP disc. Select an unarmed style, then export it for personal use in T1 on your other devices."
-                        } else if cfg!(any(target_arch = "wasm32", target_os = "android")) {
-                            "Import a .t2moves file exported from the desktop port."
-                        } else {
-                            "Import your Tenchu 2 Europe/Japan disc (CUE, folder or archive), or a .t2moves file."
-                        });
-                        ui.separator();
-                    }
-                    let mut rows = menu::rows_for(runtime,menu.page, settings, debug, paused);
-                    if runtime == Runtime::Kurenai && !menu.player_models.is_empty() {
-                        for row in &mut rows {
-                            if let Item::KurenaiBody(hero)=row.item { row.value=settings.kurenai_model(hero); }
-                        }
-                    }
-                    if runtime == Runtime::Kurenai && let Some(row) = rows.iter_mut().find(|r|r.item == Item::Antialiasing) {
-                        row.value = menu::sample_label(super::edit::supported_samples(samples, settings.graphics.samples));
-                    }
-                    if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
-                        let light = &settings.graphics.lighting;
-                        let shadowed = if light.enabled && (runtime == Runtime::Kurenai || light.shadows) {
-                            lights.min(light.shadow_count as usize)
-                        } else {
-                            0
-                        };
-                        ui.label(format!("{lights} scene lights · up to {} per region · {shadowed} shadowed", light.count));
-                        if runtime == Runtime::Kurenai && shadowed > 0 {
-                            let size = light.kurenai_shadow_resolution(false);
-                            let gl = light.kurenai_shadow_resolution(true);
-                            if size != gl {
-                                ui.weak(format!("Up to {size} px per face · {gl} px on GL"));
-                            } else {
-                                ui.weak(format!("Up to {size} px per face"));
-                            }
-                        }
-                        if lights > shadowed {
-                            ui.colored_label(
-                                Color32::from_rgb(231, 179, 104),
-                                "Unshadowed lights can shine through walls.",
-                            );
-                        }
-                        ui.separator();
-                    }
-                    if menu.page == Page::Actor {
-                        actors::show(ui, menu, models.as_deref(), runtime, &mut edits);
-                    }
-                    rows::show(ui,menu,state,&rows,library,&mut edits);
-                    ui.separator();
-                    let selected = &rows[menu.row.min(rows.len() - 1)];
-                    let help = runtime.unavailable(selected.item).unwrap_or(runtime.help(selected.item, selected.help));
-                    ui.add(
-                        egui::Label::new(RichText::new(help)
-                            .small()
-                            .color(Color32::from_rgb(167, 188, 204))).wrap(),
-                    );
-                    if menu.page == Page::Simulation && runtime.unavailable(Item::Rewind).is_none() && (settings.rewind_seconds > 0 || debug.rewind.is_some()) {
-                        if let Some(timeline) = debug.rewind {
-                            rewind::timeline(ui, timeline, &mut edits);
-                        } else {
-                            ui.weak("Rewind history will fill during play.");
-                        }
-                        ui.weak(format!("{:.1} MiB stored", debug.rewind_bytes as f64 / 1048576.0));
-                    }
-                    if menu.page == Page::PlayerModel && runtime.unavailable(Item::PlayerModel).is_none() {
-                        ui.separator();
-                        if let Some(models) = &mut models {
-                            models.show_deaths(ui, settings);
-                        }
-                    }
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                action_button(ui, if mobile { "Reset selected" } else { "Reset selected (R)" }, Edit::Reset(rows[menu.row.min(rows.len()-1)].item), runtime, &mut edits);
-                if !mobile { ui.weak("Double-click a number to type a value."); }
-            });
-            if !menu.notice.is_empty() {
-                ui.label(
-                    RichText::new(&menu.notice)
-                        .small()
-                        .color(Color32::from_rgb(231, 179, 104)),
-                );
-            }
-                    });
+                    let width = (ui.available_width() - 7.).max(120.);
+                    let table = rows::Table {
+                        state,
+                        library,
+                        columns: rows::Columns::new(ui, width, true),
+                        compact,
+                        mobile,
+                    };
+                    show_contents(ui, menu, table, models, narrow, &mut edits);
                 });
             });
         });
     menu.open &= open;
     edits.retain(|edit| runtime.unavailable_edit(edit).is_none());
     edits
+}
+
+fn show_contents(
+    ui: &mut Ui,
+    menu: &mut Menu,
+    mut table: rows::Table<'_>,
+    mut models: Option<&mut crate::visuals::appearance::picker::State<'_>>,
+    narrow: bool,
+    edits: &mut Vec<Edit>,
+) {
+    use index::{Entry, Index, View};
+    let rows::Table {
+        state,
+        compact,
+        mobile,
+        ..
+    } = table;
+    let runtime = state.runtime;
+    let width = (ui.available_width() - 7.).max(120.);
+    if search::show(ui, menu, &table, edits, narrow) {
+        return;
+    }
+    let view = menu.index.view;
+    let section = view == View::Section;
+    let defaults = Settings::default();
+    let mut rows = match view {
+        View::Section => {
+            table.columns = rows::Columns::new(ui, width, false);
+            Entry::rows(menu.page, state, &defaults)
+        }
+        View::Tools => Vec::new(),
+        _ => runtime
+            .pages()
+            .iter()
+            .flat_map(|&page| Entry::rows(page, state, &defaults))
+            .collect(),
+    };
+    if !section {
+        Index::filter(menu, runtime, &mut rows);
+    }
+    if !narrow {
+        ui.horizontal_wrapped(|ui| {
+            ui.heading(view.title(menu.page));
+            if view != View::Tools {
+                ui.weak(rows.len().to_string());
+            }
+            if !section && view != View::Tools {
+                ui.weak("·   Select a section to open it");
+            }
+        });
+    }
+    let inspector = !compact && !rows.is_empty();
+    if !section && !rows.is_empty() {
+        table.columns.header(ui, menu, true);
+    }
+    let height = (ui.available_height() - if inspector { 93. } else { 0. }).max(36.);
+    egui::ScrollArea::vertical()
+        .id_salt(("settings-page", view, section.then_some(menu.page)))
+        .drag_to_scroll(
+            mobile || !section || menu.page != Page::PlayerModel || ui.input(|i| i.any_touches()),
+        )
+        .max_height(height)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            if std::mem::take(&mut menu.reveal_top) {
+                ui.scroll_to_cursor(Some(egui::Align::TOP));
+                menu.reveal_row = false;
+            }
+            if view == View::Tools {
+                tools::shortcuts(ui, menu, runtime, edits);
+            } else if section {
+                section_controls(ui, menu, state, models.as_deref_mut(), compact, edits);
+                if !rows.is_empty() {
+                    table.columns.header(ui, menu, false);
+                }
+            } else if rows.is_empty() {
+                ui.label(if view == View::Pinned {
+                    "Select the star beside a setting to pin it here."
+                } else {
+                    "All settings match their defaults."
+                });
+            }
+            table.list(ui, menu, &rows, edits);
+            if section {
+                section_footer(ui, menu.page, state, models, edits);
+            }
+            if !inspector {
+                table.inspector(ui, menu, &rows, edits);
+            }
+        });
+    if inspector {
+        egui::ScrollArea::vertical()
+            .id_salt("settings-inspector")
+            .max_height(ui.available_height())
+            .show(ui, |ui| {
+                table.inspector(ui, menu, &rows, edits);
+            });
+    }
+}
+
+// Editors which need more context than a single value live on the full page.
+fn section_controls(
+    ui: &mut Ui,
+    menu: &mut Menu,
+    state: State<'_>,
+    mut models: Option<&mut crate::visuals::appearance::picker::State<'_>>,
+    compact: bool,
+    edits: &mut Vec<Edit>,
+) {
+    let State {
+        runtime,
+        settings,
+        debug,
+        lights,
+        ..
+    } = state;
+    let cast_picker = matches!(runtime, Runtime::Darkness | Runtime::Kurenai);
+    if runtime == Runtime::Tenchu2 && menu.page == Page::General {
+        ui.weak("Dimmed controls are unavailable here. Select them for details.");
+    }
+    ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
+    if menu.page == Page::Sky && settings.graphics.sky.enabled {
+        super::backdrop::colors(ui, &settings.graphics.sky, edits);
+    }
+    if menu.page == Page::Time {
+        super::backdrop::show(ui, &settings.graphics.sky, &mut menu.notice, edits);
+    }
+    if menu.page == Page::PersistentEffects {
+        super::blood_palette::show(ui, &settings.graphics.blood, edits);
+    }
+    if matches!(menu.page, Page::General | Page::Simulation) && settings.cutscene_speed != 1 {
+        let speed = if settings.cutscene_speed == 0 {
+            "Max".into()
+        } else {
+            format!("{}×", settings.cutscene_speed)
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("Cutscenes at {speed} mute audio."));
+            if ui.button("Restore 1× with sound").clicked() {
+                edits.push(Edit::Preference(Preference::FastPresetCutscenes(false)));
+            }
+        });
+    }
+    if menu.page == Page::Simulation && !(runtime == Runtime::Kurenai && debug.kurenai.seeded) {
+        let mut fast = settings.fast_preset_cutscenes;
+        if ui.checkbox(&mut fast,"Use 4× cutscenes with guard presets").on_hover_text("Living world, Keen guards and Relaxed stealth normally select 1×. Enable this to accelerate and mute their cutscenes.").changed() {
+                            edits.push(Edit::Preference(Preference::FastPresetCutscenes(fast)));
+                        }
+    }
+    if menu.page == Page::General {
+        heading(ui, "Updates");
+        crate::online::ui::update_settings(ui, settings.check_for_updates, edits);
+        if runtime == Runtime::Tenchu2 {
+            ui.weak("Presets are shared with Gaisen. Only available graphics apply here; disabled values are kept for Gaisen.");
+        }
+        ui.separator();
+    }
+    if menu.page == Page::Tenchu2 {
+        ui.label("Native JP mission selection and integration tools.");
+        ui.weak("Cutscene speed is in Simulation. Display, artwork, post-processing and controls use the shared categories.");
+    }
+    if menu.page == Page::Simulation
+        && !matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
+        && let Some(rules) = settings.environment_sight.controls(ui)
+    {
+        edits.push(Edit::Preference(Preference::EnvironmentSight(rules)));
+    }
+    if menu.page == Page::PlayerModel && matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) {
+        let mut enabled = settings.model_transitions;
+        if ui
+            .add_enabled(
+                !settings.model_moveset,
+                egui::Checkbox::new(&mut enabled, "Use model’s draw and sheathe animations"),
+            )
+            .changed()
+        {
+            edits.push(Edit::Preference(Preference::ModelTransitions(enabled)));
+        }
+        ui.weak("Uses playable transitions when available. A selected moveset or custom mix takes priority.");
+    }
+    if menu.page == Page::Weather {
+        if settings.graphics.weather.mode == super::WeatherMode::Random
+            && let Some(forecast) = settings.graphics.weather.forecast.controls(ui)
+        {
+            edits.push(Edit::Preference(Preference::Forecast(forecast)));
+        }
+        ui.add_enabled_ui(
+            settings.graphics.weather.mode != super::WeatherMode::Original,
+            |ui| {
+                if let Some(seconds) = weather::preview(ui, &mut menu.weather_preview_seconds) {
+                    edits.push(Edit::WeatherPreview(seconds));
+                }
+            },
+        );
+        ui.separator();
+    }
+    if menu.page == Page::Assets {
+        crate::online::ui::artwork(ui, runtime);
+        if !menu.artwork_status.is_empty() {
+            ui.collapsing("Artwork details", |ui| {
+                ui.label(&menu.artwork_status);
+            });
+        }
+        ui.separator();
+    }
+    if menu.page == Page::PlayerModel
+        && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none())
+    {
+        if menu.reveal_row && menu.row == 0 {
+            ui.scroll_to_cursor(Some(egui::Align::TOP));
+            menu.reveal_row = false;
+        }
+        if ui.button("Choose player model…").clicked() {
+            menu.model_picker = true;
+        }
+        if !compact {
+            if cast_picker {
+                cast::show(ui, menu, settings, edits, runtime == Runtime::Kurenai);
+            } else if let Some(models) = &mut models {
+                models.show(ui, menu, settings, edits);
+            }
+        }
+    }
+    if matches!(runtime, Runtime::Gaisen | Runtime::Tenchu2) && menu.page == Page::PlayerModel {
+        available_ui(ui, runtime, Item::PlayerModel, |ui| {
+            if let Some(library) = models.as_ref().and_then(|m| m.library)
+                && ui.button("Mix fighting styles…").clicked()
+            {
+                menu.mix_editor = Some(super::mix::Editor::new(
+                    library,
+                    &menu.moveset_models,
+                    settings,
+                ));
+            }
+            available_ui(ui, runtime, Item::ReloadModels, |ui| {
+                ui.label("Model folder (optional)");
+                ui.add(
+                    egui::TextEdit::singleline(&mut menu.model_directory)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("Path to an exported or custom model pack"),
+                );
+                ui.weak("Folder edits apply on Load / reload.");
+            });
+            if runtime == Runtime::Tenchu2 {
+                ui.weak("Bodies also apply to 3D cutscenes. Moveset and equipment swaps apply when standing or crouching during gameplay. Weapons and voices can follow the moveset or use independent choices. Items, paired kills and unsupported scripted attacks retain host behavior.");
+            }
+        });
+        ui.separator();
+    }
+    if menu.page == Page::Movement && runtime != Runtime::Darkness {
+        ui.horizontal_wrapped(|ui| {
+            action_button(
+                ui,
+                "Import Tatsumaru moves…",
+                Edit::ImportUnarmed,
+                runtime,
+                edits,
+            );
+            action_button(
+                ui,
+                "Import Wang Xiaohai moves…",
+                Edit::ImportWang,
+                runtime,
+                edits,
+            );
+            action_button(
+                ui,
+                if runtime == Runtime::Tenchu2 {
+                    "Export selected T2 moves…"
+                } else {
+                    "Export imported moves…"
+                },
+                Edit::ExportUnarmed,
+                runtime,
+                edits,
+            );
+        });
+        ui.weak(if runtime == Runtime::Tenchu2 {
+                            "Native T2 reads Tatsumaru and Wang Xiaohai from this JP disc. Select an unarmed style, then export it for personal use in T1 on your other devices."
+                        } else if cfg!(any(target_arch = "wasm32", target_os = "android")) {
+                            "Import a .t2moves file exported from the desktop port."
+                        } else {
+                            "Import your Tenchu 2 Europe/Japan disc (CUE, folder or archive), or a .t2moves file."
+                        });
+        ui.separator();
+    }
+    if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
+        let light = &settings.graphics.lighting;
+        let shadowed = if light.enabled && (runtime == Runtime::Kurenai || light.shadows) {
+            lights.min(light.shadow_count as usize)
+        } else {
+            0
+        };
+        ui.label(format!(
+            "{lights} scene lights · up to {} per region · {shadowed} shadowed",
+            light.count
+        ));
+        if runtime == Runtime::Kurenai && shadowed > 0 {
+            let size = light.kurenai_shadow_resolution(false);
+            let gl = light.kurenai_shadow_resolution(true);
+            if size != gl {
+                ui.weak(format!("Up to {size} px per face · {gl} px on GL"));
+            } else {
+                ui.weak(format!("Up to {size} px per face"));
+            }
+        }
+        if lights > shadowed {
+            ui.colored_label(
+                Color32::from_rgb(231, 179, 104),
+                "Unshadowed lights can shine through walls.",
+            );
+        }
+        ui.separator();
+    }
+    if menu.page == Page::Actor {
+        actors::show(ui, menu, models.as_deref(), runtime, edits);
+    }
+}
+
+fn section_footer(
+    ui: &mut Ui,
+    page: Page,
+    state: State<'_>,
+    models: Option<&mut crate::visuals::appearance::picker::State<'_>>,
+    edits: &mut Vec<Edit>,
+) {
+    let State {
+        runtime,
+        settings,
+        debug,
+        ..
+    } = state;
+    if page == Page::Simulation
+        && runtime.unavailable(Item::Rewind).is_none()
+        && (settings.rewind_seconds > 0 || debug.rewind.is_some())
+    {
+        if let Some(timeline) = debug.rewind {
+            rewind::timeline(ui, timeline, edits);
+        } else {
+            ui.weak("Rewind history will fill during play.");
+        }
+        ui.weak(format!(
+            "{:.1} MiB stored",
+            debug.rewind_bytes as f64 / 1048576.0
+        ));
+    }
+    if page == Page::PlayerModel && runtime.unavailable(Item::PlayerModel).is_none() {
+        ui.separator();
+        if let Some(models) = models {
+            models.show_deaths(ui, settings);
+        }
+    }
 }
 
 fn available_ui<R>(ui: &mut Ui, runtime: Runtime, item: Item, contents: impl FnOnce(&mut Ui) -> R) {
@@ -625,6 +750,22 @@ fn preset_widget(
             }
         })
         .response
+}
+
+fn is_toggle(row: &Row) -> bool {
+    let item = row.item;
+    (row.value == "On" || row.value == "Off")
+        && !matches!(
+            item,
+            Item::Antialiasing
+                | Item::SurfaceDetail
+                | Item::BloodHit
+                | Item::BloodDrips
+                | Item::BloodDeath
+                | Item::BloodGround
+                | Item::GushStyle
+                | Item::SeveredStyle
+        )
 }
 
 fn widget(
@@ -751,21 +892,8 @@ fn widget(
         }
         return response;
     }
-    if (row.value == "On" || row.value == "Off")
-        && !matches!(
-            item,
-            Item::Antialiasing
-                | Item::SurfaceDetail
-                | Item::BloodHit
-                | Item::BloodDrips
-                | Item::BloodDeath
-                | Item::BloodGround
-                | Item::GushStyle
-                | Item::SeveredStyle
-        )
-    {
-        let mut on = row.value == "On";
-        let response = ui.checkbox(&mut on, &row.value);
+    if is_toggle(row) {
+        let response = rows::toggle(ui, row);
         if response.changed() {
             edits.push(Edit::Change(item, 1));
         }
@@ -1047,8 +1175,9 @@ fn widget(
         }
         ui.add_sized(
             [(ui.available_width() - 40.).clamp(62., 142.), 26.],
-            egui::Label::new(&row.value).wrap(),
-        );
+            egui::Label::new(&row.value).truncate(),
+        )
+        .on_hover_text(&row.value);
         if ui.add_sized([30., 26.], egui::Button::new("+")).clicked() {
             edits.push(Edit::Change(item, 1));
         }
@@ -1284,18 +1413,22 @@ mod tests {
                 &tenchu_assets::texture::Vram::default(),
             ))
             .unwrap();
-            for (page, last) in [
-                (Page::Experiment, false),
-                (Page::Experiment, true),
-                (Page::General, false),
-                (Page::General, true),
-                (Page::Movement, false),
-                (Page::Assets, false),
-                (Page::Graphics, false),
-                (Page::Camera, false),
-                (Page::EnemyBehavior, true),
+            use Runtime::{Gaisen, Kurenai};
+            use index::View::{All, Section, Tools};
+            for (runtime, view, page, last) in [
+                (Gaisen, Section, Page::Experiment, false),
+                (Gaisen, Section, Page::Experiment, true),
+                (Gaisen, All, Page::General, false),
+                (Gaisen, Section, Page::General, true),
+                (Kurenai, Tools, Page::General, false),
+                (Kurenai, All, Page::General, false),
+                (Gaisen, Section, Page::Movement, false),
+                (Kurenai, Section, Page::Assets, false),
+                (Kurenai, Section, Page::Graphics, false),
+                (Kurenai, Section, Page::Camera, false),
+                (Gaisen, Section, Page::EnemyBehavior, true),
                 #[cfg(not(target_arch = "wasm32"))]
-                (Page::Actor, false),
+                (Kurenai, Section, Page::Actor, false),
             ] {
                 let ctx = phone_context();
                 ctx.style_mut(|style| style.animation_time = 0.0);
@@ -1304,6 +1437,17 @@ mod tests {
                     page,
                     ..Default::default()
                 };
+                if view != Section {
+                    index::Index::select(&mut menu, view);
+                }
+                let mut settings = settings.clone();
+                if view == All && runtime == Kurenai {
+                    settings.show_fps = true;
+                    settings
+                        .pinned_settings
+                        .insert("Tenchu Kurenai / Menu buttons".into());
+                    menu.row = 3;
+                }
                 if last {
                     menu.row = menu::rows(page, &settings, &debug, false).len() - 1;
                 }
@@ -1365,7 +1509,12 @@ mod tests {
                                 State {
                                     runtime: if matches!(
                                         page,
-                                        Page::Actor | Page::Camera | Page::Graphics | Page::Assets
+                                        Page::Actor
+                                            | Page::Camera
+                                            | Page::Graphics
+                                            | Page::Assets
+                                            | Page::Vibration
+                                            | Page::Overlays
                                     ) {
                                         Runtime::Kurenai
                                     } else {
@@ -1399,7 +1548,16 @@ mod tests {
                     &mut renderer,
                     size,
                     format,
-                    &path.join(format!("{page:?}-{}x{}-last-{last}.png", size[0], size[1])),
+                    &path.join(format!(
+                        "{}-{}x{}-last-{last}.png",
+                        match view {
+                            All if runtime == Kurenai => "KurenaiIndex".into(),
+                            Tools => "Tools".into(),
+                            _ => format!("{page:?}"),
+                        },
+                        size[0],
+                        size[1]
+                    )),
                     |renderer, view| {
                         renderer.draw_overlay(view, &mut overlay, &jobs, &screen);
                         Ok(())

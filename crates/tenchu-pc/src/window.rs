@@ -2124,7 +2124,7 @@ fn prepare(
         menu: Menu {
             notice,
             model_directory,
-            ..Menu::default()
+            ..Menu::indexed()
         },
         pointer: [0.0; 2],
         fps: 0.0,
@@ -2181,7 +2181,7 @@ fn prepare(
         );
     } else {
         println!(
-            "Default keyboard: WASD/arrows move, Space jump, Shift crouch, J attack, E item, Q look, Z/C item selection, M/Tab map. P pause, F5 retry, Esc inventory.\nDefault controller: D-pad/left stick move, south jump, west attack, east/R1 crouch, north item, L1 look, L2/R2 items, Select map, Start pause. Menus: south confirm, east back, west retry.\nRemap keyboard/controller inputs in F1 > General > Controls. Saved bindings override these defaults.\nGameplay is still in development; an unsupported action pauses with a diagnostic."
+            "Default keyboard: WASD/arrows move, Space jump, Shift crouch, J attack, E item, Q look, Z/C item selection, M/Tab map. P pause, F5 retry, Esc inventory.\nDefault controller: D-pad/left stick move, south jump, west attack, east/R1 crouch, north item, L1 look, L2/R2 items, Select map, Start pause. Menus: south confirm, east back, west retry.\nRemap keyboard/controller inputs in F1 > Controls. Saved bindings override these defaults.\nGameplay is still in development; an unsupported action pauses with a diagnostic."
         );
     }
     Ok(application)

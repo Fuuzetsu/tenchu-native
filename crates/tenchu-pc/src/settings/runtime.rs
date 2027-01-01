@@ -1219,7 +1219,7 @@ impl Runtime {
         } else if self == Self::Tenchu2 && item == Item::MenuButtons {
             "Choose Cross / Circle, Circle / Cross, or Cross / Triangle for confirm / back in F1, mission selection, results and retry/death prompts. Equipment uses confirm to add and back to remove; Start/Enter begins. Physical menu buttons ignore gameplay remapping. Enter/Esc keep their keyboard actions; gameplay and cutscene skip buttons retain their source controls."
         } else if self == Self::Tenchu2 && item == Item::CircleAction {
-            "Default keeps native T2 controls for every model and moveset: Circle holds the guard stance, directions dodge, and R1 crouches. While settled against a wall, Circle plus a direction rolls away. By default, stowed weapons retain the stance and dodges but cannot block hits; enable Allow unarmed blocking to block frontal melee without drawing. Crouch explicitly swaps Circle and R1. Rebind physical buttons under General > Controls."
+            "Default keeps native T2 controls for every model and moveset: Circle holds the guard stance, directions dodge, and R1 crouches. While settled against a wall, Circle plus a direction rolls away. By default, stowed weapons retain the stance and dodges but cannot block hits; enable Allow unarmed blocking to block frontal melee without drawing. Crouch explicitly swaps Circle and R1. Rebind physical buttons under Controls."
         } else if self == Self::Tenchu2 && item == Item::AnalogWalking {
             "GAMEPLAY EDIT: lightly tilt the movement stick or hold the rebindable Walk modifier to use T2's original ninja/kunoichi walking cycle. Full tilt runs. Classic controls walk forward; camera-relative controls walk in any direction. Weapons, attacks, crouching, swimming and collision keep their native rules. Off restores the selected moveset's running clips."
         } else if self == Self::Tenchu2 && item == Item::WalkThreshold {
@@ -1227,7 +1227,7 @@ impl Runtime {
         } else if self == Self::Tenchu2 && item == Item::DoubleGuard {
             "With Draw / sheathe weapons enabled, tap Guard twice alone to draw while standing, including with an unarmed style. Uses the current Guard binding. T2's original double tap to stow keeps its character and story restrictions."
         } else if self == Self::Tenchu2 && item == Item::Sheathing {
-            "GAMEPLAY EDIT: press Draw / sheathe (H by default; rebind under General > Controls) to play the active moveset's native draw/stow transition and weapon sounds. Available in grounded free stances; cannot cancel attacks, injuries, jumps or scripts. Enables the sheathed speed, detection and damage options. Off removes these edits and leaves T2's current weapon state and original controls intact."
+            "GAMEPLAY EDIT: press Draw / sheathe (H by default; rebind under Controls) to play the active moveset's native draw/stow transition and weapon sounds. Available in grounded free stances; cannot cancel attacks, injuries, jumps or scripts. Enables the sheathed speed, detection and damage options. Off removes these edits and leaves T2's current weapon state and original controls intact."
         } else if self == Self::Tenchu2
             && matches!(
                 item,

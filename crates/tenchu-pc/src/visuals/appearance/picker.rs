@@ -863,7 +863,7 @@ mod tests {
                 if frame == 10 {
                     settled_width = rect.width();
                     assert!(
-                        settled_width < size.x.min(920.0),
+                        settled_width < size.x.min(1140.0),
                         "unexpected gallery width: {settled_width}"
                     );
                 } else if frame > 10 {

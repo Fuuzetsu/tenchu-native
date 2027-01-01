@@ -1,6 +1,6 @@
 # Network multiplayer
 
-Open the same game on each device, then go to **F1 → General → Network
+Open the same game on each device, then go to **F1 → Tools → Network
 multiplayer**. Each player needs the same Tenchu Native build and their own
 copy of the game data. The room sends controller inputs, chat and state
 checks. Each device runs the game locally.
@@ -82,7 +82,7 @@ connects outward to the relay. Use a private room code and trusted players.
    editions for imported maps and guards. Open the same game on each
    device. Gaisen, Japanese T2 and Japanese Kurenai support shared rolls.
 2. The host starts a [randomizer run](randomizer.md#choose-games-for-each-pool)
-   in F7 and creates a room through **F1 → General → Network multiplayer**.
+   in F7 and creates a room through **F1 → Tools → Network multiplayer**.
    Guests join normally. The room shows the seed, roll number and fingerprint.
 3. Start together. Each device rebuilds the roll locally and checks the
    starting state with the other players. The room shares rules, seed and

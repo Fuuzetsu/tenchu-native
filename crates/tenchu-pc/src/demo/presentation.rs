@@ -966,7 +966,7 @@ pub fn readout(player: &Player, s: &Settings, d: &Debug) -> Readout {
         }.into()),
         Feature::AnalogWalking => text(match player.simulation_ticks {
             90..120 | 210..240 => "Full stick tilt: original run speed · weapons and combat retained",
-            240.. => "F1 → Movement · rebind Walk modifier under General → Controls",
+            240.. => "F1 → Movement · rebind Walk modifier under Controls",
             _ => "Light stick tilt / Walk modifier: borrowed ninja walk cycle and speed · optional gameplay change",
         }.into()),
         Feature::Sheathing => text(match player.simulation_ticks {

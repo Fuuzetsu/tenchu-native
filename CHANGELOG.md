@@ -5,6 +5,17 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Settings
+
+- **F1** now opens a searchable index in the grey and amber of stage select.
+  Drag the title bar to move it, or drag an edge to resize it. Compare values
+  with their defaults, filter to **Changed**, or star settings to keep them
+  in **Pinned** for that game.
+- **Controls**, **Touch controls**, **Custom audio** and **Presets / save as**
+  open directly from the sidebar. On small screens, use the selector beside
+  search. **Tools** contains campaign saves, network multiplayer, benchmarks,
+  recording import and diagnostic reports.
+
 ## 0.89.0 — 2027-01-01
 
 ### Settings and tools

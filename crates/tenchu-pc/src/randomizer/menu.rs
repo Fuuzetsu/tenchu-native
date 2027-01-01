@@ -132,7 +132,7 @@ impl Editor {
                     ui.weak("Each roll starts an All Missions game with your F6 player setting. End randomizer restores your previous game.");
                 }
                 if active.is_some() && catalog.is_some_and(|c| !c.source.darkness()) {
-                    ui.weak("Host a room in F1 → General → Network multiplayer to play this roll together.");
+                    ui.weak("Host a room in F1 → Tools → Network multiplayer to play this roll together.");
                 }
                 if catalog.is_some_and(|c| c.source == Source::Tenchu2) {
                     ui.weak("Native JP missions keep their story hero and authored area order. Seeds choose the player body independently. Start a native seed before loading its savestate; End returns to your normal session.");

@@ -70,15 +70,15 @@ Opening/ending movies use the built-in decoder when **FFmpeg** is absent.
 Video export and browser preparation require FFmpeg.
 [Platform details](docs/guide.md#build-and-inspect-a-disc).
 
-**F1** opens settings. **General → Benchmarks… → Auto-optimise graphics** tests your
+**F1** opens settings. **Tools → Benchmarks… → Auto-optimise graphics** tests your
 hardware and saves **Auto-optimised** for your chosen FPS target. Low/Medium/High/
 Ultra are available under **Presets / save as…**, along with save/rename for your
 own presets. New installs use Modern Low; existing preferences are kept.
 **F8** toggles original graphics. **F6** opens the quick launcher or, when you
 start directly from Tenchu 2, its mission selection screen.
-**F1 → General → Controls** remaps keyboard/controller inputs and saves your bindings.
+**F1 → Controls** remaps keyboard/controller inputs and saves your bindings.
 **F1 → Vibration** sets global and per-action controller strength.
-For bug reports, **F1 → General → Save diagnostic report…** exports portable JSON
+For bug reports, **F1 → Tools → Save diagnostic report…** exports portable JSON
 with settings, build/GPU details, timings and gameplay state. See [diagnostics](docs/diagnostics.md).
 **F7** opens the [randomizer](docs/randomizer.md): shareable seeds, full-disc player/
 enemy pools, stage and item blacklists, HP and loadout rules, with separate run progress.

@@ -164,7 +164,7 @@ geometry/uploads, menu work, submission, presentation waits and unclassified tim
 GPU samples require timestamp support and arrive asynchronously; they are not
 added to CPU time. F1 allows freezing the charts; photo mode hides them.
 Diagnostic reports include these bounded timing histories. The charts work in
-the main launcher and standalone JP preview. **General → Benchmarks** runs four
+the main launcher and standalone JP preview. **Tools → Benchmarks** runs four
 fixed native scenes and supports automatic graphics tuning. It keeps the current
 campaign or randomizer untouched and restores its presentation afterwards.
 See [performance measurements](performance.md) for sampling and tuning rules.
@@ -472,7 +472,7 @@ movement input, and Follow Actor remains independent.
 **Analog / modifier walking** uses T2's original ninja/kunoichi walk cycles and
 speeds (38/31 units per tick) with light stick input or the rebindable Walk action.
 New bindings use Left Alt or left-stick click; existing bindings can be assigned
-under General → Controls. The threshold includes hysteresis to avoid jitter.
+under Controls. The threshold includes hysteresis to avoid jitter.
 Classic controls walk forward; camera-relative movement can walk in any direction.
 Full stick travel or disabling walking restores the selected moveset's run.
 Attacks, guarding, crouching, swimming and collision retain their source behavior.
@@ -480,7 +480,7 @@ This optional gameplay edit stays off by default and is separate from graphical
 presets. Save/rewind retains its motion state and recordings retain its input.
 
 **Draw / sheathe weapons** enables the rebindable action (H by default).
-**F1 → General → Controls** saves Tenchu 2 bindings separately from the other games.
+**F1 → Controls** saves Tenchu 2 bindings separately from the other games.
 It starts the active moveset's native draw/stow animation from grounded free
 stances, with the original weapon-swap frame and sound. It cannot interrupt
 attacks, injury, jumps, scripts or mission input locks. The movement-speed,
@@ -752,7 +752,7 @@ Simulation speed changes host pacing while retaining every source update. Unlimi
 mutes audio and yields regularly to input/rendering; menu navigation stays at its
 normal rate. Reset the value with R to return to 100%.
 
-**F1 → General → Save diagnostic report** exports the same portable JSON report
+**F1 → Tools → Save diagnostic report** exports the same portable JSON report
 as Gaisen, with native JP actor/AI/item state, mission progress, model/moveset
 selection, the last 600 simulation inputs, settings and GPU details. Cutscene
 reports include their current frame and actor/camera state. Input history resets

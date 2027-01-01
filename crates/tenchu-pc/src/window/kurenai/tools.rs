@@ -698,7 +698,7 @@ impl Session {
             if keys.consume_key(M::NONE, K::Tab) || keys.consume_key(M::NONE, K::PageDown) {
                 self.page(1);
             }
-            if !self.panel.tools.active()
+            if self.panel.can_reset_selected()
                 && keys.consume_key(M::NONE, K::R)
                 && let Some(item) = self
                     .panel

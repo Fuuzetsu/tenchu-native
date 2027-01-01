@@ -238,7 +238,7 @@ impl Session {
             springs: Default::default(),
             wardrobe: Default::default(),
             capture: false,
-            panel: Default::default(),
+            panel: crate::settings::menu::Menu::indexed(),
             presets,
             launcher: None,
             dialog: Default::default(),

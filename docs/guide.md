@@ -6,19 +6,30 @@ in individual feature notes refer to **Original**. See
 [quality presets and automatic tuning](performance.md) for current defaults.
 For downloaded builds, see [installation, HD artwork and updates](install.md).
 
-Open **F1** (**Settings** on touch screens) to search the current game.
-Type a few words such as **invert camera**, **mission music** or
-**HD artwork**. **Ctrl+F** focuses search. Use **↑/↓** and **Enter** or
-select a result to jump to a setting. **Results** returns to the list.
-**Clear** leaves search. Visiting a setting keeps its current value.
+Open **F1** (**Settings** on touch screens) to browse the current game's
+settings. Drag the title bar to move the window or an edge to resize it.
+On small screens the selector beside search has the same entries as the
+sidebar.
 
-On wider screens the sections appear on the left. On a small screen use
-the section selector beside search. **Tab** and **Shift+Tab** switch
-sections. Tap a setting name to read its help. From the first setting
-in **General**, press **Up** on the D-pad or keyboard to reach the tools.
-In **General** you can open the controls, audio, saves, network
-and preset editors. Drag their title bars to move them and their borders
-to resize them. Controls has its own filter for action names and bindings.
+- **All settings** lists values across sections. Select a column heading
+  to sort by setting or section, then select it again to restore the order.
+  Select a section name to open the full page, including its extra controls.
+- Select the star beside a setting to keep it in **Pinned** for this game.
+  **Changed** shows settings that differ from their defaults. Select the
+  reset arrow beside a value to restore its default.
+- **Ctrl+F** focuses search. Try **invert camera**, **mission music** or
+  **HD artwork**. Edit a value in the results or select its name to open
+  the section. **↑/↓** and **Enter** also open a result. **Results** returns
+  to the list. **Clear** leaves search.
+- Open **Controls** or **Touch controls** under **Input & camera**.
+  **Custom audio** and **Presets / save as** are under **Essentials**.
+  Use **Tools** to manage campaign saves, play online, run benchmarks,
+  import a recording or save a diagnostic report.
+
+**Tab** and **Shift+Tab** switch sections. Press **Up** from the first
+setting to focus the sidebar. Use **Up/Down** to browse and **Confirm**
+to open an entry or **Right** to return to the list. On small screens,
+tap a setting name to read its help.
 
 On desktop and Android you can start [Japanese Tenchu 2](tenchu2-native.md),
 [Return from Darkness](rfd.md) or [Tenchu Kurenai](kurenai.md) with just
@@ -656,7 +667,7 @@ Deleting the selected mix disables the override. You can also turn off
 
 **Combat style slots 1–3** select a small cycle of movesets, including
 saved mixes and **Campaign original**. **Unused** removes a slot. Choose at least two different
-available styles, then bind **Next combat style** under **F1 → General → Controls**.
+available styles, then bind **Next combat style** under **F1 → Controls**.
 The action is unbound by default. Each fresh press selects the next available
 style and displays its name. Duplicate sources and missing or incompatible
 imports are skipped. The same controls work in Gaisen and native T2; they keep
@@ -1233,7 +1244,7 @@ and **Invert camera vertical axis** for up and down. Each switch works
 independently for the mouse and stick. Both start off. These camera preferences
 are shared across games and leave movement directions alone.
 
-**F1 → General → Controls** remaps the keyboard and controller, including both
+**F1 → Controls** remaps the keyboard and controller, including both
 sticks, shoulder buttons, triggers and Pause. Select a primary or alternate
 binding and press the new input. Assigning an input moves it from its previous
 action. Use × to clear it. Each device has a reset-to-defaults button. Changes
@@ -2003,7 +2014,7 @@ input recording and TRIAL records. Try `walk-ayame` and `walk-rikimaru` demos.
 
 **Movement → Draw / sheathe weapons** enables a rebindable **Draw / sheathe**
 action: **H** in new/default keyboard bindings. Assign a controller button under
-**General → Controls**. A fresh press during a free grounded stance draws or
+**Controls**. A fresh press during a free grounded stance draws or
 stows the weapons using NinjaA/Kunoichi animations from your disc. It cannot
 cancel an attack, injury, jump or cutscene, and holding the button does not repeat.
 Grounded attacks draw first; press attack again once drawn. Stealth kills equip
@@ -2170,7 +2181,7 @@ the original block angle, recoil and recovery, offers no protection from behind
 or against projectiles, and cannot interrupt attacks, injuries or jumps. Ordinary
 jump/attack continuations within a dash still work where the original allows them.
 
-R1 is rebindable under **General → Controls**: controller RB by default, **K** in
+R1 is rebindable under **Controls**: controller RB by default, **K** in
 new/default keyboard bindings. Existing bindings are kept; assign a keyboard key
 there if R1 is unbound. Circle remains crouch. Camera-relative mode also retains
 its Left Ctrl alias. With this option off, R1 keeps its original crouch/combat
@@ -2291,7 +2302,7 @@ inputs (including camera-relative movement/walking/sheathing/bandage use), setti
 effects and a diagnostic report. It reuses the history's compressed deltas and
 shared assets instead of saving a full copy of the mission for every frame.
 
-Choose **F1 → General → Import rewind recording…** to inspect one on another
+Choose **F1 → Tools → Import rewind recording…** to inspect one on another
 desktop or in the browser running the same version/state format. The timeline
 starts paused; seek or play in either direction, or press F3 to take control from
 any frame. Playback restores recorded states rather than resimulating the input
@@ -2539,12 +2550,12 @@ An unavailable audio device is reported without preventing play. Linux uses
 PulseAudio/PipeWire's PulseAudio service when available, with ALSA as fallback.
 Set `TENCHU_AUDIO_TRACE=1` to log music/dialogue requests and decoded clips.
 
-In **Return from Darkness**, open **F1 → General → Custom audio… →
+In **Return from Darkness**, open **F1 → Custom audio… →
 Mission music** to loop a track from a connected
 game disc or an imported audio file. See [Mission music](rfd.md#mission-music)
 for setup and file limits. To replace just one cue, use **RFD combat / music**.
 
-**F1 → General → Custom audio… → Recent sounds / packs** is the general sound
+**F1 → Custom audio… → Recent sounds / packs** is the general sound
 replacement library for T1 and native T2. Cause a sound in-game, open this panel,
 and select it near the top of the recent list. The game pauses while the panel is
 open, even with **Pause in menus** disabled. **Play original** auditions the source
@@ -2962,7 +2973,7 @@ the original. Without this field the Player models demo keeps cycling choices.
 
 ### Controller troubleshooting
 
-**F1 → General → Controls → Setup & help → Controller connection and input test** switches
+**F1 → Controls → Setup & help → Controller connection and input test** switches
 between gilrs and SDL on desktop. Windows additionally offers
 XInput-only and WGI-only comparisons. Select a device explicitly if several are
 listed, test its buttons/sticks, and save one report after comparing backends.

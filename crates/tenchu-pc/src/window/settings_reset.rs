@@ -2,7 +2,7 @@ use super::*;
 
 impl Application {
     pub(super) fn reset_selected_setting(&mut self) {
-        if self.menu.tools.active() || self.menu.search.active() {
+        if !self.menu.can_reset_selected() {
             return;
         }
         let item = self.menu.hovered.unwrap_or_else(|| {

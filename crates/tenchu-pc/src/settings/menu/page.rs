@@ -3,8 +3,10 @@ pub enum Page {
     #[default]
     General,
     Graphics,
+    Overlays,
     Movement,
     Vibration,
+    Camera,
     PlayerModel,
     Assets,
     ModelRefinement,
@@ -20,9 +22,7 @@ pub enum Page {
     Simulation,
     EnemyBehavior,
     Bleeding,
-    Camera,
     Actor,
-    Overlays,
     Experiment,
     Tenchu2,
 }
@@ -31,8 +31,10 @@ impl Page {
     pub const ALL: [Self; 24] = [
         Self::General,
         Self::Graphics,
+        Self::Overlays,
         Self::Movement,
         Self::Vibration,
+        Self::Camera,
         Self::PlayerModel,
         Self::Assets,
         Self::ModelRefinement,
@@ -48,16 +50,15 @@ impl Page {
         Self::Simulation,
         Self::EnemyBehavior,
         Self::Bleeding,
-        Self::Camera,
         Self::Actor,
-        Self::Overlays,
         Self::Experiment,
         Self::Tenchu2,
     ];
 
     pub fn group(self) -> &'static str {
         match self {
-            Self::General | Self::Graphics | Self::Movement | Self::Vibration => "Essentials",
+            Self::General | Self::Graphics | Self::Overlays => "Essentials",
+            Self::Movement | Self::Vibration | Self::Camera => "Input & camera",
             Self::PlayerModel | Self::Assets | Self::ModelRefinement | Self::SecondaryMotion => {
                 "Appearance"
             }
@@ -70,9 +71,7 @@ impl Page {
             | Self::PersistentEffects
             | Self::ContactEffects => "World & effects",
             Self::Simulation | Self::EnemyBehavior | Self::Bleeding => "Gameplay",
-            Self::Camera | Self::Actor | Self::Overlays | Self::Experiment | Self::Tenchu2 => {
-                "Tools"
-            }
+            Self::Actor | Self::Experiment | Self::Tenchu2 => "Practice",
         }
     }
 

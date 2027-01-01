@@ -90,7 +90,7 @@ same. **F8** temporarily restores the original blur.
 | Choose more fighters in Versus or Co-op | Press **Y** on the character screen. Use **Left / Right** to browse, **Up / Down** to jump five places and **A** to confirm. **Y** returns to the grid. | Each player can switch independently, locally or online. Co-op requires different profiles. The grid keeps its usual unlocks. |
 | Retry or leave a Versus or Co-op match | Press **Start**, then move up from **Resume** for **Retry** or down for **Return to Title Screen**. Press **A** twice to confirm or **B** to cancel. | The player who paused controls the menu. This works solo, on split screen and in the two-player online mode. Leaving an online match returns both players to the lobby. |
 | Play multiplayer stages solo | Turn on **F1 → Simulation → Unlock multiplayer stages**. Press **F6** and set **Mode** to **Co-op stages · Solo** or **Versus arenas · Solo**. You can also select **Multiplayer** at the Xbox title with one controller. | The setting is off by default and stays on across launches. It also unlocks every stage for local pairs. Solo play uses one full-screen view and leaves your campaign file alone. |
-| [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → General → Network multiplayer**. For the six original co-op missions, choose **Two-player Co-op / Versus** and pick a mission under **Start at**. Start together once both players join. | Each device gets a full-screen camera. Pick your characters, then confirm the mission. No offline unlock is needed. Leave the room to resume your offline game. |
+| [Play online](network-multiplayer.md#tenchu-2-and-return-from-darkness) | Open **F1 → Tools → Network multiplayer**. For the six original co-op missions, choose **Two-player Co-op / Versus** and pick a mission under **Start at**. Start together once both players join. | Each device gets a full-screen camera. Pick your characters, then confirm the mission. No offline unlock is needed. Leave the room to resume your offline game. |
 | Play online with two to nine players | Host **Versus arena** or **Story co-op**, then start once everyone joins. | Arenas use last-survivor rounds. In story rooms, any living player can use keys, enter crawlspaces and trigger shared passages. Player 1 leads the mission. |
 | Play a seed | Press F7 or open **Randomizer** in F1. | Ending the randomized run resumes the previous session. |
 | Retry a moment | Choose a slot under **F1 → Simulation**. Press F11 to overwrite it and F12 to restore. | Each campaign has five slots. Loading pauses the game and keeps current graphics. Press F3 to resume. |
@@ -118,7 +118,7 @@ uses practice mode.
 
 ## Mission music
 
-In **F1 → General → Custom audio…**, expand **Mission music**. On Android,
+In **F1 → Custom audio…**, expand **Mission music**. On Android,
 the gear button opens the same settings.
 
 1. Choose **RFD**, **Kurenai**, **Tenchu 1** or **Tenchu 2** and pick a track
@@ -206,7 +206,7 @@ RFD1-AQ9Db3VydHlhcmQgVHJpYWxkUANkZAIuATIBBWRkLgFGAQVkZHhkAjABUAEKZGQvASgBBWRklgF
   by default. Turn it off to watch the full animation. Offline loads
   still run every game tick. Mission introductions, cutscenes and online
   games keep their own pacing.
-- **F1 → General → Benchmarks** runs Echigoya, Bamboo Forest, Limestone
+- **F1 → Tools → Benchmarks** runs Echigoya, Bamboo Forest, Limestone
   Caverns and Amagai Castle on your disc. Use the suggested graphics settings
   for 30, 60 or 120 FPS or keep your own. The game pauses for the benchmark.
 - **F1 → Graphics → Aspect ratio** switches the 3D view from **4:3** to

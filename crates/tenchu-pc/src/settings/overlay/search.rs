@@ -1,5 +1,5 @@
-//! Jump to the actual setting so its help, shortcuts, bounds and reset stay identical.
-use super::{Edit, Item, Menu, Page, Runtime, State, Ui, menu, tools::Tool};
+//! Search the index using the same controls, plus links to sections and tools.
+use super::{Edit, Item, Menu, Page, Runtime, State, Ui, index::Entry, rows::Table, tools::Tool};
 use crate::campaign::Action;
 use egui::{Align, Key};
 
@@ -54,7 +54,7 @@ struct Hit {
     label: &'static str,
     target: Target,
     location: &'static str,
-    value: String,
+    entry: Option<Entry>,
     reason: Option<&'static str>,
     score: usize,
 }
@@ -82,10 +82,10 @@ impl Hit {
         let data = if self.reason.is_some() {
             "Unavailable"
         } else {
-            &self.value
+            ""
         };
         let content = rect.shrink2(vec2(10., 5.));
-        let gold = crate::ui::theme::GOLD;
+        let gold = crate::ui::theme::AMBER;
         let color = if self.reason.is_some() {
             Color32::GRAY
         } else {
@@ -114,7 +114,8 @@ impl Hit {
         );
         let group = match self.target {
             Target::Page(_) => format!("{}  /  Section", self.location),
-            Target::Tool(_) => "General  /  Tool".to_owned(),
+            Target::Tool(tool) if tool.location() == "Tools" => "Tools".to_owned(),
+            Target::Tool(_) => format!("{}  /  Settings", self.location),
             Target::Row(..) => self.location.to_owned(),
         };
         painter.text(
@@ -184,13 +185,13 @@ fn matches(state: State<'_>, query: &str) -> Vec<Hit> {
         hits.push(hit);
     };
     let runtime = state.runtime;
-    for tool in Tool::ALL {
+    for tool in Tool::all() {
         add(
             Hit {
                 label: tool.name(),
                 target: Target::Tool(tool),
-                location: "General",
-                value: String::new(),
+                location: tool.location(),
+                entry: None,
                 reason: tool.unavailable(runtime),
                 score: 0,
             },
@@ -198,6 +199,7 @@ fn matches(state: State<'_>, query: &str) -> Vec<Hit> {
             "",
         );
     }
+    let defaults = super::Settings::default();
     for &page in runtime.pages() {
         let extra = match page {
             Page::General => "startup check for game updates",
@@ -221,28 +223,27 @@ fn matches(state: State<'_>, query: &str) -> Vec<Hit> {
                 label: page.title(),
                 target: Target::Page(page),
                 location: page.group(),
-                value: String::new(),
+                entry: None,
                 reason: None,
                 score: 0,
             },
             extra,
             "",
         );
-        for (index, row) in menu::rows_for(runtime, page, state.settings, state.debug, state.paused)
-            .into_iter()
-            .enumerate()
-        {
+        for entry in Entry::rows(page, state, &defaults) {
+            let item = entry.row.item;
+            let help = runtime.help(item, entry.row.help);
             add(
                 Hit {
-                    label: super::label(runtime, &row),
-                    target: Target::Row(page, index),
+                    label: super::label(runtime, &entry.row),
+                    target: Target::Row(page, entry.slot),
                     location: page.title(),
-                    value: row.value,
-                    reason: runtime.unavailable(row.item),
+                    reason: runtime.unavailable(item),
+                    entry: Some(entry),
                     score: 0,
                 },
-                aliases(row.item),
-                runtime.help(row.item, row.help),
+                aliases(item),
+                help,
             );
         }
     }
@@ -266,9 +267,9 @@ fn jump(menu: &mut Menu, state: State<'_>, target: Target, edits: &mut Vec<Edit>
             menu.row = index;
             menu.details = None;
         }
-        Target::Tool(_) => {
-            menu.select_page(Page::General);
-            menu.reveal_top = true;
+        Target::Tool(tool) => {
+            super::index::Index::select(menu, super::index::View::Tools);
+            menu.tools.select(Some(tool));
         }
     }
     menu.search.previous = query;
@@ -277,11 +278,12 @@ fn jump(menu: &mut Menu, state: State<'_>, target: Target, edits: &mut Vec<Edit>
 pub(super) fn show(
     ui: &mut Ui,
     menu: &mut Menu,
-    state: State<'_>,
+    table: &Table<'_>,
     edits: &mut Vec<Edit>,
     narrow: bool,
-    mobile: bool,
 ) -> bool {
+    let state = table.state;
+    let mobile = table.mobile;
     let field = ui
         .horizontal(|ui| {
             if !menu.search.previous.is_empty()
@@ -295,7 +297,7 @@ pub(super) fn show(
                 menu.search.reveal = true;
             }
             if narrow && !menu.search.active() && ui.available_width() >= 175. {
-                super::pages(ui, menu, state.runtime, true);
+                super::index::navigation(ui, menu, state.runtime, edits, true);
             }
             let hint = if mobile || ui.available_width() < 280. {
                 "Search…"
@@ -306,7 +308,7 @@ pub(super) fn show(
         })
         .inner;
     if field.changed() {
-        menu.tools.clear();
+        menu.index.leave_sidebar();
         menu.search.selected = 0;
         menu.search.reveal = true;
         menu.search.previous.clear();
@@ -344,20 +346,30 @@ pub(super) fn show(
     if ui.available_height() > 245. {
         ui.horizontal_wrapped(|ui| {
             ui.strong(format!("{} matches", hits.len()));
-            ui.weak("Select a result to open it. Values stay unchanged.");
+            ui.weak("Adjust a value here or select its name to open the section.");
         });
+    }
+    let selected = search.selected;
+    if hits.iter().any(|hit| hit.entry.is_some()) {
+        table.columns.header(ui, menu, false);
     }
     egui::ScrollArea::vertical()
         .id_salt("settings-results")
         .auto_shrink([false, false])
         .show(ui, |ui| {
             for (idx, hit) in hits.iter().enumerate() {
-                let response = hit.row(ui, idx == search.selected);
-                if idx == search.selected && reveal {
+                let (response, open) = if let Some(entry) = &hit.entry {
+                    table.entry(ui, menu, entry, idx == selected, edits)
+                } else {
+                    let response = hit.row(ui, idx == selected);
+                    let open = response.clicked();
+                    (response, open)
+                };
+                if idx == selected && reveal {
                     response.scroll_to_me(Some(Align::Center));
                 }
-                if response.clicked() {
-                    search.selected = idx;
+                if open {
+                    menu.search.selected = idx;
                     go = true;
                 }
                 if let Some(reason) = hit.reason {
@@ -367,7 +379,7 @@ pub(super) fn show(
         });
     if go {
         field.surrender_focus();
-        let hit = &hits[search.selected];
+        let hit = &hits[menu.search.selected];
         jump(menu, state, hit.target, edits);
         ui.ctx().request_repaint();
     }
@@ -376,6 +388,7 @@ pub(super) fn show(
 
 #[cfg(test)]
 mod tests {
+    use super::super::menu;
     use super::*;
     use crate::{debug::Debug, settings::Settings};
 
@@ -435,7 +448,7 @@ mod tests {
                 matches(state, "Save diagnostic report")[0].target,
                 &mut edits,
             );
-            assert!(menu.page == Page::General && edits.is_empty());
+            assert!(menu.index.tools_only() && edits.is_empty());
         }
     }
 

@@ -456,6 +456,7 @@ pub struct Row {
 
 #[derive(Default)]
 pub struct Menu {
+    pub(crate) index: super::overlay::index::Index,
     pub(crate) search: super::overlay::search::Search,
     pub(crate) tools: super::overlay::tools::Focus,
     pub enemy_replacements: crate::enemy_replacements::Editor,
@@ -888,7 +889,7 @@ pub fn rows_for(
                 Item::Sheathing,
                 "Draw / sheathe weapons",
                 on(sheath.enabled),
-                "GAMEPLAY EDIT: press the rebindable Draw / sheathe action (H by default; assign a controller button under General > Controls). Uses NinjaB/Kunoichi animations; cannot interrupt attacks, injuries or jumps. Grounded attacks draw first; stealth kills and air attacks equip automatically. Off by default; disables input recording and TRIAL records.",
+                "GAMEPLAY EDIT: press the rebindable Draw / sheathe action (H by default; assign a controller button under Controls). Uses NinjaB/Kunoichi animations; cannot interrupt attacks, injuries or jumps. Grounded attacks draw first; stealth kills and air attacks equip automatically. Off by default; disables input recording and TRIAL records.",
             ),
             (
                 Item::DoubleGuard,
@@ -997,7 +998,7 @@ pub fn rows_for(
                     s.circle_action.name()
                 }
                 .into(),
-                "Default uses T2's block/dodge stance with T2 movesets and crouch with T1 movesets, independently of the displayed body. Circle holds the stance; directions dodge and R1 crouches. While settled against a wall, Circle plus a direction rolls away. By default, stowed weapons retain the stance and dodges but cannot block hits, matching retail T2. Enable Allow unarmed blocking below to change this. Crouch restores T1's Circle behavior. Rebind buttons under General > Controls. Graphical presets leave this gameplay setting unchanged.",
+                "Default uses T2's block/dodge stance with T2 movesets and crouch with T1 movesets, independently of the displayed body. Circle holds the stance; directions dodge and R1 crouches. While settled against a wall, Circle plus a direction rolls away. By default, stowed weapons retain the stance and dodges but cannot block hits, matching retail T2. Enable Allow unarmed blocking below to change this. Crouch restores T1's Circle behavior. Rebind buttons under Controls. Graphical presets leave this gameplay setting unchanged.",
             ),
             (
                 Item::GuardControls,
@@ -1015,7 +1016,7 @@ pub fn rows_for(
                 } else {
                     s.guard_controls
                 }),
-                "GAMEPLAY EDIT: hold the R1 binding to stand and block frontal melee attacks. Press a direction once to dash; hold crouch for a roll. Directions are relative to the character, including with camera-relative movement. Release and press again to repeat; cannot interrupt attacks, recoil or injuries. Applies when Circle is set to crouch. Rebind R1 under General > Controls (default controller RB, new keyboard bindings K). Off by default; disables input recording and TRIAL records.",
+                "GAMEPLAY EDIT: hold the R1 binding to stand and block frontal melee attacks. Press a direction once to dash; hold crouch for a roll. Directions are relative to the character, including with camera-relative movement. Release and press again to repeat; cannot interrupt attacks, recoil or injuries. Applies when Circle is set to crouch. Rebind R1 under Controls (default controller RB, new keyboard bindings K). Off by default; disables input recording and TRIAL records.",
             ),
             (
                 Item::GuardDraw,
@@ -3733,6 +3734,17 @@ pub fn rows_for(
 }
 
 impl Menu {
+    pub(crate) fn can_reset_selected(&self) -> bool {
+        !self.index.in_sidebar() && !self.search.active() && !self.index.empty()
+    }
+
+    pub fn indexed() -> Self {
+        Self {
+            index: super::overlay::index::Index::all(),
+            ..Self::default()
+        }
+    }
+
     pub fn page(&mut self, direction: i32) {
         if self.combat_sounds.open || self.mix_editor.is_some() {
             return;
@@ -3741,8 +3753,9 @@ impl Menu {
     }
 
     pub fn select_page(&mut self, page: Page) {
+        self.index = Default::default();
         self.search = Default::default();
-        self.tools.clear();
+        self.tools = Default::default();
         self.page = page;
         self.details = None;
         self.reveal_top = false;
@@ -3775,8 +3788,22 @@ impl Menu {
             }
             return None;
         }
-        if self.page == Page::General && self.tools.navigate(action, self.row) {
-            self.reveal_row = !self.tools.active();
+        if self
+            .index
+            .sidebar(action, self.page, self.row, self.tools.at_top())
+        {
+            self.hovered = None;
+            self.reveal_row = !self.index.in_sidebar();
+            return None;
+        }
+        if self.index.tools_only() && !matches!(action, Action::Back) {
+            self.tools.navigate(action);
+            return None;
+        }
+        if self.index.navigate(action, &mut self.page, &mut self.row) {
+            self.hovered = None;
+            self.details = None;
+            self.reveal_row = true;
             return None;
         }
         match action {

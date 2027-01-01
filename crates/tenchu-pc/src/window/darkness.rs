@@ -199,7 +199,7 @@ impl Session {
             debug: Default::default(),
             practice: Default::default(),
             inspection: Default::default(),
-            panel: Menu::default(),
+            panel: Menu::indexed(),
             cast: Default::default(),
             multiplayer: Default::default(),
             offline: None,

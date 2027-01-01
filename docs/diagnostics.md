@@ -51,7 +51,7 @@ for unfinished reports. A forced quit can also trigger recovery.
 
 ## Manual reports
 
-When a bug happens, open **F1 → General → Save diagnostic report…**. Desktop
+When a bug happens, open **F1 → Tools → Save diagnostic report…**. Desktop
 builds ask where to save; browsers download a `.json` file. Attach that file to
 the bug report with a short description of what happened and what you expected.
 For performance problems, enable **Performance charts** before reproducing the

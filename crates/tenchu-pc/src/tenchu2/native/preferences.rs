@@ -350,7 +350,10 @@ impl Menu {
     }
 
     pub fn new(settings: &Settings) -> Self {
-        let mut menu = Self::default();
+        let mut menu = Self {
+            panel: SharedMenu::indexed(),
+            ..Self::default()
+        };
         menu.panel
             .model_directory
             .clone_from(&settings.model_directory);
@@ -516,7 +519,7 @@ impl Menu {
         self.panel.row = self.panel.row.min(rows.len() - 1);
         match navigation {
             Navigation::Page(delta) => self.panel.page(delta),
-            Navigation::Reset if self.panel.search.active() || self.panel.tools.active() => {}
+            Navigation::Reset if !self.panel.can_reset_selected() => {}
             Navigation::Reset => {
                 return Some(Edit::Reset(
                     self.panel.hovered.unwrap_or(rows[self.panel.row].item),

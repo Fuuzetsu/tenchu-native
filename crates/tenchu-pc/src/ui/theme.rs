@@ -2,6 +2,9 @@ use egui::{Color32, Frame, Response, RichText, Stroke, Ui};
 
 pub const INK: Color32 = Color32::from_rgb(22, 23, 25);
 pub const PANEL: Color32 = Color32::from_rgb(30, 31, 33);
+pub const AMBER: Color32 = Color32::from_rgb(239, 192, 119);
+pub const WARM_WHITE: Color32 = Color32::from_rgb(245, 237, 222);
+pub const MUTED: Color32 = Color32::from_rgb(188, 175, 161);
 pub const GOLD: Color32 = Color32::from_rgb(213, 184, 127);
 pub const BORDER: Color32 = Color32::from_rgb(76, 69, 56);
 const PAPER: Color32 = Color32::from_rgb(234, 228, 214);

@@ -98,7 +98,7 @@ artwork** in the launcher and select `tenchu-rfd-hd.tar.zst`.
 
 The touchscreen sends Xbox input on port one. Use the left stick to walk
 and the right stick for the camera. LS and RS press the stick buttons. Use
-**Settings → General → Touch controls** to mirror, resize or hide the overlay.
+**Settings → Touch controls** to mirror, resize or hide the overlay.
 The system Back button opens settings during play and closes an open panel.
 The Xbox **Back** button on the overlay goes to the game.
 
@@ -148,7 +148,7 @@ copy of Japanese Tenchu 2 or Return from Darkness.
 ## Physical controllers
 
 Connect an Android-recognized USB or Bluetooth gamepad before or during play.
-**Settings → General → Controls…** uses the **Android (native)** backend and the
+**Settings → Controls…** uses the **Android (native)** backend and the
 same controller binding format as desktop. The connection/input test shows
 controller names, button states, both sticks and triggers; diagnostic exports
 include device IDs and motion ranges. The first deliberate input selects a pad;
@@ -185,7 +185,7 @@ input diagnostic, plus gameplay, menus, reconnect and Home/resume observations.
   **Quick** opens the fast mission launcher.
 - Turn on **Camera-relative controls** under Settings → Movement to add a right
   camera stick. **Center** recenters it. Classic controls remain available.
-- In **Settings → General → Touch controls…**, choose **Classic** for the
+- In **Settings → Touch controls…**, choose **Classic** for the
   original labels, **Xbox** for colored A/B/X/Y buttons or **PlayStation** for
   ×/○/□/△. The style changes only the overlay. Touch areas, button assignments
   and in-game prompts stay the same. On Return from Darkness the white and

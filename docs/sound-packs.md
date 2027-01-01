@@ -1,6 +1,6 @@
 # Sound packs
 
-Open **F1 → General → Custom audio… → Recent sounds / packs**. Trigger a sound in
+Open **F1 → Custom audio… → Recent sounds / packs**. Trigger a sound in
 the game, reopen the panel, select it and audition **Play original**. Add your
 files, label the sound and save its settings. **Export pack…** creates a ZIP with
 only the effective library's supplied files, labels and choices. It never exports

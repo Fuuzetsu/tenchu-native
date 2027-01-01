@@ -79,6 +79,8 @@ impl KurenaiSplit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub pinned_settings: std::collections::BTreeSet<String>,
     pub network_name: String,
     pub experiment: Experiment,
     pub enemy_replacements: crate::enemy_replacements::Saved,
@@ -225,6 +227,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            pinned_settings: Default::default(),
             network_name: "Ninja".into(),
             experiment: Default::default(),
             enemy_replacements: Default::default(),

@@ -19,7 +19,7 @@ and pause with **F3**. Toggle **F1 → Graphics → Stage blur** while watching
 the distant roof edges. Modern High and Ultra leave blur off. Toggle it
 separately from distance fog to compare the same view.
 
-For [Return from Darkness](docs/rfd.md), use **F1 → General → Benchmarks**
+For [Return from Darkness](docs/rfd.md), use **F1 → Tools → Benchmarks**
 to compare four scenes from your Xbox disc. For an interactive comparison,
 start Bamboo Forest from **F6**, choose Modern High or Ultra and toggle
 **F8**. The current campaign file stays unchanged during practice.

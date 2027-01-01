@@ -264,7 +264,7 @@ with **F6 → Mode** uses a temporary copy and returns to the title.
 
 ## Controls
 
-Use **F1 → General → Controls** to change bindings for Kurenai alone.
+Use **F1 → Controls** to change bindings for Kurenai alone.
 Under **General → Menu buttons**, choose **Cross / Circle** to confirm with
 Cross and go back with Circle. **Circle / Cross** restores the Japanese
 layout. With **Cross / Triangle**, Circle takes over Triangle’s menu actions.
@@ -291,7 +291,7 @@ from movement and the D-pad.
 After unlocking the corresponding skill, crouch with R1 and tap L3
 (**K** and **G** on the default keyboard). Rin can hide while stationary
 and Ayame can use Hide and Run. Left Alt stays bound to walking. If you
-already use G for another action, assign L3 in **F1 → General → Controls**.
+already use G for another action, assign L3 in **F1 → Controls**.
 
 With the returning spike skill unlocked, roll the left stick through
 **Up → Right → Down → Left**, release it and press **Square** for a
@@ -305,7 +305,7 @@ original strength. The overall level applies across games. The ten
 individual levels apply only to Kurenai on this device. The game's
 Options menu must also have vibration turned on.
 
-On a touchscreen, **F1 → General → Touch controls** opens the layout
+On a touchscreen, **F1 → Touch controls** opens the layout
 editor. Select Automatic or Always to use the overlay for player one.
 The D-pad can select items while you keep moving with the left stick.
 
@@ -424,7 +424,7 @@ paired move, wait for it to finish before leaving or resetting.
 ## Network co-op
 
 Both players need matching builds and their own Japanese disc. Open
-**F1 → General → Network multiplayer** to host or join a room. Either
+**F1 → Tools → Network multiplayer** to host or join a room. Either
 player can choose a mission, Boss Practice, Survival, Boss Survival
 or Training and select a lead hero. Choose an outfit for Rin and Ayame
 in the room. Armor reduces damage, just as it does in F6. Extra modes
@@ -497,7 +497,7 @@ and HUD for all active views. In split-screen the chart adds both camera
 times and excludes the gap between views. Use F1 to freeze or clear the
 history. The diagnostic report includes a separate history of active play.
 
-**F1 → General → Save diagnostic report…** includes both players’
+**F1 → Tools → Save diagnostic report…** includes both players’
 positions, health and actions, mission progress and up to 600 recent
 ticks of PS2 pad input. In a network game the report uses the pair of
 inputs confirmed for each tick. Leaving a room restores the local
@@ -505,7 +505,7 @@ game’s input history. During review of an imported recording, the
 report includes its original diagnostics under `recording_source`.
 Review those details before sharing a file.
 
-Choose **F1 → General → Benchmarks…** to [measure four Kurenai
+Choose **F1 → Tools → Benchmarks…** to [measure four Kurenai
 scenes](performance.md#kurenai-on-the-japanese-ps2-disc). The offline
 campaign or seeded run stays paused. Esc cancels a measurement.
 **Auto-optimise graphics** can lower anisotropy or anti-aliasing and
@@ -729,7 +729,7 @@ playing when you use F3, open settings or switch windows offline.
 The game and sound effects stay paused. Loading or rewinding restores
 the saved music position. The in-game pause menu works as before.
 
-Under **F1 → General → Custom audio**, preview a local recording for
+Under **F1 → Custom audio**, preview a local recording for
 blocking, blade clashes or the mission, boss and finale music. You can also
 choose a track from a connected disc for mission music. Changes affect
 playback only. The game keeps its original audio cues and timing. Reset

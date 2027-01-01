@@ -165,7 +165,7 @@ game takes priority over an adjacent archive when no downloaded pack is selected
 Keep custom artwork in its
 own folder and select it explicitly. See [editing packs](../artwork/README.md).
 If loading fails, include the status message in a diagnostic report from
-**F1 → General → Save diagnostic report…**.
+**F1 → Tools → Save diagnostic report…**.
 
 ## Update
 

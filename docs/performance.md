@@ -1,6 +1,6 @@
 # Performance measurements
 
-F1 → General → **Benchmarks…** runs five fixed scenes using the
+F1 → Tools → **Benchmarks…** runs five fixed scenes using the
 current graphics: village lanterns/characters, Mission 5's courtyard, a garden
 with vegetation/water, Mission 4's checkpoint guards, and a waterfall. Each scene advances the same 60 Hz
 presentation timeline and original 30 Hz simulation. Loading and the first 60
@@ -23,7 +23,7 @@ remaining sliders and event-driven effects.
 
 ## Kurenai on the Japanese PS2 disc
 
-Choose **F1 → General → Benchmarks…** while offline, or pass your
+Choose **F1 → Tools → Benchmarks…** while offline, or pass your
 SLPS-25384 ISO to the desktop command.
 
 ```sh
@@ -465,7 +465,7 @@ and both edited campaign hashes match. Evidence and complete reports remain outs
 ## Quality and automatic tuning
 
 Fresh installations start with **Modern Low**. Existing preferences are kept.
-F1 → General → **Presets / save as…** provides Low, Medium, High and Ultra,
+F1 → **Presets / save as…** provides Low, Medium, High and Ultra,
 plus named user presets. These affect graphics and HUD text only. Gameplay,
 controls, audio and window preferences are separate. The modern tiers retain
 your selected weather; they do not add rain, snow or a day cycle.

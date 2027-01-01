@@ -6,6 +6,7 @@ pub enum Preference {
     Sky(super::Sky),
     Forecast(super::weather::Forecast),
     EnvironmentSight(super::sight::Rules),
+    IndexPin(String, bool),
     CheckForUpdates(bool),
     FastPresetCutscenes(bool),
     Touch(crate::touch::Settings),
@@ -37,6 +38,13 @@ impl Preference {
                     settings.cutscene_speed = 1;
                 }
             }
+            Self::IndexPin(key, pinned) => {
+                if pinned {
+                    settings.pinned_settings.insert(key);
+                } else {
+                    settings.pinned_settings.remove(&key);
+                }
+            }
             Self::CheckForUpdates(enabled) => settings.check_for_updates = enabled,
             Self::Touch(value) => settings.touch = value,
             Self::EnvironmentSight(rules) => settings.environment_sight = rules,
@@ -63,7 +71,8 @@ impl Preference {
     pub fn capability(&self) -> Option<Item> {
         match self {
             Self::EnvironmentSight(_) => Some(Item::SightDistance),
-            Self::CheckForUpdates(_)
+            Self::IndexPin(..)
+            | Self::CheckForUpdates(_)
             | Self::FastPresetCutscenes(_)
             | Self::Touch(_)
             | Self::Sky(_)

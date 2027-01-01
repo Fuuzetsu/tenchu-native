@@ -7,9 +7,7 @@ use tenchu_rfd::campaign::{
 };
 use winit::keyboard::KeyCode;
 
-const GOLD: Color32 = Color32::from_rgb(239, 192, 119);
-const WHITE: Color32 = Color32::from_rgb(245, 237, 222);
-const MUTED: Color32 = Color32::from_rgb(188, 175, 161);
+use crate::ui::theme::{AMBER as GOLD, MUTED, WARM_WHITE as WHITE};
 const INK: Color32 = Color32::from_rgb(24, 20, 22);
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]

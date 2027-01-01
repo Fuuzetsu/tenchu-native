@@ -1,4 +1,4 @@
-use super::{Edit, Menu, Runtime, Ui};
+use super::{Edit, Menu, Page, Runtime, Ui};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tool {
@@ -16,17 +16,27 @@ pub(super) enum Tool {
 use Tool::*;
 
 impl Tool {
-    pub(super) const ALL: [Self; 9] = [
-        Controls,
-        Touch,
-        Audio,
-        Saves,
-        Multiplayer,
-        Presets,
-        Benchmark,
-        Recording,
-        Diagnostics,
+    const ACTIONS: [Self; 5] = [Saves, Multiplayer, Benchmark, Recording, Diagnostics];
+    pub(super) const EDITORS: [(Page, Self); 4] = [
+        (Page::General, Audio),
+        (Page::Graphics, Presets),
+        (Page::Movement, Controls),
+        (Page::Movement, Touch),
     ];
+
+    pub(super) fn location(self) -> &'static str {
+        Self::EDITORS
+            .iter()
+            .find(|(_, editor)| *editor == self)
+            .map_or("Tools", |(page, _)| page.group())
+    }
+
+    pub(super) fn all() -> impl Iterator<Item = Self> {
+        Self::EDITORS
+            .into_iter()
+            .map(|(_, editor)| editor)
+            .chain(Self::ACTIONS)
+    }
 
     pub(super) fn name(self) -> &'static str {
         match self {
@@ -113,55 +123,42 @@ impl Tool {
 
 #[derive(Default)]
 pub(crate) struct Focus {
-    selected: Option<usize>,
+    selected: usize,
     columns: usize,
     activate: bool,
     scroll: bool,
 }
 
 impl Focus {
-    pub(crate) fn active(&self) -> bool {
-        self.selected.is_some()
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.selected = None;
+    pub(super) fn select(&mut self, action: Option<Tool>) {
+        self.selected = action
+            .and_then(|a| Tool::ACTIONS.iter().position(|&tool| tool == a))
+            .unwrap_or(0);
+        self.scroll = true;
         self.activate = false;
     }
 
-    pub(crate) fn navigate(&mut self, action: crate::campaign::Action, row: usize) -> bool {
+    pub(crate) fn at_top(&self) -> bool {
+        self.selected < self.columns.max(1)
+    }
+
+    pub(crate) fn navigate(&mut self, action: crate::campaign::Action) {
         use crate::campaign::Action;
-        let end = Tool::ALL.len();
-        let cols = self.columns.max(1);
-        let Some(i) = self.selected else {
-            if row == 0 && matches!(action, Action::Up) {
-                self.selected = Some((end - 1) / cols * cols);
-                self.scroll = true;
-                return true;
-            }
-            return false;
-        };
+        let end = Tool::ACTIONS.len();
+        let i = self.selected;
+        let columns = self.columns.max(1);
         self.selected = match action {
-            Action::Up if i < cols => {
-                self.clear();
-                return false;
-            }
-            Action::Up => Some(i - cols),
-            Action::Left => Some((i + end - 1) % end),
-            Action::Right => Some((i + 1) % end),
-            Action::Down => (i + cols < end).then_some(i + cols),
+            Action::Up => i.saturating_sub(columns),
+            Action::Down if i + columns < end => i + columns,
+            Action::Left => (i + end - 1) % end,
+            Action::Right => (i + 1) % end,
             Action::Confirm | Action::Start => {
                 self.activate = true;
-                Some(i)
+                i
             }
-            Action::Back => {
-                self.clear();
-                return false;
-            }
-            Action::Replay => Some(i),
+            _ => i,
         };
         self.scroll = true;
-        true
     }
 }
 
@@ -181,12 +178,11 @@ pub(super) fn shortcuts(ui: &mut Ui, menu: &mut Menu, runtime: Runtime, edits: &
     let scroll = std::mem::take(&mut focus.scroll);
     let activate = std::mem::take(&mut focus.activate);
     let mut open = None;
-    super::heading(ui, "Tools");
-    for (row_index, row) in Tool::ALL.chunks(columns).enumerate() {
+    for (row_index, row) in Tool::ACTIONS.chunks(columns).enumerate() {
         ui.horizontal(|ui| {
             for (column, &tool) in row.iter().enumerate() {
                 let i = row_index * columns + column;
-                let selected = focus.selected == Some(i);
+                let selected = focus.selected == i && !menu.index.in_sidebar();
                 let reason = tool.unavailable(runtime);
                 let mark = if tool.file_action() { "…" } else { "  ›" };
                 let name = match tool {
@@ -229,7 +225,7 @@ mod tests {
     };
 
     #[test]
-    fn controller_can_open_tools_and_return_to_the_first_setting() {
+    fn controller_can_open_settings_from_the_sidebar_and_use_tools() {
         let settings = Settings::default();
         let debug = Debug::default();
         for runtime in [
@@ -272,15 +268,27 @@ mod tests {
             }
             let count =
                 crate::settings::menu::rows_for(runtime, menu.page, &settings, &debug, false).len();
-            for action in [Action::Up, Action::Up, Action::Up, Action::Confirm] {
-                assert!(menu.action(action, count).is_none());
-            }
-            assert!(matches!(&*draw(&mut menu), [Edit::Controls]));
-            assert!(draw(&mut menu).is_empty());
-            for _ in 0..3 {
+            // Up from General focuses the sidebar. All four runtimes have
+            // the same route through Audio, Graphics, Presets and Overlays.
+            assert!(menu.action(Action::Up, count).is_none());
+            assert!(menu.index.in_sidebar());
+            for _ in 0..6 {
                 assert!(menu.action(Action::Down, count).is_none());
             }
-            assert!(!menu.tools.active() && menu.row == 0);
+            assert!(menu.action(Action::Confirm, count).is_none());
+            assert!(matches!(&*draw(&mut menu), [Edit::Controls]));
+            assert!(draw(&mut menu).is_empty());
+            super::super::index::Index::select(&mut menu, super::super::index::View::Tools);
+            draw(&mut menu);
+            menu.action(Action::Right, count);
+            menu.action(Action::Confirm, count);
+            let edits = draw(&mut menu);
+            if runtime.unavailable_edit(&Edit::Multiplayer).is_none() {
+                assert!(matches!(&*edits, [Edit::Multiplayer]));
+            } else {
+                assert!(edits.is_empty());
+            }
+            assert!(menu.row == 0);
         }
     }
 }

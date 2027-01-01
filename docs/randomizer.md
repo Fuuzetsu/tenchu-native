@@ -64,7 +64,7 @@ were excluded. Expand **Co-op partner** in **Preview** to see the outfit
 and supplies. Use the same player count when resuming a practice state.
 
 To play over the network, start the roll first, then host through
-**F1 → General → Network multiplayer**. Use **Next roll together** in the
+**F1 → Tools → Network multiplayer**. Use **Next roll together** in the
 room. Leaving the room restores your offline roll. See
 [randomized co-op](network-multiplayer.md#randomized-co-op).
 

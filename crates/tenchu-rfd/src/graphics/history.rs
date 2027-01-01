@@ -108,8 +108,12 @@ impl Graphics {
         device.target = 0;
         device.textures[0] = self.history.previous;
         device.render[59] = 0;
+        // Tag only the final composite. Keep the screen copy and history
+        // update intact when the renderer hides a stealth kill's trails.
+        let start = self.frame.commands.len();
         self.frame
             .inline(&device, 6, &strip([640., 480.]), Layer::World);
+        self.frame.tag(start, super::EffectLayer::FrameHistory);
         device.textures[0] = 0;
         device.stage[0][..2].fill(1);
         ram.write(address, bytes_of(&device))

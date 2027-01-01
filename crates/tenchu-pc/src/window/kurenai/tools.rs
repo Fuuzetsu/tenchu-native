@@ -1093,9 +1093,12 @@ impl Session {
             hud: s.show_hud,
             curtains: !g.hide_cinematic_bars,
             english_menus: s.kurenai_english_menus,
+            menu_buttons: s.menu_buttons(),
             english_subtitles: s.kurenai_english_subtitles,
             fog: g.fog.then_some(f32::from(g.fog_distance) / 100.),
             stage_blur: g.stage_blur(),
+            compact_flames: g.kurenai_compact_flames,
+            stealth_blur: g.stealth_blur,
             exposure: f32::from(g.exposure) / 100.,
             post: g.post,
             lighting: g.lighting.clone(),
@@ -1652,6 +1655,9 @@ mod tests {
         assert!(orbit.forward().dot((center - orbit.position).normalize()) > 0.9999);
         let yaw = s.orbit.yaw;
         let pitch = s.orbit.pitch;
+        s.apply_edit(Edit::Change(Item::InvertCameraX, 1))?;
+        assert!(s.settings.navigation.invert_x && !s.settings.navigation.invert_y);
+        s.apply_edit(Edit::Reset(Item::InvertCameraX))?;
         s.apply_edit(Edit::Change(Item::InvertCameraY, 1))?;
         s.apply_edit(Edit::Change(Item::MouseSensitivity, 1))?;
         assert!(s.settings.navigation.mouse_sensitivity > 100);
@@ -1763,6 +1769,10 @@ mod tests {
         assert!(!s.options().lighting.lamps);
         s.apply_edit(Edit::Reset(Item::LampLights))?;
         assert!(s.options().lighting.lamps);
+        s.apply_edit(Edit::Change(Item::StealthBlur, 1))?;
+        assert!(!s.options().stealth_blur);
+        s.apply_edit(Edit::Reset(Item::StealthBlur))?;
+        assert!(s.options().stealth_blur);
         s.apply_edit(Edit::Change(Item::KurenaiStageBlur, 1))?;
         assert!(!s.options().stage_blur && s.options().fog.is_some());
         s.settings.retro = true;

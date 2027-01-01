@@ -78,20 +78,11 @@ impl Controls {
     }
 
     pub fn show_bindings(&mut self, ctx: &egui::Context) {
-        self.bindings_ui(ctx, false);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn show_tenchu2_bindings(&mut self, ctx: &egui::Context) {
-        self.bindings_ui(ctx, true);
-    }
-
-    fn bindings_ui(&mut self, ctx: &egui::Context, tenchu2: bool) {
         if !self.editor.open {
             return;
         }
         let capture = self.editor.capture;
-        let changed = self.draw_bindings(ctx, tenchu2);
+        let changed = self.draw_bindings(ctx);
         if changed {
             self.save_bindings();
         }
@@ -102,21 +93,28 @@ impl Controls {
 }
 
 impl Controls {
-    fn draw_bindings(&mut self, ctx: &egui::Context, tenchu2: bool) -> bool {
+    fn draw_bindings(&mut self, ctx: &egui::Context) -> bool {
+        use crate::settings::runtime::Runtime;
+        let title = match self.runtime {
+            Runtime::Gaisen => "Shinobi Gaisen",
+            Runtime::Tenchu2 => "Tenchu 2",
+            Runtime::Darkness => "Return from Darkness",
+            Runtime::Kurenai => "Tenchu Kurenai",
+        };
         let mut changed = false;
         egui::Modal::new(egui::Id::new("control-bindings")).show(ctx, |ui| {
             ui.set_width(580.0_f32.min(ctx.screen_rect().width() - 48.0));
             egui::ScrollArea::vertical().id_salt("bindings-window")
                 .max_height((ctx.screen_rect().height() - 60.0).max(160.0)).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.heading("Controls");
+                ui.heading(format!("Controls · {title}"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Done").clicked() { self.editor.open = false; self.editor.capture = None; }
                 });
             });
             self.controller_ui(ui);
             ui.separator();
-            ui.label("Click a binding, then press a key, button or stick direction. Changes save automatically. × clears a binding; Escape cancels capture.");
+            ui.label("Click a binding, then press a key, button or stick direction. Changes save for this game only. × clears a binding. Escape cancels capture.");
             #[cfg(not(target_arch = "wasm32"))]
             let xbox = self.xbox.is_some();
             #[cfg(target_arch = "wasm32")]
@@ -124,8 +122,8 @@ impl Controls {
             if xbox {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.xbox_editor(ui);
-            } else if tenchu2 {
-                ui.weak("Bindings are shared with Gaisen. Original T2 controls use Circle to guard/dash and R1 to crouch. F1 > Movement > Shift / Circle action can change this. Assigning an input moves it from its previous action.");
+            } else if self.runtime == Runtime::Tenchu2 {
+                ui.weak("Original T2 controls use Circle to guard/dash and R1 to crouch. F1 > Movement > Shift / Circle action can change this. Assigning an input moves it from its previous action.");
                 ui.weak("F1 → General → Menu buttons selects the confirm/back convention. Gameplay stance settings do not swap menu buttons.");
             } else {
             ui.weak("Actions shown for original layout 1. Other original layouts still apply. Assigning an input moves it from its previous action.");

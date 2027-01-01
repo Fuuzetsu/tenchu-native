@@ -88,8 +88,8 @@ impl Atlas {
         }
     }
 
-    fn draw(&self, frame: &mut Mesh, page: Page, label: &Label) {
-        let glyphs = label.text.chars().map(|c| match c {
+    fn draw(&self, frame: &mut Mesh, page: Page, label: &Label, text: &str) {
+        let glyphs = text.chars().map(|c| match c {
             ' '..='~' => c as usize - 32,
             _ => EXTRA
                 .iter()
@@ -127,7 +127,12 @@ impl Atlas {
     }
 }
 
-pub(super) fn draw(gpu: &mut Gpu, frame: &mut Mesh, labels: &[Label]) {
+pub(super) fn draw(
+    gpu: &mut Gpu,
+    frame: &mut Mesh,
+    labels: &[Label],
+    buttons: crate::settings::MenuButtons,
+) {
     if labels.is_empty() {
         return;
     }
@@ -147,7 +152,17 @@ pub(super) fn draw(gpu: &mut Gpu, frame: &mut Mesh, labels: &[Label]) {
         origin: [0; 2],
     };
     for label in labels {
-        font.draw(frame, page, label);
+        if label.commands && buttons != crate::settings::MenuButtons::CircleCross {
+            let commands = label
+                .text
+                .split("     ")
+                .map(|cmd| buttons.kurenai_prompt(cmd))
+                .collect::<Vec<_>>()
+                .join("     ");
+            font.draw(frame, page, label, &commands);
+        } else {
+            font.draw(frame, page, label, &label.text);
+        }
     }
 }
 

@@ -9,6 +9,7 @@ use crate::{
 #[derive(Debug)]
 pub struct Label {
     pub text: String,
+    pub commands: bool,
     pub center: [f32; 2],
     pub width: f32,
     pub height: f32,
@@ -19,6 +20,7 @@ impl Label {
     pub fn new(text: impl Into<String>, x: f32, y: f32, width: f32, height: f32) -> Self {
         Self {
             text: text.into(),
+            commands: false,
             center: [x, y],
             width,
             height,
@@ -35,17 +37,19 @@ impl Label {
         label
     }
     pub(crate) fn controls(items: &[&str]) -> Self {
-        Self::new(items.join("     "), 256., 207., 464., 6.5)
+        Self {
+            commands: true,
+            ..Self::new(items.join("     "), 256., 207., 464., 6.5)
+        }
     }
     pub(crate) fn prompt(labels: &mut Vec<Self>, guide: Guide) {
         labels.push(Self::new(guide.selection, 256., 99., 448., 11.));
-        labels.push(Self::new(
-            guide.controls.join("     "),
-            256.,
-            130.,
-            448.,
-            8.,
-        ));
+        labels.push(Self {
+            center: [256., 130.],
+            width: 448.,
+            height: 8.,
+            ..Self::controls(guide.controls)
+        });
     }
 }
 

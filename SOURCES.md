@@ -1,5 +1,30 @@
 # Source provenance
 
+## Menu controls, inventory and execution effects (2027-01-01)
+
+- Compared the Japanese L2 repeat and cursor rules against
+  `tenchu-kurenai-decomp/src/items/select_control.c`. The extra bandage
+  slot is local to the port. It leaves the disc cursor stationary, so the
+  port explicitly arms the normal 15-tick delay on those transitions.
+- Kurenai’s optional motion blur switch gates the zoom alpha produced by
+  the existing `player/stealth/event.rs` translation. The Xbox equivalent
+  follows `tenchu-3-decomp/src/stage/stealth.cpp` and
+  `src/draw/{frame_effects,screen_capture}.cpp`. The rendering switch skips
+  the last history composite during a stealth shot. Neither switch changes
+  retail timing, state or requests.
+- In `tenchu-kurenai-decomp/src/texture/animation.c`, `tnTexAnimPlay`
+  advances by a full cell. `tnTexAnimGetSU/SV` return the dimension
+  minus one for the UV endpoints. See `src/particle/draw_billboard_up.c`
+  for the half-texel offset on anchored flames and `draw_ground.c` for
+  the projected ST variant. `animation_size.c` draws each axis separately.
+  The optional host correction limits the aspect ratio of stage recipes
+  1, 194 and 198, retaining area and the base of the sprite.
+- Camera inversion, per-title binding files, menu input translation and
+  connected soundtrack selection are local frontend features. Kurenai’s
+  follow, cling and direct aim inputs use the camera modes indexed by
+  SLPS-25384 at `0x351f30`. The audio picker uses the existing local disc
+  cue reader. No sound data is embedded.
+
 ## Player model gallery (2027-01-01)
 
 The local SLPS-25384 player archives and the existing TgMD decoder

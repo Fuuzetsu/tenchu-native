@@ -101,6 +101,7 @@ pub enum EffectLayer {
     SplitStatus,
     AlertHud,
     CameraRelative,
+    FrameHistory,
 }
 
 impl EffectLayer {

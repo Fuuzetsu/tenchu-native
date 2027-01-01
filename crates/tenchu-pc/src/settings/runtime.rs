@@ -1,7 +1,8 @@
 use super::{menu::Item, overlay::Edit};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Runtime {
+    #[default]
     Gaisen,
     Tenchu2,
     Darkness,
@@ -369,7 +370,7 @@ impl Runtime {
                     "Keep weapons stowed after a hit. With this off, the hero returns to normal weapon use after taking damage."
                 }
                 Item::CameraRelative => {
-                    "Hold the right mouse button and drag to turn the gameplay camera or aim. Movement already follows the view. Uses the original PS2 stick response. Mouse sensitivity and Invert camera vertical axis also apply."
+                    "Hold the right mouse button and drag to turn the gameplay camera or aim. Movement already follows the view. Uses the original PS2 stick response. Mouse sensitivity and both camera inversion settings also apply."
                 }
                 Item::MouseSensitivity => {
                     "Adjust mouse speed for actor orbit and the gameplay camera. When Mouse camera is on, higher settings reach the fastest PS2 stick speeds with less motion."
@@ -684,7 +685,7 @@ impl Runtime {
                     "Save this mission, including both players, audio and effects. The campaign progress file stays unchanged."
                 }
                 Item::MenuButtons => {
-                    "Choose confirm and back in Tenchu Native tools. The Japanese game itself uses Circle to confirm."
+                    "Choose confirm and back in Kurenai and F1. With Cross / Triangle, Circle takes Triangle’s menu actions. Original Japanese artwork keeps its printed symbols."
                 }
                 Item::Vibration => {
                     "Allow controller feedback when vibration is also enabled in Kurenai's own options."
@@ -1348,6 +1349,7 @@ impl Runtime {
             return match item {
                 KurenaiCharacterShadows
                 | KurenaiStageBlur
+                | KurenaiCompactFlames
                 | KurenaiSplit
                 | KurenaiPartnerMarker
                 | KurenaiMenuGuide
@@ -1414,12 +1416,12 @@ impl Runtime {
                 | Speed | CutsceneSpeed | Screenshot | PhotoMode | FreeCamera | FlightSpeed
                 | Fov | FocusPlayer | FocusActor | Actor | FollowActor | FollowDistance
                 | Overhead | SaveCamera | RecenterOrbit | MouseSensitivity | StickSensitivity
-                | StickDeadzone | InvertCameraY | RestoreCamera | Preset | Retro
-                | HideCinematicBars | Fog | FogDistance | Textures | Exposure | Shading
-                | Hitboxes | Collision | CollisionOnly | Events | Labels | Patrols | Trail
-                | SoundTriggers | Sight | SightStance | Xray | InspectActor | Shadows
-                | Lighting | FireLights | LampLights | LightCount | LightAmbient | FlameMotion
-                | HeatShimmer | ShadowCount | LightResolution | LightSourceSize
+                | StickDeadzone | InvertCameraX | InvertCameraY | RestoreCamera | Preset
+                | Retro | StealthBlur | HideCinematicBars | Fog | FogDistance | Textures
+                | Exposure | Shading | Hitboxes | Collision | CollisionOnly | Events | Labels
+                | Patrols | Trail | SoundTriggers | Sight | SightStance | Xray | InspectActor
+                | Shadows | Lighting | FireLights | LampLights | LightCount | LightAmbient
+                | FlameMotion | HeatShimmer | ShadowCount | LightResolution | LightSourceSize
                 | ShadowSoftness | LightRadius | LightIntensity | LightMarkers | FocusLight
                 | DebugLight | PlaceLight | PlayerLight | FollowLight | LightAxis(0..=2)
                 | ShadowPreview | StateSlot | SaveState | Target(0..=2) | PlayerPosition
@@ -1459,6 +1461,7 @@ impl Runtime {
                 | KurenaiRepeatJumps
                 | KurenaiCharacterShadows
                 | KurenaiStageBlur
+                | KurenaiCompactFlames
                 | KurenaiPlayerPools
                 | KurenaiHudSize
                 | KurenaiAllAreas
@@ -1564,6 +1567,7 @@ impl Runtime {
                 | Antialiasing
                 | Hud
                 | StealthCamera
+                | StealthBlur
                 | Interpolation
                 | HideCinematicBars
                 | RecoverEyes
@@ -1621,6 +1625,7 @@ impl Runtime {
                 | MouseSensitivity
                 | StickSensitivity
                 | StickDeadzone
+                | InvertCameraX
                 | InvertCameraY
                 | CameraPosition
                 | Hitboxes
@@ -1823,8 +1828,8 @@ impl Runtime {
             | PickActorPosition | MoveActor | RemoveActor | SpawnActor => None,
             MenuButtons | CircleAction | CameraRelative | AlignAim | FollowActor
             | FollowDistance | RecenterOrbit | MouseSensitivity | StickSensitivity
-            | StickDeadzone | InvertCameraY | AnalogWalking | WalkThreshold | BackSpecial
-            | NativeStealthTerrain | StealthChoice => None,
+            | StickDeadzone | InvertCameraX | InvertCameraY | AnalogWalking | WalkThreshold
+            | BackSpecial | NativeStealthTerrain | StealthChoice => None,
             CorpseDragging => Some(
                 "This adds dragging to T1 gameplay. Native T2 already supports R1 + Circle corpse dragging with its authored carry animation.",
             ),

@@ -206,3 +206,73 @@ fn kurenai_disc_offline_speed_keeps_game_prompts_at_normal_rate() -> Result<()> 
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_menu_buttons_work_in_pause_and_preserve_jump() -> Result<()> {
+    use crate::settings::MenuButtons;
+    use tenchu_kurenai::input::{CIRCLE, CROSS, TRIANGLE};
+    let mut s = session("face-buttons", 0)?;
+    let step = |s: &mut Session, buttons| -> Result<()> {
+        s.read_local([
+            Some(Pad {
+                buttons,
+                ..Default::default()
+            }),
+            Some(Pad::default()),
+        ]);
+        s.campaign.tick(&mut s.pads.ports, &mut || 7)?;
+        Ok(())
+    };
+    for _ in 0..90 {
+        step(&mut s, 0)?;
+    }
+    for (layout, confirm, back, extra) in [
+        (MenuButtons::CrossCircle, CROSS, CIRCLE, TRIANGLE),
+        (MenuButtons::CrossTriangle, CROSS, TRIANGLE, CIRCLE),
+        (MenuButtons::CircleCross, CIRCLE, CROSS, TRIANGLE),
+    ] {
+        s.settings.set_menu_buttons(layout);
+        step(&mut s, START)?;
+        assert!(s.campaign.world().unwrap().mission.game.paused);
+        step(&mut s, 0)?;
+        step(&mut s, back)?;
+        assert_eq!(s.pads.ports[0].digital.pressed, CROSS);
+        step(&mut s, extra)?;
+        assert_eq!(s.pads.ports[0].digital.pressed, TRIANGLE);
+        step(&mut s, confirm)?;
+        assert_eq!(s.pads.ports[0].digital.pressed, CIRCLE);
+        for _ in 0..4 {
+            step(&mut s, confirm)?;
+            assert_eq!(s.pads.ports[0].digital.pressed, 0);
+        }
+        assert!(!s.campaign.world().unwrap().mission.game.paused);
+        step(&mut s, 0)?;
+        let raw = Some(Pad {
+            buttons: CROSS,
+            ..Default::default()
+        });
+        assert_eq!(s.read_local([raw, raw]), [raw, raw]);
+        step(&mut s, 0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn kurenai_menu_prompts_resolve_before_keyboard_labels() {
+    use crate::settings::MenuButtons;
+    let buttons = MenuButtons::CrossTriangle;
+    assert_eq!(buttons.kurenai_prompt("Circle  Select"), "Cross  Select");
+    assert_eq!(
+        buttons.kurenai_prompt("Start or Cross  Lobby"),
+        "Start or Triangle  Lobby"
+    );
+    assert_eq!(
+        buttons.kurenai_prompt("Triangle  Missions"),
+        "Circle  Missions"
+    );
+    assert_eq!(
+        buttons.kurenai_prompt("Circle  Circle action"),
+        "Cross  Circle action"
+    );
+}

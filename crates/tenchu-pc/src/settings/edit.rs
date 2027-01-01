@@ -375,6 +375,7 @@ impl Item {
             Self::MedicineBleeding => &mut settings.bleeding.medicine,
             Self::CameraRelative => &mut settings.navigation.camera_relative,
             Self::AlignAim => &mut settings.navigation.align_aim,
+            Self::InvertCameraX => &mut settings.navigation.invert_x,
             Self::InvertCameraY => &mut settings.navigation.invert_y,
             Self::ModelMoveset => &mut settings.model_moveset,
             Self::ModelPlayerMovement => &mut settings.model_moveset_options.player_movement,
@@ -422,6 +423,7 @@ impl Item {
             Self::Interpolation => &mut settings.graphics.interpolation,
             Self::StealthCamera => &mut settings.graphics.stealth_camera,
             Self::WallOverlap => &mut settings.graphics.wall_overlap,
+            Self::StealthBlur => &mut settings.graphics.stealth_blur,
             Self::HideCinematicBars => &mut settings.graphics.hide_cinematic_bars,
             Self::RecoverEyes => &mut settings.graphics.recover_eyes,
             Self::Retro => &mut settings.retro,
@@ -442,6 +444,7 @@ impl Item {
                 .graphics
                 .kurenai_character_shadows
                 .get_or_insert(settings.graphics.lighting.shadows),
+            Self::KurenaiCompactFlames => &mut settings.graphics.kurenai_compact_flames,
             Self::KurenaiStageBlur => settings
                 .graphics
                 .kurenai_stage_blur

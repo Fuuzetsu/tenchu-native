@@ -42,8 +42,23 @@ impl MouseCamera {
         slot: usize,
         navigation: &Navigation,
     ) {
-        let motion = std::mem::take(&mut self.motion);
-        if motion == Vec2::ZERO {
+        Self::apply(
+            pad,
+            world,
+            slot,
+            navigation,
+            std::mem::take(&mut self.motion),
+        );
+    }
+
+    pub(super) fn apply(
+        pad: &mut Pad,
+        world: Option<&World>,
+        slot: usize,
+        navigation: &Navigation,
+        motion: Vec2,
+    ) {
+        if motion == Vec2::ZERO && !navigation.invert_x && !navigation.invert_y {
             return;
         }
         let Some(w) = world.filter(|w| w.playing() && !w.mission.game.paused) else {
@@ -62,19 +77,26 @@ impl MouseCamera {
     }
 
     fn turn(pad: &mut Pad, mode: usize, motion: Vec2, navigation: &Navigation) {
+        let flip = |axis: &mut u8, invert: bool| {
+            if invert && *axis != 127 {
+                *axis = 255 - *axis;
+            }
+        };
         let target = match mode {
             0..=3 => &mut pad.right,
+            // In these follow and wall views only pitch is under player control.
+            8..=14 | 16 | 18 | 20 => {
+                flip(&mut pad.right[1], navigation.invert_y);
+                return;
+            }
             0x17..=0x26 => &mut pad.left,
             _ => return,
         };
-        let delta = [
-            motion.x,
-            if navigation.invert_y {
-                motion.y
-            } else {
-                -motion.y
-            },
-        ];
+        flip(&mut target[0], navigation.invert_x);
+        flip(&mut target[1], navigation.invert_y);
+        let delta = navigation
+            .camera_delta(Vec2::new(motion.x, -motion.y))
+            .to_array();
         for (axis, travel) in target.iter_mut().zip(delta) {
             // Only replace a neutral axis. Bins 3..=5 give no turn in
             // the JP camera tables. A short drag should reach bin 2 or 6.
@@ -113,6 +135,9 @@ fn mouse_stick_respects_active_axes_and_aim_direction() {
     let mut wall = Pad::default();
     MouseCamera::turn(&mut wall, 11, Vec2::splat(100.), &nav);
     assert_eq!(wall, Pad::default());
+    wall.right = [44, 255];
+    MouseCamera::turn(&mut wall, 16, Vec2::ZERO, &nav);
+    assert_eq!(wall.right, [44, 0]);
 }
 
 #[test]
@@ -165,4 +190,46 @@ fn kurenai_disc_mouse_camera() -> tenchu_assets::Result<()> {
     s.mouse_motion(16., 0.);
     assert_eq!(sample(&mut s, 0), Pad::default());
     Ok(())
+}
+
+#[test]
+fn independent_camera_axes_keep_controls_and_mouse_in_agreement() {
+    for (invert_x, invert_y) in [(false, false), (true, false), (false, true), (true, true)] {
+        let nav = Navigation {
+            invert_x,
+            invert_y,
+            ..Default::default()
+        };
+        let mut stick = Pad {
+            right: [255, 0],
+            left: [88, 222],
+            buttons: 0x40,
+        };
+        let mut mouse = Pad::default();
+        MouseCamera::turn(&mut stick, 0, Vec2::ZERO, &nav);
+        MouseCamera::turn(&mut mouse, 0, Vec2::splat(100.), &nav);
+        assert_eq!(stick.right, mouse.right);
+        assert_eq!(
+            stick.right,
+            [
+                if invert_x { 0 } else { 255 },
+                if invert_y { 255 } else { 0 }
+            ]
+        );
+        assert_eq!(stick.left, [88, 222]);
+        let mut xbox = tenchu_rfd::Pad {
+            left: [220, 44],
+            right: [i16::MIN, 11000],
+            ..Default::default()
+        };
+        nav.xbox_camera(&mut xbox);
+        assert_eq!(
+            xbox.right,
+            [
+                if invert_x { i16::MAX } else { i16::MIN },
+                if invert_y { -11000 } else { 11000 }
+            ]
+        );
+        assert_eq!(xbox.left, [220, 44]);
+    }
 }

@@ -1,5 +1,9 @@
 # Controller setup and troubleshooting
 
+**F1 → General → Controls** edits the current game’s bindings. Changes and
+resets apply only to that game. Each game starts with your existing bindings
+until you save changes in its editor.
+
 Open **F1 → General → Controls → Controller connection and input test**.
 The backend selector applies immediately and remembers the choice for the next
 launch. **SDL automatic** is the Windows default. A saved choice takes priority

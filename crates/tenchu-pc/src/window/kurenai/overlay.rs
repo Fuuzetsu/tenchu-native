@@ -22,11 +22,32 @@ struct Entry {
 
 pub(super) struct Effects<'a> {
     pub precipitation: bool,
+    pub compact_flames: bool,
     pub blood: &'a crate::settings::Blood,
     pub replaced_ropes: &'a [usize],
     pub tracks: Option<&'a super::super::tracks::Tracks>,
     pub weather: &'a mut super::weather::Atmosphere,
     pub map: &'a super::geometry::StageDraw<'a>,
+}
+
+// The PS2 chooses width and height independently. Limit extreme aspect
+// ratios while preserving each sprite's area and its base on the brazier.
+fn compact_flame(q: &mut [render::Vertex; 4], scale_y: f32) {
+    let width = q[1].position.x - q[0].position.x;
+    let height = (q[2].position.y - q[0].position.y) / scale_y;
+    if width <= 0. || height <= 0. || (0.5..=2.).contains(&(height / width)) {
+        return;
+    }
+    let ratio = (height / width).clamp(0.5, 2.);
+    let w = (width * height / ratio).sqrt();
+    let center = q[0].position.x + width * 0.5;
+    let top = q[2].position.y - w * ratio * scale_y;
+    for (i, vertex) in q.iter_mut().enumerate() {
+        vertex.position.x = center + if i & 1 == 0 { -0.5 * w } else { 0.5 * w };
+        if i < 2 {
+            vertex.position.y = top;
+        }
+    }
 }
 
 pub(super) struct Overlay {
@@ -86,6 +107,7 @@ impl Overlay {
         room: render::Room,
         Effects {
             precipitation,
+            compact_flames,
             blood,
             replaced_ropes,
             tracks,
@@ -184,7 +206,13 @@ impl Overlay {
                 player_pools: blood.kurenai_player_pools,
                 replaced_ropes,
             },
-            |layer, texture, blend, primitive| {
+            |layer, texture, blend, mut primitive| {
+                if compact_flames
+                    && layer == render::Layer::Torch
+                    && let render::Primitive::Quad(q) = &mut primitive
+                {
+                    compact_flame(q, view.scale_y);
+                }
                 if stains.is_some_and(|s| s.replaces(layer, blood)) {
                     return;
                 }

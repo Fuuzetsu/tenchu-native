@@ -392,6 +392,7 @@ impl Tools {
                 controls,
                 elapsed,
                 f32::from(self.debug.flight_speed) * 1000.0,
+                settings,
             );
         }
     }
@@ -443,7 +444,7 @@ impl Tools {
                     && let Some((x, y)) = self.cursor
                 {
                     if let Some(camera) = &mut self.debug.camera {
-                        camera.look(position.x - x, position.y - y);
+                        camera.mouse_look(position.x - x, position.y - y, settings);
                     } else if let Some(actor) = self.orbit_actor() {
                         self.orbit.observe(self.tick, actor);
                         self.orbit.mouse(position.x - x, position.y - y, settings);

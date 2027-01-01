@@ -114,7 +114,7 @@ impl Editor {
                     let kurenai = self.kurenai_store.is_some();
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Some(music) = &mut self.mission {
-                        ui.collapsing(if kurenai { "Default mission music and episodes" } else { "Mission music" }, |ui| self.episodes.show(music, ui, &mut edits));
+                        ui.collapsing(if kurenai { "Default mission music and episodes" } else { "Mission music" }, |ui| self.episodes.show(music, ui, &mut edits, kurenai));
                         ui.separator();
                     }
                     ui.horizontal_wrapped(|ui| {

@@ -131,9 +131,9 @@ impl Orbit {
     }
 
     fn look(&mut self, delta: Vec2, settings: &Navigation) {
+        let delta = settings.camera_delta(delta);
         self.yaw = (self.yaw + delta.x).rem_euclid(std::f32::consts::TAU);
-        self.pitch =
-            (self.pitch + delta.y * if settings.invert_y { -1.0 } else { 1.0 }).clamp(-1.15, 0.65);
+        self.pitch = (self.pitch + delta.y).clamp(-1.15, 0.65);
     }
 
     pub fn mouse(&mut self, dx: f64, dy: f64, settings: &Navigation) {

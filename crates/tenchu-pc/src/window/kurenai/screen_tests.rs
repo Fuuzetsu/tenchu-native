@@ -2221,6 +2221,11 @@ fn kurenai_disc_stealth_letterbox() -> Result<()> {
     let bars = draw(&mut g, &assets, &w, &target, "stealth-bars")?;
     g.options.hud = true;
     let hud = draw(&mut g, &assets, &w, &target, "stealth-hud")?;
+    assert_ne!(w.mission.stealth.blur(), 0);
+    g.options.stealth_blur = false;
+    let sharp = draw(&mut g, &assets, &w, &target, "stealth-sharp")?;
+    assert!(changed(&hud, &sharp)[0] > 1000);
+    g.options.stealth_blur = true;
     g.options.curtains = false;
     let open = draw(&mut g, &assets, &w, &target, "stealth-open")?;
     let lower = 400 * 1280 * 4;
@@ -2339,5 +2344,94 @@ fn kurenai_disc_connected_outfits() -> Result<()> {
     };
     wardrobe.fit(&assets, &w, &unavailable)?;
     assert!(wardrobe.heroes.iter().all(Option::is_none));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384, and a graphics adapter"]
+fn kurenai_disc_brazier_frames() -> Result<()> {
+    use glam::Vec3;
+    use tenchu_kurenai::player::View;
+    let path = std::env::var_os("TENCHU_KURENAI_DISC").unwrap();
+    let assets = Assets::open(crate::source::open_disc(path.as_ref())?)?;
+    let save = Save::default();
+
+    let mut g = graphics()?;
+    let target = g.gpu.capture_target([640, 480]);
+
+    let mut world = save
+        .loadout(Hero::Ayame)
+        .load_world(&assets, 0, Mission::new(13, 1), &save)?;
+    world.story = None;
+    world.mission.game.cutscene_status = 0;
+    world.mission.game.cutscene_mode = 0;
+    world.mission.game.hidden = false;
+    for _ in 0..16 {
+        world.tick(&Default::default(), Default::default(), &mut || 7)?;
+    }
+    world.mission.game.flags = 0;
+    world.mission.enemy_control = 1;
+    world.player.actor.rotation.y = std::f32::consts::FRAC_PI_2;
+    world.edit_actor(
+        0,
+        tenchu_kurenai::world::ActorEdit::Move(Vec3::new(1544., -2100., -2850.)),
+    )?;
+    g.options.hud = false;
+    // The two braziers at the foot of the steps beside the stream.
+    let at = Vec3::new(1800., -2208., -3103.);
+    let view = View {
+        eye: at + Vec3::new(-210., -50., -68.),
+        target: at - Vec3::Y * 25.,
+        ..Default::default()
+    };
+    g.options.cinematic[0] = Some((view, 360.));
+    for t in 0..=154 {
+        world.tick(&Default::default(), Default::default(), &mut || 7)?;
+        if !matches!(t, 42 | 112 | 154) {
+            continue;
+        }
+        world.mission.game.fade.alpha = 0.;
+        let seed = world.mission.random;
+        let mut cells = 0;
+        use tenchu_kurenai::particles::render::{self, Blend, Primitive, Texture};
+        render::draw(
+            &world,
+            tenchu_kurenai::projection::Projection::player(view, 360.),
+            world.player.actor.position,
+            |texture, blend, shape| {
+                if let (Texture::Page(5), Blend::Add, Primitive::Quad(q)) = (texture, blend, shape)
+                    && q[0].uv[1] == 0.5
+                    && q[0].uv[0] < 128.
+                {
+                    let u = q[0].uv[0];
+                    assert_eq!(u % 32., 0.5);
+                    assert_eq!(q[3].uv, [u + 31., 31.5]);
+                    cells += 1;
+                }
+            },
+        );
+        assert!(cells >= 8);
+        let original = draw(
+            &mut g,
+            &assets,
+            &world,
+            &target,
+            &format!("torch-{t}-original"),
+        )?;
+        g.options.compact_flames = true;
+        let compact = draw(
+            &mut g,
+            &assets,
+            &world,
+            &target,
+            &format!("torch-{t}-compact"),
+        )?;
+        g.options.compact_flames = false;
+        if t == 154 {
+            assert!(original != compact);
+            assert!(original == draw(&mut g, &assets, &world, &target, "")?);
+        }
+        assert_eq!(world.mission.random, seed);
+    }
     Ok(())
 }

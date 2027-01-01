@@ -3444,3 +3444,52 @@ fn kurenai_disc_stow_stride_sight_and_guard() {
         assert_eq!(block != 0, allow);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_KURENAI_DISC, Japanese SLPS-25384"]
+fn kurenai_disc_bandage_cursor_held_trigger() {
+    use tenchu_core::game::bleeding::Settings;
+    use tenchu_kurenai::{audio::Event, game::Request, input::L2, save::Save};
+    for hook in [true, false] {
+        let mut w = load(0, false);
+        let mut port = Port::default();
+        for _ in 0..12 {
+            step(&mut w, &port);
+        }
+        w.mission.game.flags = 0;
+        let c = &mut w.partner.as_mut().unwrap().player.actor;
+        if hook {
+            c.inventory
+                .preset(&Save::default().loadout(Hero::Rin).chosen);
+        }
+        c.wound.configure(
+            Settings {
+                enabled: true,
+                bandages: 3,
+                ..Default::default()
+            },
+            1,
+        );
+        let mut clicks = Vec::new();
+        for tick in 0..24 {
+            port.update(Pad {
+                buttons: if tick == 19 { 0 } else { L2 },
+                ..Default::default()
+            });
+            w.mission.game.requests.clear();
+            step(&mut w, &port);
+            if w.mission
+                .game
+                .requests
+                .contains(&Request::Audio(Event::Sound(27)))
+            {
+                clicks.push(tick);
+            }
+        }
+        // The HUD consumes the previous tick's player input.
+        assert_eq!(clicks, [1, 17, 21], "hook {hook}");
+        let c = &w.partner.as_ref().unwrap().player.actor;
+        assert!(c.wound.selected());
+        assert_eq!(c.inventory.count(10000), u8::from(hook));
+    }
+}

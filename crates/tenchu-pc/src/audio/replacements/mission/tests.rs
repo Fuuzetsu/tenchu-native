@@ -14,7 +14,7 @@ fn local_import_survives_restart_and_failed_edits() -> Result<()> {
     let store = temp("file.json");
     let path = temp("test.wav");
     let _ = fs::remove_file(&store);
-    let new = || Music::new(store.clone(), PathBuf::new(), None, None);
+    let new = || Music::new(store.clone(), PathBuf::new(), None, None, None);
     let mut music = new();
     assert!(music.clip().is_none() && music.error.is_empty());
     fs::write(&path, wav()).unwrap();
@@ -58,7 +58,7 @@ pub(super) fn wait(music: &mut Music) -> Result<()> {
 }
 
 #[test]
-#[ignore = "requires TENCHU_DISC, TENCHU2_DISC and TENCHU_RFD_DISC"]
+#[ignore = "requires TENCHU_DISC, TENCHU2_DISC, TENCHU_RFD_DISC and TENCHU_KURENAI_DISC"]
 fn connected_soundtracks_decode_and_restore_by_cue() -> Result<()> {
     let store = temp("disc.json");
     let _ = fs::remove_file(&store);
@@ -67,12 +67,18 @@ fn connected_soundtracks_decode_and_restore_by_cue() -> Result<()> {
         Music::new(
             store.clone(),
             path("TENCHU_RFD_DISC"),
+            Some(path("TENCHU_KURENAI_DISC")),
             Some(path("TENCHU_DISC")),
             Some(path("TENCHU2_DISC")),
         )
     };
     let mut music = new();
-    for (game, expected) in [(Game::Gaisen, 19), (Game::Tenchu2, 8), (Game::Darkness, 66)] {
+    for (game, expected) in [
+        (Game::Gaisen, 19),
+        (Game::Tenchu2, 8),
+        (Game::Darkness, 66),
+        (Game::Kurenai, 75),
+    ] {
         let album = music.open(game)?;
         eprintln!("{game:?} available cues {}", album.cues.len());
         assert_eq!(album.cues.len(), expected);

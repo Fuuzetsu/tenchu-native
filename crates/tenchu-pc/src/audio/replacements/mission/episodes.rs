@@ -54,8 +54,14 @@ impl Episodes {
         self.selected = None;
     }
 
-    pub(crate) fn show(&mut self, defaults: &mut Music, ui: &mut egui::Ui, edits: &mut Vec<Event>) {
-        if defaults.kurenai.is_some() {
+    pub(crate) fn show(
+        &mut self,
+        defaults: &mut Music,
+        ui: &mut egui::Ui,
+        edits: &mut Vec<Event>,
+        kurenai: bool,
+    ) {
+        if kurenai {
             let before = self.selected;
             let label = tenchu_kurenai::menu::stage_label;
             egui::ComboBox::from_id_salt("kurenai-music-scope")

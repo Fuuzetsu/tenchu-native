@@ -50,7 +50,7 @@ replace the Xbox image. On Android, return to the launcher and choose
 **Import Tenchu 2, Xbox game or another disc…**.
 
 Use the game's **Options** to choose the Xbox button layout. **F1 → Controls**
-shows the bindings shared with the other games. WASD / arrows move using the
+edits keyboard and controller bindings for RfD alone. WASD / arrows move using the
 left stick. **[ / ]** select the previous / next item; numeric keypad **8 / 2 /
 4 / 6** sends the D-pad directions. These D-pad keys can be rebound separately
 from movement. Gamepads retain separate sticks and D-pads. Enter also sends A
@@ -72,6 +72,13 @@ turns off the RB override.
 **F1 → Controls** rebinds whole Xbox buttons, including menus. If you already
 moved B there, restore **B** to the east face button (B / Circle) and **Black**
 to RB / R1 before using the Movement option.
+
+Use **F1 → Movement** to invert the horizontal and vertical camera axes
+independently. This also works with the original Xbox right-stick camera.
+
+Turn off **F1 → Graphics → Stealth-kill motion blur** to remove the trails
+during executions. The camera, screen flashes and attack timing stay the
+same. **F8** temporarily restores the original blur.
 
 ## Choose where progress goes
 
@@ -114,9 +121,10 @@ uses practice mode.
 In **F1 → General → Custom audio…**, expand **Mission music**. On Android,
 the gear button opens the same settings.
 
-1. Choose **RFD**, **Tenchu 1** or **Tenchu 2** and pick a track from the
-   dropdown. There are 66 RFD cues, 19 Shinobi Gaisen cues and eight
-   Tenchu 2 themes. Open the other game once to connect its disc.
+1. Choose **RFD**, **Kurenai**, **Tenchu 1** or **Tenchu 2** and pick a track
+   from the dropdown. There are 66 RFD cues, 75 Kurenai cues, 19 Shinobi
+   Gaisen cues and eight Tenchu 2 themes. Open the other game once to
+   connect its disc.
    You can also choose **Import audio…** and pick a WAV, Ogg/Vorbis, MP3
    or FLAC file. Use mono or stereo audio at 8–96 kHz, up to 32 MiB per file
    and 64 MiB decoded. For longer tracks, reduce the sample rate.

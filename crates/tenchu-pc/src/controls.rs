@@ -1,4 +1,4 @@
-use crate::campaign::Action;
+use crate::{campaign::Action, settings::runtime::Runtime};
 use backend::{Change, Kind};
 use gilrs::{Button, Gilrs};
 use std::{collections::HashSet, mem, path::PathBuf};
@@ -230,6 +230,7 @@ impl TouchInput {
 
 #[derive(Default)]
 pub struct Controls {
+    runtime: Runtime,
     touch: TouchInput,
     bindings: Bindings,
     pub editor: editor::Editor,
@@ -261,33 +262,44 @@ impl Controls {
         self.keys.contains(&key)
     }
 
-    pub fn new() -> Self {
-        let mut controls = Self::default();
-        let load = || {
-            let path = crate::storage::UserFile::Controls.path()?;
-            let bindings = match crate::storage::read(&path) {
-                Ok(bytes) => Bindings::decode(&bytes)?,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Bindings::default(),
-                Err(e) => return Err(e.to_string()),
-            };
-            Ok((path, bindings))
+    pub fn new(runtime: Runtime) -> Self {
+        let mut controls = Self {
+            runtime,
+            ..Self::default()
         };
-        match load() {
-            Ok((path, bindings)) => {
-                controls.bindings_path = Some(path);
-                controls.bindings = bindings;
-            }
-            Err(error) => {
-                controls.editor.notice =
-                    format!("Could not load controls; using defaults: {error}");
-                eprintln!("{}", controls.editor.notice);
-                controls.bindings_path = crate::storage::UserFile::Controls.path().ok();
-            }
+        let load = crate::storage::UserFile::Controls
+            .path()
+            .and_then(|base| controls.load_bindings(&base));
+        if let Err(error) = load {
+            controls.editor.notice = format!("Could not load controls. Using defaults. {error}");
+            eprintln!("{}", controls.editor.notice);
         }
         // Title switches prepare the new game while the old one still owns
         // SDL's sole event pump. Only the active game polls its controls.
         controls.connect_on_poll = true;
         controls
+    }
+
+    fn load_bindings(&mut self, base: &std::path::Path) -> Result<(), String> {
+        let extension = match self.runtime {
+            Runtime::Gaisen => "gaisen.json",
+            Runtime::Tenchu2 => "tenchu2.json",
+            Runtime::Darkness => "rfd.json",
+            Runtime::Kurenai => "kurenai.json",
+        };
+        let path = self.bindings_path.insert(base.with_extension(extension));
+        // Keep the shared file as a read-only migration source. The first game
+        // edited must not change the initial layout of games opened later.
+        let bytes = match crate::storage::read(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => crate::storage::read(base),
+            result => result,
+        };
+        self.bindings = match bytes {
+            Ok(bytes) => Bindings::decode(&bytes)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Bindings::default(),
+            Err(e) => return Err(e.to_string()),
+        };
+        Ok(())
     }
 
     fn save_bindings(&mut self) {

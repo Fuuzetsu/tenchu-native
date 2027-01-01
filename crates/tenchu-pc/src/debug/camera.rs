@@ -58,11 +58,23 @@ impl Camera {
         self.pitch = (self.pitch - dy as f32 * 0.003).clamp(-1.56, 1.56);
     }
 
-    pub fn advance(&mut self, controls: &Controls, elapsed: f32, speed: f32) {
+    pub fn mouse_look(&mut self, dx: f64, dy: f64, nav: &crate::settings::Navigation) {
+        let delta = nav.camera_delta(glam::Vec2::new(dx as f32, dy as f32));
+        self.look(delta.x.into(), delta.y.into());
+    }
+
+    pub fn advance(
+        &mut self,
+        controls: &Controls,
+        elapsed: f32,
+        speed: f32,
+        nav: &crate::settings::Navigation,
+    ) {
         let axis = |positive, negative| {
             i32::from(controls.held(positive)) - i32::from(controls.held(negative))
         };
         let [movement_stick, look] = controls.sticks();
+        let look = nav.camera_delta(look);
         self.yaw += look.x * elapsed.min(0.1) * 2.0;
         self.pitch = (self.pitch + look.y * elapsed.min(0.1) * 2.0).clamp(-1.56, 1.56);
         let buttons = controls.touch_buttons();

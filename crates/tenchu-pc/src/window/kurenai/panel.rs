@@ -82,6 +82,9 @@ impl Panel {
                     hint,
                     session.settings.show_fps && !session.multiplayer.active(),
                     session.guide_keyboard(),
+                    session
+                        .campaign
+                        .menu_buttons(session.settings.menu_buttons()),
                 );
             }
             if session.multiplayer.active() {

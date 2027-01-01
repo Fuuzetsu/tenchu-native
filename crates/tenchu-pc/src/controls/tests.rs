@@ -1,6 +1,61 @@
 use super::*;
 
 #[test]
+fn legacy_bindings_seed_each_game_but_edits_and_resets_stay_local() {
+    use bindings::Target;
+    let path = std::env::temp_dir().join(format!("tenchu-profiles-{}", std::process::id()));
+    std::fs::create_dir_all(&path).unwrap();
+    let base = path.join("controls.json");
+    let mut layout = Bindings::default();
+    let bind = |layout: &mut Bindings, target| {
+        layout.bind_key(target, 0, KeyCode::KeyK).unwrap();
+        layout.bind_controller(target, 0, PadInput::Button(Button::South));
+    };
+    bind(&mut layout, Target::L1);
+    let legacy = serde_json::to_vec(&layout).unwrap();
+    std::fs::write(&base, &legacy).unwrap();
+    let open = |runtime| {
+        let mut controls = Controls {
+            runtime,
+            ..Default::default()
+        };
+        controls.load_bindings(&base).unwrap();
+        controls
+    };
+    let check = |layout: &Bindings, target: Target| {
+        assert_eq!(layout.key(KeyCode::KeyK), target.description().1);
+        assert_eq!(
+            layout.controller(|b| b == Button::South, [0; 4]),
+            target.description().1
+        );
+    };
+    let layouts = [
+        (Runtime::Gaisen, Target::Square),
+        (Runtime::Tenchu2, Target::Circle),
+        (Runtime::Darkness, Target::R1),
+        (Runtime::Kurenai, Target::Triangle),
+    ];
+    for (game, target) in layouts {
+        let mut controls = open(game);
+        check(&controls.bindings, Target::L1);
+        bind(&mut controls.bindings, target);
+        controls.save_bindings();
+    }
+    for (game, target) in layouts {
+        let mut controls = open(game);
+        check(&controls.bindings, target);
+        controls.bindings = Bindings::default();
+        controls.save_bindings();
+        assert_eq!(
+            open(game).bindings.key(KeyCode::KeyK),
+            Bindings::default().key(KeyCode::KeyK)
+        );
+    }
+    assert_eq!(std::fs::read(&base).unwrap(), legacy);
+    std::fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
 fn combat_style_binding_is_opt_in_and_consumes_only_fresh_edges() {
     use bindings::{NEXT_STYLE, Target};
     let mut controls = Controls::default();

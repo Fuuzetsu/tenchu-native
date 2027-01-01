@@ -479,7 +479,8 @@ Attacks, guarding, crouching, swimming and collision retain their source behavio
 This optional gameplay edit stays off by default and is separate from graphical
 presets. Save/rewind retains its motion state and recordings retain its input.
 
-**Draw / sheathe weapons** enables the shared rebindable action (H by default).
+**Draw / sheathe weapons** enables the rebindable action (H by default).
+**F1 → General → Controls** saves Tenchu 2 bindings separately from the other games.
 It starts the active moveset's native draw/stow animation from grounded free
 stances, with the original weapon-swap frame and sound. It cannot interrupt
 attacks, injury, jumps, scripts or mission input locks. The movement-speed,

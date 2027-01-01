@@ -197,10 +197,11 @@ impl Music {
     pub fn new(
         store: PathBuf,
         rfd: PathBuf,
+        kurenai: Option<PathBuf>,
         gaisen: Option<PathBuf>,
         tenchu2: Option<PathBuf>,
     ) -> Self {
-        Self::with_discs(store, Some(rfd), None, gaisen, tenchu2)
+        Self::with_discs(store, Some(rfd), kurenai, gaisen, tenchu2)
     }
 
     pub fn for_kurenai(
@@ -401,9 +402,6 @@ impl Music {
                 (Game::Gaisen, self.gaisen.is_some()),
                 (Game::Tenchu2, self.tenchu2.is_some()),
             ] {
-                if game == Game::Kurenai && !connected {
-                    continue;
-                }
                 let selected = self.album.as_ref().is_some_and(|a| a.game == game);
                 if ui
                     .add_enabled(
@@ -425,7 +423,11 @@ impl Music {
                 }
             }
         });
-        if self.gaisen.is_none() || self.tenchu2.is_none() || self.rfd.is_none() {
+        if self.gaisen.is_none()
+            || self.tenchu2.is_none()
+            || self.rfd.is_none()
+            || self.kurenai.is_none()
+        {
             ui.small("Open the other game once to connect its disc and enable its music here.");
         }
         if let Some(album) = &mut self.album {

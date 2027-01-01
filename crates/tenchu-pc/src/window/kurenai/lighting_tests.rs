@@ -47,12 +47,14 @@ fn kurenai_stage_lighting_presets() {
         let g = &settings.rendering().graphics;
         assert!(g.shading && g.lighting.enabled && g.lighting.fires && g.lighting.lamps);
         assert!(g.lighting.count > 0 && g.lighting.flame_motion > 0);
+        assert!(g.kurenai_compact_flames);
         assert!(g.lighting.shadow_count > 0);
         assert!(g.post.enabled && g.lighting.heat_shimmer > 0);
         assert_eq!(g.lighting.kurenai_shadow_resolution(false), 1024);
         assert_eq!(g.lighting.kurenai_shadow_resolution(true), 512);
         settings.retro = true;
         assert!(!settings.rendering().graphics.lighting.enabled);
+        assert!(!settings.rendering().graphics.kurenai_compact_flames);
         settings.retro = false;
     }
     settings.graphics.set_preset(0);

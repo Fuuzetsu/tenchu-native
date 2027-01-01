@@ -247,8 +247,13 @@ fn axes(x: f32, y: f32) -> [i16; 2] {
 
 impl Controls {
     pub fn xbox(keyboard_first: bool) -> Self {
-        let mut controls = Self::new();
+        Self::console(Runtime::Darkness, keyboard_first)
+    }
+
+    pub(super) fn console(runtime: Runtime, keyboard_first: bool) -> Self {
+        let mut controls = Self::new(runtime);
         controls.xbox = Some(Ports {
+            ps2: runtime == Runtime::Kurenai,
             keyboard_first,
             ..Ports::default()
         });
@@ -292,7 +297,7 @@ impl Controls {
             }
         });
         if ports.ps2 {
-            ui.weak("Movement keys control the left stick. Arrow keys and D-pad bindings select items. Keyboard Walk reduces stick travel. Hold R1 and press L3 for an unlocked concealment skill. Use Circle to confirm in Japanese menus.");
+            ui.weak("Movement keys control the left stick. Arrow keys and D-pad bindings select items. Keyboard Walk reduces stick travel. Hold R1 and press L3 for an unlocked concealment skill. Choose confirm and back under F1 → General → Menu buttons.");
             return;
         }
         ui.weak("Movement keys control the left stick. [ and ] select items; the numeric keypad also controls the D-pad. These D-pad bindings are separate from movement. Enter and Escape also send A and B. Rebinding B here also moves menu cancel. For gameplay only, use F1 → Movement → RB / R1 block and grab, or change the Xbox layout in the game’s Options.");

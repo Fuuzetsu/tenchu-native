@@ -670,7 +670,7 @@ impl Mesh {
         use tenchu_kurenai::particles::render::Layer;
 
         let style = match layer {
-            Layer::Other => return self.effect(page, blend, primitive),
+            Layer::Other | Layer::Torch => return self.effect(page, blend, primitive),
             Layer::BloodSpray => blood.hit,
             Layer::BloodMark => blood.ground,
             Layer::BloodPool => blood.death,

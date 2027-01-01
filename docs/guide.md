@@ -42,7 +42,9 @@ Cross/Circle (the default), Circle/Cross, or Cross/Triangle. These use the physi
 South/East, East/South, or South/North buttons, independently of gameplay remapping.
 Enter/Esc keep their keyboard roles, and START still retries the mission from
 results. Prompts follow the chosen convention, including original and HD artwork.
-Existing Circle-confirm preferences retain their selection.
+Existing Circle-confirm preferences retain their selection. In Kurenai the
+choice also applies to game menus. The English guide and English command labels
+follow it. Symbols printed on Japanese menu images stay as drawn.
 This also applies to native T2's F1, mission selection, equipment, results and
 retry/death screens in both launchers. Native equipment uses confirm to add and
 back to remove, with Start/Enter to begin. Touch buttons follow the preference;
@@ -1212,12 +1214,20 @@ graphics presets. Input-tape recording stops when this mode is used because the
 existing tape format cannot store analog heading/camera input. Existing replays,
 demos and benchmarks retain classic controls.
 
+Use **F1 → Movement → Invert camera horizontal axis** for left and right
+and **Invert camera vertical axis** for up and down. Each switch works
+independently for the mouse and stick. Both start off. These camera preferences
+are shared across games and leave movement directions alone.
+
 **F1 → General → Controls** remaps the keyboard and controller, including both
 sticks, shoulder buttons, triggers and Pause. Select a primary or alternate
 binding and press the new input. Assigning an input moves it from its previous
-action; × clears it. Each device has a reset-to-defaults button. Changes save
-automatically to `controls.json` beside settings (override with `TENCHU_CONTROLS`),
-or to browser local storage. Graphics/gameplay presets do not change bindings.
+action. Use × to clear it. Each device has a reset-to-defaults button. Changes
+and resets affect only the game named in the editor. Each game starts with your
+old `controls.json` bindings and saves its own changes in `controls.gaisen.json`,
+`controls.tenchu2.json`, `controls.rfd.json` or `controls.kurenai.json` beside
+settings, or in browser local storage. `TENCHU_CONTROLS` sets the base path.
+The old file remains intact. Graphics and gameplay presets leave bindings alone.
 The action labels describe original layout 1; selecting another original
 controller layout still changes the meaning of those virtual PS1 buttons.
 Escape cancels capture; Escape, Enter and F1–F12 retain menu/tool shortcuts,

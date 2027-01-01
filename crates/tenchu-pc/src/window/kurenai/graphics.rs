@@ -118,9 +118,12 @@ pub(super) struct Options {
     pub collision_only: bool,
     pub curtains: bool,
     pub english_menus: bool,
+    pub menu_buttons: crate::settings::MenuButtons,
     pub english_subtitles: bool,
     pub fog: Option<f32>,
     pub stage_blur: bool,
+    pub compact_flames: bool,
+    pub stealth_blur: bool,
     pub exposure: f32,
     pub post: crate::settings::Post,
     pub lighting: crate::settings::Lighting,
@@ -167,9 +170,12 @@ impl Default for Options {
             collision_only: false,
             curtains: true,
             english_menus: false,
+            menu_buttons: crate::settings::MenuButtons::CircleCross,
             english_subtitles: false,
             fog: Some(1.),
             stage_blur: true,
+            compact_flames: false,
+            stealth_blur: true,
             exposure: 1.,
             post: Default::default(),
             lighting: Default::default(),
@@ -527,7 +533,12 @@ impl Graphics {
             });
         }
         draw(&mut self.frame, &pages.pages, front)?;
-        language::draw(&mut self.gpu, &mut self.frame, labels);
+        language::draw(
+            &mut self.gpu,
+            &mut self.frame,
+            labels,
+            self.options.menu_buttons,
+        );
         fade(&mut self.frame, transition.color, transition.alpha);
         self.frame.upload(&self.gpu);
         // Monzen's first background is the water pass. Both selector
@@ -1056,6 +1067,7 @@ impl Graphics {
                 room,
                 overlay::Effects {
                     precipitation: !replace,
+                    compact_flames: self.options.compact_flames,
                     blood: &self.options.blood,
                     replaced_ropes: &replaced_ropes,
                     tracks: ui.tracks,
@@ -1156,7 +1168,12 @@ impl Graphics {
             }
         }
         stage.overlay.quads(&mut self.frame, prompts.front);
-        language::draw(&mut self.gpu, &mut self.frame, &menu_labels);
+        language::draw(
+            &mut self.gpu,
+            &mut self.frame,
+            &menu_labels,
+            self.options.menu_buttons,
+        );
         if self.options.curtains && in_scene && game.cutscene_status & 0xc0 == 0 {
             trim(&mut self.frame);
         }
@@ -1188,7 +1205,12 @@ impl Graphics {
                     .then_some((&mut labels, self.options.network_view.is_some())),
             ),
         );
-        language::draw(&mut self.gpu, &mut self.frame, &labels);
+        language::draw(
+            &mut self.gpu,
+            &mut self.frame,
+            &labels,
+            self.options.menu_buttons,
+        );
         let mut surfaces = Vec::new();
         // In Modern water the normal foreground pass draws these same batches
         // in place. Reapplying the PS2 scanlines would jitter the new shading.
@@ -1257,7 +1279,11 @@ impl Graphics {
                             .story
                             .as_ref()
                             .is_some_and(|s| s.director.playback.screen.negate)),
-                zoom_alpha: stealth.blur(),
+                zoom_alpha: if self.options.stealth_blur {
+                    stealth.blur()
+                } else {
+                    0
+                },
                 defocus: if self.options.collision_only || camera.is_some() {
                     [0.; 4]
                 } else if in_scene {

@@ -1587,7 +1587,7 @@ impl Application {
             settings,
             store: Store::new()?,
             view: None,
-            controls: Controls::new(),
+            controls: Controls::new(crate::settings::runtime::Runtime::Tenchu2),
             audio,
             transport: Transport::default(),
             rewind: Default::default(),

@@ -384,7 +384,12 @@ impl Session {
             d.return_camera();
         }
         if !blocked && let Some(camera) = &mut d.camera {
-            camera.advance(&self.controls, elapsed, f32::from(d.flight_speed) * 100.);
+            camera.advance(
+                &self.controls,
+                elapsed,
+                f32::from(d.flight_speed) * 100.,
+                &self.settings.navigation,
+            );
         }
     }
 
@@ -440,7 +445,7 @@ impl Session {
         let nav = &self.settings.navigation;
         if let Some(camera) = &mut self.debug.camera {
             let scale = f64::from(nav.mouse_sensitivity) / 100.;
-            camera.look(dx * scale, dy * if nav.invert_y { -scale } else { scale });
+            camera.mouse_look(dx * scale, dy * scale, nav);
         } else if self.debug.camera_actor.is_some() {
             self.inspection.orbit.mouse(dx, dy, nav);
         } else if self.game.orbit_visible() && self.settings.rfd_camera_relative {

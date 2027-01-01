@@ -235,7 +235,10 @@ impl Session {
             .step_at_rate(tenchu_rfd::TICKS_PER_SECOND)
             .is_some()
         {
-            let pad = if blocked { Pad::default() } else { pad };
+            let mut pad = if blocked { Pad::default() } else { pad };
+            if self.game.state().playing() {
+                self.settings.navigation.xbox_camera(&mut pad);
+            }
             let Some(pads) = client
                 .pair
                 .as_mut()

@@ -1,6 +1,35 @@
 mod artwork;
 pub(crate) use artwork::export as export_artwork;
 mod campaign;
+
+impl crate::settings::MenuButtons {
+    // Preserve Triangle's third action (missions, item details, etc.)
+    // even when Triangle is the player's choice for Back.
+    fn kurenai(self, buttons: u16) -> u16 {
+        use tenchu_kurenai::input::{CIRCLE, TRIANGLE};
+        self.japanese(buttons)
+            | if self == Self::CrossTriangle && buttons & CIRCLE != 0 {
+                TRIANGLE
+            } else {
+                0
+            }
+    }
+
+    fn kurenai_prompt(self, prompt: &str) -> std::borrow::Cow<'_, str> {
+        let Some((button, action)) = prompt.split_once("  ") else {
+            return prompt.into();
+        };
+        let (confirm, back) = self.names();
+        let button = match button {
+            "Circle" => confirm,
+            "Cross" => back,
+            "Triangle" if self == Self::CrossTriangle => "Circle",
+            "Start or Cross" => return format!("Start or {back}  {action}").into(),
+            _ => return prompt.into(),
+        };
+        format!("{button}  {action}").into()
+    }
+}
 mod graphics;
 mod interpolation;
 mod live;

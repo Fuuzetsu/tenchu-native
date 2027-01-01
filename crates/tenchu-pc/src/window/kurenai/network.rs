@@ -209,6 +209,7 @@ impl Session {
         self.clock.elapse(elapsed.min(Duration::from_millis(100)));
         while self.clock.step_at_rate(60).is_some() {
             let pad = if blocked {
+                self.menu_pads[0] = Default::default();
                 Default::default()
             } else {
                 let mut pad = self.controls.kurenai_pads()[0].unwrap_or_default();
@@ -218,6 +219,8 @@ impl Session {
                     slot,
                     &self.settings.navigation,
                 );
+                let layout = self.campaign.menu_buttons(self.settings.menu_buttons());
+                pad.buttons = self.menu_pads[0].sample(layout, pad.buttons);
                 pad
             };
             if !stream.advance(client, pad)? {

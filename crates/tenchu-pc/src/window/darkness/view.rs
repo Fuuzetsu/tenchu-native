@@ -275,6 +275,8 @@ impl Drawing {
                 && game.state().mode == 3
                 && game.state().flags & (1 << 31) == 0,
             hide_cinematic_bars: g.hide_cinematic_bars,
+            hide_frame_history: !g.stealth_blur
+                && game.player_view().is_some_and(|view| view.stealth),
             exposure: if post {
                 1.
             } else {
@@ -2674,6 +2676,7 @@ mod tests {
         use crate::settings::{menu::Item, runtime::Runtime};
         use tenchu_rfd::Pad;
         assert_eq!(Runtime::Darkness.unavailable(Item::StealthCamera), None);
+        assert_eq!(Runtime::Darkness.unavailable(Item::StealthBlur), None);
         let mut game = guard_scene(100.)?;
         let mut camera = super::super::cinematic::Cinematic::default();
         let mut options = Settings::default();
@@ -2719,6 +2722,13 @@ mod tests {
                     };
                     let base = draw("original", &original)?;
                     assert!(base == draw("retro", &retro)?);
+                    if direction == 0 && transitions[direction] == 6 {
+                        let mut sharp = original.clone();
+                        sharp.graphics.stealth_blur = false;
+                        assert!(base != draw("sharp", &sharp)?);
+                        sharp.retro = true;
+                        assert!(base == draw("sharp-retro", &sharp)?);
+                    }
                     assert!(base != draw("smooth", &smooth)?);
                     assert_eq!(game.state(), &before);
                     continue;

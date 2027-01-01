@@ -644,6 +644,7 @@ impl Renderer {
             || self.options.blood.style(d.layer) == Some(BloodStyle::Off)
             || index.is_some_and(|i| self.submerged.binary_search(&i).is_ok())
             || (self.options.hide_cinematic_bars && d.letterbox)
+            || (self.options.hide_frame_history && d.layer == crate::EffectLayer::FrameHistory)
             || (self.options.single_view.is_some() && d.layer == crate::EffectLayer::SplitDivider)
             || (self.options.hide_hud && d.layer == crate::EffectLayer::SplitStatus)
             || ((self.options.hide_hud || self.options.single_view.is_some()) && hud)

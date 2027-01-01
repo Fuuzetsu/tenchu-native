@@ -35,7 +35,7 @@ pub(crate) fn extents(p: &Particle) -> Option<([f32; 2], [f32; 2])> {
 
 fn uv(p: &Particle, r: &Recipe, offset: f32) -> [f32; 4] {
     let [u, v] = p.uv.map(|n| f32::from(n) + offset);
-    let [w, h] = r.texture.extent.map(f32::from);
+    let [w, h] = r.texture.span();
     [u, v, u + w, v + h]
 }
 

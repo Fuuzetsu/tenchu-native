@@ -626,7 +626,12 @@ mod tests {
                         let (_, response) =
                             ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
                         editor.navigate(ui, &response);
-                        game_camera.advance(&controls, ui.input(|i| i.stable_dt), 12_000.);
+                        game_camera.advance(
+                            &controls,
+                            ui.input(|i| i.stable_dt),
+                            12_000.,
+                            &Default::default(),
+                        );
                     });
                 },
             );

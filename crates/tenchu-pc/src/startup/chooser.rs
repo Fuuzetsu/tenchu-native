@@ -45,7 +45,7 @@ impl Chooser {
             titles,
             connected: connected.len(),
             buttons,
-            controls: Controls::new(),
+            controls: Controls::new(crate::settings::runtime::Runtime::Gaisen),
             cursor: 0,
             selected: None,
         }

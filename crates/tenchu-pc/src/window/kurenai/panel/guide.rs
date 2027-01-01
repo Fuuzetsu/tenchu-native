@@ -7,6 +7,7 @@ pub(super) fn draw(
     hint: Guide,
     fps: bool,
     keyboard: Option<&crate::controls::Controls>,
+    buttons: crate::settings::MenuButtons,
 ) -> Rect {
     let painter = ctx.layer_painter(egui::LayerId::background());
     let screen = ctx.screen_rect();
@@ -34,7 +35,8 @@ pub(super) fn draw(
     let gap = if compact { 12. } else { 20. };
     // Wrap only between commands so each button stays with its action.
     for &label in hint.controls {
-        let text = keyboard.map_or_else(|| label.to_owned(), |c| c.kurenai_guide_label(label));
+        let label = buttons.kurenai_prompt(label);
+        let text = keyboard.map_or_else(|| label.to_string(), |c| c.kurenai_guide_label(&label));
         let text = painter.layout(text, font.clone(), Color32::WHITE, max);
         if !row.is_empty() && line + gap + text.size().x > max {
             rows.push((line, std::mem::take(&mut row)));
@@ -170,6 +172,7 @@ mod tests {
                     },
                     true,
                     Some(&crate::controls::Controls::default()),
+                    Default::default(),
                 );
                 assert!(screen.contains_rect(bounds));
                 assert!(!ctx.wants_keyboard_input() && !ctx.wants_pointer_input());

@@ -224,10 +224,16 @@ impl ItemsDisplay {
             self.repeat_delay = 0;
         }
         if carry.deferred & 0xc0000000 == 0 {
-            if count == 0
+            if (count == 0 || carry.selected != -1)
                 && matches!(direction, 1 | 2)
                 && wound.select(&mut carry.last_cursor, count, direction == 2)
             {
+                // The extra icon doesn't move the disc cursor. Start the same
+                // L2 repeat delay that a slide would normally arm next tick.
+                self.delay = 15;
+                if count != 0 {
+                    carry.selected = carry.cursor + carry.last_cursor;
+                }
                 sound();
             } else if carry.selected == -1 {
                 if direction != 0 {
@@ -242,9 +248,6 @@ impl ItemsDisplay {
                 }
             } else {
                 match direction {
-                    1 | 2 if wound.select(&mut carry.last_cursor, count, direction == 2) => {
-                        sound();
-                    }
                     2 if count > 1 => {
                         sound();
                         carry.last_cursor += 1;

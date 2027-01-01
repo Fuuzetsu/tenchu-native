@@ -265,6 +265,7 @@ pub fn gunfire(world: &World) -> impl Iterator<Item = (Vec3, Option<Vec3>, u32)>
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     Other,
+    Torch,
     BloodSpray,
     BloodMark,
     BloodPool,
@@ -382,11 +383,18 @@ pub fn draw_layers(
     mut emit: impl FnMut(Layer, Texture, Blend, Primitive),
 ) {
     in_layer(view, Layer::Other, &mut emit, |draw| {
-        draw.weapons(world, room);
-        for (kind, origin, samples) in room.stage_frames(world) {
-            draw.samples(world, kind, origin, samples);
-        }
+        draw.weapons(world, room)
     });
+    for (kind, origin, samples) in room.stage_frames(world) {
+        let layer = if matches!(kind, 1 | 194 | 198) {
+            Layer::Torch
+        } else {
+            Layer::Other
+        };
+        in_layer(view, layer, &mut emit, |draw| {
+            draw.samples(world, kind, origin, samples)
+        });
+    }
     for priority in [20000, 22000, 23000, 23001] {
         if priority == 22000 {
             in_layer(view, Layer::Other, &mut emit, |draw| {

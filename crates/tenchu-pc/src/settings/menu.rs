@@ -82,6 +82,7 @@ pub enum Item {
     MouseSensitivity,
     StickSensitivity,
     StickDeadzone,
+    InvertCameraX,
     InvertCameraY,
     FollowDistance,
     RecenterOrbit,
@@ -112,6 +113,7 @@ pub enum Item {
     HideCinematicBars,
     RecoverEyes,
     StealthCamera,
+    StealthBlur,
     WallOverlap,
     HudArt,
     FoliageDetail,
@@ -382,6 +384,7 @@ pub enum Item {
     Haze,
     KurenaiCharacterShadows,
     KurenaiStageBlur,
+    KurenaiCompactFlames,
     KurenaiPlayerPools,
     KurenaiWidescreen,
     KurenaiSplit,
@@ -1136,6 +1139,12 @@ pub fn rows_for(
                 "Stick deadzone",
                 format!("{}%", s.navigation.deadzone),
                 "Circular deadzone for movement and camera sticks. Increase if the controller drifts.",
+            ),
+            (
+                Item::InvertCameraX,
+                "Invert camera horizontal axis",
+                on(s.navigation.invert_x),
+                "Reverse camera movement left and right for the mouse and right stick.",
             ),
             (
                 Item::InvertCameraY,
@@ -3480,6 +3489,18 @@ pub fn rows_for(
             "Keep the whole stage visible as you fly away from the player. Uses extra memory. Enemies, moving props, collision and triggers still follow the player. F8 restores normal scenery.",
         ));
     }
+    if (xbox || runtime == super::runtime::Runtime::Kurenai) && page == Page::Graphics {
+        let position = entries
+            .iter()
+            .position(|entry| entry.0 == Item::StealthCamera)
+            .map_or(entries.len(), |i| i + 1);
+        entries.insert(position,(
+            Item::StealthBlur,
+            "Stealth-kill motion blur",
+            on(s.graphics.stealth_blur),
+            "Keep the original blur during stealth kills. Turn off for a clearer view. Camera cuts, stage effects, flashes and kill timing stay the same.",
+        ));
+    }
     if xbox && page == Page::Graphics {
         entries.push((
             Item::RfdWidescreen,
@@ -3497,8 +3518,10 @@ pub fn rows_for(
                 "Adjust how fast the right stick orbits the selected actor."),
             (Item::StickDeadzone, "Orbit stick deadzone", format!("{}%", nav.deadzone),
                 "Ignore small stick movements when following an actor. Kurenai’s own controls retain the PS2 thresholds."),
-            (Item::InvertCameraY, "Invert vertical orbit", on(nav.invert_y),
-                "Reverse vertical mouse and right-stick movement when following an actor."),
+            (Item::InvertCameraX, "Invert camera horizontal axis", on(nav.invert_x),
+                "Reverse horizontal camera movement and aiming for mouse and stick."),
+            (Item::InvertCameraY, "Invert camera vertical axis", on(nav.invert_y),
+                "Reverse vertical camera movement and aiming for mouse and stick."),
             (Item::RecenterOrbit, "Recenter behind actor", "Recenter".into(),
                 "Face the same direction as the actor you are following. You can also middle-click or press the right stick."),
         ]);
@@ -3638,6 +3661,12 @@ pub fn rows_for(
             "Stage blur",
             on(s.graphics.stage_blur()),
             "Blur scenery outside the camera’s focus and blend frames in stages that use motion trails. Turn off for a clearer view during play. Distance fog and story scenes are independent.",
+        ));
+        entries.push((
+            Item::KurenaiCompactFlames,
+            "Compact torch flames",
+            on(s.graphics.kurenai_compact_flames),
+            "Keep torch flames from stretching into thin rays. The original flicker, light radius and shadows stay the same. Modern High and Ultra enable this.",
         ));
         entries.push((
             Item::KurenaiCharacterShadows,

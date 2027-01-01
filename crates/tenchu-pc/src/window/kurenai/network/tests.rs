@@ -388,8 +388,12 @@ fn control_mission(games: &mut [Session; 2]) -> Result<()> {
     select(games, 0, KeyP, "Resume")?;
     select(games, 1, ArrowDown, "Resume")?;
     select(games, 0, ArrowDown, "Restart mission")?;
-    select(games, 0, ShiftLeft, "Restart mission?")?;
-    tap(&mut games[0], ShiftLeft);
+    // Only the sending side maps its own menu preference.
+    games[1]
+        .settings
+        .set_menu_buttons(crate::settings::MenuButtons::CircleCross);
+    select(games, 0, Space, "Restart mission?")?;
+    tap(&mut games[0], Space);
     advance(games, 110)?;
     for s in &*games {
         assert_eq!(s.campaign.generation, generation + 1);
@@ -404,6 +408,9 @@ fn control_mission(games: &mut [Session; 2]) -> Result<()> {
     select(games, 0, KeyP, "Resume")?;
     select(games, 0, ArrowDown, "Restart mission")?;
     select(games, 0, ArrowDown, "Return to lobby")?;
+    games[0]
+        .settings
+        .set_menu_buttons(crate::settings::MenuButtons::CircleCross);
     select(games, 0, ShiftLeft, "Return to lobby?")?;
     tap(&mut games[0], ShiftLeft);
     while games.iter().any(|s| s.network.offline.is_some()) {
@@ -558,7 +565,11 @@ fn kurenai_disc_network_bags_from_practice() -> Result<()> {
     assert_eq!(id, 4);
     assert_eq!(config.kurenai_request()?.episode, 3);
     assert!(name.starts_with("Episode 03 · Mission 3A ·"));
-    assert!(s.campaign.caption().contains("Episode 03 · Mission 3A"));
+    assert!(
+        s.campaign
+            .caption(s.settings.menu_buttons())
+            .contains("Episode 03 · Mission 3A")
+    );
     config.options.character = 1;
     let equipment = config.kurenai_equipment()?;
     assert!(equipment.bags[0].items().is_empty());

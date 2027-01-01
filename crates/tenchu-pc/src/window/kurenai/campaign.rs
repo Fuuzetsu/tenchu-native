@@ -601,7 +601,31 @@ impl Campaign {
         }
     }
 
-    pub fn caption(&self) -> String {
+    pub(super) fn menu_buttons(
+        &self,
+        preference: crate::settings::MenuButtons,
+    ) -> crate::settings::MenuButtons {
+        let selecting = match &self.process {
+            Process::Menu(_) | Process::Results(..) => true,
+            Process::Loading(_) => false,
+            Process::Game(run) => {
+                let w = &run.world;
+                let game = &w.mission.game;
+                game.paused
+                    || matches!(game.screen, Screen::Continue | Screen::GameOver)
+                    || run.result.is_some()
+                    || w.round.as_ref().is_some_and(|r| r.awaiting_retry())
+                    || w.tutorial.as_ref().is_some_and(|lesson| !lesson.playing())
+            }
+        };
+        if selecting && self.movie.is_none() && self.playhouse.is_none() {
+            preference
+        } else {
+            crate::settings::MenuButtons::CircleCross
+        }
+    }
+
+    pub fn caption(&self, buttons: crate::settings::MenuButtons) -> String {
         let title = "Tenchu Native · Kurenai";
         if self.playhouse.is_some() {
             return format!("{title} · Gallery · Start to skip");
@@ -631,10 +655,11 @@ impl Campaign {
                     }
                     return format!("{title} · {mode} · {:?}", round.request.hero);
                 }
+                let (confirm, back) = buttons.names();
                 let state = match run.world.mission.game.screen {
-                    Screen::GameOver => " · Game over · Start to retry / Cross to quit",
-                    Screen::Continue => " · Continue? Circle / Cross",
-                    _ => "",
+                    Screen::GameOver => format!(" · Game over · Start to retry / {back} to quit"),
+                    Screen::Continue => format!(" · Continue? {confirm} / {back}"),
+                    _ => String::new(),
                 };
                 format!(
                     "{title} · {} · Layout {}{state}",
@@ -1577,7 +1602,7 @@ mod tests {
         assert_eq!(w.round.as_ref().unwrap().status, RoundStatus::Fighting);
         let time = w.mission.game.mode_timer.tenths;
         if coop {
-            assert!(c.caption().contains("Unranked"));
+            assert!(c.caption(Default::default()).contains("Unranked"));
             let p = c.world_mut().unwrap().partner.as_mut().unwrap();
             assert!(p.player.actor.inventory.scatter(10001));
             let state = c.checkpoint(

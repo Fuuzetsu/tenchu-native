@@ -86,9 +86,7 @@ fn digital(bits: u32) -> u16 {
 
 impl Controls {
     pub(crate) fn kurenai(keyboard_first: bool) -> Self {
-        let mut controls = Self::xbox(keyboard_first);
-        controls.xbox.as_mut().unwrap().ps2 = true;
-        controls
+        Self::console(crate::settings::runtime::Runtime::Kurenai, keyboard_first)
     }
 
     fn guide_key(&self, target: Target) -> Option<String> {
@@ -128,10 +126,10 @@ impl Controls {
             "Camera left / right" => pair(LookLeft, LookRight),
             "Camera up / down" => pair(LookUp, LookDown),
             "L1 / R1" => pair(L1, R1),
-            "Start or Cross" => Some(format!(
+            "Start or Cross" | "Start or Circle" | "Start or Triangle" => Some(format!(
                 "{} or {}",
                 self.guide_key(Start)?,
-                self.guide_key(Cross)?
+                self.kurenai_guide_key(button.strip_prefix("Start or ")?)?
             )),
             _ => self.guide_key(
                 Target::ALL

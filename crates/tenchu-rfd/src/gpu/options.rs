@@ -49,6 +49,7 @@ pub struct Options {
     pub exposure: f32,
     pub hide_hud: bool,
     pub hide_cinematic_bars: bool,
+    pub hide_frame_history: bool,
 }
 
 impl Default for Options {
@@ -86,6 +87,7 @@ impl Default for Options {
             exposure: 1.,
             hide_hud: false,
             hide_cinematic_bars: false,
+            hide_frame_history: false,
         }
     }
 }

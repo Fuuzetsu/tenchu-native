@@ -705,7 +705,7 @@ mod tests {
         };
         let initial = camera;
         for _ in 0..600 {
-            camera.advance(controls, 1.0 / 60.0, 12_000.0);
+            camera.advance(controls, 1.0 / 60.0, 12_000.0, &Default::default());
         }
         assert_eq!(camera.position, initial.position);
         assert_eq!(camera.yaw, initial.yaw);
@@ -717,12 +717,12 @@ mod tests {
             .set_virtual_axis(Axis::RightX as u32, i16::MAX)
             .unwrap();
         controls.poll(true);
-        camera.advance(controls, 1.0 / 60.0, 12_000.0);
+        camera.advance(controls, 1.0 / 60.0, 12_000.0, &Default::default());
         assert!(camera.position.distance(initial.position) > 100.0);
         assert!(camera.yaw > initial.yaw);
         controls.clear();
         let stopped = camera;
-        camera.advance(controls, 1.0 / 60.0, 12_000.0);
+        camera.advance(controls, 1.0 / 60.0, 12_000.0, &Default::default());
         assert_eq!(camera.position, stopped.position);
         assert_eq!(camera.yaw, stopped.yaw);
         for axis in axes {
@@ -731,7 +731,7 @@ mod tests {
         controls.poll(true);
         controls.buttons();
         controls.key(KeyCode::KeyE, true);
-        camera.advance(controls, 1.0 / 60.0, 12_000.0);
+        camera.advance(controls, 1.0 / 60.0, 12_000.0, &Default::default());
         assert!(camera.position.y < stopped.position.y);
         controls.key(KeyCode::KeyE, false);
         controls.buttons();

@@ -190,6 +190,7 @@ fn modern(ultra: bool) -> Graphics {
     let mut g = Graphics {
         fog: false,
         kurenai_stage_blur: Some(false),
+        kurenai_compact_flames: true,
         blob_shadows: false,
         interpolation: true,
         stealth_camera: true,

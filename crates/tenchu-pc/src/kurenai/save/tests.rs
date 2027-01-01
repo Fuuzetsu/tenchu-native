@@ -934,7 +934,8 @@ fn kurenai_disc_first_options_to_story_loadout() {
             assert_eq!(effects.len(), (1 + petals / 25).min(8));
             for (page, blend, vertices) in effects {
                 assert_eq!((page, blend), (art.page(28), Blend::Alpha));
-                assert_eq!(vertices[3].uv, [64.; 2]);
+                // The last texel of the 256-unit cell on a 64-pixel page.
+                assert_eq!(vertices[3].uv, [63.75; 2]);
             }
         }
         let idx = match art.screen {

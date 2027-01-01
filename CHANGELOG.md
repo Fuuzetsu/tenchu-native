@@ -5,6 +5,31 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Controls and camera
+
+- **F1 → General → Controls** saves keyboard and controller bindings for
+  each game separately. Existing bindings carry over. Edits and resets
+  affect only the game named in the editor.
+- In Kurenai, **F1 → General → Menu buttons** now changes the game menus
+  too. Choose **Cross / Circle** to confirm with Cross. The English guide
+  and English command labels follow your choice. Gameplay stays unchanged.
+- In all four games, **F1 → Movement** lets you invert horizontal and
+  vertical camera movement independently for mouse and stick.
+- In Kurenai, holding **LT / L2** with bandages enabled no longer plays
+  the item click every frame. A fresh press still moves the selection.
+
+### Graphics and music
+
+- Turn off **F1 → Graphics → Stealth-kill motion blur** in Return from
+  Darkness or Kurenai to remove the trails during executions. The option
+  defaults to on. **F8** restores the original effect.
+- Kurenai now samples the last pixel of each animated effect correctly.
+  Turn on **F1 → Graphics → Compact torch flames** to soften the thin
+  streaks over braziers. Modern presets enable it. Original and F8 keep
+  the game’s flame shapes.
+- Return from Darkness now offers all 75 Kurenai cues under **F1 → General
+  → Custom audio → Mission music**. Open your Kurenai disc once to connect it.
+
 ## 0.87.0 — 2026-12-31
 
 ### Player models

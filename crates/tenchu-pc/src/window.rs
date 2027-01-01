@@ -926,7 +926,7 @@ impl ApplicationHandler for Application {
             if self.debug.looking
                 && let Some(camera) = &mut self.debug.camera
             {
-                camera.look(delta.0, delta.1);
+                camera.mouse_look(delta.0, delta.1, &self.settings.navigation);
             } else if self.orbit.looking && !self.is_suspended() && self.orbit_available() {
                 self.orbit
                     .mouse(delta.0, delta.1, &self.settings.navigation);
@@ -1707,6 +1707,7 @@ impl ApplicationHandler for Application {
                         &self.controls,
                         elapsed.as_secs_f32(),
                         f32::from(self.debug.flight_speed) * 1000.0,
+                        &self.settings.navigation,
                     );
                 }
                 self.fps_elapsed += elapsed.as_secs_f32();
@@ -2105,7 +2106,7 @@ fn prepare(
         view: None,
         clock: GameClock::default(),
         last_frame: Instant::now(),
-        controls: Controls::new(),
+        controls: Controls::new(crate::settings::runtime::Runtime::Gaisen),
         touch: Default::default(),
         orbit: Default::default(),
         paused: false,

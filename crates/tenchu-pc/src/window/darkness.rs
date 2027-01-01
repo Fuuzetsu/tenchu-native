@@ -212,6 +212,7 @@ impl Session {
             Some(crate::audio::replacements::mission::Music::new(
                 UserFile::DarknessMusic.path()?,
                 session.path.clone(),
+                Destination::Kurenai.connected().ok().flatten(),
                 Destination::Gaisen.connected().ok().flatten(),
                 Destination::Tenchu2.connected().ok().flatten().or_else(|| {
                     crate::tenchu2::discs::known_discs()
@@ -714,6 +715,13 @@ impl Session {
                     }
                 }
                 self.play_camera(&pads, blocked);
+                // The orbit reads physical motion above. The Xbox camera consumes
+                // the emulated stick, including in the classic layout.
+                if self.game.state().playing() {
+                    for pad in pads.iter_mut().flatten() {
+                        self.settings.navigation.xbox_camera(pad);
+                    }
+                }
                 self.reports.record(self.game.state(), pads);
                 self.game.tick(pads)?;
                 if self.game.take_solo_request() {

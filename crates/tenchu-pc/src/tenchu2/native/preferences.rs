@@ -645,7 +645,7 @@ impl Menu {
         if let Some(choice) = state.presets.show(ctx, state.settings) {
             self.apply(Edit::Preset(choice), state, &mut action);
         }
-        state.controls.show_tenchu2_bindings(ctx);
+        state.controls.show_bindings(ctx);
         action
     }
 

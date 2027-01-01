@@ -32,7 +32,12 @@ fn free_camera_returns_without_changing_radar_or_gameplay() {
                     assert!(app.debug.camera.is_none());
                 }
                 if let Some(camera) = &mut app.debug.camera {
-                    camera.advance(&app.controls, 1.0 / 30.0, 120_000.0);
+                    camera.advance(
+                        &app.controls,
+                        1.0 / 30.0,
+                        120_000.0,
+                        &app.settings.navigation,
+                    );
                     camera.look(13.0, -0.2);
                 }
                 for host in [&mut app, &mut reference] {

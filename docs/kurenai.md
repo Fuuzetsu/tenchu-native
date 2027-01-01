@@ -178,14 +178,14 @@ Select **English menu guide** on the desktop title screen or turn it on
 in **F1 → General**. The guide shows the current choice and its PS2
 controls above the menus. When player one uses the keyboard
 without a connected pad or touch controls, the prompts include the bound
-keys. By default, **Shift** confirms with Circle, **Space** presses Cross
-and **P** presses Start. On the first visit to Options, press **P** or
+keys. By default, **Space** confirms with Cross, **Shift** goes back with
+Circle and **P** presses Start. On the first visit to Options, press **P** or
 **Start** to finish setup.
 
 The guide follows the title, options, card prompts, character and mission
 selection, both players’ bags, the gallery and extra mode selectors.
-It marks locked choices. On a retry prompt, **Circle** cancels the
-operation and **Cross** tries again. The guide starts off and stays
+It marks locked choices. On a retry prompt, the confirm button cancels
+the operation and the back button tries again. The guide starts off and stays
 local to your device. It works with either menu language.
 
 On the supply screen, the first line gives the total packed. The next
@@ -206,8 +206,8 @@ The guide follows action changes in Options and F1. When using a
 keyboard, look for the bound keys beside the PS2 buttons. The first
 two pages of Basic controls show the movement keys and walk modifier.
 Camera page 3 lists the right stick keys in order of up, left, down
-and right. The original diagram shows the defaults. Circle, Cross and
-Start keep their menu functions. Press Start on any instruction page
+and right. The original diagram shows the PS2 defaults.
+Press Start on any instruction page
 to enter practice.
 
 During practice, a short tip follows the scrolling instructions. Press
@@ -235,14 +235,14 @@ On Easy in solo play, dying just before a boss victory scene can leave
 the mission stuck after Continue. Two places to watch are the rear
 corner after the second boss in episodes 7 and 8, and the doorway after
 the first boss in episodes 16 and 17. If the exit stops working or the
-next boss never appears, press **Start → Down once → Circle → Circle**
+next boss never appears, press **Start → Down once → Confirm → Confirm**
 to restart the mission from the beginning. On the default keyboard,
-press **P**, **↓**, then **Shift** twice.
+press **P**, **↓**, then **Space** twice.
 
-At the end of the results screens, press Circle to continue, Start to
-choose items for another try, or Triangle for Mission Select. After
-the final mission, the credits play before results. Press Cross at the
-last prompt to return to the title. Confirm the save prompt when it
+At the end of the results screens, press Confirm to continue, Start to
+choose items for another try, or Triangle for Mission Select (Circle if
+you use Triangle for Back). After the final mission, the credits play before
+results. Press Back at the last prompt to return to the title. Confirm the save prompt when it
 appears. The credits can be replayed from the gallery’s Movies page
 31 of 32.
 
@@ -264,9 +264,14 @@ with **F6 → Mode** uses a temporary copy and returns to the title.
 
 ## Controls
 
-Use **F1 → General → Controls** to change bindings. In the Japanese menus,
-Circle confirms and Cross goes back. The PC tools have a separate
-confirm button preference. The right stick drives the game camera,
+Use **F1 → General → Controls** to change bindings for Kurenai alone.
+Under **General → Menu buttons**, choose **Cross / Circle** to confirm with
+Cross and go back with Circle. **Circle / Cross** restores the Japanese
+layout. With **Cross / Triangle**, Circle takes over Triangle’s menu actions.
+The English guide and English command labels follow the selection. Japanese
+menu images keep their printed symbols. Gameplay buttons stay the same.
+
+The right stick drives the game camera,
 aim and wall controls. You can assign these four directions separately
 from movement and the D-pad.
 
@@ -349,8 +354,8 @@ A shared scene uses its single camera.
 
 Player one handles story progression. In Story and All Missions, choose
 supplies for the lead and press Start, then use either controller to pack
-the other hero’s bag. Triangle on the second page goes back to the
-first bag. Press Start again to launch. Retry restores both selections.
+the other hero’s bag. To return to the first bag, press Triangle on
+the second page (Circle if you use Triangle for Back). Press Start again to launch. Retry restores both selections.
 After a win, each hero keeps their unused supplies and pickups. The lead
 receives the mission rewards.
 
@@ -378,7 +383,7 @@ camera. Each room’s lamps light the heroes, guards and their weapons.
 Shared flames flicker in sync. Lightning strikes at the same time in both
 views. This also applies in network co-op.
 
-Both players share a defeat. On Easy, player one can press Circle to
+Both players share a defeat. On Easy, player one can press Confirm to
 continue. Player two rejoins near player one, and the team incurs a
 single continue penalty. On Normal and Hard, defeat opens Game Over.
 Each hero can still use their own substitution item after a combat death.
@@ -394,7 +399,7 @@ returns to the moment the wait began, preserving your retry.
 In **Boss Practice** and **Survival**, select the lead hero as usual.
 The other player joins with their own copy of the round’s supplies.
 Both players share a clock, combo and result. Defeat for either hero
-ends the round. Player one can press Start to retry or Circle to return
+ends the round. Player one can press Start to retry or Confirm to return
 to the selector. A retry restores both heroes. During Boss Survival,
 you keep your remaining health and supplies between encounters.
 
@@ -532,6 +537,10 @@ transition in co-op. Modern High and Ultra enable the effect. Original
 and F8 use the disc’s cuts. Movement, detection and timing are unchanged.
 During a stealth kill, the black bars sit behind the HUD. **Hide cinematic
 black bars** hides the bars during these shots and in-engine story scenes.
+
+Turn off **F1 → Graphics → Stealth-kill motion blur** to remove the zoom
+trails during executions. The camera cuts, screen flashes and timing stay
+the same. **F8** temporarily restores the original blur.
 
 Turn off **F1 → Graphics → Stage blur** to keep nearby and distant objects
 sharp while aiming or using abilities. This also removes motion trails
@@ -867,9 +876,11 @@ to a jump animation. Scoring follows the original approach. The setting
 applies to both heroes offline. Changes in F7 last for that run.
 
 In **F1 → Movement**, enable **Mouse camera** and drag with the right
-mouse button to turn the camera or aim. Adjust **Mouse sensitivity** and
-**Invert camera vertical axis** on the same page. Keyboard and stick
-input take priority on the axes you’re using. The mouse controls the first
+mouse button to turn the camera or aim. Adjust **Mouse sensitivity**,
+**Invert camera horizontal axis** and **Invert camera vertical axis** on
+the same page. You can reverse each camera axis independently. The settings
+also apply to the stick, including the left stick while aiming. Keyboard and
+stick input take priority on the axes you’re using. The mouse controls the first
 local camera in split-screen and your own player online.
 
 In **F1 → Movement**, turn on **Start aiming toward camera** to face
@@ -890,8 +901,9 @@ to see seconds remaining. Set the duration to zero for wounds that last
 until treated. Blood loss leaves at least 1 HP and pauses during scenes.
 
 Each hero carries separate bandages outside the normal bag. Cycle past
-the first or last item with the D-pad and press Triangle, or use the
-**Bandage** binding (B by default). Stand, run or crouch on the ground
+the first or last item with the D-pad or **L2 / LT**. Holding the trigger
+repeats with the regular inventory delay. Press Triangle to use a bandage
+or use the **Bandage** binding (B by default). Stand, run or crouch on the ground
 to apply one. Healing potions also treat wounds unless you disable that
 option. **Carried bandages** edits the current practice player's count.
 **Bandages per mission** applies on the next start. F7 uses temporary
@@ -1005,6 +1017,11 @@ light opaque scenery from nearby lamps, torches and combat effects.
 Choose **Lamp / lantern lights** or **Fire / explosion lights** separately.
 Set **Lights per region** up to 16. Modern High and Ultra use eight.
 At 12 m, lamps keep the range the game uses when lighting models.
+
+**F1 → Graphics → Compact torch flames** limits the long, thin streaks
+that can appear above braziers. The Modern presets turn this on. Original
+and F8 keep the Japanese game’s independent flame widths and heights.
+Light radius, flicker and shadow timing stay the same.
 
 **Flame heat shimmer** distorts the air above visible torches, candles
 and lanterns. Turn on shading, dynamic lighting and image finishing to

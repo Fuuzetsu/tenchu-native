@@ -80,6 +80,31 @@ fn ms(start: Instant) -> f32 {
     start.elapsed().as_secs_f32() * 1000.
 }
 
+#[derive(Default)]
+struct MenuPad {
+    layout: crate::settings::MenuButtons,
+    held: u16,
+    blocked: u16,
+}
+
+impl MenuPad {
+    fn sample(&mut self, layout: crate::settings::MenuButtons, raw: u16) -> u16 {
+        use tenchu_kurenai::input::{CIRCLE, CROSS, TRIANGLE};
+        // Holding Confirm through Resume must not generate a fresh Jump.
+        if self.layout != layout {
+            for key in [CROSS, CIRCLE, TRIANGLE] {
+                if self.layout.kurenai(key) != layout.kurenai(key) {
+                    self.blocked |= self.held & key;
+                }
+            }
+            self.layout = layout;
+        }
+        self.held = raw;
+        self.blocked &= raw;
+        layout.kurenai(raw & !self.blocked)
+    }
+}
+
 struct Session {
     campaign: Campaign,
     death: death::Wait,
@@ -101,6 +126,7 @@ struct Session {
     touch: crate::touch::Overlay,
     pads: Pads,
     controls_suppressed: bool,
+    menu_pads: [MenuPad; 2],
     settings: Settings,
     sample_counts: Vec<u32>,
     store: Store,
@@ -191,6 +217,7 @@ impl Session {
             controls: Controls::kurenai(players == Players::Keyboard),
             pads: Default::default(),
             controls_suppressed: false,
+            menu_pads: Default::default(),
             touch: crate::touch::Overlay::ps2(),
             settings,
             sample_counts: vec![1],
@@ -228,17 +255,27 @@ impl Session {
         self.touch.clear();
         self.controls.clear();
         self.controls_suppressed = true;
+        self.menu_pads = Default::default();
         self.clock.discard_host_backlog();
         self.music_clock.discard_host_backlog();
         self.last = Instant::now();
     }
 
-    fn read_local(&mut self, samples: [Option<Pad>; 2]) {
+    fn read_local(&mut self, mut samples: [Option<Pad>; 2]) -> [Option<Pad>; 2] {
+        let buttons = self.campaign.menu_buttons(self.settings.menu_buttons());
+        for (state, sample) in self.menu_pads.iter_mut().zip(&mut samples) {
+            if let Some(pad) = sample {
+                pad.buttons = state.sample(buttons, pad.buttons);
+            } else {
+                *state = MenuPad::default();
+            }
+        }
         if std::mem::take(&mut self.controls_suppressed) {
             self.pads.rearm_after_suppression(samples);
             self.campaign.rearm_movie_input();
         }
         self.campaign.read(&mut self.pads, samples);
+        samples
     }
 
     fn speed(&self) -> u16 {
@@ -362,6 +399,7 @@ impl Session {
                 &self.controls,
                 elapsed.as_secs_f32(),
                 100. * f32::from(self.debug.flight_speed),
+                &self.settings.navigation,
             );
         }
         let speed = self.speed();
@@ -443,9 +481,18 @@ impl Session {
                     self.mouse
                         .sample(first, self.campaign.world(), 0, &self.settings.navigation);
                 }
+                if let Some(second) = &mut pads[1] {
+                    camera_input::MouseCamera::apply(
+                        second,
+                        self.campaign.world(),
+                        1,
+                        &self.settings.navigation,
+                        glam::Vec2::ZERO,
+                    );
+                }
                 pads
             };
-            self.read_local(samples);
+            let samples = self.read_local(samples);
             self.pads.ports[0].walk_modifier |= walk;
             if self.campaign.at_title() && !self.paused {
                 let pressed = self.pads.ports[0].menu_repeat;
@@ -529,7 +576,7 @@ impl Session {
     }
 
     fn caption(&self) -> String {
-        let mut title = self.campaign.caption();
+        let mut title = self.campaign.caption(self.settings.menu_buttons());
         if let Some(message) = &self.notice {
             title.push_str(" · ");
             title.push_str(message.lines().next().unwrap_or_default());
@@ -884,7 +931,7 @@ impl ApplicationHandler for Application {
                 {
                     let (dx, dy) = (position.x - old.x, position.y - old.y);
                     if let Some(camera) = &mut session.debug.camera {
-                        camera.look(dx, dy);
+                        camera.mouse_look(dx, dy, &session.settings.navigation);
                     } else if session.debug.camera_actor.is_some() {
                         session.orbit.mouse(dx, dy, &session.settings.navigation);
                     }

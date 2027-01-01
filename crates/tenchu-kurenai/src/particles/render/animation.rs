@@ -124,7 +124,7 @@ impl Draw<'_> {
         texture: Texture,
     ) {
         let mut blend = start(recipe.blend);
-        let extent = recipe.texture.extent.map(f32::from);
+        let extent = recipe.texture.span();
         for (i, p) in samples.iter().enumerate() {
             if p.delay != 0
                 || p.life == 0 && (!recipe.repeat || matches!(kind, 90..=92))
@@ -159,7 +159,7 @@ impl Draw<'_> {
 
     fn shape(&self, p: &Particle, origin: Vec3, r: &Recipe, index: usize) -> Option<Primitive> {
         let mode = r.primitive;
-        let extent = r.texture.extent.map(f32::from);
+        let extent = r.texture.span();
         let uv = p.uv.map(f32::from);
         let position = p.position;
         let size = p.size;
@@ -311,6 +311,6 @@ impl Draw<'_> {
             [center - x - y, center + x - y, low - x, low + x]
         };
         let uv = p.uv.map(|v| f32::from(v) + 0.5);
-        Some(quad(points, uv, r.texture.extent.map(f32::from), p.color))
+        Some(quad(points, uv, r.texture.span(), p.color))
     }
 }

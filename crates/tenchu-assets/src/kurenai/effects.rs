@@ -52,6 +52,14 @@ fn range(row: &[u8], i: usize) -> Result<Range> {
     })
 }
 
+impl Texture {
+    /// tnTexAnimPlay steps by the full cell size. tnTexAnimGetSU/SV
+    /// return the distance between the first and last texel centers.
+    pub fn span(&self) -> [f32; 2] {
+        self.extent.map(|size| f32::from(size.wrapping_sub(1)))
+    }
+}
+
 impl<S: ReadAt> Assets<S> {
     pub fn effects(&self) -> Result<Vec<Recipe>> {
         const COUNT: usize = 355;

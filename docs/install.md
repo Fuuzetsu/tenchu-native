@@ -28,7 +28,10 @@ These console builds use the raw Shinobi Gaisen Track 1 BIN and open at mission 
 3. Select your own game disc. The launcher verifies the disc and remembers
    your selection. Keep the files in place for your next session.
 
-   Each game can start with its own disc alone.
+   Each game can start with its own disc alone. For the PlayStation games
+   you can also pick a **CHD** directly. Use a raw Mode 2 CD image for
+   Shinobi Gaisen or Tenchu 2 to preserve XA audio and movies. Use a DVD
+   CHD for Kurenai. No separate extraction or conversion is needed.
 
    - For [Tenchu 2](tenchu2-native.md), choose the **Japanese** disc
      (SLPS-030.40). Select the `.cue` and keep its `.bin` files nearby. This

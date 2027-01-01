@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Desktop and Android players can open Shinobi Gaisen and Japanese Tenchu 2
+  from raw CD CHDs, and Tenchu Kurenai from a DVD CHD. The game reads
+  the compressed disc in place.
+
 ## 0.90.0 — 2027-01-01
 
 ### Settings

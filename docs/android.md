@@ -59,9 +59,10 @@ both skip automatic startup.
 
 ## Play Tenchu Kurenai
 
-Choose **Play Tenchu Kurenai**, then **ISO, XISO or ZIP/TAR archive**.
-Select the Japanese PS2 ISO (SLPS-25384). The app copies about 2.9 GiB
-into private storage. Once the import finishes, tap **Play Tenchu Kurenai**
+Choose **Play Tenchu Kurenai**, then **CHD, ISO, XISO or ZIP/TAR archive**.
+Select the Japanese PS2 ISO or DVD CHD (SLPS-25384). The app copies the
+image into private storage (about 2.9 GiB for the ISO). Once the import
+finishes, tap **Play Tenchu Kurenai**
 again. This game works independently of the other discs.
 
 For the optional [Kurenai HD pack](kurenai-artwork.md), open **Settings →
@@ -82,7 +83,7 @@ campaign saves, co-op and current verification limits.
 
 ## Play Return from Darkness
 
-Choose **Play Return from Darkness**. The first time, select **ISO, XISO
+Choose **Play Return from Darkness**. The first time, select **CHD, ISO, XISO
 or ZIP/TAR archive** and choose your Xbox disc image (title ID 41560026).
 Wait for the import to finish, then tap **Play Return from Darkness** again.
 Allow about 7.3 GiB for a full Xbox ISO or 2.2 GiB for a trimmed XISO,
@@ -122,7 +123,8 @@ The Xbox **Back** button on the overlay goes to the game.
    pack back to the launcher import.
 4. Tap **Play Shinobi Gaisen**. Subsequent launches reuse the imported disc and artwork.
 
-Alternatively, import a **ZIP or TAR archive** from the same menu. TAR.GZ/TGZ,
+For a raw CD CHD, choose **CHD or ZIP/TAR archive** and select the file.
+The game reads the imported CHD directly. You can also import a ZIP or TAR. TAR.GZ/TGZ,
 TAR.XZ/TXZ and TAR.ZST/TZST are supported too. Keep one disc per archive, with
 its CUE and BIN filenames intact. Import runs in the background and needs room
 for both the compressed input and unpacked disc temporarily; the copied archive
@@ -306,7 +308,7 @@ resource imports do not add separate campaigns. See [disc setup](install.md#t1-d
 
 ## Tenchu 2 disc
 
-Tap **Play Tenchu 2**, choose your **Japanese** CUE/BIN folder or archive
+Tap **Play Tenchu 2**, choose your **Japanese** CUE/BIN folder, raw CD CHD or archive
 (SLPS-030.40), and wait for the import. Tap **Play Tenchu 2** again for
 the [original title and campaign](tenchu2-native.md). This works with just
 the Japanese disc. The European edition adds optional English voices and
@@ -326,7 +328,7 @@ toggles both packs; the Tenchu 2 disc is still required.
 
 ## Return from Darkness and Wrath of Heaven
 
-Choose **Import Tenchu 2, Xbox game or another disc… → ISO, XISO or ZIP/TAR archive**.
+Choose **Import Tenchu 2, Xbox game or another disc… → CHD, ISO, XISO or ZIP/TAR archive**.
 Select your Xbox disc image (ISO or XISO) or the USA PS2 ISO. Allow about
 7.3 GiB for a full Xbox copy, 2.2 GiB for a trimmed XISO or 3.7 GiB for PS2. Importing both
 keeps both files. Choose either game in **Quick → Game** to open its stages or reclaim

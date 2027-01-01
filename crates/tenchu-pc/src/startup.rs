@@ -12,7 +12,7 @@ pub(crate) mod chooser;
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the full PS2 ISO. For PlayStation 1 games, select the CUE with its BIN files nearby. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
+const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the PS2 ISO or DVD CHD. For PlayStation 1 games, select the CUE with its BIN files nearby or a raw CD CHD. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {

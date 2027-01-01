@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.88.0 — 2027-01-01
+
 ### Controls and camera
 
 - **F1 → General → Controls** saves keyboard and controller bindings for

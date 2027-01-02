@@ -7,10 +7,27 @@ use tenchu_assets::pixels::{Image, image_id};
 
 mod actors;
 pub mod batches;
+mod catalog;
 pub mod interpolation;
 mod visibility;
 
-pub type Artwork = BTreeMap<String, Image>;
+pub type Artwork = BTreeMap<String, Arc<Image>>;
+
+/// The host may defer work on disc-backed replacements until the first draw.
+pub trait Replacements {
+    fn is_empty(&self) -> bool;
+    fn resolve<'a>(&self, id: &str, original: &dyn Fn() -> &'a Image) -> Option<Arc<Image>>;
+}
+
+impl Replacements for Artwork {
+    fn is_empty(&self) -> bool {
+        self.is_empty()
+    }
+
+    fn resolve<'a>(&self, id: &str, _: &dyn Fn() -> &'a Image) -> Option<Arc<Image>> {
+        self.get(id).cloned()
+    }
+}
 
 /// Command addresses for the current frame only. Kept out of PSP address space.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -227,7 +244,7 @@ struct Entry {
     palette: Vec<u8>,
     id: Option<String>,
     filter: (u16, bool),
-    replacement: bool,
+    replacement: Option<std::sync::Weak<Image>>,
     levels: Levels,
 }
 
@@ -278,21 +295,23 @@ impl Cache {
         &mut self,
         tex: Texture,
         mem: &[u8],
-        replacement: Option<&Image>,
+        replacement: Option<&Arc<Image>>,
         filter: (u16, bool),
     ) -> Levels {
         let entry = self.entry(tex, mem);
         if entry.filter == filter
             && !entry.levels.is_empty()
-            && replacement.map_or(!entry.replacement, |r| {
-                entry.replacement && entry.levels.first() == Some(r)
-            })
+            && match (&entry.replacement, replacement) {
+                (None, None) => true,
+                (Some(old), Some(image)) => std::ptr::eq(old.as_ptr(), Arc::as_ptr(image)),
+                _ => false,
+            }
         {
             return entry.levels.clone();
         }
         let (upscale, mipmaps) = filter;
         let base = if let Some(img) = replacement {
-            img.clone()
+            (**img).clone()
         } else if upscale > 1 {
             tex.image(mem).upscale(upscale)
         } else {
@@ -312,7 +331,7 @@ impl Cache {
             }
         }
         let bytes = levels.iter().map(|l| l.rgba.len()).sum::<usize>();
-        entry.replacement = replacement.is_some();
+        entry.replacement = replacement.map(Arc::downgrade);
         entry.filter = filter;
         entry.levels = levels.into();
         let result = entry.levels.clone();
@@ -338,10 +357,10 @@ struct Raster<'a> {
     width: usize,
     height: usize,
     material: Option<&'a Image>,
-    replacements: Option<&'a Artwork>,
+    replacements: Option<&'a dyn Replacements>,
     export: Option<Artwork>,
-    selected: Option<&'a Image>,
-    textures: HashMap<Texture, Option<&'a Image>>,
+    selected: Option<Arc<Image>>,
+    textures: HashMap<Texture, Option<Arc<Image>>>,
     mem: &'a [u8],
     image: Vec<u32>,
     depth: Vec<f32>,
@@ -360,12 +379,12 @@ impl Game {
     pub fn render(&self) -> Vec<u8> {
         self.render_with(&Artwork::new())
     }
-    pub fn render_with(&self, artwork: &Artwork) -> Vec<u8> {
+    pub fn render_with(&self, artwork: &dyn Replacements) -> Vec<u8> {
         self.render_frame(artwork, Options::default(), |_| {})
     }
     pub fn render_frame(
         &self,
-        artwork: &Artwork,
+        artwork: &dyn Replacements,
         options: Options,
         mut effects: impl FnMut(Frame<'_>),
     ) -> Vec<u8> {
@@ -671,18 +690,23 @@ impl<'a> Raster<'a> {
                 clamp: 0,
                 ..self.tex
             };
-            self.selected = *self.textures.entry(key).or_insert_with(|| {
-                let mut cache = self.game.textures.borrow_mut();
-                let entry = cache.entry(key, self.mem);
-                let id = entry.id.get_or_insert_with(|| {
-                    let original = key.image(self.mem);
-                    image_id(original.size.map(|v| v as u16), &original.rgba)
-                });
-                if let Some(out) = &mut self.export {
-                    out.insert(id.clone(), key.image(self.mem));
-                }
-                self.replacements.and_then(|map| map.get(&*id))
-            });
+            self.selected = self
+                .textures
+                .entry(key)
+                .or_insert_with(|| {
+                    let mut cache = self.game.textures.borrow_mut();
+                    let entry = cache.entry(key, self.mem);
+                    let original = std::cell::OnceCell::new();
+                    let decode = || original.get_or_init(|| key.image(self.mem));
+                    let id = entry.id.get_or_insert_with(|| {
+                        image_id(decode().size.map(|v| v as u16), &decode().rgba)
+                    });
+                    if let Some(out) = &mut self.export {
+                        out.insert(id.clone(), Arc::new(decode().clone()));
+                    }
+                    self.replacements.and_then(|map| map.resolve(id, &decode))
+                })
+                .clone();
         } else {
             self.selected = None;
         }
@@ -710,7 +734,7 @@ impl<'a> Raster<'a> {
                 self.game.textures.borrow_mut().pyramid(
                     tex,
                     self.mem,
-                    self.selected,
+                    self.selected.as_ref(),
                     if screen {
                         (1, false)
                     } else {
@@ -1100,7 +1124,7 @@ impl<'a> Raster<'a> {
     fn filtered(&self, mut uv: Vec2, index: usize) -> Vec4 {
         let s = &self.options;
         let tex = self.tex;
-        let mut image = self.selected;
+        let mut image = self.selected.as_deref();
         let mut count = 1;
         let mut axis = Vec2::ZERO;
         let mut close = true;
@@ -1186,7 +1210,7 @@ impl<'a> Raster<'a> {
             }
         } else if r[0x1e] != 0 && self.tex.base != 0 {
             color *= if screen {
-                self.tex.sample(self.mem, uv, self.selected)
+                self.tex.sample(self.mem, uv, self.selected.as_deref())
             } else {
                 self.filtered(uv, i)
             };

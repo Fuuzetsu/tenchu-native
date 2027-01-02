@@ -165,6 +165,48 @@ and displays its own console. Each device reads its own game files. Room play le
 saves unchanged.
 There is no connection to physical PSPs.
 
+## HD artwork
+
+With Tenchu Native v0.94.0 or newer, open **F1 → Visual assets → Shinobi
+Taizen HD artwork → Download and install**. Enable **Replacement artwork**
+and leave Retro comparison off. Use **Settings** on a touch screen.
+For manual installation, download
+[`tenchu-taizen-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)
+and put it beside the executable or Linux launcher. On Android select
+**Import Shinobi Taizen HD artwork** in the launcher. Keep your Japanese
+PSP disc connected. The pack is optional. The same textures work in all
+five European languages with Time of the Assassins connected.
+
+Version 1 covers 1,864 distinct textures across 13 stage archives and the
+model and equipment tables. It blends 134 generated paintings with the
+original colors, adds material detail to 1,546 scenery textures and uses
+bicubic resizing alone on the other 184. Every texture keeps the disc's
+alpha mask and has two or four times the original dimensions. The pack
+leaves interface art, fonts, movies and audio alone. See the
+[artwork inventory](../artwork/taizen/README.md) for details.
+
+Toggle **Replacement artwork** to compare textures while keeping the
+other graphics settings. **F8** restores the original presentation until
+you press it again. Modern High and Ultra preserve your artwork choice.
+The in-game benchmark uses the same artwork as the mission.
+
+For a private catalog of texture IDs, PNGs and their uses, export to a
+new directory. To compare a fixed frame, select an archive, unpacked pack
+or loose PNG folder with `--artwork`.
+
+```sh
+tenchu-native export-taizen-artwork '/games/Shinobi Taizen.chd' my-catalog
+tenchu-native render-taizen '/games/Shinobi Taizen.chd' hd.png \
+  --mission 16 --character rikimaru --artwork tenchu-taizen-hd.tar.zst
+```
+
+To edit recipes, extract the pack to `assets/hd-taizen/` and choose
+**Use local pack** if a download is installed. You can also set
+`TENCHU_TAIZEN_ASSET_PACK` to the archive or the directory containing
+`pack.json`. An empty value disables automatic selection. A pack chosen
+with **Use folder…** or `--artwork` takes priority over that variable.
+Use **Reload asset pack** after edits. Keep disc exports private.
+
 ## Swap resources
 
 - In **F1 → Player model**, pick a connected disc and search for a
@@ -178,7 +220,8 @@ There is no connection to physical PSPs.
 - On desktop, **F1 → Visual assets → Texture replacements → Export originals…** writes the current frame's textures
   as PNGs and skips existing files. Put edited PNGs in a folder with the
   same filenames, choose **Use folder…**, then **Reload** after edits.
-  Unmatched textures still come from the disc. **Reset** clears the folder.
+  A loose PNG overrides the same ID in the HD pack. Other textures use
+  the pack when available, then the disc. **Reset** clears the folder.
 - Open **F1 → Custom audio** to select a looping cue
   from another connected game or import a local file. The music pickers
   in Kurenai and Return from Darkness also offer **Taizen / ToTA**.

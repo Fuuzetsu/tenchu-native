@@ -140,6 +140,14 @@ save data, settings, custom content and separately installed HD packs are kept.
 
 ## Add HD artwork
 
+For **Shinobi Taizen**, use v0.94.0 or newer and choose **F1 → Visual assets
+→ Shinobi Taizen HD artwork → Download and install**. Enable **Replacement
+artwork**. For manual installation, put `tenchu-taizen-hd.tar.zst` from
+[taizen-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)
+beside the executable or Linux launcher, or use **Import Shinobi Taizen HD
+artwork** on Android. Keep your Japanese PSP disc connected.
+The [Taizen guide](taizen.md#hd-artwork) covers loose PNGs and pack editing.
+
 For **Tenchu Kurenai**, use v0.86.0 or newer and open **F1 → Visual assets →
 Tenchu Kurenai HD artwork → Download and install**. Enable **Replacement
 artwork**. For manual installation, put `tenchu-kurenai-hd.tar.zst` from
@@ -158,7 +166,7 @@ The game download and HD pack are separate. A graphics preset cannot supply a
 missing pack.
 
 On desktop or Android, open **F1 → Visual assets** (Settings on touch screens)
-and choose **Download and install** beside the corresponding game. All three packs
+and choose **Download and install** beside the corresponding game. All five packs
 can be installed independently. The menu shows the version, download size
 and progress, and offers cancellation. The game verifies the archive's size,
 SHA-256 and contents before activating it, then reloads the artwork. If download
@@ -168,8 +176,9 @@ Ultra, keep your existing artwork preference.
 
 Downloaded packs live in your user data directory under
 `tenchu-native/artwork` and survive game upgrades. They take priority
-over packs bundled beside the executable. `TENCHU_ASSET_PACK`, `TENCHU2_ASSET_PACK`
-and `TENCHU_RFD_ASSET_PACK` take priority over downloads, including an empty value
+over packs bundled beside the executable. `TENCHU_ASSET_PACK`, `TENCHU2_ASSET_PACK`,
+`TENCHU_RFD_ASSET_PACK`, `TENCHU_KURENAI_ASSET_PACK` and
+`TENCHU_TAIZEN_ASSET_PACK` take priority over downloads, including an empty value
 to disable the corresponding pack. `TENCHU_ARTWORK_DOWNLOADS` can move the download
 directory. **Use local pack** switches back to a bundled or manually imported
 pack without deleting the download. Manual installation and Android's local archive import still work.

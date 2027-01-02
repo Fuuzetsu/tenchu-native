@@ -173,10 +173,8 @@ impl Session {
             }
             Edit::Change(ReloadAssets, _) => {
                 self.artwork = artwork::load(self.settings.taizen.artwork.as_deref())?;
-                self.notify(format!(
-                    "Loaded {} replacement textures.",
-                    self.artwork.len()
-                ));
+                self.panel.artwork_status = self.artwork.status();
+                self.notify(self.panel.artwork_status.clone());
             }
             Edit::Change(RfdMoveset(0), _) | Edit::Reset(RfdMoveset(0)) => {
                 let style = &mut self.settings.taizen.style;

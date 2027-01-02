@@ -2,7 +2,7 @@
 use crate::Game;
 
 impl Game {
-    fn string(&self, p: i32) -> String {
+    pub(crate) fn string(&self, p: i32) -> String {
         let memory = self.memory.borrow();
         let tail = &memory[p as usize..];
         let len = tail.iter().take(512).take_while(|&&b| b != 0).count();

@@ -1,6 +1,6 @@
 //! Device-independent triangles after skinning, near clipping and projection.
 //! A host can rasterize these in draw order instead of uploading a CPU bitmap.
-use super::{Artwork, Game, Levels, Options, Raster, Vertex, rgba};
+use super::{Game, Levels, Options, Raster, Replacements, Vertex, rgba};
 use glam::{Vec2, Vec4};
 use std::sync::Arc;
 
@@ -30,7 +30,7 @@ pub struct Batches {
 
 impl Game {
     /// Returns None for commands that need the software renderer.
-    pub fn render_batches(&self, artwork: &Artwork, options: Options) -> Option<Batches> {
+    pub fn render_batches(&self, artwork: &dyn Replacements, options: Options) -> Option<Batches> {
         let memory = self.memory.borrow();
         let mut raster = Raster::new(self, &memory, options, true);
         if !artwork.is_empty() {

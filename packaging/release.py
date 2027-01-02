@@ -31,11 +31,11 @@ VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|r
 
 def artwork_releases(root):
     releases = [json.loads((root / "artwork/release.json").read_text())]
-    for game in ("tenchu2", "rfd", "kurenai"):
+    for game in ("tenchu2", "rfd", "kurenai", "taizen"):
         path = root / "artwork" / game / "release.json"
         if path.is_file():
             releases.append(json.loads(path.read_text()))
-    for artwork, prefix in zip(releases, ("", "tenchu2-", "rfd-", "kurenai-")):
+    for artwork, prefix in zip(releases, ("", "tenchu2-", "rfd-", "kurenai-", "taizen-")):
         if not re.fullmatch(prefix + r"artwork-v[1-9][0-9]*", artwork["tag"]):
             raise ValueError("Invalid artwork release tag")
     return releases
@@ -132,6 +132,13 @@ def release_notes(root, ref):
             f"\nTenchu Kurenai HD artwork from {label(artwork[3])} "
             "is available through **F1 → Visual assets** or as `tenchu-kurenai-hd.tar.zst`. "
             "You still need your Japanese PS2 game disc (SLPS-25384).\n"
+        )
+    if len(artwork) >= 5:
+        body += (
+            f"\nShinobi Taizen HD artwork from {label(artwork[4])} "
+            "is available through **F1 → Visual assets** or as `tenchu-taizen-hd.tar.zst`. "
+            "Keep your Japanese PSP disc (ULJS-00018) connected. "
+            "See the [artwork guide](docs/taizen.md#hd-artwork) for local overrides.\n"
         )
     if github:
         body = body.replace("](docs/", f"]({github}/blob/{revision}/docs/")

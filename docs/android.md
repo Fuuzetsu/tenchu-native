@@ -68,6 +68,12 @@ for the opening movie, cutscenes and music. Press **Start** to skip a movie.
 See the
 [Taizen guide](taizen.md) for controls, missions and saves.
 
+For optional HD textures, choose **Settings → Visual assets → Shinobi
+Taizen HD artwork → Download and install**. You can also download
+[`tenchu-taizen-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)
+and select **Import Shinobi Taizen HD artwork (.tar.zst)…** in the launcher.
+Enable **Replacement artwork** and turn Retro comparison off.
+
 ## Play Tenchu Kurenai
 
 Choose **Play Tenchu Kurenai**, then **CHD, ISO, XISO or ZIP/TAR archive**.

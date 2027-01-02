@@ -5,6 +5,7 @@ use crate::online::artwork::Artwork;
 const GAISEN: (&str, &str) = ("hd", "tenchu-hd.tar.zst");
 const TENCHU2: (&str, &str) = ("hd-tenchu2", "tenchu2-hd.tar.zst");
 const KURENAI: (&str, &str) = ("hd-kurenai", "tenchu-kurenai-hd.tar.zst");
+const TAIZEN: (&str, &str) = ("hd-taizen", "tenchu-taizen-hd.tar.zst");
 const RFD: (&str, &str) = ("hd-rfd", "tenchu-rfd-hd.tar.zst");
 
 pub fn configured_root() -> Option<PathBuf> {
@@ -19,6 +20,10 @@ pub fn configured_rfd_root() -> Option<PathBuf> {
 
 pub fn configured_kurenai_root() -> Option<PathBuf> {
     configured("TENCHU_KURENAI_ASSET_PACK", KURENAI, Some(Artwork::Kurenai))
+}
+
+pub fn configured_taizen_root() -> Option<PathBuf> {
+    configured("TENCHU_TAIZEN_ASSET_PACK", TAIZEN, Some(Artwork::Taizen))
 }
 
 fn configured(variable: &str, names: (&str, &str), artwork: Option<Artwork>) -> Option<PathBuf> {

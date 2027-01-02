@@ -120,9 +120,7 @@ fn show_on_screen(
         }
         return edits;
     }
-    if runtime != Runtime::Taizen
-        && crate::online::ui::artwork_changed(&mut menu.artwork_generation)
-    {
+    if crate::online::ui::artwork_changed(&mut menu.artwork_generation) {
         edits.push(Edit::Change(Item::ReloadAssets, 1));
     }
     menu.hovered = None;
@@ -575,9 +573,7 @@ fn section_controls(
         ui.separator();
     }
     if menu.page == Page::Assets {
-        if runtime != Runtime::Taizen {
-            crate::online::ui::artwork(ui, runtime);
-        }
+        crate::online::ui::artwork(ui, runtime);
         if !menu.artwork_status.is_empty() {
             ui.collapsing("Artwork details", |ui| {
                 ui.label(&menu.artwork_status);

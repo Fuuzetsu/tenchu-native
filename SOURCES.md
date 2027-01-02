@@ -20584,6 +20584,13 @@ isolated presentation checks, not ordinary-play retail replay validation.
 
 ## Shinobi Taizen for PSP
 
+The artwork exporter reads the ULJS-00018 v1.02 `modelTextures`,
+`commonTextures` (equipment slots 12–16) and `mapFiles` tables and decodes
+the referenced PSP texture pages with the display-list renderer. The
+[artwork provenance](artwork/taizen/provenance.json) records each usage,
+generated painting or material, including the generated inputs shared
+with `kurenai-artwork-v1` and `rfd-artwork-v5`. Disc exports stay private.
+
 The source for `crates/tenchu-taizen` is the owner's
 `../tenchu-taizen-decomp` checkout at
 `35ea3d4557579a9bdab38fd747d0ada7018dd8f4`. The matching target is

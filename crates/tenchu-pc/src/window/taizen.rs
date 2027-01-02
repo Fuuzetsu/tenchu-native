@@ -16,7 +16,7 @@ use std::{
 use tenchu_assets::Result;
 use tenchu_taizen::{
     Assets, Game, Input, Language, Localization, Saves,
-    render::{Artwork, HEIGHT, WIDTH},
+    render::{HEIGHT, WIDTH},
 };
 use winit::{
     application::ApplicationHandler,
@@ -27,6 +27,7 @@ use winit::{
 };
 
 mod artwork;
+use artwork::Library as Artwork;
 mod command;
 mod display;
 mod edit;
@@ -215,10 +216,11 @@ impl Application {
             Ok(art) => art,
             Err(e) => {
                 notice = e;
-                Artwork::new()
+                Artwork::default()
             }
         };
         let mut panel = settings::menu::Menu::indexed();
+        panel.artwork_status = artwork.status();
         panel.open = !notice.is_empty();
         panel.notice = notice;
         panel.player_models.push((String::new(), "Original".into()));

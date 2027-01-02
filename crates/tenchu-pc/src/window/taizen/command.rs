@@ -99,6 +99,18 @@ impl Launch {
     }
 }
 pub(crate) fn command(args: &[OsString]) -> Result<()> {
+    if args[0] == "export-taizen-artwork" {
+        if args.len() != 3 {
+            return Err(
+                "Usage: tenchu-native export-taizen-artwork GAME.iso|GAME.chd DIRECTORY".into(),
+            );
+        }
+        let assets = Assets::open(source::open_disc(args[1].as_ref())?)?;
+        let game = Game::new(assets, Language::Japanese)?;
+        return crate::visuals::export_artwork("Shinobi Taizen", args[2].as_ref(), |save| {
+            game.scene_textures(save)
+        });
+    }
     let render = args[0] == "render-taizen";
     if args[0] == "import-assassins" || args[0] == "import-taizen" {
         if args.len() != 2 {

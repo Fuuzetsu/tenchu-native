@@ -19,6 +19,7 @@ pub(super) struct Benchmark {
 impl Session {
     pub(super) fn benchmark_ui(&mut self, ui: &mut egui::Ui) {
         ui.label("Compare presets using the software renderer and image effects. Live GPU rendering at 2× and 3× can be faster.");
+        ui.weak(&self.panel.artwork_status);
         if !self.game.playing() {
             ui.weak("Start a mission to benchmark the current scene.");
             return;
@@ -169,7 +170,7 @@ impl Session {
         if !flags.contains(wgpu::DownlevelFlags::ANISOTROPIC_FILTERING) {
             options.anisotropy = 1;
         }
-        let empty = Artwork::new();
+        let empty = Artwork::default();
         let art = if g.asset_pack { &self.artwork } else { &empty };
         if let Some(frame) = game.render_batches(art, options)
             && gpu::Renderer::supported(&gpu.device, &frame)
@@ -392,7 +393,7 @@ fn render(
     let s = s.rendering();
     let g = &s.graphics;
     let daylight = w.clock.sample(&g.sky, w.alpha());
-    let blank = Artwork::new();
+    let blank = Artwork::default();
     game.render_frame(if g.asset_pack { art } else { &blank }, options, |mut f| {
         if active && !retro && lens.world().is_finite() {
             let mut layer = Layer {
@@ -667,6 +668,7 @@ mod tests {
         let mut session = Application::new(assets, launch)?.session;
         let s = &mut session;
         s.settings.graphics = Graphics::default();
+        s.settings.graphics.asset_pack = false;
         s.settings.retro = false;
         s.settings.taizen.resolution = 1;
         s.settings.rewind_seconds = 10;
@@ -719,6 +721,18 @@ mod tests {
         );
         assert!(triangles > 0);
         assert!(original == s.pixels().1);
+        if std::env::var_os("TENCHU_TAIZEN_ASSET_PACK").is_some_and(|path| !path.is_empty()) {
+            s.settings.graphics.asset_pack = true;
+            let painted = s.pixels().1;
+            assert!(painted != original);
+            save("artwork", [WIDTH, HEIGHT], &painted)?;
+            s.settings.retro = true;
+            assert!(s.pixels().1 == original);
+            s.settings.retro = false;
+            assert!(s.pixels().1 == painted);
+            s.settings.graphics.asset_pack = false;
+            assert!(s.pixels().1 == original);
+        }
         s.settings.graphics.weather.mode = settings::WeatherMode::Snowstorm;
         s.world.preview(180, &s.game, &s.settings.graphics);
         let (size, snow) = s.pixels();

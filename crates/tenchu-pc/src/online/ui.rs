@@ -54,7 +54,7 @@ pub fn artwork(ui: &mut egui::Ui, runtime: crate::settings::runtime::Runtime) {
         Runtime::Tenchu2 => Artwork::Tenchu2,
         Runtime::Darkness => Artwork::Darkness,
         Runtime::Kurenai => Artwork::Kurenai,
-        Runtime::Taizen => return,
+        Runtime::Taizen => Artwork::Taizen,
     };
     let pack = |ui: &mut egui::Ui, artwork: Artwork| {
         let release = artwork.release();
@@ -160,6 +160,7 @@ fn download(ui: &mut egui::Ui, artwork: Artwork) {
         Artwork::Tenchu2 => "TENCHU2_ASSET_PACK",
         Artwork::Darkness => "TENCHU_RFD_ASSET_PACK",
         Artwork::Kurenai => "TENCHU_KURENAI_ASSET_PACK",
+        Artwork::Taizen => "TENCHU_TAIZEN_ASSET_PACK",
     };
     if std::env::var_os(variable).is_some() {
         ui.weak(format!(

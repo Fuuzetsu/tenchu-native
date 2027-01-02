@@ -547,7 +547,7 @@ fn confirm_opens_controls_once_and_back_returns_to_options() -> Result<()> {
     assert_eq!(g.i32(step), 200);
     let prompt = |cross| {
         let frame = g.render_frame(
-            &Default::default(),
+            &render::Artwork::new(),
             render::Options {
                 cross_confirm: Some(cross),
                 ..Default::default()
@@ -625,7 +625,7 @@ fn clear_view_extends_geometry_without_changing_the_original_frame() -> Result<(
     let count = |fog, distance| {
         let mut covered = 0;
         g.render_frame(
-            &Default::default(),
+            &render::Artwork::new(),
             render::Options {
                 fog,
                 distance,

@@ -446,10 +446,10 @@ pub fn help(item: Item, fallback: &'static str) -> &'static str {
             "Temporarily show the original 480 × 272 image with disc textures and lighting. F8 returns to your graphics."
         }
         AssetPack => {
-            "Use the selected folder of PNG replacements. Other textures still come from disc."
+            "Use the HD pack and local PNGs for Shinobi Taizen. Download the pack on this page. F8 temporarily restores disc artwork."
         }
         ReloadAssets => {
-            "Read the selected texture folder again. A failed reload keeps the current images."
+            "Reload the Taizen pack and local PNGs. A failed reload keeps the current images."
         }
         Hud => "Show the PSP overlay during play. Menus and cutscenes stay visible.",
         Post => {

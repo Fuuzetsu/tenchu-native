@@ -202,6 +202,19 @@ perform a brief disc-backed gameplay check for the changes before publication.
 
 ## Artwork releases
 
+Shinobi Taizen uses `artwork/taizen/`, `taizen-artwork-vN` and
+`tenchu-taizen-hd.tar.zst` from v0.94.0. Use `export-taizen-artwork` to review
+the private catalog. Set `TENCHU_TAIZEN_DISC` to the Japanese PSP disc and
+`TENCHU_TAIZEN_ASSET_PACK` to the unpacked directory, then repeat with the
+packaged archive. Set `TENCHU_ASSASSINS_DISC` to check all five European
+languages as well. Save comparison frames outside Git with `TAIZEN_VISUALS`.
+
+```sh
+./dev.sh cargo test --release -p tenchu-pc --lib -- --ignored --test-threads=1 \
+  taizen_pack_covers_disc_catalog mission_tools_render_and_branch_from_rewind \
+  hardware_frames_match_the_portable_rasterizer
+```
+
 Tenchu Kurenai uses `artwork/kurenai/`, `kurenai-artwork-vN` and
 `tenchu-kurenai-hd.tar.zst`. Its recipe-based pack requires v0.86.0 or newer.
 Run the catalog check with `TENCHU_KURENAI_CATALOG` pointing to the private

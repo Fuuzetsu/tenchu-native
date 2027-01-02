@@ -55,7 +55,8 @@ public final class LauncherActivity extends Activity {
     GAISEN(11, "Shinobi Gaisen", "tenchu-hd.tar.zst"),
     TENCHU2(13, "Tenchu 2", "tenchu2-hd.tar.zst"),
     DARKNESS(17, "Return from Darkness", "tenchu-rfd-hd.tar.zst"),
-    KURENAI(19, "Tenchu Kurenai", "tenchu-kurenai-hd.tar.zst");
+    KURENAI(19, "Tenchu Kurenai", "tenchu-kurenai-hd.tar.zst"),
+    TAIZEN(20, "Shinobi Taizen", "tenchu-taizen-hd.tar.zst");
 
     final int request;
     final String title, archive;

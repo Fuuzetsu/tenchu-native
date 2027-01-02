@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu Shinobi Taizen
+
+- Install the optional [Shinobi Taizen HD pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)
+  from **F1 → Visual assets** on desktop or **Settings → Visual assets**
+  on Android. It covers 1,864 character, equipment and scenery textures
+  and preserves transparency from your Japanese PSP disc. Use **F8** to
+  compare with the original presentation.
+- Loose PNGs take priority over the pack. Use `export-taizen-artwork` to
+  export the model, equipment and stage texture catalog for local edits.
+
 ## 0.93.1 — 2027-01-02
 
 ### Tenchu Shinobi Taizen

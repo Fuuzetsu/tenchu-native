@@ -49,6 +49,7 @@
             ./artwork/tenchu2/release.json
             ./artwork/rfd/release.json
             ./artwork/kurenai/release.json
+            ./artwork/taizen/release.json
             ./docs/kurenai-artwork.md
             ./COPYING.md
             ./LICENSE
@@ -395,6 +396,7 @@
                 python3 packaging/check-artwork.py --metadata-only ${./artwork/tenchu2}
                 python3 packaging/check-artwork.py --metadata-only ${./artwork/rfd}
                 python3 packaging/check-artwork.py --metadata-only ${./artwork/kurenai}
+                python3 packaging/check-artwork.py --metadata-only ${./artwork/taizen}
                 touch "$out"
               '';
           clippy = rust pkgs {

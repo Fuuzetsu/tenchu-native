@@ -19,7 +19,8 @@ mod location;
 pub(crate) use deferred::Recipes;
 #[cfg(not(target_arch = "wasm32"))]
 pub use location::{
-    configured_kurenai_root, configured_rfd_root, configured_root, configured_tenchu2_root,
+    configured_kurenai_root, configured_rfd_root, configured_root, configured_taizen_root,
+    configured_tenchu2_root,
 };
 
 const MAX_PIXELS: usize = 16 * 1024 * 1024;

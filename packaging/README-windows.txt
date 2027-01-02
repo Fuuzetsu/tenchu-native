@@ -24,6 +24,9 @@ For Shinobi Taizen, connect Time of the Assassins (Europe, ULES-00277)
 in F1 > Settings to add English, French, German, Spanish and Italian.
 F6 opens practice and local multiplayer. Keep the included
 FFmpeg player with the game for Shinobi Taizen music and movies.
+Optional Shinobi Taizen HD artwork is available in F1 > Visual assets.
+Choose Download and install, then enable Replacement artwork. For manual
+installation, place tenchu-taizen-hd.tar.zst beside the game launcher.
 See docs/taizen.md in the source repository.
 
 For Tenchu Kurenai, turn on F1 > General > English menu guide for help

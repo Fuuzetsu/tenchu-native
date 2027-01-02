@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Rendering and artwork
+
 - Shinobi Taizen now uses the GPU at all drawing resolutions, including
   with post-processing, surface detail, weather, sky backdrops, imported
   characters and split-screen. F9 captures the GPU image. The FPS counter
@@ -20,7 +22,7 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   current game. Missing textures keep their disc artwork.
 - Fixed a crash when quitting Taizen on Wayland with NVIDIA graphics.
 
-## 0.94.1 — 2027-01-02
+### Player models, settings and Taizen
 
 - Choose Body, Moves or Both in the connected-disc player galleries.
   Taizen and Kurenai can borrow fighting styles from the other games and
@@ -64,6 +66,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   Start. Launching it normally still plays the intro.
 - The Shinobi Gaisen F6 launcher can open Taizen and connect both the
   Japanese PSP disc and the European Time of the Assassins disc.
+
+## 0.94.1 — 2027-01-02
+
+- Android compilation failed before publication. The next release includes
+  the Taizen and F1 changes. The v0.94.1 tag is unchanged.
 
 ## 0.94.0 — 2027-01-02
 

@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.93.1 — 2027-01-02
+
 ### Tenchu Shinobi Taizen
 
 - RecompLauncher now has separate Shinobi Taizen and Time of the Assassins

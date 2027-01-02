@@ -23,7 +23,8 @@ pub struct Draw {
 pub struct Batches {
     pub clear: u32,
     pub draws: Vec<Draw>,
-    pub vertices: Vec<[[f32; 4]; 4]>,
+    pub vertices: Vec<[[f32; 4]; 6]>,
+    pub overlay: Option<usize>,
     pub(super) unsupported: bool,
 }
 
@@ -66,10 +67,16 @@ impl Raster<'_> {
         };
         let flags = (self.tex.clamp & 1)
             | ((self.tex.clamp >> 7) & 2)
-            | (u32::from(!screen && self.options.bilinear) << 2);
+            | (u32::from(!screen && self.options.bilinear) << 2)
+            | if !screen && self.options.bilinear && self.options.mipmaps {
+                u32::from(self.options.anisotropy.clamp(1, 16)) << 3
+            } else {
+                0
+            };
         let start = batches.vertices.len() as u32;
         let end = start + vertices.len() as u32;
-        if let Some(draw) = batches.draws.last_mut()
+        if Some(batches.draws.len()) != batches.overlay
+            && let Some(draw) = batches.draws.last_mut()
             && draw.pipeline == pipeline
             && draw.sampling == flags
             && match (&draw.texture, texture) {
@@ -91,6 +98,33 @@ impl Raster<'_> {
         let size = Vec2::new(self.tex.width as f32, self.tex.height as f32).max(Vec2::ONE);
         let fog = rgba(r[0xcf]).truncate();
         let test = if r[0x22] != 0 { r[0xdb] } else { 1 };
+        let mut material = Vec4::ZERO;
+        let mut dye = Vec4::ZERO;
+        if self.blood
+            && let Some(tint) = self.options.blood_color
+        {
+            dye = tint.extend(1.);
+        } else if let Some(part) = self.part.filter(|_| !screen) {
+            let m = part.model;
+            if part.weapon {
+                material = Vec4::new(
+                    m.reflect,
+                    m.coat.clamp(0., 1.),
+                    f32::from(m.metal_only),
+                    self.game.frame() as f32 * 0.05,
+                );
+                dye = m.color.extend(2.);
+            } else if let Some(center) = m.wound {
+                material = center.extend(0.);
+                dye = m.color.extend(3.);
+            }
+        }
+        let mag = if screen || !self.options.bilinear {
+            0
+        } else {
+            self.options.magnification
+        };
+        let mode = f32::from(mag) + if self.surface { 4. } else { 0. };
         batches.vertices.extend(vertices.iter().map(|v| {
             let pos = v.position;
             let p = pos.truncate().truncate() * scale + Vec2::new(-1., 1.);
@@ -108,8 +142,10 @@ impl Raster<'_> {
             [
                 [p.x, p.y, z, pos.w],
                 color.to_array(),
-                [uv.x, uv.y, v.fog, 0.],
+                [uv.x, uv.y, v.fog, mode],
                 fog.extend(test as f32).to_array(),
+                material.to_array(),
+                dye.to_array(),
             ]
         }));
     }

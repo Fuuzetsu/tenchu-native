@@ -5,6 +5,11 @@ use std::f32::consts::TAU;
 fn ratio(n: u16) -> f32 {
     f32::from(n) * 0.01
 }
+fn fire_intensity(lighting: &settings::Lighting, tick: u64, index: usize) -> f32 {
+    let t = tick as f32 * 0.53 + index as f32;
+    let flicker = 1. + (t.sin() + (1.7 * t).cos()) * 0.10 * ratio(lighting.flame_motion);
+    ratio(lighting.intensity) * flicker
+}
 fn pixel(p: Vec2, width: usize, height: usize) -> Vec2 {
     (p + Vec2::splat(0.5)) * Vec2::new(2. / width as f32, -2. / height as f32) + Vec2::new(-1., 1.)
 }
@@ -125,12 +130,9 @@ impl Layer<'_, '_> {
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                let t = w.tick as f32 * 0.53 + i as f32;
-                let flicker =
-                    1. + (t.sin() + (1.7 * t).cos()) * 0.10 * ratio(lighting.flame_motion);
                 (
                     *p * 10.,
-                    Vec3::new(1., 0.71, 0.37) * ratio(lighting.intensity) * flicker,
+                    Vec3::new(1., 0.71, 0.37) * fire_intensity(lighting, w.tick, i),
                 )
             })
             .collect();
@@ -305,4 +307,80 @@ impl Layer<'_, '_> {
             }
         }
     }
+}
+
+pub(super) fn gpu_environment(
+    game: &Game,
+    lens: Lens,
+    g: &Graphics,
+    w: &World,
+    movable: Option<Vec3>,
+    size: [u32; 2],
+) -> Option<gpu::Environment> {
+    let clip = lens.world() * Mat4::from_scale(Vec3::splat(0.1));
+    let weather = w.weather.sample(&g.weather, 1.);
+    let lights = scene_lights(game, lens, g, movable);
+    if !clip.is_finite() || lights.len() > 32 || weather.wet + weather.snow + weather.puddles > 0. {
+        return None;
+    }
+    let lighting = &g.lighting;
+    let mut fires = [[0.; 4]; 32];
+    for (i, source) in lights.iter().enumerate() {
+        fires[i] = (*source * 10.)
+            .extend(fire_intensity(lighting, w.tick, i))
+            .to_array();
+    }
+    let water = &g.water;
+    let light = w.clock.sample(&g.sky, 1.);
+    let horizon = light.map_or(Vec3::ZERO, |day| day.horizon.powf(0.45));
+    let direction = light.map_or(Vec3::ZERO, |day| day.direction);
+    let sun = light.map_or(Vec3::ZERO, |day| day.color * day.strength);
+    let tint = light.map_or(Vec3::ONE, |day| {
+        Vec3::ONE.lerp(Vec3::splat(day.ambient) + sun * 0.65, day.relighting)
+    });
+    let uniforms = gpu::Uniforms {
+        clip: clip.to_cols_array_2d(),
+        inverse: clip.inverse().to_cols_array_2d(),
+        eye_exposure: (lens.eye * 10.).extend(ratio(g.exposure)).to_array(),
+        horizon_sky: horizon.extend(f32::from(light.is_some())).to_array(),
+        direction_count: direction.extend(lights.len() as f32).to_array(),
+        sunlight_radius: sun
+            .extend((f32::from(lighting.radius) * 1000.).max(1.))
+            .to_array(),
+        tint_shadows: tint
+            .extend(if lighting.shadows {
+                f32::from(lighting.shadow_count)
+            } else {
+                0.
+            })
+            .to_array(),
+        water: [
+            w.tick as f32 / 30. * ratio(water.flow),
+            1. + water.detail as f32 * 0.4,
+            ratio(water.ripples),
+            f32::from(water.enabled),
+        ],
+        ripple: [
+            if water.reflective {
+                ratio(water.reflections).min(1.)
+            } else {
+                0.
+            },
+            ratio(water.foam),
+            g.weather.resolved(weather.conditions).haze_strength(),
+            weather.flash * 0.55,
+        ],
+        fires,
+    };
+    let mut particles = Particles {
+        clip,
+        width: size[0] as f32,
+        height: size[1] as f32,
+        vertices: Vec::new(),
+    };
+    particles.effects(g, w, game.blood_enabled(), clip);
+    Some(gpu::Environment {
+        uniforms,
+        particles: particles.vertices,
+    })
 }

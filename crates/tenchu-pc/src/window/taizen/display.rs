@@ -133,7 +133,7 @@ impl Session {
         self.surface = None;
         let s = &self.settings;
         let scale = scale(s);
-        if self.capture || self.peer.is_some() || self.media.frame().is_some() || scale == 1 {
+        if self.capture || self.peer.is_some() || self.media.frame().is_some() || s.retro {
             return;
         }
         let (game, world, custom) = if let Some(room) = &self.room {
@@ -149,36 +149,47 @@ impl Session {
             )
         };
         let g = &s.graphics;
-        if game.playing()
-            && !game.menu_controls()
+        let active = game.playing() && !game.menu_controls();
+        if scale == 1 && (!active || g.fog && g.fog_distance <= 100) {
+            return;
+        }
+        let flags = gpu.adapter.get_downlevel_capabilities().flags;
+        if !flags.contains(wgpu::DownlevelFlags::INDEPENDENT_BLEND) {
+            return;
+        }
+        if active
             && (g.post.enabled
-                || g.exposure != 100
-                || g.sky.enabled
                 || g.sky.scenery()
                 || g.weather.mode != settings::WeatherMode::Original
-                || g.water.enabled
-                || g.lighting.enabled
-                || g.effects.active()
-                || g.blood != Default::default()
-                || g.surface_detail != 0
-                || g.anisotropy > 1
-                || g.magnification != 0
-                || g.weapon_reflections != 0
-                || self.debug.light_at(self.lens().eye).is_some())
+                || g.surface_detail != 0)
         {
             return;
         }
-        let (options, _) = frame_options(game, s, world, custom, self.debug.photo_mode);
+        let (mut options, lens) = frame_options(game, s, world, custom, self.debug.photo_mode);
+        if !flags.contains(wgpu::DownlevelFlags::ANISOTROPIC_FILTERING) {
+            options.anisotropy = 1;
+        }
         let empty = Artwork::new();
         let art = if g.asset_pack { &self.artwork } else { &empty };
         if let Some(frame) = game.render_batches(art, options)
             && gpu::Renderer::supported(&gpu.device, &frame)
         {
             let size = [(WIDTH * scale) as u32, (HEIGHT * scale) as u32];
+            let environment = if active {
+                let movable = self.debug.light_at(lens.eye);
+                let Some(environment) =
+                    environment::gpu_environment(game, lens, g, world, movable, size)
+                else {
+                    return;
+                };
+                Some(environment)
+            } else {
+                None
+            };
             let renderer = self
                 .gpu
                 .get_or_insert_with(|| gpu::Renderer::new(&gpu.device));
-            let id = renderer.present(gpu, &frame, size, s.taizen.smooth);
+            let id = renderer.present(gpu, &frame, size, s.taizen.smooth, environment.as_ref());
             self.surface = Some((id, egui::vec2(size[0] as f32, size[1] as f32)));
             self.update = false;
         }
@@ -384,25 +395,30 @@ fn render(
                 frame: &mut f,
                 clip: lens.world() * Mat4::from_scale(Vec3::splat(0.1)),
             };
-            let mut lights = Vec::new();
-            if g.lighting.enabled {
-                if g.lighting.fires {
-                    lights.extend(game.fires());
-                    lights.sort_by(|a, b| {
-                        a.distance_squared(lens.eye)
-                            .total_cmp(&b.distance_squared(lens.eye))
-                    });
-                    lights.truncate(g.lighting.count as usize);
-                }
-                if let Some(p) = movable {
-                    lights.insert(0, p);
-                }
-            }
+            let lights = scene_lights(game, lens, g, movable);
             layer.environment(lens, g, w, daylight, &lights);
-            layer.effects(g, w, game.blood_enabled());
+            layer.effects(g, w, game.blood_enabled(), layer.clip);
             layer.post(g);
         }
     })
+}
+fn scene_lights(game: &Game, lens: Lens, g: &Graphics, movable: Option<Vec3>) -> Vec<Vec3> {
+    let mut lights = Vec::new();
+    if g.lighting.enabled {
+        if g.lighting.fires {
+            lights.extend(game.fires());
+            lights.sort_by(|a, b| {
+                a.distance_squared(lens.eye)
+                    .total_cmp(&b.distance_squared(lens.eye))
+            });
+            lights.truncate(g.lighting.count as usize);
+        }
+        if let Some(p) = movable {
+            lights.insert(0, p);
+        }
+    }
+
+    lights
 }
 fn rgb(v: u32) -> Vec3 {
     let [r, g, b, _] = v.to_le_bytes();
@@ -416,18 +432,27 @@ struct Layer<'a, 'b> {
     frame: &'a mut Frame<'b>,
     clip: Mat4,
 }
+fn project(clip: Mat4, width: f32, height: f32, point: Vec3) -> Option<Vec3> {
+    let p = clip * point.extend(1.);
+    if p.w <= 0. || p.z.abs() > p.w {
+        return None;
+    }
+    let q = p.truncate() / p.w;
+    Some(Vec3::new(
+        (1. + q.x) * width * 0.5,
+        (1. - q.y) * height * 0.5,
+        q.z,
+    ))
+}
+
 impl Layer<'_, '_> {
-    fn project(&self, point: Vec3) -> Option<Vec3> {
-        let p = self.clip * point.extend(1.);
-        if p.w <= 0. || p.z.abs() > p.w {
-            return None;
-        }
-        let q = p.truncate() / p.w;
-        Some(Vec3::new(
-            (1. + q.x) * self.frame.width as f32 * 0.5,
-            (1. - q.y) * self.frame.height as f32 * 0.5,
-            q.z,
-        ))
+    fn project(&self, p: Vec3) -> Option<Vec3> {
+        project(
+            self.clip,
+            self.frame.width as f32,
+            self.frame.height as f32,
+            p,
+        )
     }
     fn blend(&mut self, x: usize, y: usize, z: f32, color: Vec3, opacity: f32) {
         let i = y * self.frame.width + x;
@@ -436,6 +461,8 @@ impl Layer<'_, '_> {
             *dst = pack(rgb(*dst).lerp(color, opacity.clamp(0., 1.)));
         }
     }
+}
+impl Paint for Layer<'_, '_> {
     fn drop(&mut self, pos: Vec3, radius: f32, color: Vec3, soft: bool) {
         let Some(p) = self.project(pos) else { return };
         let r = (radius * self.frame.height as f32 / self.clip.row(3).dot(pos.extend(1.)))
@@ -497,8 +524,11 @@ impl Layer<'_, '_> {
             }
         }
     }
-    fn effects(&mut self, g: &Graphics, w: &World, enabled: bool) {
-        let mut camera = self.clip;
+}
+trait Paint {
+    fn drop(&mut self, pos: Vec3, radius: f32, color: Vec3, soft: bool);
+    fn geometry(&mut self, vertices: &[Vertex], color: Option<Vec3>);
+    fn effects(&mut self, g: &Graphics, w: &World, enabled: bool, mut camera: Mat4) {
         for col in [
             &mut camera.x_axis,
             &mut camera.y_axis,
@@ -543,6 +573,69 @@ impl Layer<'_, '_> {
         self.geometry(&w.weather.geometry(camera, 1., &g.weather).vertices, None);
     }
 }
+
+struct Particles {
+    clip: Mat4,
+    width: f32,
+    height: f32,
+    vertices: Vec<[f32; 10]>,
+}
+
+impl Particles {
+    fn push(&mut self, pos: Vec3, color: Vec3, opacity: f32, uv: Vec2) {
+        self.vertices.push([
+            pos.x, pos.y, pos.z, 1., color.x, color.y, color.z, opacity, uv.x, uv.y,
+        ]);
+    }
+    fn project(&self, point: Vec3) -> Option<Vec3> {
+        project(self.clip, self.width, self.height, point)
+    }
+}
+
+impl Paint for Particles {
+    fn drop(&mut self, pos: Vec3, radius: f32, color: Vec3, soft: bool) {
+        let Some(p) = self.project(pos) else { return };
+        let r = (radius * self.height / self.clip.row(3).dot(pos.extend(1.))).clamp(0.7, 40.);
+        for (x, y) in [
+            (-1., -1.),
+            (1., -1.),
+            (-1., 1.),
+            (-1., 1.),
+            (1., -1.),
+            (1., 1.),
+        ] {
+            let uv = Vec2::new(x, y);
+            self.push(
+                p + r * uv.extend(0.),
+                color,
+                if soft { 1. } else { 0.85 },
+                if soft { uv } else { Vec2::ZERO },
+            );
+        }
+    }
+    fn geometry(&mut self, vertices: &[Vertex], color: Option<Vec3>) {
+        for tri in vertices.chunks_exact(3) {
+            let [Some(a), Some(b), Some(c)] =
+                [0, 1, 2].map(|i| self.project(tri[i].position.into()))
+            else {
+                continue;
+            };
+            for (v, p) in tri.iter().zip([a, b, c]) {
+                self.push(
+                    p,
+                    color.unwrap_or_else(|| tri[0].color.into()),
+                    v.opacity,
+                    if color.is_some() {
+                        Vec2::ZERO
+                    } else {
+                        v.uv.into()
+                    },
+                );
+            }
+        }
+    }
+}
+
 mod environment;
 
 #[cfg(test)]

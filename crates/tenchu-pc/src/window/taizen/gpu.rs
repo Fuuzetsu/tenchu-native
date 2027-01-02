@@ -7,6 +7,9 @@ use std::{
 use tenchu_assets::pixels::Image;
 use tenchu_taizen::render::batches::{Batches, Pipeline};
 use wgpu as w;
+mod composite;
+use composite::Composite;
+pub(super) use composite::{Environment, Uniforms};
 
 const COLOR: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
 const DEPTH: w::TextureFormat = w::TextureFormat::Depth24PlusStencil8;
@@ -81,8 +84,7 @@ fn pipeline(
             write_mask: 255,
         }
     });
-    let attributes =
-        w::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
+    let attributes = w::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4];
     device.create_render_pipeline(&w::RenderPipelineDescriptor {
         label: Some("PSP scene"),
         layout: Some(layout),
@@ -91,7 +93,7 @@ fn pipeline(
             entry_point: Some("vs"),
             compilation_options: Default::default(),
             buffers: &[w::VertexBufferLayout {
-                array_stride: std::mem::size_of::<[[f32; 4]; 4]>() as u64,
+                array_stride: std::mem::size_of::<[[f32; 4]; 6]>() as u64,
                 step_mode: w::VertexStepMode::Vertex,
                 attributes: &attributes,
             }],
@@ -100,11 +102,22 @@ fn pipeline(
             module,
             entry_point: Some("fs"),
             compilation_options: Default::default(),
-            targets: &[Some(w::ColorTargetState {
-                format: COLOR,
-                blend: key.blend.map(blend),
-                write_mask: w::ColorWrites::COLOR,
-            })],
+            targets: &[
+                Some(w::ColorTargetState {
+                    format: COLOR,
+                    blend: key.blend.map(blend),
+                    write_mask: w::ColorWrites::COLOR,
+                }),
+                Some(w::ColorTargetState {
+                    format: COLOR,
+                    blend: None,
+                    write_mask: if key.write_depth {
+                        w::ColorWrites::ALL
+                    } else {
+                        w::ColorWrites::ALPHA
+                    },
+                }),
+            ],
         }),
         primitive: Default::default(),
         depth_stencil: Some(w::DepthStencilState {
@@ -195,6 +208,12 @@ fn upload(
         address_mode_v: wrap(2),
         mag_filter: filter,
         min_filter: filter,
+        mipmap_filter: if sampling >> 3 > 1 {
+            w::FilterMode::Linear
+        } else {
+            w::FilterMode::Nearest
+        },
+        anisotropy_clamp: ((sampling >> 3) as u16).max(1),
         ..Default::default()
     });
     let group = d.create_bind_group(&w::BindGroupDescriptor {
@@ -221,10 +240,13 @@ struct Target {
     color: w::Texture,
     depth: w::TextureView,
     screen: w::TextureView,
+    scene: w::TextureView,
+    mask: w::TextureView,
     smooth: bool,
 }
 pub(super) struct Renderer {
     target: Option<Target>,
+    composite: Option<Composite>,
     id: Option<egui::TextureId>,
     module: w::ShaderModule,
     layout: w::BindGroupLayout,
@@ -278,6 +300,7 @@ impl Renderer {
         });
         Self {
             target: None,
+            composite: None,
             id: None,
             module,
             layout,
@@ -297,12 +320,13 @@ impl Renderer {
         frame: &Batches,
         size: [u32; 2],
         smooth: bool,
+        environment: Option<&Environment>,
     ) -> egui::TextureId {
         let changed = self
             .target
             .as_ref()
             .is_none_or(|t| t.smooth != smooth || [t.color.width(), t.color.height()] != size);
-        self.render(&gpu.device, &gpu.queue, frame, size);
+        self.render(&gpu.device, &gpu.queue, frame, size, environment);
         if changed {
             let target = self.target.as_mut().unwrap();
             target.smooth = smooth;
@@ -320,7 +344,14 @@ impl Renderer {
         }
         self.id.unwrap()
     }
-    fn render(&mut self, d: &w::Device, q: &w::Queue, frame: &Batches, size: [u32; 2]) {
+    fn render(
+        &mut self,
+        d: &w::Device,
+        q: &w::Queue,
+        frame: &Batches,
+        size: [u32; 2],
+        environment: Option<&Environment>,
+    ) {
         use w::TextureUsages as Usage;
         if self
             .target
@@ -336,7 +367,17 @@ impl Renderer {
             let depth = d
                 .create_texture(&descriptor(size, DEPTH, Usage::RENDER_ATTACHMENT))
                 .create_view(&Default::default());
+            let attachment = || {
+                d.create_texture(&descriptor(
+                    size,
+                    COLOR,
+                    Usage::RENDER_ATTACHMENT | Usage::TEXTURE_BINDING,
+                ))
+                .create_view(&Default::default())
+            };
             self.target = Some(Target {
+                scene: attachment(),
+                mask: attachment(),
                 color,
                 screen,
                 depth,
@@ -371,33 +412,94 @@ impl Renderer {
         let buffer = self.buffer.as_ref().unwrap();
         q.write_buffer(buffer, 0, bytes);
         let mut encoder = d.create_command_encoder(&Default::default());
-        {
+        let split = if environment.is_some() {
+            frame.overlay.unwrap_or(frame.draws.len())
+        } else {
+            frame.draws.len()
+        };
+        for overlay in [false, true] {
+            if overlay {
+                let Some(env) = environment else {
+                    break;
+                };
+                self.composite
+                    .get_or_insert_with(|| Composite::new(d))
+                    .draw(d, q, &mut encoder, target, env);
+                if split == frame.draws.len() {
+                    break;
+                }
+            }
+            let range = if overlay {
+                split..frame.draws.len()
+            } else {
+                0..split
+            };
+            let store = if !overlay && split < frame.draws.len() {
+                w::StoreOp::Store
+            } else {
+                w::StoreOp::Discard
+            };
             let mut pass = encoder.begin_render_pass(&w::RenderPassDescriptor {
                 label: Some("PSP display lists"),
-                color_attachments: &[Some(w::RenderPassColorAttachment {
-                    view: &target.screen,
-                    resolve_target: None,
-                    ops: w::Operations {
-                        load: w::LoadOp::Clear(color(frame.clear)),
-                        store: w::StoreOp::Store,
-                    },
-                })],
+                color_attachments: &[
+                    Some(w::RenderPassColorAttachment {
+                        view: if !overlay && environment.is_some() {
+                            &target.scene
+                        } else {
+                            &target.screen
+                        },
+                        resolve_target: None,
+                        ops: w::Operations {
+                            load: if overlay {
+                                w::LoadOp::Load
+                            } else {
+                                w::LoadOp::Clear(color(frame.clear))
+                            },
+                            store: w::StoreOp::Store,
+                        },
+                    }),
+                    Some(w::RenderPassColorAttachment {
+                        view: &target.mask,
+                        resolve_target: None,
+                        ops: w::Operations {
+                            load: w::LoadOp::Clear(w::Color {
+                                r: 1.,
+                                g: 1.,
+                                b: 1.,
+                                a: 0.,
+                            }),
+                            store: if !overlay && environment.is_some() {
+                                w::StoreOp::Store
+                            } else {
+                                w::StoreOp::Discard
+                            },
+                        },
+                    }),
+                ],
                 depth_stencil_attachment: Some(w::RenderPassDepthStencilAttachment {
                     view: &target.depth,
                     depth_ops: Some(w::Operations {
-                        load: w::LoadOp::Clear(1.),
-                        store: w::StoreOp::Discard,
+                        load: if overlay {
+                            w::LoadOp::Load
+                        } else {
+                            w::LoadOp::Clear(1.)
+                        },
+                        store,
                     }),
                     stencil_ops: Some(w::Operations {
-                        load: w::LoadOp::Clear(0),
-                        store: w::StoreOp::Discard,
+                        load: if overlay {
+                            w::LoadOp::Load
+                        } else {
+                            w::LoadOp::Clear(0)
+                        },
+                        store,
                     }),
                 }),
                 ..Default::default()
             });
             pass.set_vertex_buffer(0, buffer.slice(..));
             let mut active = None;
-            for (draw, key) in frame.draws.iter().zip(keys) {
+            for (draw, key) in frame.draws[range.clone()].iter().zip(&keys[range]) {
                 let state = draw.pipeline;
                 if active != Some(state) {
                     pass.set_pipeline(&self.pipelines[&state]);
@@ -415,7 +517,7 @@ impl Renderer {
                     }
                     active = Some(state);
                 }
-                pass.set_bind_group(0, &self.textures[&key].group, &[]);
+                pass.set_bind_group(0, &self.textures[key].group, &[]);
                 pass.draw(draw.vertices.clone(), 0..1);
             }
         }
@@ -515,8 +617,14 @@ mod tests {
             ("mission", 3, true),
             ("mission", 3, false),
             ("mission", 2, false),
+            ("first-run", 1, false),
+            ("first-run", 3, false),
             ("title", 3, true),
         ] {
+            if scene == "first-run" {
+                s.settings.set_visual_preset(settings::presets::MODERN_LOW);
+                s.world.tick(&s.game, &s.settings.graphics);
+            }
             if scene == "title" {
                 s.game = boot(
                     s.game.assets().clone(),
@@ -567,7 +675,10 @@ mod tests {
                     command::encode(file, size.map(|x| x as u32), pixels)?;
                 }
             }
-            assert!(delta < 2., "mean channel error {delta}");
+            assert!(
+                delta < if scene == "first-run" { 10. } else { 2. },
+                "mean channel error {delta}"
+            );
         }
         Ok(())
     }

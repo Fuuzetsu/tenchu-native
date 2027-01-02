@@ -9,7 +9,6 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 - RecompLauncher now has separate Shinobi Taizen and Time of the Assassins
   tiles with shared saves. The European tile uses both PSP discs.
-
 - A tap moves one menu entry. Holding a direction now uses the original
   repeat delay. Fixed repeated action presses while moving the stick.
 - Use one confirm button from the title through Options and save prompts.
@@ -19,8 +18,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Fixed thrown items writing motion and contact data into their hitboxes.
 - Turning off fog now reveals distant terrain, scenery and water beyond
   the black cutoff. Increasing fog distance also extends the visible map.
-- Standard scenes now use the GPU at 2× and 3× resolution, including on
-  Android. Split-screen and advanced effects still use software rendering.
+- The default Modern Low preset now uses the GPU for extended views and
+  higher resolutions on supported devices, including Android. Split-screen
+  and some advanced effects still use software rendering.
 - Android, Linux and Windows downloads now include the decoder for the
   opening, cutscenes and music from the imported discs. Start skips the
   opening.

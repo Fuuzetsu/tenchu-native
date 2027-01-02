@@ -536,6 +536,9 @@ impl<'a> Raster<'a> {
                         && (addr == data::overlayCommands as usize
                             || addr == data::overlayCommands as usize + 114688);
                     if overlay {
+                        if let Some(frame) = self.batches.as_mut() {
+                            frame.overlay.get_or_insert(frame.draws.len());
+                        }
                         effects(Frame {
                             image: &mut self.image,
                             water: &self.water,

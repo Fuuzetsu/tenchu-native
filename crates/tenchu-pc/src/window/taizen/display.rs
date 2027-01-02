@@ -150,7 +150,7 @@ impl Session {
         };
         let g = &s.graphics;
         let active = game.playing() && !game.menu_controls();
-        if scale == 1 && (!active || g.fog && g.fog_distance <= 100) {
+        if scale == 1 && (!active || !g.interpolation && g.fog && g.fog_distance <= 100) {
             return;
         }
         let flags = gpu.adapter.get_downlevel_capabilities().flags;
@@ -311,11 +311,16 @@ fn frame_options(
     let s = s.rendering();
     let g = &s.graphics;
     let b = g.blood;
-    let daylight = w.clock.sample(&g.sky, 1.);
+    let daylight = w.clock.sample(&g.sky, w.alpha());
     let sun = sun::Frame::new(&g.lighting, daylight);
     let active = game.playing() && !game.menu_controls() && !game.in_scene();
     let distance = f32::from(g.fog_distance.max(1)) * 0.01;
-    let lens = game.display_view(custom.unwrap_or_else(|| game.view()), g.fog, distance);
+    let phase = w
+        .animation
+        .phase
+        .filter(|_| active && !retro && g.interpolation);
+    let camera = custom.or_else(|| phase.and_then(|a| w.animation.poses.view(a)));
+    let lens = game.display_view(camera.unwrap_or_else(|| game.view()), g.fog, distance);
     let mut options = Options {
         cross_confirm: game.menu_controls().then_some(s.taizen.cross_confirm),
         fog: !game.playing() || g.fog,
@@ -325,16 +330,15 @@ fn frame_options(
     };
     if active {
         options = Options {
+            pose: phase.and_then(|a| {
+                w.animation
+                    .poses
+                    .sample(game, a, crate::visuals::interpolation::blend_affine)
+            }),
             models: if retro || *g == Graphics::default() {
                 Vec::new()
             } else {
-                w.models(
-                    game,
-                    custom.unwrap_or_else(|| game.view()),
-                    g,
-                    scale,
-                    tint(g),
-                )
+                w.models(game, lens, g, scale, tint(g))
             },
             refinement: g
                 .models
@@ -348,7 +352,7 @@ fn frame_options(
             mipmaps: g.mipmaps,
             anisotropy: g.anisotropy,
             upscale: g.upscale,
-            camera: custom.map(|_| lens.matrix()),
+            camera: camera.map(|_| lens.matrix()),
             bilinear: g.bilinear,
             textures: g.textures,
             shading: g.shading,
@@ -387,7 +391,7 @@ fn render(
     let active = game.playing() && !game.menu_controls();
     let s = s.rendering();
     let g = &s.graphics;
-    let daylight = w.clock.sample(&g.sky, 1.);
+    let daylight = w.clock.sample(&g.sky, w.alpha());
     let blank = Artwork::new();
     game.render_frame(if g.asset_pack { art } else { &blank }, options, |mut f| {
         if active && !retro && lens.world().is_finite() {
@@ -544,7 +548,7 @@ trait Paint {
             }
             self.geometry(&w.blood.pool_geometry().vertices, Some(red));
             self.geometry(&w.blood.temporary_ground_geometry().vertices, Some(red));
-            for (p, _, _) in w.blood.droplets() {
+            for p in w.blood.drop_positions(w.alpha()) {
                 self.drop(
                     p,
                     g.blood.drop_radius(),
@@ -562,7 +566,12 @@ trait Paint {
                 4 if g.effects.scatter => Vec3::new(0.55, 0.4, 0.2),
                 _ => continue,
             };
-            self.drop(p.position, if p.kind == 0 { 22. } else { 12. }, color, true);
+            let position = if p.age == 0 {
+                p.position
+            } else {
+                p.position - p.velocity * (1. - w.alpha())
+            };
+            self.drop(position, if p.kind == 0 { 22. } else { 12. }, color, true);
         }
         if g.weather.footprints {
             self.geometry(
@@ -570,7 +579,10 @@ trait Paint {
                 Some(Vec3::splat(0.19)),
             );
         }
-        self.geometry(&w.weather.geometry(camera, 1., &g.weather).vertices, None);
+        self.geometry(
+            &w.weather.geometry(camera, w.alpha(), &g.weather).vertices,
+            None,
+        );
     }
 }
 

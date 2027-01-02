@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tenchu_assets::pixels::{Image, image_id};
 
 pub mod batches;
+pub mod interpolation;
 mod visibility;
 
 pub type Artwork = BTreeMap<String, Image>;
@@ -54,6 +55,7 @@ struct Part {
 #[derive(Clone)]
 pub struct Options {
     pub models: Vec<Model>,
+    pub pose: Option<interpolation::Sample>,
     pub refinement: u16,
     pub magnification: u16,
     pub relief: u16,
@@ -79,6 +81,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             models: Vec::new(),
+            pose: None,
             refinement: 0,
             magnification: 0,
             relief: 0,
@@ -587,6 +590,16 @@ impl<'a> Raster<'a> {
                     };
                     if i < 11 && j < 16 {
                         self.matrices[i][j] = f32::from_bits(v << 8);
+                        if i <= 8
+                            && offset == 11
+                            && let Some(matrix) = self
+                                .options
+                                .pose
+                                .as_ref()
+                                .and_then(|pose| pose.matrices.get(&p))
+                        {
+                            self.matrices[i] = *matrix;
+                        }
                     }
                     self.reg[op - 1] += 1;
                 }
@@ -620,9 +633,8 @@ impl<'a> Raster<'a> {
                 body == ptr
             };
             if matches {
-                let base = body + field::ActorModel_boneCommands + g.i32(data::drawBuffer) * 1508;
                 self.part = Some(Part {
-                    base: base as usize,
+                    base: interpolation::bone_base(g, body),
                     weapon,
                     model,
                 });
@@ -1363,7 +1375,16 @@ impl Raster<'_> {
         let matrices: [_; 31] = std::array::from_fn(|i| {
             let bind = Mat4::from_cols_array(&model.mesh.inverse_bind[i]);
             let joint = crate::exchange::JOINTS[i] as i32;
-            g.matrix(joints + 272 * joint + field::ModelJoint_transform) * bind
+            let matrix = self
+                .options
+                .pose
+                .as_ref()
+                .and_then(|pose| pose.imported.as_ref())
+                .map_or_else(
+                    || g.matrix(joints + 272 * joint + field::ModelJoint_transform),
+                    |pose| pose[joint as usize],
+                );
+            matrix * bind
         });
         for tri in &model.mesh.triangles {
             let Some(tex) = model.textures.get(tri.texture) else {

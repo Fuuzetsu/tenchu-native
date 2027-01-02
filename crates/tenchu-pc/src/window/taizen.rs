@@ -34,6 +34,7 @@ mod effects;
 mod gpu;
 mod history;
 mod input;
+mod interpolation;
 mod media;
 mod network;
 mod panel;
@@ -457,10 +458,11 @@ impl ApplicationHandler for Application {
             e.set_control_flow(ControlFlow::Wait);
             return;
         };
-        if Instant::now() >= self.next {
+        let deadline = self.redraw_at(&view.window);
+        if Instant::now() >= deadline {
             view.window.request_redraw();
         }
-        e.set_control_flow(ControlFlow::WaitUntil(self.next));
+        e.set_control_flow(ControlFlow::WaitUntil(deadline));
     }
     fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let Some(view) = self.view.as_mut().filter(|v| v.window.id() == id) else {
@@ -502,6 +504,7 @@ impl ApplicationHandler for Application {
             }
             WindowEvent::RedrawRequested => {
                 let result = self.advance().and_then(|_| {
+                    self.sample_animation();
                     let view = self.view.as_mut().unwrap();
                     let s = &mut self.session;
                     let win = &view.window;

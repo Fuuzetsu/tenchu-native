@@ -37,6 +37,8 @@ pub(super) struct Particle {
 }
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct World {
+    #[serde(skip)]
+    pub animation: interpolation::Animation,
     pub overrides: BTreeMap<usize, tenchu_core::ai::profiles::Overrides>,
     #[serde(skip)]
     pub floor: Option<Surfaces>,
@@ -114,6 +116,12 @@ const STAIN: Image = Image {
     palette: 0,
 };
 impl World {
+    pub(super) fn alpha(&self) -> f32 {
+        self.animation.phase.unwrap_or(1.)
+    }
+    pub(super) fn seconds(&self) -> f32 {
+        (self.tick as f32 - (1. - self.alpha())) / tenchu_taizen::TICK_RATE as f32
+    }
     pub(super) fn rebind(&mut self, g: &Game) {
         self.floor = Some(floor(g));
     }
@@ -139,7 +147,7 @@ impl World {
         scale: usize,
         color: Vec3,
     ) -> Vec<tenchu_taizen::render::Model> {
-        let motion = self.motion.sample(1.);
+        let motion = self.motion.sample(self.alpha());
         let b = s.blood;
         let blood = g.blood_enabled() && b.amount != 0;
         g.actors()
@@ -199,6 +207,7 @@ impl World {
         }
     }
     pub(super) fn tick(&mut self, g: &Game, s: &Graphics) {
+        self.animation.tick(g, s.interpolation);
         if !g.playing() {
             if self.tick != 0 {
                 *self = Self::default();

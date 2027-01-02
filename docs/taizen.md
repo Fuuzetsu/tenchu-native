@@ -95,13 +95,19 @@ Press **F1** and type a setting or tool into search. The star pins a
 setting. **Changed** lists values that differ from their defaults.
 
 - **Graphics** selects presets, filtering and the PSP drawing resolution.
-  The original 480 × 272 image uses the software renderer. Higher
-  resolutions (960 × 544 and 1440 × 816) and extended views use the GPU
-  on supported devices. **Modern Low** includes GPU lighting, water and
+  Original uses the software renderer at 480 × 272. Higher resolutions
+  (960 × 544 and 1440 × 816), extended views and smooth animation can
+  use the GPU. **Modern Low** includes GPU lighting, water and
   blood. Split-screen, screenshots, imported meshes, custom weather,
   surface detail, sky backdrops and post-processing can switch to software
-  rendering. **Tools → Benchmarks** compares presets on that renderer. F8 temporarily switches to the original
-  graphics without changing combat or disc selection.
+  rendering. **Tools → Benchmarks** compares presets on that renderer.
+  F8 temporarily switches to the original graphics.
+- **Graphics → Smooth model motion** draws poses, weapons, moving items
+  and the game camera between the original 30 Hz updates. Modern presets
+  enable it. On a 60 Hz display this gives two frames per tick if the
+  renderer can keep up. Displayed motion can trail by up to one tick.
+  Pause, frame step, Original and F8 show the exact pose. Game input,
+  combat, menus, music and movies keep their original timing.
 - Increase **Fog distance** to see more terrain. Turn **Black distance fog** off to see
   the map, scenery and water beyond the original black cutoff. This leaves
   enemy sight, active characters and item visibility rules unchanged.

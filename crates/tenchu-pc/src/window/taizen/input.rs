@@ -31,7 +31,7 @@ impl Session {
 }
 
 impl Application {
-    fn rate(&self) -> u32 {
+    pub(super) fn rate(&self) -> u32 {
         let s = &self.session;
         if s.peer.is_some() {
             100

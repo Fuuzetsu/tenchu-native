@@ -83,6 +83,13 @@ impl Blood {
         self.drops.iter().map(|d| (d.position, d.velocity, d.kind))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn drop_positions(&self, alpha: f32) -> impl Iterator<Item = Vec3> + '_ {
+        self.drops
+            .iter()
+            .map(move |d| d.previous.lerp(d.position, alpha))
+    }
+
     pub(crate) fn append_drops(
         &self,
         camera: Matrix,

@@ -94,7 +94,7 @@ impl Layer<'_, '_> {
         day: Option<Daylight>,
         lights: &[Vec3],
     ) {
-        let weather = w.weather.sample(&g.weather, 1.);
+        let weather = w.weather.sample(&g.weather, w.alpha());
         let rain = g.weather.resolved(weather.conditions);
         let wet = weather.wet + weather.snow + weather.puddles > 0.;
         let water = &g.water;
@@ -107,7 +107,7 @@ impl Layer<'_, '_> {
         let sky = Sky {
             sky,
             light: day,
-            time: w.tick as f32 / 30.,
+            time: w.seconds(),
             skybox,
         };
         let haze = rain.haze_strength();
@@ -318,7 +318,7 @@ pub(super) fn gpu_environment(
     size: [u32; 2],
 ) -> Option<gpu::Environment> {
     let clip = lens.world() * Mat4::from_scale(Vec3::splat(0.1));
-    let weather = w.weather.sample(&g.weather, 1.);
+    let weather = w.weather.sample(&g.weather, w.alpha());
     let lights = scene_lights(game, lens, g, movable);
     if !clip.is_finite() || lights.len() > 32 || weather.wet + weather.snow + weather.puddles > 0. {
         return None;
@@ -331,7 +331,7 @@ pub(super) fn gpu_environment(
             .to_array();
     }
     let water = &g.water;
-    let light = w.clock.sample(&g.sky, 1.);
+    let light = w.clock.sample(&g.sky, w.alpha());
     let horizon = light.map_or(Vec3::ZERO, |day| day.horizon.powf(0.45));
     let direction = light.map_or(Vec3::ZERO, |day| day.direction);
     let sun = light.map_or(Vec3::ZERO, |day| day.color * day.strength);
@@ -355,7 +355,7 @@ pub(super) fn gpu_environment(
             })
             .to_array(),
         water: [
-            w.tick as f32 / 30. * ratio(water.flow),
+            w.seconds() * ratio(water.flow),
             1. + water.detail as f32 * 0.4,
             ratio(water.ripples),
             f32::from(water.enabled),

@@ -269,6 +269,7 @@ pub fn supported(item: Item) -> bool {
             | WeaponBloodFlow
             | CharacterRefinement
             | ModelDetail
+            | Interpolation
             | SmoothModels
             | Upscale
             | Filtering
@@ -571,6 +572,7 @@ fn shared_pages_have_taizen_controls() {
         }
     }
     for item in [
+        Item::Interpolation,
         Item::Weather,
         Item::BloodPreset,
         Item::Randomizer,

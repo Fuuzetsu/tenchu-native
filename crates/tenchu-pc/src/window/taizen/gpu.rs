@@ -619,11 +619,23 @@ mod tests {
             ("mission", 2, false),
             ("first-run", 1, false),
             ("first-run", 3, false),
+            ("interpolated", 1, true),
             ("title", 3, true),
         ] {
             if scene == "first-run" {
                 s.settings.set_visual_preset(settings::presets::MODERN_LOW);
                 s.world.tick(&s.game, &s.settings.graphics);
+            }
+            if scene == "interpolated" {
+                for _ in 0..45 {
+                    s.game.tick(Input {
+                        y: 0,
+                        ..Default::default()
+                    })?;
+                    s.world.tick(&s.game, &s.settings.graphics);
+                }
+                assert!(s.world.animation.poses.ready(&s.game));
+                s.world.animation.phase = Some(0.5);
             }
             if scene == "title" {
                 s.game = boot(

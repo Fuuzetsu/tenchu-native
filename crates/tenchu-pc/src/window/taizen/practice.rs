@@ -237,7 +237,12 @@ impl Session {
             .collect();
     }
     pub(super) fn lens(&self) -> Lens {
-        let mut view = self.game.view();
+        let mut view = self
+            .world
+            .animation
+            .phase
+            .and_then(|a| self.world.animation.poses.view(a))
+            .unwrap_or_else(|| self.game.view());
         if let Some(c) = self.debug.camera.or(self.debug.follow_camera) {
             view.eye = c.position;
             view.focus = c.position + c.forward();

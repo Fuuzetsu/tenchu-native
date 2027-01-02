@@ -121,6 +121,8 @@ fn moving_poses_and_camera_are_display_only() -> Result<()> {
     app.focused = true;
     let s = &mut app.session;
     s.settings.graphics = Default::default();
+    // The pose endpoints below use the disc textures from Game::render.
+    s.settings.graphics.asset_pack = false;
     s.settings.graphics.interpolation = true;
     s.settings.retro = false;
     s.debug.speed = 100;

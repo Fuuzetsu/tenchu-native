@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.94.0 — 2027-01-02
+
 ### Tenchu Shinobi Taizen
 
 - Install the optional [Shinobi Taizen HD pack](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)

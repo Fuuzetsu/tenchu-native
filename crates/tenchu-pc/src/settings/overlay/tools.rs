@@ -79,7 +79,9 @@ impl Tool {
             }
             Saves => "save files profiles slots new load rename duplicate switch campaign progress",
             Multiplayer => "online netplay coop co-op connect lobby host join room",
-            Presets => "visual presets graphics library save as custom create delete",
+            Presets => {
+                "visual presets graphics library save as custom create clone duplicate edit rename delete per game"
+            }
             Benchmark => "performance fps compare presets",
             Diagnostics => "diagnostics export bug report controller hardware log",
             Recording => "load replay history",

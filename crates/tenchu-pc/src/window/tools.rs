@@ -943,7 +943,7 @@ impl Application {
                 if self.debug.sight_percent != 100 {
                     self.stop_edited_recording();
                 }
-                self.settings = Settings::default();
+                self.settings = self.settings.reset_current();
                 self.settings
                     .apply_activation(&mut self.campaign.game.roster);
                 self.campaign.game.intelligence.sight_percent = 100;

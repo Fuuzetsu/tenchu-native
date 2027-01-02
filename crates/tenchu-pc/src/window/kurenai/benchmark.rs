@@ -384,7 +384,7 @@ impl View {
 #[cfg(not(target_os = "android"))]
 pub(crate) fn command(assets: super::Disc, options: shared::Options) -> Result<()> {
     let store = super::Store::new()?;
-    let mut settings = store.load()?;
+    let mut settings = store.load_for(crate::settings::runtime::Runtime::Kurenai)?;
     let campaign = Campaign::open(assets, super::Storage::volatile(), None, false)?;
     if options.offscreen {
         let size = options.size.unwrap_or([1024, 768]);

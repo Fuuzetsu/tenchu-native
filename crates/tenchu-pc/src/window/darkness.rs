@@ -154,10 +154,12 @@ impl Session {
             game.advance_to_title()?;
         }
         let store = Store::new()?;
-        let settings = store.load().unwrap_or_else(|e| {
-            eprintln!("Settings unavailable, using defaults. {e}");
-            Settings::default()
-        });
+        let settings = store
+            .load_for(crate::settings::runtime::Runtime::Darkness)
+            .unwrap_or_else(|e| {
+                eprintln!("Settings unavailable, using defaults. {e}");
+                Settings::default()
+            });
         let audio = Pcm::new()
             .inspect_err(|e| eprintln!("Audio unavailable. {e}"))
             .ok();

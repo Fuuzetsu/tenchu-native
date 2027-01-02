@@ -159,7 +159,7 @@ fn host_timer() -> impl FnMut() -> u16 {
 impl Session {
     fn new(assets: Disc, launch: Launch) -> Result<Self> {
         let store = Store::new()?;
-        let settings = store.load()?;
+        let settings = store.load_for(crate::settings::runtime::Runtime::Kurenai)?;
         let campaign = Campaign::open(
             assets,
             Storage::new()?,

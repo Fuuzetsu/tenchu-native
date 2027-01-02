@@ -479,6 +479,14 @@ fn section_controls(
         ui.weak("Dimmed controls are unavailable here. Select them for details.");
     }
     ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
+    if menu.page == Page::Graphics {
+        let mut separate = settings.graphics_profiles.separate(runtime);
+        if ui.checkbox(&mut separate, format!("Keep separate graphics for {}", runtime.title()))
+            .on_hover_text("Keep this game's preset and adjustments between sessions. Turn off to discard its local adjustments and use shared graphics. Saved presets remain available everywhere.")
+            .changed() {
+            edits.push(Edit::Preset(super::library::Choice::Separate(runtime)));
+        }
+    }
     if menu.page == Page::Sky && settings.graphics.sky.enabled {
         super::backdrop::colors(ui, &settings.graphics.sky, edits);
     }
@@ -510,9 +518,7 @@ fn section_controls(
     if menu.page == Page::General {
         heading(ui, "Updates");
         crate::online::ui::update_settings(ui, settings.check_for_updates, edits);
-        if runtime == Runtime::Tenchu2 {
-            ui.weak("Presets are shared with Gaisen. Only available graphics apply here; disabled values are kept for Gaisen.");
-        }
+
         ui.separator();
     }
     if menu.page == Page::Tenchu2 {

@@ -216,6 +216,8 @@ impl Application {
             audio.begin_tenchu2();
             playback.content.start_audio(audio.output());
         }
+        self.settings
+            .enter_graphics(crate::settings::runtime::Runtime::Tenchu2);
         self.native_tenchu2 = Some(Native {
             playback,
             drawing: None,
@@ -248,6 +250,8 @@ impl Application {
         }
         self.controls.stop_rumble();
         self.native_tenchu2 = None;
+        self.settings
+            .enter_graphics(crate::settings::runtime::Runtime::Gaisen);
         self.performance = Default::default();
         self.controls.close_editor();
         self.presets.open = false;

@@ -860,7 +860,7 @@ impl super::Application {
                     Ok(())
                 }
                 Edit::PresetLibrary => {
-                    self.presets.open = true;
+                    self.presets.open(&self.settings);
                     Ok(())
                 }
                 Edit::Multiplayer => {

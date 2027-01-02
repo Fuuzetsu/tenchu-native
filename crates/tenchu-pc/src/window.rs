@@ -1946,16 +1946,17 @@ fn prepare(
     let storage = Storage::new()?;
     let settings_store = settings::Store::new()?;
     let presets = settings::library::Manager::new(crate::storage::UserFile::Presets.path()?);
-    let (mut settings, mut notice) = match settings_store.load() {
-        Ok(settings) => (settings, String::new()),
-        Err(error) => {
-            eprintln!("Settings: {error}. Using defaults.");
-            (
-                Settings::default(),
-                "Settings file unreadable; using defaults".into(),
-            )
-        }
-    };
+    let (mut settings, mut notice) =
+        match settings_store.load_for(crate::settings::runtime::Runtime::Gaisen) {
+            Ok(settings) => (settings, String::new()),
+            Err(error) => {
+                eprintln!("Settings: {error}. Using defaults.");
+                (
+                    Settings::default(),
+                    "Settings file unreadable; using defaults".into(),
+                )
+            }
+        };
     #[cfg(target_arch = "wasm32")]
     {
         settings.fullscreen = false;

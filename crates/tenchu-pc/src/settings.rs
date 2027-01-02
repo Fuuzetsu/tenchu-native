@@ -182,6 +182,10 @@ pub struct Settings {
     pub burning_sound: tenchu_core::audio::BurningSound,
     pub vibration: Vibration,
     pub navigation: Navigation,
+    #[serde(skip_serializing_if = "library::Profiles::empty")]
+    pub graphics_profiles: library::Profiles,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub visual_preset: String,
     pub graphics: Graphics,
     pub rfd_fast_loading: bool,
     pub rfd_widescreen: bool,
@@ -332,6 +336,8 @@ impl Default for Settings {
             burning_sound: Default::default(),
             vibration: Vibration::default(),
             navigation: Navigation::default(),
+            graphics_profiles: Default::default(),
+            visual_preset: String::new(),
             graphics: Graphics::default(),
             rfd_fast_loading: true,
             rfd_widescreen: false,
@@ -603,6 +609,7 @@ impl Settings {
 
     pub fn set_visual_preset(&mut self, index: u16) {
         self.retro = false;
+        self.visual_preset.clear();
         self.graphics.set_preset(index);
         self.sharp_text = presets::sharp_text(index);
     }

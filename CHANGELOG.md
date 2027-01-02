@@ -5,6 +5,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- In F1 → Graphics, turn on separate graphics for any game to keep its
+  preset and adjustments when switching titles. The shared settings stay
+  available to other games. Presets / save as now lets you clone a saved
+  preset or the current look and edit the copy independently.
+
 - Fixed washed-out Taizen shadows with Filmic, exposure and gamma. The
   screen effects now use the shared renderer's linear-light color curve.
   Disabling distance fog also removes its post-processing tint.

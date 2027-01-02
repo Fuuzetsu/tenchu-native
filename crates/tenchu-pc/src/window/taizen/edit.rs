@@ -43,7 +43,7 @@ impl Session {
                     }
                 }
             }
-            Edit::PresetLibrary => self.presets.open = true,
+            Edit::PresetLibrary => self.presets.open(&self.settings),
             Edit::Controls => {
                 self.controls.clear();
                 self.controls.editor.open = true;

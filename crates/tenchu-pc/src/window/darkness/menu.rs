@@ -201,7 +201,7 @@ impl Session {
             }
             Edit::Change(Item::Reset, _) => {
                 self.stop_preview();
-                self.settings = Settings::default();
+                self.settings = self.settings.reset_current();
                 self.randomizer.restore_defaults(&mut self.settings);
                 self.inspection = Default::default();
                 self.environment.poses = Default::default();
@@ -392,7 +392,7 @@ impl Session {
                 return;
             }
             Edit::PresetLibrary => {
-                self.presets.open = true;
+                self.presets.open(&self.settings);
                 return;
             }
             Edit::Preference(pref) => pref.apply(&mut self.settings),

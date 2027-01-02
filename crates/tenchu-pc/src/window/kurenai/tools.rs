@@ -779,7 +779,7 @@ impl Session {
             }
             Edit::Change(Reset, _) => {
                 self.restore_death()?;
-                let defaults = settings::Settings::default();
+                let defaults = self.settings.reset_current();
                 self.store.write(&defaults)?;
                 self.settings = defaults;
                 self.campaign
@@ -801,7 +801,7 @@ impl Session {
                 self.controls.clear();
                 self.controls.editor.open = true;
             }
-            Edit::PresetLibrary => self.presets.open = true,
+            Edit::PresetLibrary => self.presets.open(&self.settings),
             Edit::Diagnostics => {
                 let bytes = self.report()?;
                 self.dialog.start("tenchu-kurenai.json".into(), bytes);

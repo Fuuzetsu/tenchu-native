@@ -1,5 +1,7 @@
-use super::{Graphics, Settings, presets};
+mod profiles;
+use super::{Graphics, Settings, presets, runtime::Runtime};
 use crate::storage;
+pub use profiles::Profiles;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tenchu_assets::Result;
@@ -22,6 +24,7 @@ impl Visual {
     }
 
     pub fn apply(&self, settings: &mut Settings) {
+        settings.visual_preset.clear();
         settings.graphics.clone_from(&self.graphics);
         settings.sharp_text = self.sharp_text;
         settings.retro = false;
@@ -43,7 +46,7 @@ pub struct Auto {
     pub note: String,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Named {
     pub name: String,
     pub visual: Visual,
@@ -61,6 +64,7 @@ pub enum Choice {
     Builtin(u16),
     Auto,
     User(usize),
+    Separate(Runtime),
 }
 
 impl Library {
@@ -118,6 +122,15 @@ impl Library {
     }
 
     pub fn current(&self, settings: &Settings) -> Option<Choice> {
+        // A fresh clone is visually identical to its source.
+        if !settings.visual_preset.is_empty()
+            && let Some(i) = self
+                .custom
+                .iter()
+                .position(|p| p.name == settings.visual_preset && p.visual.matches(settings))
+        {
+            return Some(Choice::User(i));
+        }
         if self
             .auto
             .as_ref()
@@ -125,12 +138,14 @@ impl Library {
         {
             return Some(Choice::Auto);
         }
-        if let Some(i) = self.custom.iter().position(|p| p.visual.matches(settings)) {
-            return Some(Choice::User(i));
-        }
         let index = settings.graphics.preset();
-        (index < presets::CUSTOM && settings.sharp_text == presets::sharp_text(index))
-            .then_some(Choice::Builtin(index))
+        if index < presets::CUSTOM && settings.sharp_text == presets::sharp_text(index) {
+            return Some(Choice::Builtin(index));
+        }
+        self.custom
+            .iter()
+            .position(|p| p.visual.matches(settings))
+            .map(Choice::User)
     }
 
     pub fn apply(&self, choice: Choice, settings: &mut Settings) -> Result<()> {
@@ -142,12 +157,15 @@ impl Library {
                 .ok_or("Run automatic optimisation first")?
                 .visual
                 .apply(settings),
-            Choice::User(index) => self
-                .custom
-                .get(index)
-                .ok_or("User preset no longer exists")?
-                .visual
-                .apply(settings),
+            Choice::User(index) => {
+                let selected = self
+                    .custom
+                    .get(index)
+                    .ok_or("User preset no longer exists")?;
+                selected.visual.apply(settings);
+                settings.visual_preset.clone_from(&selected.name);
+            }
+            Choice::Separate(game) => settings.toggle_graphics(game),
             _ => return Err("Unknown visual preset".into()),
         }
         Ok(())
@@ -192,6 +210,18 @@ impl Manager {
         }
     }
 
+    pub fn open(&mut self, settings: &Settings) {
+        self.open = true;
+        self.target = self
+            .library
+            .custom
+            .iter()
+            .position(|preset| preset.name == settings.visual_preset);
+        self.name = self
+            .target
+            .map_or_else(String::new, |i| self.library.custom[i].name.clone());
+    }
+
     fn replace(&mut self, mut library: Library) -> Result<()> {
         library.validate()?;
         storage::atomic_write(
@@ -226,6 +256,47 @@ impl Manager {
             self.target = Some(self.library.custom.len() - 1);
         }
         Ok(())
+    }
+
+    fn duplicate(&mut self, settings: &Settings) -> Result<Choice> {
+        let (base, visual) = if let Some(i) = self.target {
+            let source = self
+                .library
+                .custom
+                .get(i)
+                .ok_or("User preset no longer exists")?;
+            (source.name.clone(), source.visual.clone())
+        } else {
+            let current = self.library.current(settings);
+            let name = self
+                .library
+                .choices()
+                .into_iter()
+                .find(|(id, _)| Some(*id) == current)
+                .map_or_else(|| "Custom".into(), |(_, name)| name);
+            (name, Visual::capture(settings))
+        };
+        let base = base.chars().take(54).collect::<String>();
+        let name = (1..=LIMIT + 1)
+            .map(|i| {
+                if i == 1 {
+                    format!("{base} copy")
+                } else {
+                    format!("{base} copy {i}")
+                }
+            })
+            .find(|name| self.library.name(name, None).is_ok())
+            .ok_or("Preset library is full")?;
+        let mut library = self.library.clone();
+        let index = library.custom.len();
+        library.custom.push(Named {
+            name: name.clone(),
+            visual,
+        });
+        self.replace(library)?;
+        self.name = name;
+        self.target = Some(index);
+        Ok(Choice::User(index))
     }
 
     fn rename(&mut self) -> Result<()> {
@@ -267,7 +338,7 @@ impl Manager {
                 ui.weak(&auto.note);
             }
             ui.separator();
-            ui.label("Save current graphics as");
+            ui.label("My presets");
             let before = self.target;
             egui::ComboBox::from_id_salt("save-preset-target").selected_text(self.target.map_or("New preset…", |i| self.library.custom[i].name.as_str())).show_ui(ui, |ui| {
                 ui.selectable_value(&mut self.target, None, "New preset…");
@@ -275,13 +346,28 @@ impl Manager {
             });
             if before != self.target { self.name = self.target.map_or_else(String::new, |i| self.library.custom[i].name.clone()); }
             ui.add(egui::TextEdit::singleline(&mut self.name).hint_text("Preset name").char_limit(64));
-            ui.horizontal(|ui| {
-                if ui.button(if self.target.is_some() { "Overwrite graphics" } else { "Save new preset" }).clicked() {
-                    self.notice = self.save(settings).map_or_else(|e| e, |_| "Saved".into());
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(if self.target.is_some() { "Save changes" } else { "Save new preset" }).on_hover_text("Save the graphics currently on screen to this preset.").clicked() {
+                    self.notice = self.save(settings).map_or_else(|e| e, |_| {
+                        selected = self.target.map(Choice::User);
+                        "Saved".into()
+                    });
+                }
+                if ui.button(if self.target.is_some() { "Clone preset" } else { "Clone current" }).clicked() {
+                    self.notice = self.duplicate(settings).map_or_else(|e| e, |id| {
+                        selected = Some(id);
+                        "Copy selected. Change the name here or adjust graphics and save changes.".into()
+                    });
                 }
                 ui.add_enabled_ui(self.target.is_some(), |ui| {
                     if ui.button("Apply").clicked() { selected = self.target.map(Choice::User); }
-                    if ui.button("Rename").clicked() { self.notice = self.rename().map_or_else(|e| e, |_| "Renamed".into()); }
+                    if ui.button("Rename").clicked() {
+                        let current = self.library.current(settings);
+                        self.notice = self.rename().map_or_else(|e| e, |_| {
+                            if current == self.target.map(Choice::User) {selected = current;}
+                            "Renamed".into()
+                        });
+                    }
                     if ui.button("Delete").clicked() { self.notice = self.delete().map_or_else(|e| e, |_| "Deleted".into()); }
                 });
             });
@@ -296,6 +382,90 @@ impl Manager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clone_keeps_its_identity_and_changes_leave_source_untouched() -> Result<()> {
+        let path = std::env::temp_dir().join(format!("tenchu-clone-{}.json", std::process::id()));
+        let mut m = Manager::new(path.clone());
+        let mut settings = Settings::default();
+        settings.set_visual_preset(presets::MODERN_HIGH);
+        let high = Visual::capture(&settings);
+        let first = m.duplicate(&settings)?;
+        m.library.apply(first, &mut settings)?;
+        m.name = "Rooftops".into();
+        m.rename()?;
+        settings.graphics.fog = !settings.graphics.fog;
+        let second = m.duplicate(&settings)?;
+        m.library.apply(second, &mut settings)?;
+        assert_eq!(m.library.current(&settings), Some(second));
+        assert_eq!(Visual::capture(&settings), high);
+        assert_eq!(m.name, "Rooftops copy");
+        settings.graphics.fog = !settings.graphics.fog;
+        m.save(&settings)?;
+        let mut m = Manager::new(path.clone());
+        m.open(&settings);
+        assert_eq!(m.target, Some(1));
+        assert_eq!(m.library.current(&settings), Some(second));
+        m.library.apply(first, &mut settings)?;
+        assert_eq!(Visual::capture(&settings), high);
+        settings.set_visual_preset(presets::MODERN_HIGH);
+        assert_eq!(
+            m.library.current(&settings),
+            Some(Choice::Builtin(presets::MODERN_HIGH))
+        );
+        std::fs::remove_file(path).unwrap();
+        Ok(())
+    }
+
+    #[test]
+    fn game_graphics_survive_switching_saving_and_resetting_another_game() -> Result<()> {
+        use Runtime::*;
+        let store = crate::settings::Store {
+            path: std::env::temp_dir().join(format!("tenchu-graphics-{}.json", std::process::id())),
+        };
+        let mut shared = Settings::default();
+        shared.set_visual_preset(presets::MODERN_ULTRA);
+        shared.volume = 32;
+        store.write(&shared)?;
+        let library = Library::default();
+        let mut active = store.load_for(Gaisen)?;
+        for (i, game) in [Gaisen, Tenchu2, Darkness, Kurenai, Taizen]
+            .into_iter()
+            .enumerate()
+        {
+            active.enter_graphics(game);
+            assert_eq!(Visual::capture(&active), Visual::capture(&shared));
+            library.apply(Choice::Separate(game), &mut active)?;
+            library.apply(Choice::Builtin(i as u16), &mut active)?;
+            active.graphics.lighting.count = 3 + i as u16;
+            store.write(&active)?;
+            assert_eq!(Visual::capture(&store.load()?), Visual::capture(&shared));
+        }
+        active.volume = 25;
+        store.write(&active)?;
+        for (i, game) in [Gaisen, Tenchu2, Darkness, Kurenai, Taizen]
+            .into_iter()
+            .enumerate()
+        {
+            let local = store.load_for(game)?;
+            assert_eq!(local.volume, 25);
+            assert_eq!(local.graphics.lighting.count, 3 + i as u16);
+        }
+        let mut ps1 = store.load_for(Tenchu2)?;
+        ps1.enter_graphics(Gaisen);
+        assert_eq!(ps1.graphics.lighting.count, 3);
+        store.write(&ps1.reset_current())?;
+        assert_eq!(store.load_for(Tenchu2)?.graphics.lighting.count, 4);
+        let mut psp = store.load_for(Taizen)?;
+        library.apply(Choice::Separate(Taizen), &mut psp)?;
+        store.write(&psp)?;
+        assert_eq!(
+            Visual::capture(&store.load_for(Taizen)?),
+            Visual::capture(&shared)
+        );
+        std::fs::remove_file(store.path).unwrap();
+        Ok(())
+    }
 
     #[test]
     fn user_presets_round_trip_without_changing_gameplay_and_protect_builtins() {
@@ -329,6 +499,7 @@ mod tests {
         let previous = target.clone();
         manager.library.apply(Choice::User(0), &mut target).unwrap();
         assert_eq!(Visual::capture(&target), Visual::capture(&source));
+        target.visual_preset.clear();
         target.graphics = previous.graphics.clone();
         target.sharp_text = previous.sharp_text;
         assert_eq!(target, previous);

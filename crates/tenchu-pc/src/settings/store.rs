@@ -59,8 +59,15 @@ impl Store {
         }
     }
 
+    pub fn load_for(&self, game: super::runtime::Runtime) -> Result<Settings> {
+        let mut settings = self.load()?;
+        settings.enter_graphics(game);
+        Ok(settings)
+    }
+
     pub fn write(&self, settings: &Settings) -> Result<()> {
-        let bytes = serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?;
+        let settings = settings.for_storage();
+        let bytes = serde_json::to_vec_pretty(settings.as_ref()).map_err(|e| e.to_string())?;
         crate::storage::atomic_write(&self.path, &bytes)
     }
 }

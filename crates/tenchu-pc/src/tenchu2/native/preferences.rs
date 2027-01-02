@@ -844,7 +844,7 @@ impl Menu {
             Edit::Preset(choice) => state.presets.library.apply(choice, state.settings),
             Edit::GameplayPreset(index) => self.gameplay_preset(index, state),
             Edit::PresetLibrary => {
-                state.presets.open = true;
+                state.presets.open(state.settings);
                 Ok(())
             }
             Edit::Controls => {
@@ -1096,7 +1096,7 @@ impl Menu {
                             let defaults = Settings::default();
                             let all = item == Item::Reset;
                             if all {
-                                *state.settings = defaults;
+                                *state.settings = state.settings.reset_current();
                                 self.panel.model_directory.clear();
                                 self.fast_forward = false;
                             } else {

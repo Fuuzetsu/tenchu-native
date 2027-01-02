@@ -155,7 +155,7 @@ impl Application {
 
     pub(super) fn new(mut assets: Assets, launch: Launch) -> Result<Self> {
         let store = settings::Store::new()?;
-        let mut settings = store.load()?;
+        let mut settings = store.load_for(crate::settings::runtime::Runtime::Taizen)?;
         let mut options: settings::taizen::Options = optional(&UserFile::TaizenSettings.path()?)?
             .map(|bytes| serde_json::from_slice(&bytes))
             .transpose()

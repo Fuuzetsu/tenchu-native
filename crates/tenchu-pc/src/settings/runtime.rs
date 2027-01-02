@@ -1,6 +1,17 @@
 use super::{menu::Item, overlay::Edit};
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub enum Runtime {
     #[default]
     Gaisen,

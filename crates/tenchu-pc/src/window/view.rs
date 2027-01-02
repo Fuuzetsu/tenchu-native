@@ -299,7 +299,7 @@ impl View {
     fn window_attributes() -> winit::window::WindowAttributes {
         let attributes = crate::app_icon::window_attributes()
             .with_title("Tenchu Native — gameplay preview")
-            .with_inner_size(LogicalSize::new(1280, 720));
+            .with_inner_size(super::GAME_WINDOW_SIZE);
         #[cfg(target_arch = "wasm32")]
         {
             use wasm_bindgen::JsCast;

@@ -984,6 +984,11 @@ impl Application {
     pub(super) fn intro(&mut self) {
         self.session.campaign.intro();
     }
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn window(&self) -> Option<&winit::window::Window> {
+        self.view.as_ref().map(|view| view.window.as_ref())
+    }
+
     pub(in crate::window) fn destination(&mut self) -> Option<Destination> {
         self.session.destination.take()
     }

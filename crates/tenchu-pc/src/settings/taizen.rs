@@ -85,6 +85,8 @@ impl Control {
     }
 }
 
+// EN/ARC/MSEL.BIN textures 134 and 135, indexed by actor profile.
+// The order in the PSP character menu is a separate permutation.
 pub const NAMES: [&str; 33] = [
     "Rin",
     "Ayame",
@@ -101,24 +103,24 @@ pub const NAMES: [&str; 33] = [
     "Yuge",
     "Mr. D",
     "Mifuyu",
-    "Gohda",
-    "Sekiya",
-    "Kiku",
-    "Ikomaya",
-    "Ogin",
-    "Echigoya",
-    "Mistress",
-    "Magistrate",
     "Ronin",
     "Samurai",
     "Ninja",
     "Kunoichi",
-    "Ex Ninja",
-    "Ex Kunoichi",
-    "Villager",
-    "Armored samurai",
-    "Masseur",
-    "Woman",
+    "Kuroya Ninja",
+    "Kuroya Kunoichi",
+    "Assassin Villager",
+    "Assassin Samurai",
+    "Assassin Masseur",
+    "Assassin Woman",
+    "Fighting Monk",
+    "Warrior Priest",
+    "Security Guard",
+    "Businessman Samurai",
+    "Ninken",
+    "Kumagorou",
+    "Echigoya",
+    "Magistrate",
 ];
 pub const SIZES: [&str; 3] = ["480 × 272", "960 × 544", "1440 × 816"];
 

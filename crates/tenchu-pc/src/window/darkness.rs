@@ -1027,6 +1027,11 @@ impl Application {
         self.session.notice(message);
     }
 
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn window(&self) -> Option<&winit::window::Window> {
+        self.view.as_ref().map(|view| view.window.as_ref())
+    }
+
     pub(super) fn destination(&mut self) -> Option<Destination> {
         self.session.destination.take()
     }

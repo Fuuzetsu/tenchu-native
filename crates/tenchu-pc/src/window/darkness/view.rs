@@ -506,7 +506,7 @@ impl View {
                 .create_window(
                     crate::app_icon::window_attributes()
                         .with_title("Tenchu Native · Return from Darkness")
-                        .with_inner_size(winit::dpi::LogicalSize::new(1024., 768.))
+                        .with_inner_size(crate::window::GAME_WINDOW_SIZE)
                         .with_fullscreen(
                             settings.fullscreen.then_some(Fullscreen::Borderless(None)),
                         ),

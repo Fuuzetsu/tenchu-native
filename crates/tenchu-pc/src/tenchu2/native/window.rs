@@ -1261,7 +1261,7 @@ impl ApplicationHandler for Application {
             .as_ref()
             .and_then(|o| o.size)
             .map_or_else(
-                || winit::dpi::LogicalSize::new(1280, 720).into(),
+                || crate::window::GAME_WINDOW_SIZE.into(),
                 |s| winit::dpi::PhysicalSize::new(s[0], s[1]).into(),
             );
         #[cfg(target_os = "android")]
@@ -1507,6 +1507,11 @@ impl Application {
             Settings::default()
         });
         Self::new(session, settings, None, Some(path))
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn window(&self) -> Option<&winit::window::Window> {
+        self.view.as_ref().map(|view| view.window.as_ref())
     }
 
     pub(crate) fn switch_error(&mut self, error: String) {

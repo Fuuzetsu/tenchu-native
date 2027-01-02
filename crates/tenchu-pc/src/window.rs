@@ -3,6 +3,9 @@ mod actors;
 mod android;
 mod behavior;
 pub mod benchmark;
+
+pub(crate) const GAME_WINDOW_SIZE: winit::dpi::LogicalSize<f64> =
+    winit::dpi::LogicalSize::new(1280., 720.);
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod darkness;
 mod demo;
@@ -68,7 +71,6 @@ use tenchu_core::{clock::GameClock, game::Game};
 use web_time::Instant;
 use winit::{
     application::ApplicationHandler,
-    dpi::LogicalSize,
     event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode, ModifiersState, PhysicalKey},

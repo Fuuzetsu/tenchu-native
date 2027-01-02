@@ -289,10 +289,8 @@ impl Session {
     pub(super) fn window_size(&self) -> winit::dpi::Size {
         if let Some([w, h]) = self.benchmarks.ui.pending.as_ref().and_then(|o| o.size) {
             winit::dpi::PhysicalSize::new(w, h).into()
-        } else if self.campaign.coop {
-            winit::dpi::LogicalSize::new(1280., 480.).into()
         } else {
-            winit::dpi::LogicalSize::new(1024., 768.).into()
+            crate::window::GAME_WINDOW_SIZE.into()
         }
     }
 

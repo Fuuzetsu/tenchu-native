@@ -102,14 +102,36 @@ impl View {
         title: &str,
         size: [f64; 2],
     ) -> Result<Self, Box<dyn std::error::Error>> {
-        let window = Arc::new(
-            events.create_window(
-                crate::app_icon::window_attributes()
-                    .with_title(title)
-                    .with_inner_size(winit::dpi::LogicalSize::<f64>::from(size))
-                    .with_min_inner_size(winit::dpi::LogicalSize::<f64>::from(size)),
-            )?,
-        );
+        let size = winit::dpi::LogicalSize::<f64>::from(size);
+        Self::with_attributes(
+            events,
+            crate::app_icon::window_attributes()
+                .with_title(title)
+                .with_inner_size(size)
+                .with_min_inner_size(size),
+            1.2,
+        )
+    }
+
+    pub(crate) fn game(
+        events: &ActiveEventLoop,
+        title: &str,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_attributes(
+            events,
+            crate::app_icon::window_attributes()
+                .with_title(title)
+                .with_inner_size(crate::window::GAME_WINDOW_SIZE),
+            1.,
+        )
+    }
+
+    fn with_attributes(
+        events: &ActiveEventLoop,
+        attributes: winit::window::WindowAttributes,
+        zoom: f32,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let window = Arc::new(events.create_window(attributes)?);
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(window.clone())?;
         let gpu = pollster::block_on(egui_wgpu::RenderState::create(
@@ -122,7 +144,7 @@ impl View {
         ))?;
         let ctx = egui::Context::default();
         crate::fonts::install(&ctx);
-        ctx.set_zoom_factor(1.2);
+        ctx.set_zoom_factor(zoom);
         let input = egui_winit::State::new(
             ctx,
             egui::ViewportId::ROOT,

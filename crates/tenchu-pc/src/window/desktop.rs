@@ -90,6 +90,17 @@ impl Current {
             Self::Taizen(app) => app.as_mut(),
         }
     }
+    #[cfg(not(target_os = "android"))]
+    fn window(&self) -> Option<&Window> {
+        match self {
+            Self::Gaisen(app) => app.view.as_ref().map(|view| view.window.as_ref()),
+            Self::Tenchu2(app) => app.window(),
+            Self::Darkness(app) => app.window(),
+            Self::Kurenai(app) => app.window(),
+            Self::Taizen(app) => app.window(),
+        }
+    }
+
     fn switch(
         &mut self,
         events: &ActiveEventLoop,
@@ -147,9 +158,30 @@ impl Current {
             }
         };
         crate::startup::remember(&path, target);
+        #[cfg(not(target_os = "android"))]
+        let previous = self.window().filter(|w| w.fullscreen().is_none()).map(|w| {
+            (
+                w.inner_size().to_logical::<f64>(w.scale_factor()),
+                w.is_maximized(),
+            )
+        });
         self.handler().exiting(events);
         *self = next;
         self.handler().resumed(events);
+        #[cfg(not(target_os = "android"))]
+        if let Some((size, maximized)) = previous
+            && let Some(window) = self.window()
+            && window.fullscreen().is_none()
+        {
+            if maximized {
+                window.set_maximized(true);
+            } else if size.width > 0.
+                && size.height > 0.
+                && window.inner_size() != size.to_physical::<u32>(window.scale_factor())
+            {
+                let _ = window.request_inner_size(size);
+            }
+        }
         Ok(())
     }
     fn switch_error(&mut self, error: String) {
@@ -291,6 +323,14 @@ mod tests {
                 "The chooser's exit request reached the game"
             );
             self.current.handler().resumed(events);
+            let initial = self.current.window().unwrap();
+            assert_eq!(
+                initial.inner_size(),
+                GAME_WINDOW_SIZE.to_physical::<u32>(initial.scale_factor())
+            );
+            let resized = winit::dpi::PhysicalSize::new(1120, 684);
+            let _ = initial.request_inner_size(resized);
+            assert_eq!(initial.inner_size(), resized);
             let kurenai = std::env::var_os("TENCHU_KURENAI_DISC").map(|_| Destination::Kurenai);
             for target in [
                 Some(Destination::Gaisen),
@@ -305,6 +345,11 @@ mod tests {
             .flatten()
             {
                 self.current.switch(events, &self.proxy, target).unwrap();
+                assert_eq!(
+                    self.current.window().unwrap().inner_size(),
+                    resized,
+                    "{target:?}"
+                );
                 assert!(
                     self.window.upgrade().is_none(),
                     "The previous game kept its window"

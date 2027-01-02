@@ -298,6 +298,11 @@ impl Application {
             error: None,
         })
     }
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn window(&self) -> Option<&winit::window::Window> {
+        self.view.as_ref().map(|view| view.window.as_ref())
+    }
+
     pub(super) fn destination(&mut self) -> Option<Destination> {
         self.session.destination.take()
     }
@@ -449,13 +454,8 @@ impl Content for Session {
 impl ApplicationHandler for Application {
     fn resumed(&mut self, e: &ActiveEventLoop) {
         if self.view.is_none() {
-            match View::new(
-                e,
-                "Tenchu Shinobi Taizen · F1 Settings · F6 Missions",
-                [960., 544.],
-            ) {
+            match View::game(e, "Tenchu Shinobi Taizen · F1 Settings · F6 Missions") {
                 Ok(v) => {
-                    v.input.egui_ctx().set_zoom_factor(1.);
                     self.next = Instant::now();
                     self.session.last = self.next;
                     self.view = Some(v)

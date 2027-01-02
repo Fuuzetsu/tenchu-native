@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- The five games use the same default desktop window size and carry a
+  resized or maximized window across title switches. Taizen can now be
+  resized below 960 × 544. F1 uses the window and display scale throughout.
+- Corrected the last 18 Taizen character names in F1 and the mission
+  launcher, including Security Guard and Kumagorou. Saved selections
+  keep the same bodies.
+
 - Added Shinobi Taizen to the Left/Right title screen rotation between
   Tenchu Kurenai and Shinobi Gaisen. You can also tap or click any other
   game on each title screen. Switching to Taizen goes straight to Press

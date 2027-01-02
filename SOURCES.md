@@ -20635,3 +20635,10 @@ The controller and projectile union layouts follow `include/input.h` and
 layout. The prompt tile coordinates come from `src/menu/options_draw.c`,
 `mission_select.c`, `item_selection_draw.c`, `lobby_assets.c` and
 `keyboard_data.c`. Prompt icons still come from the connected UMD.
+
+The extended view reads the same map and object lists as
+`src/render/map_visible.c`, `map_setup.c` and `map_objects.c` in
+tenchu-taizen-decomp. The projection and scrolling water layers follow
+`view_projection.c` and `water.c`. The GPU and software paths share the
+native display-list reader. The Android decoder uses the flake's
+`pkgs.ffmpeg.src` and the separate build in `packaging/android-media.nix`.

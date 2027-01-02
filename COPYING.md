@@ -16,6 +16,11 @@ media decoder crates used on all platforms. Keep it available beside game bundle
 Permissively licensed components retain their notices without a duplicate source
 download; the archive excludes the Rust compiler and permissive Cargo dependencies.
 
+The Android APK includes a separate FFmpeg executable built from the
+pinned source with network access disabled. The APK contains that source,
+the build recipe, the LGPL 2.1 text and FFmpeg notices in
+`assets/licenses/ffmpeg/`.
+
 The Vita VPK links VitaSDK's pthread-embedded (LGPL-2.0-or-later, with
 MIT-licensed Vita patches). It includes that library's source and notices,
 the Newlib, libgloss and Vita header notices, and

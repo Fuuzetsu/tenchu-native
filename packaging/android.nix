@@ -54,6 +54,7 @@ in
 pkgs.mkShell {
   TENCHU_DEV_SHELL = "1";
   TENCHU_ANDROID_SHELL = "1";
+  TENCHU_ANDROID_MEDIA = import ./android-media.nix { inherit pkgs cross architecture; };
   ANDROID_HOME = "${sdk.androidsdk}/libexec/android-sdk";
   JAVA_HOME = pkgs.jdk17.home;
   TENCHU_ICON_DIR = import ./icons.nix { inherit pkgs; };

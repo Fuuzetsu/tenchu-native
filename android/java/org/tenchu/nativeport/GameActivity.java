@@ -102,6 +102,12 @@ public final class GameActivity extends NativeActivity {
 
   @Override
   public void onCreate(Bundle state) {
+    try {
+      android.system.Os.setenv(
+          "TENCHU_FFMPEG", getApplicationInfo().nativeLibraryDir + "/libtenchu_media.so", true);
+    } catch (android.system.ErrnoException error) {
+      android.util.Log.e("Tenchu", "Cannot configure the media decoder", error);
+    }
     super.onCreate(state);
     controllers = new ControllerInput(this);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

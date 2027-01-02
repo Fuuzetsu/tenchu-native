@@ -63,8 +63,9 @@ Choose **Play Shinobi Taizen** and import the Japanese PSP ISO or CHD
 (ULJS-00018). For the other five languages, use **Import Tenchu 2, PS2,
 PSP, Xbox or another disc…** to import the European Time of the Assassins
 image (ULES-00277) as well. Reopen Shinobi Taizen, tap Settings, choose
-a language and apply it to return to the title. The stock APK plays sound
-effects but lacks the FFmpeg decoder for music and movies. See the
+a language and apply it to return to the title. The APK includes a decoder
+for the opening movie, cutscenes and music. Press **Start** to skip a movie.
+See the
 [Taizen guide](taizen.md) for controls, missions and saves.
 
 ## Play Tenchu Kurenai

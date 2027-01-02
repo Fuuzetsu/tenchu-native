@@ -599,3 +599,53 @@ fn bouncing_projectile_keeps_its_hitbox_and_updates_the_motion_vector() -> Resul
     );
     Ok(())
 }
+#[test]
+#[ignore = "needs TAIZEN_ISO and ASSASSINS_ISO"]
+fn clear_view_extends_geometry_without_changing_the_original_frame() -> Result<()> {
+    let mut g = Game::new(assets(), Language::English)?;
+    g.quick_mission(16, 2)?;
+    for _ in 0..600 {
+        g.tick(Input {
+            buttons: if g.briefing_ready() || g.in_scene() && g.frame().is_multiple_of(12) {
+                8
+            } else {
+                0
+            },
+            ..Default::default()
+        })?;
+        g.take_movie();
+        if !g.menu_controls() {
+            break;
+        }
+    }
+    for _ in 0..25 {
+        g.tick(Input::default())?;
+    }
+    let before = g.memory.borrow().clone();
+    let count = |fog, distance| {
+        let mut covered = 0;
+        g.render_frame(
+            &Default::default(),
+            render::Options {
+                fog,
+                distance,
+                ..Default::default()
+            },
+            |f| {
+                covered = f.depth.iter().filter(|&&value| value < 1.).count();
+            },
+        );
+        covered
+    };
+    let original = count(true, 1.);
+    let extended = count(true, 2.);
+    let clear = count(false, 1.);
+    assert!(
+        original < extended && extended <= clear,
+        "{original} {extended} {clear}"
+    );
+    assert!(clear - original > 4000);
+    assert_eq!(original, count(true, 1.));
+    assert!(*g.memory.borrow() == before);
+    Ok(())
+}

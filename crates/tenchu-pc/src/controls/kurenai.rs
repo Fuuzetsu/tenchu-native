@@ -171,6 +171,10 @@ impl Controls {
         self.xbox.as_ref().unwrap().ps2_disconnected
     }
 
+    pub(crate) fn tap_button(&mut self, button: u16) {
+        self.pending_keys |= u32::from(button);
+    }
+
     pub(crate) fn kurenai_pads(&mut self) -> [Option<Pad>; 2] {
         let keys = self
             .keys

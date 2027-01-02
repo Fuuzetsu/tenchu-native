@@ -302,7 +302,8 @@ impl Overlay {
                 Target::Action(Action::QuickMenu),
                 "Quick",
             );
-            if mode == Mode::Title && self.controller == Controller::Xbox {
+            if mode == Mode::Title && matches!(self.controller, Controller::Xbox | Controller::Psp)
+            {
                 add(
                     52. * scale,
                     bottom - 52. * scale,

@@ -18,7 +18,7 @@ pub(super) struct Benchmark {
 }
 impl Session {
     pub(super) fn benchmark_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label("Time the same PSP scene with each quality preset. Times include the CPU renderer and image effects.");
+        ui.label("Compare presets using the software renderer and image effects. Live GPU rendering at 2× and 3× can be faster.");
         if !self.game.playing() {
             ui.weak("Start a mission to benchmark the current scene.");
             return;
@@ -68,7 +68,7 @@ impl Session {
             });
         }
     }
-    fn pixels(&self) -> ([usize; 2], Vec<u8>) {
+    pub(super) fn pixels(&self) -> ([usize; 2], Vec<u8>) {
         let s = &self.settings;
         let scale = scale(s);
         let size = [WIDTH * scale, HEIGHT * scale];
@@ -126,8 +126,66 @@ impl Session {
             (size, image)
         }
     }
+    pub(super) fn prepare_surface(&mut self, gpu: &egui_wgpu::RenderState) {
+        if !self.update && !self.capture && (self.surface.is_some() || self.texture.is_some()) {
+            return;
+        }
+        self.surface = None;
+        let s = &self.settings;
+        let scale = scale(s);
+        if self.capture || self.peer.is_some() || self.media.frame().is_some() || scale == 1 {
+            return;
+        }
+        let (game, world, custom) = if let Some(room) = &self.room {
+            (&room.games[room.slot], &room.world, None)
+        } else {
+            (
+                &self.game,
+                &self.world,
+                self.debug
+                    .camera
+                    .or(self.debug.follow_camera)
+                    .map(|_| self.lens()),
+            )
+        };
+        let g = &s.graphics;
+        if game.playing()
+            && !game.menu_controls()
+            && (g.post.enabled
+                || g.exposure != 100
+                || g.sky.enabled
+                || g.sky.scenery()
+                || g.weather.mode != settings::WeatherMode::Original
+                || g.water.enabled
+                || g.lighting.enabled
+                || g.effects.active()
+                || g.blood != Default::default()
+                || g.surface_detail != 0
+                || g.anisotropy > 1
+                || g.magnification != 0
+                || g.weapon_reflections != 0
+                || self.debug.light_at(self.lens().eye).is_some())
+        {
+            return;
+        }
+        let (options, _) = frame_options(game, s, world, custom, self.debug.photo_mode);
+        let empty = Artwork::new();
+        let art = if g.asset_pack { &self.artwork } else { &empty };
+        if let Some(frame) = game.render_batches(art, options)
+            && gpu::Renderer::supported(&gpu.device, &frame)
+        {
+            let size = [(WIDTH * scale) as u32, (HEIGHT * scale) as u32];
+            let renderer = self
+                .gpu
+                .get_or_insert_with(|| gpu::Renderer::new(&gpu.device));
+            let id = renderer.present(gpu, &frame, size, s.taizen.smooth);
+            self.surface = Some((id, egui::vec2(size[0] as f32, size[1] as f32)));
+            self.update = false;
+        }
+    }
     pub(super) fn draw_game(&mut self, ctx: &egui::Context) {
-        if self.update || self.capture || self.texture.is_none() {
+        if self.update || self.capture || (self.texture.is_none() && self.surface.is_none()) {
+            self.surface = None;
             self.update = false;
             let (size, pixels) = self.pixels();
             if std::mem::take(&mut self.capture) {
@@ -150,8 +208,10 @@ impl Session {
             .frame(egui::Frame::NONE.fill(egui::Color32::BLACK))
             .show(ctx, |ui| {
                 let rect = ui.max_rect();
-                let texture = self.texture.as_ref().unwrap();
-                let size = texture.size_vec2();
+                let (id, size) = self.surface.unwrap_or_else(|| {
+                    let texture = self.texture.as_ref().unwrap();
+                    (texture.id(), texture.size_vec2())
+                });
                 let mut factor = (rect.width() / size.x).min(rect.height() / size.y);
                 if self.settings.taizen.integer_scale {
                     let scale = ctx.pixels_per_point();
@@ -161,7 +221,7 @@ impl Session {
                 }
                 let mut area = egui::Rect::from_center_size(rect.center(), size * factor);
                 ui.painter().image(
-                    texture.id(),
+                    id,
                     area,
                     egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
                     egui::Color32::WHITE,
@@ -228,15 +288,13 @@ fn tint(g: &Graphics) -> Vec3 {
         Vec3::new(r, g, b)
     }
 }
-fn render(
+fn frame_options(
     game: &Game,
     s: &Settings,
-    art: &Artwork,
     w: &World,
     custom: Option<Lens>,
     photo: bool,
-    movable: Option<Vec3>,
-) -> Vec<u8> {
+) -> (Options, Lens) {
     let scale = scale(s);
     let retro = s.retro;
     let s = s.rendering();
@@ -245,8 +303,12 @@ fn render(
     let daylight = w.clock.sample(&g.sky, 1.);
     let sun = sun::Frame::new(&g.lighting, daylight);
     let active = game.playing() && !game.menu_controls() && !game.in_scene();
+    let distance = f32::from(g.fog_distance.max(1)) * 0.01;
+    let lens = game.display_view(custom.unwrap_or_else(|| game.view()), g.fog, distance);
     let mut options = Options {
         cross_confirm: game.menu_controls().then_some(s.taizen.cross_confirm),
+        fog: !game.playing() || g.fog,
+        distance: if game.playing() { distance } else { 1. },
         scale,
         ..Default::default()
     };
@@ -275,12 +337,12 @@ fn render(
             mipmaps: g.mipmaps,
             anisotropy: g.anisotropy,
             upscale: g.upscale,
-            camera: custom.map(Lens::matrix),
+            camera: custom.map(|_| lens.matrix()),
             bilinear: g.bilinear,
             textures: g.textures,
             shading: g.shading,
             fog: g.fog,
-            distance: f32::from(g.fog_distance.max(1)) * 0.01,
+            distance,
             shadows: g.blob_shadows,
             hud: s.show_hud && !photo,
             cross_confirm: None,
@@ -297,7 +359,24 @@ fn render(
             blood_color: (b.palette > 1).then(|| tint(g)),
         };
     }
-    let lens = custom.unwrap_or_else(|| game.view());
+    (options, lens)
+}
+
+fn render(
+    game: &Game,
+    s: &Settings,
+    art: &Artwork,
+    w: &World,
+    custom: Option<Lens>,
+    photo: bool,
+    movable: Option<Vec3>,
+) -> Vec<u8> {
+    let (options, lens) = frame_options(game, s, w, custom, photo);
+    let retro = s.retro;
+    let active = game.playing() && !game.menu_controls();
+    let s = s.rendering();
+    let g = &s.graphics;
+    let daylight = w.clock.sample(&g.sky, 1.);
     let blank = Artwork::new();
     game.render_frame(if g.asset_pack { art } else { &blank }, options, |mut f| {
         if active && !retro && lens.world().is_finite() {

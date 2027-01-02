@@ -95,10 +95,15 @@ Press **F1** and type a setting or tool into search. The star pins a
 setting. **Changed** lists values that differ from their defaults.
 
 - **Graphics** selects presets, filtering and the PSP drawing resolution.
-  The software renderer supports 480 × 272, 960 × 544 and 1440 × 816.
-  Higher resolutions and model detail cost CPU time. Use **Tools → Benchmarks**
-  to compare presets in the current mission. F8 temporarily switches to the
-  original graphics without changing combat or disc selection.
+  The original 480 × 272 image uses the software renderer. At 960 × 544
+  and 1440 × 816 the game sends standard scenes directly to the GPU.
+  Split-screen, screenshots and effects such as weather, custom blood,
+  lighting and post-processing use the software renderer. **Tools → Benchmarks**
+  compares presets on that renderer. F8 temporarily switches to the original
+  graphics without changing combat or disc selection.
+- Increase **Fog distance** to see more terrain. Turn **Black distance fog** off to see
+  the map, scenery and water beyond the original black cutoff. This leaves
+  enemy sight, active characters and item visibility rules unchanged.
 - **Weather** controls rain, snow, surface cover, tracks, lightning,
   thunder and wind. Use **Water** for surface reflections and ripples.
   **Time of day** includes the clock and sky backdrop. **Lighting** includes
@@ -154,9 +159,9 @@ There is no connection to physical PSPs.
 - While music plays, **Replace…** selects a local audio file for that
   specific track and takes priority over the mission setting. Choose
   **Original** to clear the per-track override. Movies and music use FFmpeg.
-  The development shell sets `TENCHU_FFMPEG`. Elsewhere put `ffmpeg` on
-  PATH or set that variable to the executable. Effects use the native
-  decoder. The stock Android build lacks FFmpeg.
+  Android includes the decoder. The development shell sets `TENCHU_FFMPEG`.
+  On other desktop installations, put `ffmpeg` on PATH or set that variable
+  to the executable. Effects use the native decoder.
 
 For a single frame without opening a window, use the following command.
 Add `--artwork DIR` to check replacements or `--ticks N` to change the
@@ -179,7 +184,10 @@ title switching, Kurenai costume exchange and initial audio and video
 decoding in all 72 movie and language combinations. Optional desktop
 fixtures also compare original and enhanced mission frames, save and
 restore a rewind point, and run two clients through a local relay into
-a versus mission.
+a versus mission. On a machine with a graphics adapter and
+`TENCHU_TAIZEN_DISC` set, run `./dev.sh cargo test -p tenchu-pc --lib
+hardware_frames_match_the_portable_rasterizer -- --ignored --nocapture`
+to compare the title and a mission at higher resolutions.
 
 These checks do not establish an uninterrupted campaign playthrough or
 frame parity with PSP hardware. PSP floating point and particle effects,

@@ -2,6 +2,34 @@ use super::*;
 use crate::settings::{menu::Item, overlay::Edit};
 use winit::event::MouseButton;
 
+impl Session {
+    pub(super) fn game_key(&mut self, key: KeyCode, down: bool, repeat: bool) {
+        use tenchu_kurenai::input::{CIRCLE, CROSS, START};
+        if repeat
+            || !self.controls.key(key, down)
+            || !matches!(key, KeyCode::Enter | KeyCode::Backspace)
+        {
+            return;
+        }
+        // Resolve the shortcut once. Holding Enter through the title transition
+        // must not generate a second press in the following menu.
+        let game = self
+            .room
+            .as_ref()
+            .map_or(&self.game, |room| &room.games[room.slot]);
+        let swap = game.menu_controls() && self.settings.taizen.cross_confirm;
+        self.controls.tap_button(
+            if key == KeyCode::Enter && (game.at_title() || self.media.frame().is_some()) {
+                START
+            } else if (key == KeyCode::Enter) ^ swap {
+                CIRCLE
+            } else {
+                CROSS
+            },
+        );
+    }
+}
+
 impl Application {
     fn rate(&self) -> u32 {
         let s = &self.session;
@@ -234,7 +262,7 @@ impl Application {
                             s.room_action(super::super::multiplayer::Event::Close);
                         }
                     } else if !s.multiplayer.open {
-                        s.controls.key(key, down);
+                        s.game_key(key, down, event.repeat);
                     }
                     return;
                 }
@@ -277,7 +305,7 @@ impl Application {
                     }
                 }
                 if !s.tools_open() {
-                    s.controls.key(key, down);
+                    s.game_key(key, down, event.repeat);
                 }
             }
             _ => {}

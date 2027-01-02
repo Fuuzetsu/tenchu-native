@@ -142,6 +142,10 @@ impl View {
         })
     }
 
+    pub(crate) fn gpu(&self) -> &egui_wgpu::RenderState {
+        &self.gpu
+    }
+
     pub(crate) fn set_vsync(&mut self, enabled: bool) {
         if enabled != self.vsync {
             self.vsync = enabled;

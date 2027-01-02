@@ -671,6 +671,8 @@ impl Session {
                 crate::touch::Mode::FreeCamera
             } else if self.paused {
                 crate::touch::Mode::Paused
+            } else if self.media.frame().is_some() || self.game.at_title() {
+                crate::touch::Mode::Title
             } else if self.game.menu_controls() {
                 crate::touch::Mode::Menus
             } else {

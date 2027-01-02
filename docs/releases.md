@@ -34,7 +34,10 @@ and compiles `tenchu-pc` without optimization. The final test build uses
 one Cargo job. The shipped binaries still use the optimized release profile.
 The game, tests, Clippy, Windows, browser and portable core each cache
 their own dependencies.
-The Android shell still runs Cargo through the Android build script.
+The Android shell runs Cargo through the Android build script. The pinned
+NDK also builds the standalone FFmpeg decoder in `packaging/android-media.nix`.
+Check for `lib/arm64-v8a/libtenchu_media.so` and the FFmpeg source archive,
+recipe and notices in `assets/licenses/ffmpeg/` in the signed APK.
 
 The **Nix cache cleanup** workflow removes unused cache data daily on `master`.
 It can also be run manually; leave **dry-run** enabled to inspect its plan.

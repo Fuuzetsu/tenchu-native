@@ -5,6 +5,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use tenchu_assets::pixels::{Image, image_id};
 
+pub mod batches;
+mod visibility;
+
 pub type Artwork = BTreeMap<String, Image>;
 
 /// Command addresses for the current frame only. Kept out of PSP address space.
@@ -312,11 +315,13 @@ impl Cache {
     }
 }
 struct Raster<'a> {
+    map: visibility::Map,
+    batches: Option<batches::Batches>,
     game: &'a Game,
     options: Options,
     blood: bool,
     model_clip: Mat4,
-    pyramids: HashMap<Texture, Levels>,
+    pyramids: HashMap<(Texture, bool), Levels>,
     active_levels: Option<Levels>,
     footprint: [Vec2; 2],
     part: Option<Part>,
@@ -359,7 +364,7 @@ impl Game {
         mut effects: impl FnMut(Frame<'_>),
     ) -> Vec<u8> {
         let mem = self.memory.borrow();
-        let mut gpu = Raster::new(self, &mem, options);
+        let mut gpu = Raster::new(self, &mem, options, false);
         if !artwork.is_empty() {
             gpu.replacements = Some(artwork);
         }
@@ -373,7 +378,7 @@ impl Game {
     /// The shared image identifier includes size and decoded RGBA pixels.
     pub fn artwork(&self) -> Artwork {
         let mem = self.memory.borrow();
-        let mut gpu = Raster::new(self, &mem, Options::default());
+        let mut gpu = Raster::new(self, &mem, Options::default(), false);
         gpu.export = Some(Artwork::new());
         gpu.draw(&mut |_| {});
         gpu.export.unwrap()
@@ -393,9 +398,10 @@ impl Raster<'_> {
     }
 }
 impl<'a> Raster<'a> {
-    fn new(game: &'a Game, mem: &'a [u8], mut options: Options) -> Self {
+    fn new(game: &'a Game, mem: &'a [u8], mut options: Options, hardware: bool) -> Self {
         options.scale = options.scale.clamp(1, 3);
         let (width, height) = (WIDTH * options.scale, HEIGHT * options.scale);
+        let pixels = if hardware { 0 } else { width * height };
         let mut reg = [0; 256];
         reg[0x55] = 0xffffff;
         reg[0x58] = 255;
@@ -410,6 +416,8 @@ impl<'a> Raster<'a> {
         reg[0x4d] = (2048 - 136) * 16;
         Self {
             game,
+            batches: hardware.then(batches::Batches::default),
+            map: visibility::Map::new(game, &mut options),
             options,
             blood: false,
             model_clip: Mat4::IDENTITY,
@@ -419,8 +427,8 @@ impl<'a> Raster<'a> {
             part: None,
             bones: [0; 8],
             surface: false,
-            water: vec![false; width * height],
-            scenery: vec![false; width * height],
+            water: vec![false; pixels],
+            scenery: vec![false; pixels],
             width,
             height,
             material: None,
@@ -429,9 +437,9 @@ impl<'a> Raster<'a> {
             selected: None,
             textures: HashMap::new(),
             mem,
-            image: vec![0; width * height],
-            depth: vec![1.; width * height],
-            stencil: vec![0; width * height],
+            image: vec![0; pixels],
+            depth: vec![1.; pixels],
+            stencil: vec![0; pixels],
             reg,
             tex: Texture::default(),
             matrices: [Mat4::IDENTITY.to_cols_array(); 11],
@@ -439,7 +447,7 @@ impl<'a> Raster<'a> {
             vertices: 0,
             indices: 0,
             light: Vec3::ZERO,
-            budget: 1_000_000,
+            budget: 4_000_000,
         }
     }
     fn list(&mut self, mut p: usize, level: usize, effects: &mut dyn FnMut(Frame<'_>)) {
@@ -447,6 +455,18 @@ impl<'a> Raster<'a> {
             return;
         }
         while self.budget > 0 && p + 4 <= self.mem.len() {
+            if level == 1
+                && let Some(&(tail, next)) = self.map.props.front()
+                && p == tail
+            {
+                self.map.props.pop_front();
+                if next == 0 {
+                    return;
+                }
+                self.base = (next as u32) & 0x0f00_0000;
+                p = next;
+                continue;
+            }
             self.budget -= 1;
             let command = word(self.mem, p);
             p += 4;
@@ -460,6 +480,12 @@ impl<'a> Raster<'a> {
                 3 => {
                     let color = word(self.mem, p);
                     let values = word(self.mem, p + 4);
+                    if let Some(batches) = &mut self.batches {
+                        if !batches.vertices.is_empty() || v & 7 != 7 || values != 0xffff {
+                            batches.unsupported = true;
+                        }
+                        batches.clear = color;
+                    }
                     if v & 1 != 0 {
                         self.image.fill(color)
                     }
@@ -521,9 +547,27 @@ impl<'a> Raster<'a> {
                     }
                     if !overlay || self.options.hud {
                         self.list(addr, level + 1, effects);
+                        if level == 0
+                            && let Some(i) =
+                                self.map.chunks.iter().position(|pass| pass.setup == addr)
+                        {
+                            let pass = self.map.chunks.swap_remove(i);
+                            // Each retail sceGuCallList emits BASE followed by CALL.
+                            p += 8 * pass.original;
+                            for list in pass.lists {
+                                self.base = (list as u32) & 0x0f00_0000;
+                                self.list(list, 1, effects);
+                            }
+                        }
                     }
                 }
                 11 | 12 => return,
+                0x1c if v == 0 && self.map.distance > 0. => {
+                    let (start, end) = self.game.display.water.get();
+                    if p > start && p <= end {
+                        self.distant_water();
+                    }
+                }
                 0x10 => self.base = (v & 0xf0000) << 8,
                 0x2b | 0x3b | 0x3d | 0x3f => {
                     let cursor = self.reg[op - 1] as usize;
@@ -596,12 +640,7 @@ impl<'a> Raster<'a> {
             clamp: r[0xc7],
         }
     }
-    fn primitive(&mut self, mode: u32, n: usize) {
-        if n == 0 || n > self.budget {
-            return;
-        }
-        self.budget -= n;
-        let fmt = self.reg[0x12];
+    fn prepare_primitive(&mut self, fmt: u32) -> (Mat4, Mat4) {
         self.tex = self.texture();
         if (self.replacements.is_some() || self.export.is_some())
             && self.reg[0x1e] != 0
@@ -637,8 +676,8 @@ impl<'a> Raster<'a> {
             * world;
         self.model_clip = clip;
         let screen = fmt & 0x800000 != 0;
-        self.active_levels = if !screen
-            && (self.options.upscale > 1 || self.options.mipmaps)
+        self.active_levels = if (self.batches.is_some()
+            || (!screen && (self.options.upscale > 1 || self.options.mipmaps)))
             && self.reg[0x1e] != 0
             && self.tex.base != 0
             && self.tex.width <= 512
@@ -648,18 +687,32 @@ impl<'a> Raster<'a> {
                 clamp: 0,
                 ..self.tex
             };
-            let levels = self.pyramids.entry(tex).or_insert_with(|| {
+            let levels = self.pyramids.entry((tex, screen)).or_insert_with(|| {
                 self.game.textures.borrow_mut().pyramid(
                     tex,
                     self.mem,
                     self.selected,
-                    (self.options.upscale, self.options.mipmaps),
+                    if screen {
+                        (1, false)
+                    } else {
+                        (self.options.upscale, self.options.mipmaps)
+                    },
                 )
             });
             Some(levels.clone())
         } else {
             None
         };
+        (clip, world)
+    }
+    fn primitive(&mut self, mode: u32, n: usize) {
+        if n == 0 || n > self.budget {
+            return;
+        }
+        self.budget -= n;
+        let fmt = self.reg[0x12];
+        let (clip, world) = self.prepare_primitive(fmt);
+        let screen = fmt & 0x800000 != 0;
         let mut recent = [Vertex::default(); 3];
         let mut first = Vertex::default();
         let mut stride = 0;
@@ -778,10 +831,7 @@ impl<'a> Raster<'a> {
                     .min(Vec4::ONE)
                     .with_w(color.w);
             }
-            if self.options.fog && self.reg[0x1f] != 0 && self.reg[0xce] != 0 {
-                fog = (1. - (self.float(0xcd) - pos.w / self.options.distance) * self.float(0xce))
-                    .clamp(0., 1.);
-            }
+            fog = self.fog(pos.w);
         } else {
             pos.x *= self.options.scale as f32;
             pos.y *= self.options.scale as f32;
@@ -797,6 +847,14 @@ impl<'a> Raster<'a> {
             },
             p.next_multiple_of(4) - start,
         )
+    }
+    fn fog(&self, depth: f32) -> f32 {
+        if self.options.fog && self.reg[0x1f] != 0 && self.reg[0xce] != 0 {
+            (1. - (self.float(0xcd) - depth / self.options.distance) * self.float(0xce))
+                .clamp(0., 1.)
+        } else {
+            0.
+        }
     }
     fn float(&self, op: usize) -> f32 {
         f32::from_bits(self.reg[op] << 8)
@@ -847,6 +905,10 @@ impl<'a> Raster<'a> {
         if delta.x == 0. || delta.y == 0. {
             return;
         }
+        if self.batches.is_some() {
+            self.batch_sprite(a, b);
+            return;
+        }
         let lo = a.position.min(b.position);
         let hi = a.position.max(b.position);
         let step = (b.uv - a.uv) / delta.truncate().truncate();
@@ -879,6 +941,10 @@ impl<'a> Raster<'a> {
         v
     }
     fn line(&mut self, a: Vertex, b: Vertex) {
+        if let Some(batch) = &mut self.batches {
+            batch.unsupported = true;
+            return;
+        }
         let screen = self.reg[0x12] & 0x800000 != 0;
         let [a, b] = if screen {
             [a, b]
@@ -968,8 +1034,15 @@ impl<'a> Raster<'a> {
         let [p, q, r] = [a, b, c].map(|v| v.position.truncate().truncate());
         let lo = p.min(q).min(r);
         let hi = p.max(q).max(r);
+        if hi.x <= 0. || hi.y <= 0. || lo.x >= self.width as f32 || lo.y >= self.height as f32 {
+            return;
+        }
         let area = (q - p).perp_dot(r - p);
         if area.abs() < 0.0001 || (self.reg[0x1d] != 0 && (area > 0.) == (self.reg[0x9b] == 0)) {
+            return;
+        }
+        if self.batches.is_some() {
+            self.batch(&[a, b, c]);
             return;
         }
         let inv = area.recip();

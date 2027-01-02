@@ -81,6 +81,9 @@ def release_notes(root, ref):
 
     body += (
         "\n\nBring your own disc. No original game assets are included.\n\n"
+        "- [**Shinobi Taizen**](docs/taizen.md) uses the Japanese PSP ISO or CHD (`ULJS-00018`). "
+        "Add the European Time of the Assassins disc (`ULES-00277`) for English, French, German, Italian and Spanish. "
+        "For movies and music, desktop players need FFmpeg. Android includes the decoder.\n"
         "- [**Tenchu Kurenai**](docs/kurenai.md) uses the Japanese PS2 ISO (`SLPS-25384`) "
         "on desktop and in the Android preview.\n"
         "- **Return from Darkness** runs on its own with your full Xbox ISO or XISO (`41560026`). "
@@ -89,7 +92,8 @@ def release_notes(root, ref):
         "Connect a Japanese Tenchu 2 disc for its campaign.\n\n"
         "Extract the complete desktop archive and launch `tenchu-native` (`tenchu-native.exe` on Windows). "
         "`tenchu-pc` remains available for existing shortcuts. "
-        "On Android 9+ ARM64, install `tenchu-android-arm64.apk`, then select **Play Tenchu Kurenai**, "
+        "On Android 9+ ARM64, install `tenchu-android-arm64.apk`, then select **Play Shinobi Taizen**, "
+        "**Play Tenchu Kurenai**, "
         "**Play Return from Darkness** "
         "or **Import disc folder** for Gaisen. "
         "The browser archive requires assets prepared with the matching native build and cannot load Xbox or PS2 discs. "

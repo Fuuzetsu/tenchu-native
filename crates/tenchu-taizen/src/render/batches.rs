@@ -1,0 +1,132 @@
+//! Device-independent triangles after skinning, near clipping and projection.
+//! A host can rasterize these in draw order instead of uploading a CPU bitmap.
+use super::{Artwork, Game, Levels, Options, Raster, Vertex, rgba};
+use glam::{Vec2, Vec4};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Pipeline {
+    pub depth: Option<u32>,
+    pub write_depth: bool,
+    pub stencil: Option<(u32, u32)>,
+    pub blend: Option<(u32, u32, u32)>,
+}
+
+pub struct Draw {
+    pub pipeline: Pipeline,
+    pub sampling: u32,
+    pub texture: Option<Levels>,
+    pub vertices: std::ops::Range<u32>,
+}
+
+#[derive(Default)]
+pub struct Batches {
+    pub clear: u32,
+    pub draws: Vec<Draw>,
+    pub vertices: Vec<[[f32; 4]; 4]>,
+    pub(super) unsupported: bool,
+}
+
+impl Game {
+    /// Returns None for commands that need the software renderer.
+    pub fn render_batches(&self, artwork: &Artwork, options: Options) -> Option<Batches> {
+        let memory = self.memory.borrow();
+        let mut raster = Raster::new(self, &memory, options, true);
+        if !artwork.is_empty() {
+            raster.replacements = Some(artwork);
+        }
+        raster.draw(&mut |_| {});
+        let batches = raster.batches?;
+        (!batches.unsupported).then_some(batches)
+    }
+}
+
+impl Raster<'_> {
+    pub(super) fn batch(&mut self, vertices: &[Vertex]) {
+        let batches = self.batches.as_mut().unwrap();
+        let r = &self.reg;
+        let screen = r[0x12] & 0x800000 != 0;
+        let textured = screen || self.options.textures;
+        let texture = if textured && r[0x1e] != 0 && self.tex.base != 0 {
+            self.active_levels.as_ref()
+        } else {
+            None
+        };
+        if self.material.is_some()
+            || textured && r[0x1e] != 0 && self.tex.base != 0 && texture.is_none()
+        {
+            batches.unsupported = true;
+            return;
+        }
+        let pipeline = Pipeline {
+            depth: (r[0x23] != 0).then_some(r[0xde]),
+            write_depth: r[0x23] != 0 && r[0xe7] == 0,
+            stencil: (r[0x24] != 0).then_some((r[0xdc], r[0xdd] >> 16 & 7)),
+            blend: (r[0x21] != 0).then_some((r[0xdf], r[0xe0], r[0xe1])),
+        };
+        let flags = (self.tex.clamp & 1)
+            | ((self.tex.clamp >> 7) & 2)
+            | (u32::from(!screen && self.options.bilinear) << 2);
+        let start = batches.vertices.len() as u32;
+        let end = start + vertices.len() as u32;
+        if let Some(draw) = batches.draws.last_mut()
+            && draw.pipeline == pipeline
+            && draw.sampling == flags
+            && match (&draw.texture, texture) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            }
+        {
+            draw.vertices.end = end;
+        } else {
+            batches.draws.push(Draw {
+                pipeline,
+                sampling: flags,
+                texture: texture.cloned(),
+                vertices: start..end,
+            });
+        }
+        let scale = Vec2::new(2. / self.width as f32, -2. / self.height as f32);
+        let size = Vec2::new(self.tex.width as f32, self.tex.height as f32).max(Vec2::ONE);
+        let fog = rgba(r[0xcf]).truncate();
+        let test = if r[0x22] != 0 { r[0xdb] } else { 1 };
+        batches.vertices.extend(vertices.iter().map(|v| {
+            let pos = v.position;
+            let p = pos.truncate().truncate() * scale + Vec2::new(-1., 1.);
+            let z = if pipeline.depth.is_some() {
+                (pos.z + 1.) * 0.5
+            } else {
+                0.
+            };
+            let uv = v.uv / size;
+            let color = if textured {
+                v.color
+            } else {
+                v.color.with_w(1.)
+            };
+            [
+                [p.x, p.y, z, pos.w],
+                color.to_array(),
+                [uv.x, uv.y, v.fog, 0.],
+                fog.extend(test as f32).to_array(),
+            ]
+        }));
+    }
+
+    pub(super) fn batch_sprite(&mut self, mut a: Vertex, b: Vertex) {
+        a.color = b.color;
+        a.position.z = b.position.z;
+        let tr = Vertex {
+            position: Vec4::new(b.position.x, a.position.y, b.position.z, 1.),
+            uv: Vec2::new(b.uv.x, a.uv.y),
+            ..a
+        };
+        let bl = Vertex {
+            position: Vec4::new(a.position.x, b.position.y, b.position.z, 1.),
+            uv: Vec2::new(a.uv.x, b.uv.y),
+            ..a
+        };
+        self.batch(&[a, tr, b, a, b, bl]);
+    }
+}

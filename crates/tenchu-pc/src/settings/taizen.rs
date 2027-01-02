@@ -404,7 +404,7 @@ pub fn rows(page: Page, settings: &super::Settings, entries: &mut Vec<Entry>) {
             ]);
         }
         Page::Graphics => entries.extend([
-            (Taizen(Resolution),"Rendering resolution",SIZES[usize::from(s.resolution.clamp(1,3)-1)].into(),"Draw more pixels from the same PSP geometry. Higher resolutions cost more CPU time. Movies keep their source resolution."),
+            (Taizen(Resolution),"Rendering resolution",SIZES[usize::from(s.resolution.clamp(1,3)-1)].into(),"2× and 3× use the GPU for standard scenes. Advanced image effects and split-screen use software rendering. Movies keep their source resolution."),
 
             (Taizen(Smooth),"Smooth display scaling",on(s.smooth),"Use linear filtering when fitting the final image to the window."),
             (Taizen(Integer),"Integer display scaling",on(s.integer_scale),"Use whole pixel multiples when the rendered image fits in the window."),
@@ -432,6 +432,12 @@ pub fn help(item: Item, fallback: &'static str) -> &'static str {
         AnalogWalking => "Use a light tilt to walk, or hold the Walk key or L3 while moving.",
         WalkThreshold => "Choose the stick travel where a walk turns into a run.",
         MenuButtons => "Confirm and back in native tools. Use PSP menu confirm for game screens.",
+        Fog => {
+            "Turn off distance fog to draw the full map, scenery and water beyond the PSP cutoff. Enemy sight is unchanged."
+        }
+        FogDistance => {
+            "Move the fog and the visible terrain limit together. The PSP distance is 100%."
+        }
         Preset => {
             "Use shared graphics presets for PSP material filtering, lighting, exposure and image effects. Resolution and window scaling are independent."
         }

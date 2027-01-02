@@ -31,6 +31,7 @@ mod command;
 mod display;
 mod edit;
 mod effects;
+mod gpu;
 mod history;
 mod input;
 mod media;
@@ -137,6 +138,8 @@ struct Session {
     settings: Settings,
     destination: Option<Destination>,
     texture: Option<egui::TextureHandle>,
+    gpu: Option<gpu::Renderer>,
+    surface: Option<(egui::TextureId, egui::Vec2)>,
     update: bool,
     mission: u8,
     character: Option<u8>,
@@ -264,6 +267,8 @@ impl Application {
             settings,
             destination: None,
             texture: None,
+            gpu: None,
+            surface: None,
             update: true,
             mission: launch.mission.unwrap_or(0),
             character: launch.character,
@@ -297,7 +302,7 @@ impl Application {
         let s = &mut self.session;
         let walk = s.controls.kurenai_keyboard_walk();
         let pads = s.controls.kurenai_pads();
-        let mut inputs = std::array::from_fn(|i| {
+        std::array::from_fn(|i| {
             let pad = pads[i].unwrap_or_default();
             let game = if let Some(room) = &s.room {
                 &room.games[room.slot]
@@ -342,15 +347,7 @@ impl Application {
                 x,
                 y,
             }
-        });
-        if s.controls.held(KeyCode::Enter) {
-            let local = s.room.as_ref().map_or(&s.game, |r| &r.games[r.slot]);
-            inputs[0].buttons |= if local.at_title() { 8 } else { 0x2000 }
-        }
-        if s.controls.held(KeyCode::Backspace) {
-            inputs[0].buttons |= 0x4000
-        }
-        inputs
+        })
     }
 }
 
@@ -449,6 +446,8 @@ impl ApplicationHandler for Application {
     fn suspended(&mut self, _: &ActiveEventLoop) {
         self.view = None;
         self.session.texture = None;
+        self.session.surface = None;
+        self.session.gpu = None;
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
         if Instant::now() >= self.next
@@ -509,6 +508,7 @@ impl ApplicationHandler for Application {
                     if s.multiplayer.open {
                         s.clipboard = view.input.clipboard_text();
                     }
+                    s.prepare_surface(view.gpu());
                     let close = view.draw(s)?;
                     s.cpu.draw.submit =
                         (start.elapsed().as_secs_f32() * 1000. - s.cpu.prepare - s.cpu.overlay)
@@ -639,12 +639,23 @@ mod tests {
                 app.inputs()[0]
             };
             assert_eq!(press(&mut app, confirm).buttons, 0x2000);
-            let start = press(&mut app, pad::START);
+            app.session.game_key(KeyCode::Enter, true, false);
+            let start = app.inputs()[0];
+            assert_eq!(start.buttons, 8);
             app.session.game.tick(start)?;
             for _ in 0..120 {
                 app.session.game.tick(Input::default())?;
             }
             assert!(!app.session.game.at_title());
+            app.session.game_key(KeyCode::Enter, true, true);
+            assert_eq!(app.inputs()[0].buttons, 0);
+            app.session.game_key(KeyCode::Enter, false, false);
+            for (key, expected) in [(KeyCode::Enter, 0x2000), (KeyCode::Backspace, 0x4000)] {
+                app.session.game_key(key, true, false);
+                app.session.game_key(key, false, false);
+                assert_eq!(app.inputs()[0].buttons, expected);
+                assert_eq!(app.inputs()[0].buttons, 0);
+            }
             assert_eq!(press(&mut app, confirm).buttons, 0x2000);
             assert_eq!(press(&mut app, back).buttons, 0x4000);
             assert_eq!(press(&mut app, pad::DOWN).buttons, 0x40);

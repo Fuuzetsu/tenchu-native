@@ -12,7 +12,14 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Use one confirm button from the title through Options and save prompts.
   Change **PSP menu confirm** in F1. The default touch layout now uses
   PSP shoulders and keeps Start and Select clear of the menu prompts.
+- Enter now sends one action per press when leaving the title screen.
 - Fixed thrown items writing motion and contact data into their hitboxes.
+- Turning off fog now reveals distant terrain, scenery and water beyond
+  the black cutoff. Increasing fog distance also extends the visible map.
+- Standard scenes now use the GPU at 2× and 3× resolution, including on
+  Android. Split-screen and advanced effects still use software rendering.
+- Android now plays the opening, cutscenes and music from the imported
+  discs. The APK includes the decoder. Start skips the opening.
 
 ## 0.93.0 — 2027-01-02
 

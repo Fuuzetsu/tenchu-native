@@ -253,55 +253,79 @@ impl Layer<'_, '_> {
         }
         let f = &mut self.frame;
         let (width, height) = (f.width, f.height);
-        let input = f.image.to_vec();
-        let warmth = f32::from(s.temperature) * 0.002;
-        let fog = Vec3::from(s.fog_color());
+        // The PSP image is already display encoded. Match renderer/post.wgsl:
+        // apply exposure, bloom and the filmic curve in linear light, then
+        // encode once before grading saturation and contrast.
+        if !s.enabled {
+            for pixel in f.image.iter_mut() {
+                *pixel = pack(rgb(*pixel) * ratio(g.exposure));
+            }
+            return;
+        }
+        let linear: [f32; 256] = std::array::from_fn(|i| (i as f32 / 255.).powf(2.2));
+        let input: Vec<_> = f
+            .image
+            .iter()
+            .map(|v| {
+                let [r, g, b, _] = v.to_le_bytes();
+                Vec3::new(linear[r as usize], linear[g as usize], linear[b as usize])
+            })
+            .collect();
+        let warmth = f32::from(s.temperature) * 0.003;
+        let exposure = Vec3::new(1. + warmth, 1., 1. - warmth) * ratio(g.exposure);
+        let gamma = (2.2 * ratio(s.gamma)).recip();
+        let fog = if g.fog {
+            Vec3::from(s.fog_color())
+        } else {
+            Vec3::ZERO
+        };
         for y in 0..height {
             for x in 0..width {
                 let i = y * width + x;
-                let value = rgb(input[i]);
-                let mut c = value * ratio(g.exposure);
-                if s.enabled {
-                    let taps = |r: usize| {
-                        [
-                            y * width + x.saturating_sub(r),
-                            y * width + (x + r).min(width - 1),
-                            y.saturating_sub(r) * width + x,
-                            (y + r).min(height - 1) * width + x,
-                        ]
-                    };
-                    let avg = |r| taps(r).into_iter().map(|i| rgb(input[i])).sum::<Vec3>() * 0.25;
-                    if s.sharpen > 0 {
-                        c += (value - avg(1)) * ratio(s.sharpen);
-                    }
-                    if s.bloom > 0 {
-                        let light = avg(3) * ratio(g.exposure);
-                        c += light
-                            * (light.max_element() - ratio(s.bloom_threshold) * 0.65).max(0.)
-                            * ratio(s.bloom);
-                    }
-                    if s.occlusion > 0 {
-                        let near = f.depth[i];
-                        let count = taps(usize::from(s.occlusion_radius))
-                            .into_iter()
-                            .filter(|&j| (0.0003..0.025).contains(&(near - f.depth[j])))
-                            .count();
-                        c *= 1. - ratio(s.occlusion) * count as f32 * 0.18;
-                    }
+                let value = input[i];
+                let mut c = value;
+                let taps = |r: usize| {
+                    [
+                        y * width + x.saturating_sub(r),
+                        y * width + (x + r).min(width - 1),
+                        y.saturating_sub(r) * width + x,
+                        (y + r).min(height - 1) * width + x,
+                    ]
+                };
+                let avg = |r| taps(r).into_iter().map(|i| input[i]).sum::<Vec3>() * 0.25;
+                if s.sharpen > 0 {
+                    c += (value - avg(1)) * ratio(s.sharpen);
+                }
+                if s.bloom > 0 {
+                    let light = avg(3);
+                    c += light
+                        * (light.max_element() - ratio(s.bloom_threshold)).max(0.)
+                        * ratio(s.bloom);
+                }
+                if s.occlusion > 0 {
+                    let near = f.depth[i];
+                    let count = taps(usize::from(s.occlusion_radius))
+                        .into_iter()
+                        .filter(|&j| (0.0003..0.025).contains(&(near - f.depth[j])))
+                        .count();
+                    c *= 1. - ratio(s.occlusion) * count as f32 * 0.18;
+                }
+                if fog != Vec3::ZERO || s.haze > 0 {
                     let far = f.depth[i].clamp(0., 1.).powi(48);
-                    c = c.lerp(fog * 12., far * ratio(s.haze)).max(Vec3::ZERO) + fog * far;
-                    if s.filmic {
-                        c = (c * (c * 2.51 + 0.03)) / (c * (c * 2.43 + 0.59) + 0.14);
-                    }
-                    let luma = c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
-                    c = Vec3::splat(luma).lerp(c, ratio(s.saturation))
-                        + Vec3::new(warmth, 0., -warmth);
-                    c = ((c - 0.5) * ratio(s.contrast) + 0.5).max(Vec3::ZERO);
-                    if s.gamma != 100 {
-                        c = c.powf(ratio(s.gamma).recip());
-                    }
+                    c = c.lerp(fog * 12., far * ratio(s.haze)) + fog * far;
+                }
+                c = c.max(Vec3::ZERO) * exposure;
+                if s.filmic {
+                    c = ((c * (c * 2.51 + 0.03)) / (c * (c * 2.43 + 0.59) + 0.14)).min(Vec3::ONE);
+                }
+                c = c.powf(gamma);
+                let luma = c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+                c = Vec3::splat(luma).lerp(c, ratio(s.saturation));
+                c = ((c - 0.5) * ratio(s.contrast) + 0.5).max(Vec3::ZERO);
+                if s.vignette != 0 {
                     let offset = pixel(Vec2::new(x as f32, y as f32), width, height);
-                    c *= 1. - offset.length_squared() * ratio(s.vignette) * 0.5;
+                    let t = ((offset.length() * 0.5 - 0.15) / 0.55).clamp(0., 1.);
+                    c *= 1. - t * t * (3. - 2. * t) * ratio(s.vignette);
                 }
                 f.image[i] = pack(c);
             }
@@ -383,4 +407,32 @@ pub(super) fn gpu_environment(
         uniforms,
         particles: particles.vertices,
     })
+}
+
+#[test]
+fn taizen_color_grade_keeps_shadows_and_matches_the_linear_filmic_curve() {
+    let mut graphics = Graphics {
+        fog: false,
+        exposure: 125,
+        ..Default::default()
+    };
+    graphics.post.enabled = true;
+    graphics.post.bloom = 0;
+    graphics.post.gamma = 130;
+    let mut image = [0xff000000, 0xff202020, 0xff808080, 0xffffffff];
+    let mut frame = Frame {
+        width: 4,
+        height: 1,
+        image: &mut image,
+        depth: &[1.; 4],
+        water: &[false; 4],
+        scenery: &[true; 4],
+    };
+    Layer {
+        frame: &mut frame,
+        clip: Mat4::IDENTITY,
+    }
+    .post(&graphics);
+    // Reference values from the shared renderer/post.wgsl transfer at 125% exposure.
+    assert_eq!(image.map(|c| c as u8), [0, 41, 186, 241]);
 }

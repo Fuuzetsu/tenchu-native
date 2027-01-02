@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Fixed washed-out Taizen shadows with Filmic, exposure and gamma. The
+  screen effects now use the shared renderer's linear-light color curve.
+  Disabling distance fog also removes its post-processing tint.
 - F1 → Player model now uses the same searchable disc tabs and model
   gallery for Taizen as the other games. Native outfits and imports share
   one selection. Taizen also appears as a source in Kurenai and Return

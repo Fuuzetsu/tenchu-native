@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.95.0 — 2027-01-02
+
 ### Rendering and artwork
 
 - Shinobi Taizen now uses the GPU at all drawing resolutions, including

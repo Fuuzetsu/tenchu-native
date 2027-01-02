@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use tenchu_assets::pixels::{Image, image_id};
 
+mod actors;
 pub mod batches;
 pub mod interpolation;
 mod visibility;
@@ -65,6 +66,7 @@ pub struct Options {
     pub upscale: u16,
     pub scale: usize,
     pub camera: Option<Mat4>,
+    pub free_camera: bool,
     pub bilinear: bool,
     pub textures: bool,
     pub shading: bool,
@@ -91,6 +93,7 @@ impl Default for Options {
             upscale: 1,
             scale: 1,
             camera: None,
+            free_camera: false,
             bilinear: false,
             textures: true,
             shading: true,
@@ -539,6 +542,7 @@ impl<'a> Raster<'a> {
                         && (addr == data::overlayCommands as usize
                             || addr == data::overlayCommands as usize + 114688);
                     if overlay {
+                        self.extra_models(effects);
                         if let Some(frame) = self.batches.as_mut() {
                             frame.overlay.get_or_insert(frame.draws.len());
                         }

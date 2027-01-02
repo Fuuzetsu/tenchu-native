@@ -353,6 +353,7 @@ fn frame_options(
             anisotropy: g.anisotropy,
             upscale: g.upscale,
             camera: camera.map(|_| lens.matrix()),
+            free_camera: custom.is_some(),
             bilinear: g.bilinear,
             textures: g.textures,
             shading: g.shading,

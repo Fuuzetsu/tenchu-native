@@ -31,6 +31,11 @@ impl Game {
     }
 }
 
+pub(super) fn camera_eye(camera: Mat4) -> glam::Vec3 {
+    let p = camera.inverse().z_axis;
+    glam::Vec3::new(p.x, -p.y, -p.z) / p.w
+}
+
 // Project all four frustum rays onto the ground. A vertical plane containing
 // the eye and one ray can exclude a whole chunk regardless of building height.
 // A steep view can cover every direction. In that case no plane qualifies.
@@ -56,7 +61,10 @@ fn ground_planes(camera: Mat4) -> impl Fn(Vec2) -> bool {
 impl Map {
     pub fn new(g: &Game, options: &mut Options) -> Self {
         let mut result = Self::default();
-        if (options.fog && options.distance <= 1.) || !g.playing() || g.i32(data::mapData) == 0 {
+        if (options.fog && options.distance <= 1. && !options.free_camera)
+            || !g.playing()
+            || g.i32(data::mapData) == 0
+        {
             return result;
         }
         let view = g.view();
@@ -73,7 +81,13 @@ impl Map {
         result.distance = distance;
         let buffer = 1 - g.i32(data::drawBuffer);
         let map = g.i32(data::mapData);
-        let eye = g.vec3(g.i32(data::mapView) + field::ActorView_eye);
+        let eye = if options.free_camera
+            && let Some(camera) = options.camera
+        {
+            camera_eye(camera)
+        } else {
+            g.vec3(g.i32(data::mapView) + field::ActorView_eye)
+        };
         let address = |p| (g.u32(p) & 0x0fff_ffff) as usize;
         // Use the same layer tests as map_visible.c, including built missions.
         let saved =

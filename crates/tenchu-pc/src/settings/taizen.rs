@@ -436,7 +436,10 @@ pub fn help(item: Item, fallback: &'static str) -> &'static str {
         WalkThreshold => "Choose the stick travel where a walk turns into a run.",
         MenuButtons => "Confirm and back in native tools. Use PSP menu confirm for game screens.",
         Fog => {
-            "Turn off distance fog to draw the full map, scenery and water beyond the PSP cutoff. Enemy sight is unchanged."
+            "Turn off distance fog to draw the full map and active enemies beyond the PSP cutoff. Enemy sight is unchanged."
+        }
+        KeepEnemiesActive => {
+            "Keep distant enemies thinking and patrolling. Free camera and extended views show active enemies and their weapons. This changes gameplay."
         }
         FogDistance => {
             "Move the fog and the visible terrain limit together. The PSP distance is 100%."

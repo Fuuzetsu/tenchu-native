@@ -217,6 +217,7 @@ impl Game {
             return;
         }
         if !(self.enemyInRange(actor, 3500.0f32, 0) != 0) {
+            self.culled_actor(actor + field::Actor_model);
             return;
         }
         self.updateActorModel(actor + field::Actor_model, 3);

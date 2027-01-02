@@ -14,6 +14,8 @@ pub(crate) struct Display {
     sprite: Cell<[i32; 4]>,
     pub(crate) cursor: Cell<i32>,
     #[serde(skip)]
+    pub(crate) rejected: std::cell::RefCell<Vec<(i32, bool)>>,
+    #[serde(skip)]
     pub(crate) models: std::cell::RefCell<Vec<(usize, usize, i32, bool)>>,
     #[serde(skip)]
     pub(crate) contacts: std::cell::RefCell<Vec<(u8, glam::Vec3)>>,

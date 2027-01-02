@@ -148,6 +148,9 @@ impl Game {
         if self.f32(model + field::ActorModel_distanceSquared)
             > (self.f32(data::mapDrawDistance) * self.f32(data::mapDrawDistance))
         {
+            if options & 3 == 3 {
+                self.culled_actor(model);
+            }
             self.put_i32(
                 data::rejectedEntries,
                 self.i32(data::rejectedEntries).wrapping_add(1),
@@ -160,6 +163,9 @@ impl Game {
                 limit = 62500.0f32;
             }
             if self.f32(model + field::ActorModel_distanceSquared) <= limit {
+                if options & 3 == 3 {
+                    self.culled_actor(model);
+                }
                 self.put_i32(
                     data::rejectedEntries,
                     self.i32(data::rejectedEntries).wrapping_add(1),

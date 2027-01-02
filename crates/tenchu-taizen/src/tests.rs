@@ -602,25 +602,7 @@ fn bouncing_projectile_keeps_its_hitbox_and_updates_the_motion_vector() -> Resul
 #[test]
 #[ignore = "needs TAIZEN_ISO and ASSASSINS_ISO"]
 fn clear_view_extends_geometry_without_changing_the_original_frame() -> Result<()> {
-    let mut g = Game::new(assets(), Language::English)?;
-    g.quick_mission(16, 2)?;
-    for _ in 0..600 {
-        g.tick(Input {
-            buttons: if g.briefing_ready() || g.in_scene() && g.frame().is_multiple_of(12) {
-                8
-            } else {
-                0
-            },
-            ..Default::default()
-        })?;
-        g.take_movie();
-        if !g.menu_controls() {
-            break;
-        }
-    }
-    for _ in 0..25 {
-        g.tick(Input::default())?;
-    }
+    let g = mission_with_guards(false)?;
     let before = g.memory.borrow().clone();
     let count = |fog, distance| {
         let mut covered = 0;
@@ -646,6 +628,89 @@ fn clear_view_extends_geometry_without_changing_the_original_frame() -> Result<(
     );
     assert!(clear - original > 4000);
     assert_eq!(original, count(true, 1.));
+    assert!(*g.memory.borrow() == before);
+    Ok(())
+}
+
+fn mission_with_guards(active: bool) -> Result<Game> {
+    let mut g = Game::new(assets(), Language::English)?;
+    g.set_practice(practice::Practice {
+        active,
+        ..Default::default()
+    });
+    g.quick_mission(16, 2)?;
+    for _ in 0..600 {
+        g.tick(Input {
+            buttons: if g.briefing_ready() || g.in_scene() && g.frame().is_multiple_of(12) {
+                8
+            } else {
+                0
+            },
+            ..Default::default()
+        })?;
+        g.take_movie();
+        if !g.menu_controls() {
+            break;
+        }
+    }
+    for _ in 0..25 {
+        g.tick(Input::default())?;
+    }
+    Ok(g)
+}
+
+#[test]
+#[ignore = "needs TAIZEN_ISO and ASSASSINS_ISO"]
+fn free_camera_sees_active_guards_beyond_the_original_view() -> Result<()> {
+    use glam::Vec3;
+    let g = mission_with_guards(true)?;
+    let artwork = render::Artwork::new();
+    let stock = g.render();
+    let tags = g.display.models.borrow().clone();
+    let normal = tags
+        .iter()
+        .copied()
+        .filter(|t| !g.display.rejected.borrow().contains(&(t.2, t.3)))
+        .collect::<Vec<_>>();
+    let before = g.memory.borrow().clone();
+    let view = g.view();
+    let a = g.actor(1).unwrap();
+    let model = g.actor_ptr(1).unwrap() + field::Actor_model;
+    assert!(g.display.rejected.borrow().contains(&(model, false)));
+    assert!(a.center.distance(view.eye) > g.f32(data::mapDrawDistance));
+    let mut camera = view;
+    camera.focus = a.center;
+    camera.eye = camera.focus + Vec3::new(0., -60., -350.);
+    for fog in [false, true] {
+        let options = render::Options {
+            camera: Some(g.display_view(camera, fog, 1.).matrix()),
+            free_camera: true,
+            fog,
+            hud: false,
+            ..Default::default()
+        };
+        let draw = || g.render_frame(&artwork, options.clone(), |_| {});
+        let vertices = || {
+            g.render_batches(&artwork, options.clone())
+                .unwrap()
+                .vertices
+                .len()
+        };
+        let now = draw();
+        let count = vertices();
+        g.display.models.replace(normal.clone());
+        let old = draw();
+        let previous = vertices();
+        assert!(stock == g.render());
+        g.display.models.replace(tags.clone());
+        let diff = old
+            .chunks_exact(4)
+            .zip(now.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(diff > 8000, "fog {fog}, changed {diff} pixels");
+        assert!(count > previous);
+    }
     assert!(*g.memory.borrow() == before);
     Ok(())
 }

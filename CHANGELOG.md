@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Taizen now draws active enemies and their equipped weapons beyond the
+  original camera cutoff with free camera, extended draw distance or fog
+  disabled. Walls, scripted hiding and the normal enemy sleep rules still
+  apply.
 - F1 → Changed keeps settings in the list until you leave it, even when
   you switch them back to default. Select a setting's name to open its
   original section or use the value control to keep experimenting.

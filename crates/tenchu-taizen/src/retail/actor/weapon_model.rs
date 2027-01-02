@@ -313,6 +313,7 @@ impl Game {
                     self.i32(weapon + field::ActorEquipment_parent) + field::ActorModel_settings,
                 ),
             );
+            self.culled_weapon(weapon);
             if ((self
                 .u32(self.i32(weapon + field::ActorEquipment_parent) + field::ActorModel_state)
                 & 256)
@@ -360,6 +361,7 @@ impl Game {
                 ),
             );
             self.transformItemModel(weapon + field::ActorEquipment_model);
+            self.culled_weapon(weapon);
             if ((self
                 .u32(self.i32(weapon + field::ActorEquipment_parent) + field::ActorModel_state)
                 & 256)

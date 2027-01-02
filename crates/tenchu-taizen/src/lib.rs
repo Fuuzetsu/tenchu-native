@@ -138,6 +138,7 @@ impl Game {
     pub fn tick(&mut self, input: Input) -> Result<()> {
         self.display.blood.get_mut().clear();
         self.display.models.get_mut().clear();
+        self.display.rejected.get_mut().clear();
         self.display.contacts.get_mut().clear();
         self.display.shadow.set((0, 0));
         self.display.water.set((0, 0));
@@ -183,6 +184,7 @@ impl Game {
         }
         self.runTasks((flags() & PAUSED) as i32);
         self.drawSceneQueue();
+        self.record_culled_models();
         self.drawFrameEffects();
         self.drawLoadingScreen();
         self.finishSceneList();

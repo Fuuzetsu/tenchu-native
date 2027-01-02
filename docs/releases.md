@@ -208,6 +208,10 @@ the private catalog. Set `TENCHU_TAIZEN_DISC` to the Japanese PSP disc and
 `TENCHU_TAIZEN_ASSET_PACK` to the unpacked directory, then repeat with the
 packaged archive. Set `TENCHU_ASSASSINS_DISC` to check all five European
 languages as well. Save comparison frames outside Git with `TAIZEN_VISUALS`.
+For material changes, review mixed texture pages against the disc export.
+In Mission 16, check the striped and plain plaster walls on ST14 pages
+784 and 827 against a copy of the recipes with the grain steps removed.
+Verify that the plaster stays smooth while the timber keeps its grain.
 
 ```sh
 ./dev.sh cargo test --release -p tenchu-pc --lib -- --ignored --test-threads=1 \

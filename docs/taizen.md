@@ -171,23 +171,28 @@ There is no connection to physical PSPs.
 
 ## HD artwork
 
-With Tenchu Native v0.94.0 or newer, open **F1 → Visual assets → Shinobi
-Taizen HD artwork → Download and install**. Enable **Replacement artwork**
-and leave Retro comparison off. Use **Settings** on a touch screen.
-For manual installation, download
-[`tenchu-taizen-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)
-and put it beside the executable or Linux launcher. On Android select
-**Import Shinobi Taizen HD artwork** in the launcher. Keep your Japanese
-PSP disc connected. The pack is optional. The same textures work in all
-five European languages with Time of the Assassins connected.
+In Tenchu Native v0.95.1, open **F1 → Visual assets → Shinobi Taizen HD
+artwork → Download and install** to install v2 or update v1. Enable
+**Replacement artwork** and leave Retro comparison off. Use **Settings**
+on a touch screen.
 
-Version 1 covers 1,864 distinct textures across 13 stage archives and the
-model and equipment tables. It blends 134 generated paintings with the
-original colors, adds material detail to 1,546 scenery textures and uses
-bicubic resizing alone on the other 184. Every texture keeps the disc's
-alpha mask and has two or four times the original dimensions. The pack
-leaves interface art, fonts, movies and audio alone. See the
-[artwork inventory](../artwork/taizen/README.md) for details.
+For manual installation on v0.94.0 or newer, download
+[`tenchu-taizen-hd.tar.zst`](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v2)
+and put it beside the executable or Linux launcher. On Android select
+**Import Shinobi Taizen HD artwork** in the launcher. If you previously
+installed a pack in the game, choose **Use local pack** to switch to your
+manual copy. Keep your Japanese PSP disc connected. The pack is optional.
+The same textures work in all five European languages with Time of the
+Assassins connected.
+
+Version 2 covers 1,864 distinct textures across 13 stage archives and the
+model and equipment tables. It blends 134 paintings with the original
+colors, adds material detail to 1,262 scenery textures and uses bicubic
+resizing alone on the other 468. On mixed surfaces such as the walls in
+Mission 16, wood grain stays on the boards and the plaster stays smooth.
+Every texture keeps the disc's alpha mask and has two or four times the
+original dimensions. The pack leaves interface art, fonts, movies and
+audio alone. See the [artwork inventory](../artwork/taizen/README.md) for details.
 
 Toggle **Replacement artwork** to compare textures while keeping the
 other graphics settings. **F8** restores the original presentation until

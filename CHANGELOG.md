@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Rendering and artwork
+
+- The [Shinobi Taizen HD pack v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v2)
+  removes wood grain from the plaster walls in Mission 16 and keeps it off
+  screens and painted doors. It also reduces bright speckles on paths and
+  preserves more of the original lighting on 17 character and equipment
+  textures. To update v1, choose **F1 → Visual assets → Shinobi Taizen HD
+  artwork → Download and install**.
+
 ## 0.95.0 — 2027-01-02
 
 ### Rendering and artwork

@@ -152,12 +152,14 @@ connect the Kurenai disc, install the Kurenai pack and enable **F1 →
 Visual assets → Replacement artwork** in Taizen. Unmatched textures use
 the original model artwork. You can toggle the setting during play.
 
-For **Shinobi Taizen**, use v0.94.0 or newer and choose **F1 → Visual assets
-→ Shinobi Taizen HD artwork → Download and install**. Enable **Replacement
-artwork**. For manual installation, put `tenchu-taizen-hd.tar.zst` from
-[taizen-artwork-v1](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v1)
+For **Shinobi Taizen**, use **F1 → Visual assets → Shinobi Taizen HD artwork
+→ Download and install** in v0.95.1 to install v2 or update v1. Enable
+**Replacement artwork**. For manual installation on v0.94.0 or newer,
+put `tenchu-taizen-hd.tar.zst` from
+[taizen-artwork-v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v2)
 beside the executable or Linux launcher, or use **Import Shinobi Taizen HD
-artwork** on Android. Keep your Japanese PSP disc connected.
+artwork** on Android. If an in-game download is active, select **Use local
+pack** to use the manual copy. Keep your Japanese PSP disc connected.
 The [Taizen guide](taizen.md#hd-artwork) covers loose PNGs and pack editing.
 
 For **Tenchu Kurenai**, use v0.86.0 or newer and open **F1 → Visual assets →

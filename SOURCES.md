@@ -20589,7 +20589,10 @@ The artwork exporter reads the ULJS-00018 v1.02 `modelTextures`,
 the referenced PSP texture pages with the display-list renderer. The
 [artwork provenance](artwork/taizen/provenance.json) records each usage,
 generated painting or material, including the generated inputs shared
-with `kurenai-artwork-v1` and `rfd-artwork-v5`. Disc exports stay private.
+with `kurenai-artwork-v1` and `rfd-artwork-v5`. Taizen artwork v2 derives
+its grayscale detail maps from the generated material pairs in
+`taizen-artwork-v1`. The provenance records the input hashes, regions,
+orientation, intensity limits and edge treatment. Disc exports stay private.
 
 The source for `crates/tenchu-taizen` is the owner's
 `../tenchu-taizen-decomp` checkout at

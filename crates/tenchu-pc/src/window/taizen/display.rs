@@ -667,6 +667,9 @@ mod tests {
         launch.mission = Some(16);
         let mut session = Application::new(assets, launch)?.session;
         let s = &mut session;
+        let root = std::env::temp_dir().join(format!("taizen-tools-{}", std::process::id()));
+        s.store.path = root.join("settings.json");
+        s.settings = Settings::default();
         s.settings.graphics = Graphics::default();
         s.settings.graphics.asset_pack = false;
         s.settings.retro = false;
@@ -820,6 +823,9 @@ mod tests {
             s.game.set_quantity(id, 1)?;
             s.loadout();
             assert!(s.game.inventory().contains(&(id, 25)));
+        }
+        if root.is_dir() {
+            std::fs::remove_dir_all(root).map_err(|e| e.to_string())?;
         }
         Ok(())
     }

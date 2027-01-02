@@ -5,6 +5,16 @@ use tenchu_assets::tenchu1::Edition as PatrolSource;
 use tenchu_assets::{script::Language, tenchu2::music::THEMES};
 use tenchu_core::ai::Difficulty;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::startup::Destination;
+
+#[cfg(not(target_arch = "wasm32"))]
+const TITLES: [Destination; 3] = [
+    Destination::Darkness,
+    Destination::Kurenai,
+    Destination::Taizen,
+];
+
 type PatrolChoice = (Option<PatrolSource>, usize);
 
 fn patrol_label((source, layout): PatrolChoice) -> String {
@@ -22,6 +32,9 @@ impl Menu {
         {
             self.patrol_sources = crate::tenchu1::discs::patrol_sources();
             self.kurenai_connected = crate::startup::Destination::Kurenai
+                .connected()
+                .is_ok_and(|path| path.is_some());
+            self.taizen_connected = crate::startup::Destination::Taizen
                 .connected()
                 .is_ok_and(|path| path.is_some());
             self.discs = super::known_discs()
@@ -159,17 +172,17 @@ impl Menu {
         }
         let sandbox = matches!(self.selected, Game::Tenchu2(_)) && !self.native();
         let rows: &[usize] = if self.native() {
-            &[20, 21, 7, 4, 5, 3, 11, 1, 12, 8]
+            &[20, 21, 22, 7, 4, 5, 3, 11, 1, 12, 8]
         } else if self.imported() {
-            &[20, 21, 7, 13, 4, 5, 2, 3, 14, 1, 8]
+            &[20, 21, 22, 7, 13, 4, 5, 2, 3, 14, 1, 8]
         } else if self.selected == Game::Tenchu2(Edition::Japan) {
-            &[20, 21, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
+            &[20, 21, 22, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 11, 1, 8]
         } else if matches!(self.selected, Game::Tenchu2(_)) {
-            &[20, 21, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
+            &[20, 21, 22, 7, 4, 5, 2, 3, 6, 15, 16, 17, 9, 10, 1, 8]
         } else if cfg!(target_arch = "wasm32") {
             &[4, 5, 2, 3, 6, 1, 0]
         } else {
-            &[20, 21, 7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
+            &[20, 21, 22, 7, 13, 4, 5, 2, 3, 6, 1, 0, 8]
         };
         #[cfg(not(target_arch = "wasm32"))]
         let rows: &[usize] = if matches!(self.selected, Game::Stages(_)) {
@@ -196,17 +209,11 @@ impl Menu {
                 };
                 match campaign.cursor {
                     #[cfg(not(target_arch = "wasm32"))]
-                    20 | 21 => {
-                        return (
-                            true,
-                            matches!(action, Action::Confirm | Action::Start).then_some(
-                                if campaign.cursor == 20 {
-                                    Event::DarknessTitle
-                                } else {
-                                    Event::KurenaiTitle
-                                },
-                            ),
-                        );
+                    20..=22 => {
+                        if matches!(action, Action::Confirm | Action::Start) {
+                            return (true, Some(Event::SwitchTitle(TITLES[campaign.cursor - 20])));
+                        }
+                        campaign.cursor = cycle(&[20, 21, 22], &campaign.cursor, delta);
                     }
                     7 => {
                         let choices: Vec<_> = self.games().collect();
@@ -408,11 +415,10 @@ impl Menu {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         ui.horizontal_wrapped(|ui| {
-                            if ui.button(selected(20, "Play Return from Darkness…")).clicked() {
-                                event = Some(Event::DarknessTitle);
-                            }
-                            if ui.button(selected(21, "Play Tenchu Kurenai…")).clicked() {
-                                event = Some(Event::KurenaiTitle);
+                            for (index, game) in TITLES.into_iter().enumerate() {
+                                if ui.button(selected(20 + index, &format!("Play {}…", game.name()))).clicked() {
+                                    event = Some(Event::SwitchTitle(game));
+                                }
                             }
                         });
                         ui.horizontal_wrapped(|ui| {

@@ -3,6 +3,17 @@ use crate::settings::{menu::Item, overlay::Edit};
 use winit::event::MouseButton;
 
 impl Session {
+    fn switch_title(&mut self, input: Input) -> bool {
+        let left = input.buttons & 0x80 != 0 || input.x < 64;
+        let right = input.buttons & 0x20 != 0 || input.x >= 192;
+        let held = std::mem::replace(&mut self.held_title_direction, left || right);
+        if !held && left != right && self.title() {
+            self.destination = Some(Destination::Taizen.adjacent(right));
+            return true;
+        }
+        false
+    }
+
     pub(super) fn game_key(&mut self, key: KeyCode, down: bool, repeat: bool) {
         use tenchu_kurenai::input::{CIRCLE, CROSS, START};
         if repeat
@@ -138,6 +149,9 @@ impl Application {
                     s.held_menu = tenchu_kurenai::input::R3;
                 }
                 self.next = now + PERIOD;
+                break;
+            }
+            if s.switch_title(input) {
                 break;
             }
             if !tools {

@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Added Shinobi Taizen to the Left/Right title screen rotation between
+  Tenchu Kurenai and Shinobi Gaisen. You can also tap or click any other
+  game on each title screen. Switching to Taizen goes straight to Press
+  Start. Launching it normally still plays the intro.
+- The Shinobi Gaisen F6 launcher can open Taizen and connect both the
+  Japanese PSP disc and the European Time of the Assassins disc.
+
 ## 0.93.1 — 2027-01-02
 
 ### Tenchu Shinobi Taizen

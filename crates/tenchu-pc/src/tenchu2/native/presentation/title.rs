@@ -109,14 +109,15 @@ pub(super) fn controls(
             ui.spacing_mut().interact_size.y = 36.0;
             egui::Frame::dark_canvas(ui.style()).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if switch_games && ui.button("◀ Shinobi Gaisen").clicked() {
-                        action = Some(Action::Quit);
-                    }
-                    if switch_games && ui.button("Return from Darkness ▶").clicked() {
-                        action = Some(Action::DarknessTitle);
-                    }
-                    if switch_games && ui.button("Tenchu Kurenai").clicked() {
-                        action = Some(Action::KurenaiTitle);
+                    use crate::startup::Destination;
+                    if switch_games && let Some(game) = Destination::Tenchu2.title_buttons(ui) {
+                        action = match game {
+                            Destination::Gaisen => Some(Action::Quit),
+                            Destination::Darkness => Some(Action::DarknessTitle),
+                            Destination::Kurenai => Some(Action::KurenaiTitle),
+                            Destination::Taizen => Some(Action::TaizenTitle),
+                            Destination::Tenchu2 => None,
+                        };
                     }
                     let label = if title.state.active {
                         match title.state.choice {

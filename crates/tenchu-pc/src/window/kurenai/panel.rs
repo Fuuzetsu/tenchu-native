@@ -87,6 +87,7 @@ impl Panel {
                         .menu_buttons(session.settings.menu_buttons()),
                 );
             }
+            let mut touch_area = ctx.screen_rect();
             if session.multiplayer.active() {
                 if let Some(event) = session
                     .multiplayer
@@ -154,19 +155,16 @@ impl Panel {
                         });
                 }
                 if session.campaign.at_title() {
-                    egui::Area::new("kurenai-title".into())
+                    let bar = egui::Area::new("kurenai-title".into())
                         .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
                         .show(ctx, |ui| {
                             ui.set_max_width((ctx.screen_rect().width() - 12.).max(1.));
+                            if session.touch.visible(session.settings.touch) {
+                                ui.spacing_mut().interact_size.y = 36.;
+                            }
                             ui.horizontal_wrapped(|ui| {
-                                if ui.button("◀ Return from Darkness").clicked() {
-                                    session.destination = Some(super::Destination::Darkness);
-                                }
-                                if ui.button("Shinobi Gaisen ▶").clicked() {
-                                    session.destination = Some(super::Destination::Gaisen);
-                                }
-                                if ui.button("Tenchu 2").clicked() {
-                                    session.destination = Some(super::Destination::Tenchu2);
+                                if let Some(game) = super::Destination::Kurenai.title_buttons(ui) {
+                                    session.destination = Some(game);
                                 }
                                 if !session.touch.visible(session.settings.touch) {
                                     use settings::menu::Item;
@@ -204,6 +202,7 @@ impl Panel {
                                 }
                             });
                         });
+                    touch_area.max.y = (bar.response.rect.top() - 6.).max(touch_area.top() + 1.);
                 }
                 if session.holding_death() {
                     egui::Area::new("kurenai-defeat".into())
@@ -249,7 +248,7 @@ impl Panel {
                 }
             }
             session.inspection(ctx, graphics);
-            session.show_touch(ctx);
+            session.show_touch(ctx, touch_area);
         });
         #[cfg(target_os = "android")]
         let output = crate::android::text_output(&self.context, output, edited);
@@ -342,7 +341,7 @@ impl Session {
         self.campaign.guide_with_keys(false, self.guide_keyboard())
     }
 
-    fn show_touch(&mut self, ctx: &egui::Context) {
+    fn show_touch(&mut self, ctx: &egui::Context, touch_area: egui::Rect) {
         use crate::touch::Mode;
         if self.panel.touch_controls {
             self.touch.suspend();
@@ -368,7 +367,7 @@ impl Session {
             Mode::Menus
         };
         self.touch
-            .layout(ctx.screen_rect(), self.settings.touch, mode, tools, true);
+            .layout(touch_area, self.settings.touch, mode, tools, true);
         self.controls.touch(self.touch.sample());
         if !self.debug.photo_mode || tools {
             self.touch.paint(ctx, self.settings.touch);

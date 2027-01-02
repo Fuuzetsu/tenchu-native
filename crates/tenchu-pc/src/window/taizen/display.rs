@@ -194,7 +194,7 @@ impl Session {
             self.update = false;
         }
     }
-    pub(super) fn draw_game(&mut self, ctx: &egui::Context) {
+    pub(super) fn draw_game(&mut self, ctx: &egui::Context, screen: egui::Rect) {
         if self.update || self.capture || (self.texture.is_none() && self.surface.is_none()) {
             self.surface = None;
             self.update = false;
@@ -218,7 +218,7 @@ impl Session {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::BLACK))
             .show(ctx, |ui| {
-                let rect = ui.max_rect();
+                let rect = ui.max_rect().intersect(screen);
                 let (id, size) = self.surface.unwrap_or_else(|| {
                     let texture = self.texture.as_ref().unwrap();
                     (texture.id(), texture.size_vec2())

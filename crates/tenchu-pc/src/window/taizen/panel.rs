@@ -535,7 +535,27 @@ impl Session {
             }
         });
     }
-    pub(super) fn menu(&mut self, ctx: &egui::Context) {
+    // The European title draws its Start prompt at the foot of the PSP image.
+    pub(super) fn title_bar(&mut self, ctx: &egui::Context) -> egui::Rect {
+        let mut screen = ctx.screen_rect();
+        if self.title() {
+            let bar = egui::Area::new("taizen-title".into())
+                .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
+                .show(ctx, |ui| {
+                    ui.set_max_width((screen.width() - 12.).max(1.));
+                    ui.spacing_mut().interact_size.y = 36.;
+                    ui.horizontal_wrapped(|ui| {
+                        if let Some(game) = Destination::Taizen.title_buttons(ui) {
+                            self.destination = Some(game);
+                        }
+                    });
+                });
+            screen.max.y = (bar.response.rect.top() - 6.).max(screen.top() + 1.);
+        }
+        screen
+    }
+
+    pub(super) fn menu(&mut self, ctx: &egui::Context, screen: egui::Rect) {
         if self.multiplayer.active() {
             if let Some(event) = self.multiplayer.show(ctx, || self.clipboard.take()) {
                 self.room_action(event);
@@ -681,7 +701,7 @@ impl Session {
             let tools = self.tools_open();
             self.touch.bandage = self.world.bleeding.is_some();
             self.touch
-                .layout(ctx.screen_rect(), self.settings.touch, mode, tools, false);
+                .layout(screen, self.settings.touch, mode, tools, false);
             if !self.debug.photo_mode || tools {
                 self.touch.paint(ctx, self.settings.touch);
             }

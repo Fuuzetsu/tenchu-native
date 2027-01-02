@@ -427,7 +427,7 @@ impl Application {
             )
         {
             if buttons & 0x20 != 0 {
-                self.switch_title = Some(crate::startup::Destination::Darkness);
+                self.switch_title = Some(crate::startup::Destination::Tenchu2.adjacent(true));
                 return Ok(());
             }
             return self.back_from_native_tenchu2();
@@ -716,14 +716,7 @@ impl Application {
                     .playback
                     .controls(ctx, self.settings.menu_buttons(), true)
                     .or(native.playback.action);
-                let destination = match native.playback.action {
-                    Some(NativeAction::DarknessTitle) => {
-                        Some(crate::startup::Destination::Darkness)
-                    }
-                    Some(NativeAction::KurenaiTitle) => Some(crate::startup::Destination::Kurenai),
-                    _ => None,
-                };
-                if let Some(title) = destination {
+                if let Some(title) = native.playback.action.and_then(NativeAction::other_game) {
                     native.playback.action = None;
                     self.switch_title = Some(title);
                 }
@@ -1283,7 +1276,7 @@ impl Application {
                         {
                             if code == KeyCode::ArrowRight {
                                 self.switch_title = (!event.repeat)
-                                    .then_some(crate::startup::Destination::Darkness);
+                                    .then(|| crate::startup::Destination::Tenchu2.adjacent(true));
                                 return Ok(());
                             }
                             return self.back_from_native_tenchu2();

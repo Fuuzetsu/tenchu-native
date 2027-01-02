@@ -50,6 +50,19 @@ pub enum Action {
     Title(tenchu_core::tenchu2::title::Choice),
     DarknessTitle,
     KurenaiTitle,
+    TaizenTitle,
+}
+
+impl Action {
+    pub(crate) fn other_game(self) -> Option<crate::startup::Destination> {
+        use crate::startup::Destination;
+        match self {
+            Self::DarknessTitle => Some(Destination::Darkness),
+            Self::KurenaiTitle => Some(Destination::Kurenai),
+            Self::TaizenTitle => Some(Destination::Taizen),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -864,6 +877,7 @@ impl<S: ReadAt> Playback<S> {
                             Action::Equipment(_)
                             | Action::DarknessTitle
                             | Action::KurenaiTitle
+                            | Action::TaizenTitle
                             | Action::Title(_)
                             | Action::MissionSelection(_)
                             | Action::SelectMission => None,

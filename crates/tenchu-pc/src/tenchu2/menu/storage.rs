@@ -58,7 +58,7 @@ impl Menu {
         }
         ui.separator();
         ui.strong("Supported games");
-        ui.small("Select a connected game. Tenchu Kurenai opens its own title screen.");
+        ui.small("Select a connected game. Kurenai and Taizen open their own title screens.");
         let mut row = |name: &str, connected: bool, selected: bool, action: Event| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -105,7 +105,13 @@ impl Menu {
             "Tenchu Kurenai · PS2 Japan",
             self.kurenai_connected,
             false,
-            Event::KurenaiTitle,
+            Event::SwitchTitle(crate::startup::Destination::Kurenai),
+        );
+        row(
+            "Shinobi Taizen · PSP Japan",
+            self.taizen_connected,
+            false,
+            Event::SwitchTitle(crate::startup::Destination::Taizen),
         );
         ui.separator();
         ui.strong("T1 resource discs");

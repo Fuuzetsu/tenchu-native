@@ -496,12 +496,9 @@ impl Session {
             self.pads.ports[0].walk_modifier |= walk;
             if self.campaign.at_title() && !self.paused {
                 let pressed = self.pads.ports[0].menu_repeat;
-                if pressed & tenchu_kurenai::input::LEFT != 0 {
-                    self.destination = Some(Destination::Darkness);
-                    break;
-                }
-                if pressed & tenchu_kurenai::input::RIGHT != 0 {
-                    self.destination = Some(Destination::Gaisen);
+                use tenchu_kurenai::input::{LEFT, RIGHT};
+                if pressed & (LEFT | RIGHT) != 0 {
+                    self.destination = Some(Destination::Kurenai.adjacent(pressed & LEFT == 0));
                     break;
                 }
             }
@@ -1016,6 +1013,16 @@ impl Application {
         }
         assert!(game.campaign.at_title());
         view.present(game).unwrap();
+        for (key, target) in [
+            (KeyCode::ArrowRight, Destination::Taizen),
+            (KeyCode::ArrowLeft, Destination::Darkness),
+        ] {
+            game.key(key, true);
+            game.key(key, false);
+            game.last = Instant::now() - Duration::from_millis(34);
+            game.advance().unwrap();
+            assert_eq!(game.destination.take(), Some(target));
+        }
         game.key(KeyCode::F1, true);
         for &page in crate::settings::runtime::Runtime::Kurenai.pages() {
             game.panel.select_page(page);

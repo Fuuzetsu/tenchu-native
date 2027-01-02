@@ -66,6 +66,67 @@ fn click(app: &mut Application, ctx: &egui::Context, label: &str) {
 }
 
 #[test]
+fn title_buttons_offer_all_four_other_games_in_both_directions() {
+    use crate::startup::Destination::{self, *};
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    for (game, left, right) in [
+        (Gaisen, Taizen, Tenchu2),
+        (Tenchu2, Gaisen, Darkness),
+        (Darkness, Tenchu2, Kurenai),
+        (Kurenai, Darkness, Taizen),
+        (Taizen, Kurenai, Gaisen),
+    ] {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640., 360.));
+        let clicked = std::cell::Cell::new(None);
+        let draw = |events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            clicked.set(game.title_buttons(ui));
+                        });
+                    });
+                },
+            )
+        };
+        let _ = draw(Vec::new());
+        let output = draw(Vec::new());
+        assert!(text_rect(&output, game.name()).is_none());
+        for target in Destination::ALL.into_iter().filter(|&other| other != game) {
+            let label = if target == left {
+                format!("◀ {}", target.name())
+            } else if target == right {
+                format!("{} ▶", target.name())
+            } else {
+                target.name().to_owned()
+            };
+            let rect =
+                text_rect(&output, &label).unwrap_or_else(|| panic!("Missing {label} on {game:?}"));
+            assert!(screen.contains_rect(rect));
+            let pos = rect.center();
+            for pressed in [true, false] {
+                let _ = draw(vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    },
+                ]);
+            }
+            assert_eq!(clicked.take(), Some(target));
+        }
+    }
+}
+
+#[test]
 fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
     use tenchu_assets::tenchu2::Edition;
     for size in [
@@ -109,6 +170,7 @@ fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
             "Return from Darkness · Xbox",
             "Wrath of Heaven · PS2 USA",
             "Tenchu Kurenai · PS2 Japan",
+            "Shinobi Taizen · PSP Japan",
             "Back to launcher",
         ] {
             let rect =
@@ -122,6 +184,56 @@ fn browse_precedes_all_supported_discs_on_narrow_and_wide_windows() {
         assert!(text_rect(&output, "Not connected").is_some());
         assert!(text_rect(&output, "Connected").is_some());
     }
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC, both PSP discs and private disc preferences"]
+fn f6_connects_both_psp_discs_and_switches_to_taizen() {
+    use crate::startup::Destination;
+    for key in [
+        "TENCHU_TAIZEN_CONFIG",
+        "TENCHU_ASSASSINS_CONFIG",
+        "TENCHU_LAUNCH_TITLE",
+    ] {
+        std::env::var_os(key).unwrap_or_else(|| panic!("Isolate {key}"));
+    }
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let mut app = crate::window::tests::application(Options::default());
+    app.apply_tenchu2(Event::Quick).unwrap();
+    Destination::Gaisen.played();
+    click(&mut app, &ctx, "Play Tenchu Shinobi Taizen…");
+    assert_eq!(app.switch_title.take(), Some(Destination::Taizen));
+    app.apply_tenchu2(Event::Open).unwrap();
+    for (disc, pref) in [
+        ("TENCHU_TAIZEN_DISC", "TENCHU_TAIZEN_CONFIG"),
+        ("TENCHU_ASSASSINS_DISC", "TENCHU_ASSASSINS_CONFIG"),
+    ] {
+        let path = std::fs::canonicalize(std::env::var_os(disc).unwrap()).unwrap();
+        app.tenchu2.path = path.to_string_lossy().into();
+        app.apply_tenchu2(Event::Connect).unwrap();
+        let stored = std::path::PathBuf::from(std::env::var_os(pref).unwrap());
+        assert_eq!(crate::startup::remembered_path(&stored), Some(path));
+        assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
+        assert_eq!(app.tenchu2.selected, LauncherGame::Gaisen);
+    }
+    click(&mut app, &ctx, "Shinobi Taizen · PSP Japan");
+    assert_eq!(app.switch_title.take(), Some(Destination::Taizen));
+    app.apply_tenchu2(Event::Close).unwrap();
+    app.action(Action::Start);
+    assert_eq!(app.switch_title.take(), Some(Destination::Taizen));
+    app.action(Action::Up);
+    app.action(Action::Confirm);
+    assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
+    app.action(Action::Right);
+    app.action(Action::Confirm);
+    assert_eq!(app.switch_title.take(), Some(Destination::Taizen));
+    app.action(Action::Right);
+    app.action(Action::Confirm);
+    assert_eq!(app.switch_title.take(), Some(Destination::Darkness));
+    app.action(Action::Left);
+    app.action(Action::Confirm);
+    assert_eq!(app.switch_title.take(), Some(Destination::Taizen));
 }
 
 #[test]

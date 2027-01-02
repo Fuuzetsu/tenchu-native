@@ -32,6 +32,30 @@ impl Destination {
         Self::Taizen,
     ];
 
+    pub(crate) fn adjacent(self, right: bool) -> Self {
+        let index = Self::ALL.iter().position(|&game| game == self).unwrap();
+        let offset = if right { 1 } else { Self::ALL.len() - 1 };
+        Self::ALL[(index + offset) % Self::ALL.len()]
+    }
+
+    pub(crate) fn title_buttons(self, ui: &mut egui::Ui) -> Option<Self> {
+        let left = self.adjacent(false);
+        let right = self.adjacent(true);
+        let mut clicked = None;
+        if ui.button(format!("◀ {}", left.name())).clicked() {
+            clicked = Some(left);
+        }
+        if ui.button(format!("{} ▶", right.name())).clicked() {
+            clicked = Some(right);
+        }
+        for game in Self::ALL {
+            if game != self && game != left && game != right && ui.button(game.name()).clicked() {
+                clicked = Some(game);
+            }
+        }
+        clicked
+    }
+
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Gaisen => "Shinobi Gaisen",

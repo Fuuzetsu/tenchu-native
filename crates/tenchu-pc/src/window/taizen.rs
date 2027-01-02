@@ -126,6 +126,7 @@ struct Session {
     controls: Controls,
     touch: crate::touch::Overlay,
     held_menu: u16,
+    held_title_direction: bool,
     peer: Option<Game>,
     keyboard_first: bool,
     roster: super::roster::Roster,
@@ -146,6 +147,12 @@ struct Session {
 
 const PERIOD: Duration = Duration::from_nanos(1_000_000_000 / tenchu_taizen::TICK_RATE as u64);
 impl Application {
+    pub(super) fn at_title(assets: Assets) -> Result<Self> {
+        let mut app = Self::new(assets, Launch::default())?;
+        app.session.game.quick_title()?;
+        Ok(app)
+    }
+
     pub(super) fn new(mut assets: Assets, launch: Launch) -> Result<Self> {
         let store = settings::Store::new()?;
         let mut settings = store.load()?;
@@ -257,6 +264,7 @@ impl Application {
             controls: Controls::taizen(),
             touch: crate::touch::Overlay::psp(),
             held_menu: 0,
+            held_title_direction: false,
             peer: None,
             keyboard_first: true,
             roster: Default::default(),
@@ -354,6 +362,17 @@ impl Application {
 }
 
 impl Session {
+    fn title(&self) -> bool {
+        !self.paused
+            && !self.multiplayer.active()
+            && !self.rewind.preview
+            && !self.tools_open()
+            && !self.debug.photo_mode
+            && self.debug.camera.is_none()
+            && self.media.frame().is_none()
+            && self.game.at_title()
+    }
+
     fn persist(&mut self) -> Result<()> {
         if self.game.saves_changed() {
             if self.practice_mission.is_none() {
@@ -418,10 +437,11 @@ impl Session {
 impl Content for Session {
     fn paint(&mut self, ctx: &egui::Context) -> bool {
         let start = Instant::now();
-        self.draw_game(ctx);
+        let screen = self.title_bar(ctx);
+        self.draw_game(ctx, screen);
         self.cpu.prepare = start.elapsed().as_secs_f32() * 1000.;
         let start = Instant::now();
-        self.menu(ctx);
+        self.menu(ctx, screen);
         self.cpu.overlay = start.elapsed().as_secs_f32() * 1000.;
         self.close
     }
@@ -545,7 +565,24 @@ impl ApplicationHandler for Application {
 #[cfg(test)]
 impl Application {
     pub(super) fn check_title(&mut self) -> std::sync::Weak<winit::window::Window> {
-        self.session.game.quick_title().unwrap();
+        assert!(self.session.title());
+        for (key, expected) in [
+            (KeyCode::ArrowLeft, Destination::Kurenai),
+            (KeyCode::ArrowRight, Destination::Gaisen),
+            (KeyCode::KeyA, Destination::Kurenai),
+            (KeyCode::KeyD, Destination::Gaisen),
+        ] {
+            self.session.game_key(key, true, false);
+            self.next = Instant::now();
+            self.advance().unwrap();
+            assert_eq!(self.destination(), Some(expected));
+            self.next = Instant::now();
+            self.advance().unwrap();
+            assert_eq!(self.destination(), None);
+            self.session.game_key(key, false, false);
+            self.next = Instant::now();
+            self.advance().unwrap();
+        }
         let view = self.view.as_mut().unwrap();
         view.draw(&mut self.session).unwrap();
         std::sync::Arc::downgrade(&view.window)

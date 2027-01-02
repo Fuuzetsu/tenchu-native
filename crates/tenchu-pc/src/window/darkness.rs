@@ -463,8 +463,9 @@ impl Session {
             KeyCode::F7 => self.toggle_randomizer(),
             KeyCode::Escape if self.randomizer.open() => self.toggle_randomizer(),
             _ if self.randomizer.open() => {}
-            KeyCode::ArrowLeft if self.title() => self.destination = Some(Destination::Tenchu2),
-            KeyCode::ArrowRight if self.title() => self.destination = Some(Destination::Kurenai),
+            KeyCode::ArrowLeft | KeyCode::ArrowRight if self.title() => {
+                self.destination = Some(Destination::Darkness.adjacent(key == KeyCode::ArrowRight));
+            }
             KeyCode::F1 => self.toggle(),
             KeyCode::Escape if self.panel.open => {
                 if self.panel.touch_controls {
@@ -608,10 +609,9 @@ impl Session {
             }
         } else if self.title() {
             use tenchu_core::input::{LEFT, RIGHT};
-            if buttons.menu_pressed & LEFT != 0 {
-                self.destination = Some(Destination::Tenchu2);
-            } else if buttons.menu_pressed & RIGHT != 0 {
-                self.destination = Some(Destination::Kurenai);
+            if buttons.menu_pressed & (LEFT | RIGHT) != 0 {
+                self.destination =
+                    Some(Destination::Darkness.adjacent(buttons.menu_pressed & LEFT == 0));
             }
         }
         #[cfg(target_os = "android")]

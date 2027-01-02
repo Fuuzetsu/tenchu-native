@@ -53,7 +53,10 @@ The opening/training movies, both character epilogues, credits and final results
 from `ENDING.EXE` play from the disc. **F6** opens the previous quick launcher;
 **Esc** there returns to the title. **F1** still opens PC settings.
 On desktop and Android, use **Left/Right** or the title screen buttons
-to switch games. Each game uses its own disc and progress. T2's original title
+to switch games. Pressing Right cycles through Shinobi Gaisen, Tenchu 2,
+Return from Darkness, Tenchu Kurenai and [Shinobi Taizen](taizen.md),
+then returns to Shinobi Gaisen. Each game uses its own disc and progress.
+T2's original title
 leads to campaign selection and PC settings. Its mission editor is not yet ported.
 **F1 → General → Music while paused** keeps in-mission music playing during
 pause, frame stepping, settings-menu pauses and defocus pauses. Gameplay sounds

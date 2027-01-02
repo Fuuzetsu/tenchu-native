@@ -34,6 +34,8 @@ pub struct Menu {
     #[cfg(not(target_arch = "wasm32"))]
     kurenai_connected: bool,
     #[cfg(not(target_arch = "wasm32"))]
+    taizen_connected: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     pub darkness: crate::darkness::menu::Menu,
     pub open: bool,
     pub title: bool,
@@ -77,6 +79,8 @@ impl Default for Menu {
             #[cfg(not(target_arch = "wasm32"))]
             kurenai_connected: false,
             #[cfg(not(target_arch = "wasm32"))]
+            taizen_connected: false,
+            #[cfg(not(target_arch = "wasm32"))]
             darkness: Default::default(),
             open: false,
             title: false,
@@ -113,9 +117,7 @@ pub enum Event {
     #[cfg(not(target_arch = "wasm32"))]
     Darkness(crate::darkness::menu::Event),
     #[cfg(not(target_arch = "wasm32"))]
-    DarknessTitle,
-    #[cfg(not(target_arch = "wasm32"))]
-    KurenaiTitle,
+    SwitchTitle(crate::startup::Destination),
     Open,
     Close,
     Browse,
@@ -240,13 +242,17 @@ impl Menu {
                 }
                 ui.separator();
                 #[cfg(not(target_arch = "wasm32"))]
-                if ui.button("Return from Darkness ▶").clicked() {
-                    event = Some(Event::DarknessTitle);
+                {
+                    use crate::startup::Destination;
+                    if let Some(game) = Destination::Tenchu2.title_buttons(ui) {
+                        event = Some(if game == Destination::Gaisen {
+                            Event::Close
+                        } else {
+                            Event::SwitchTitle(game)
+                        });
+                    }
                 }
-                #[cfg(not(target_arch = "wasm32"))]
-                if ui.button("Tenchu Kurenai").clicked() {
-                    event = Some(Event::KurenaiTitle);
-                }
+                #[cfg(target_arch = "wasm32")]
                 if ui.button("◀ Shinobi Gaisen").clicked() {
                     event = Some(Event::Close);
                 }

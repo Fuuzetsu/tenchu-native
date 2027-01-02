@@ -49,9 +49,7 @@ impl Application {
             #[cfg(not(target_arch = "wasm32"))]
             Event::Darkness(action) => return self.darkness_action(action),
             #[cfg(not(target_arch = "wasm32"))]
-            Event::DarknessTitle => self.switch_title = Some(crate::startup::Destination::Darkness),
-            #[cfg(not(target_arch = "wasm32"))]
-            Event::KurenaiTitle => self.switch_title = Some(crate::startup::Destination::Kurenai),
+            Event::SwitchTitle(game) => self.switch_title = Some(game),
             Event::ImportTheme => self.import_sandbox_theme_file()?,
             Event::RemoveTheme => self
                 .tenchu2
@@ -247,13 +245,35 @@ impl Application {
                     let path = std::fs::canonicalize(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     let disc = crate::source::open_disc(&path)?;
-                    if crate::startup::is_kurenai(&disc) {
-                        crate::startup::connect_kurenai(&path, disc)?;
+                    let kurenai = crate::startup::is_kurenai(&disc);
+                    if kurenai || disc.find("UMD_DATA.BIN").is_ok() {
+                        use crate::{startup, storage::UserFile};
+                        let (row, notice) = if kurenai {
+                            startup::connect_kurenai(&path, disc)?;
+                            (
+                                21,
+                                "Tenchu Kurenai connected. Choose Tenchu Kurenai to open its title screen.",
+                            )
+                        } else if tenchu_taizen::Localization::recognizes(&disc) {
+                            tenchu_taizen::Localization::open(disc)?;
+                            startup::save_path(&UserFile::Assassins.path()?, &path)?;
+                            (
+                                22,
+                                "Time of the Assassins connected. Choose a language in F1 in Shinobi Taizen. Keep the Japanese disc connected.",
+                            )
+                        } else {
+                            tenchu_taizen::Assets::open(disc)?;
+                            startup::save_path(&UserFile::Taizen.path()?, &path)?;
+                            (
+                                22,
+                                "Shinobi Taizen connected. Choose Shinobi Taizen to open its title screen.",
+                            )
+                        };
                         self.tenchu2.path.clear();
                         self.tenchu2.refresh_discs();
-                        self.tenchu2.notice = "Tenchu Kurenai connected. Choose Tenchu Kurenai to open its title screen.".into();
+                        self.tenchu2.notice = notice.into();
                         if matches!(self.campaign.screen, Screen::Launcher) && !self.tenchu2.title {
-                            self.campaign.cursor = 21;
+                            self.campaign.cursor = row;
                         }
                         return Ok(());
                     }

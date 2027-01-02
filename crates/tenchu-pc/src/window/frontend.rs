@@ -144,6 +144,15 @@ impl Application {
         self.update_view();
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn switch_from_gaisen(&mut self, game: crate::startup::Destination) {
+        if game == crate::startup::Destination::Tenchu2 {
+            self.tenchu2_action(crate::tenchu2::menu::Event::Title);
+        } else {
+            self.switch_title = Some(game);
+        }
+    }
+
     pub(super) fn frontend_action(&mut self, action: Action) {
         if self.multiplayer.client.is_some() {
             self.multiplayer.open = true;
@@ -166,11 +175,9 @@ impl Application {
                 .as_ref()
                 .is_some_and(|f| f.page == Page::Title)
         {
-            if matches!(action, Action::Left) {
-                self.switch_title = Some(crate::startup::Destination::Kurenai);
-            } else {
-                self.tenchu2_action(crate::tenchu2::menu::Event::Title);
-            }
+            self.switch_from_gaisen(
+                crate::startup::Destination::Gaisen.adjacent(matches!(action, Action::Right)),
+            );
             return;
         }
         #[cfg(target_arch = "wasm32")]
@@ -272,9 +279,7 @@ impl Application {
                     self.sync_pause();
                 }
                 #[cfg(not(target_arch = "wasm32"))]
-                Event::Tenchu2Title => self.tenchu2_action(crate::tenchu2::menu::Event::Title),
-                #[cfg(not(target_arch = "wasm32"))]
-                Event::SwitchTitle(title) => self.switch_title = Some(title),
+                Event::SwitchTitle(title) => self.switch_from_gaisen(title),
                 Event::Quit => events.exit(),
                 Event::TrialEditor => self.open_trial(),
                 Event::QuickLauncher => {

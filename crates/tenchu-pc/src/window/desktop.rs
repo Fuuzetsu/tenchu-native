@@ -104,10 +104,7 @@ impl Current {
                 let crate::startup::Game::Taizen(assets) = crate::startup::open_game(&path)? else {
                     return Err("Select Japanese Shinobi Taizen (ULJS-00018)".into());
                 };
-                Self::Taizen(Box::new(taizen::Application::new(
-                    assets,
-                    Default::default(),
-                )?))
+                Self::Taizen(Box::new(taizen::Application::at_title(assets)?))
             }
             Destination::Kurenai => {
                 let crate::startup::Game::Kurenai(assets) = crate::startup::open_game(&path)?
@@ -351,7 +348,7 @@ mod tests {
                         app.back_from_native_tenchu2().unwrap();
                         assert_eq!(Destination::last_played(), Some(Destination::Gaisen));
                         app.frontend_action(Action::Left);
-                        assert_eq!(app.switch_title.take(), Some(Destination::Kurenai));
+                        assert_eq!(app.switch_title.take(), Some(Destination::Taizen));
                         app.tenchu2_action(crate::tenchu2::menu::Event::Quick);
                         self.current
                             .switch_error("Select Japanese Tenchu Kurenai (SLPS-25384)".into());

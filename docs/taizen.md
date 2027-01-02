@@ -6,7 +6,12 @@ Open the Japanese PSP ISO or CHD **ULJS-00018 v1.02** in the launcher.
 Keep the file in place. The desktop port remembers its location and reads
 the game data directly from it. You can also drag the image onto the
 executable, select the Taizen tile in RecompLauncher or switch from another
-game in F1.
+game in F1. The Shinobi Gaisen F6 launcher also accepts both PSP discs.
+
+On the Kurenai title screen, press **Right** to reach Shinobi Taizen.
+From Shinobi Gaisen, press **Left**. Switching takes you straight to
+**Press Start**. There, use **Left** for Kurenai or **Right** for Shinobi
+Gaisen, or select another game by name. Start Taizen normally to watch the intro.
 
 Japanese is the default. For English, French, German, Spanish or Italian,
 open **F1 → General → Time of the Assassins → Connect…** and choose the

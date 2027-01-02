@@ -733,14 +733,8 @@ impl Session {
                 .anchor(egui::Align2::CENTER_BOTTOM, [0., -6.])
                 .show(ctx, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("◀ Tenchu 2").clicked() {
-                            self.destination = Some(Destination::Tenchu2);
-                        }
-                        if ui.button("Tenchu Kurenai ▶").clicked() {
-                            self.destination = Some(Destination::Kurenai);
-                        }
-                        if ui.button("Shinobi Gaisen").clicked() {
-                            self.destination = Some(Destination::Gaisen);
+                        if let Some(game) = Destination::Darkness.title_buttons(ui) {
+                            self.destination = Some(game);
                         }
                         if self.touch.visible(self.settings.touch) {
                             return;

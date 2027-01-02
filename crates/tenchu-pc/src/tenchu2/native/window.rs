@@ -614,11 +614,10 @@ impl Application {
         if self.path.is_some() && matches!(self.session.content, Content::Title(_)) {
             let target = match self.session.action {
                 Some(Action::Quit) => Some(Destination::Gaisen),
-                Some(Action::DarknessTitle) => Some(Destination::Darkness),
-                Some(Action::KurenaiTitle) => Some(Destination::Kurenai),
-                _ if input.buttons & 0x20 != 0 => Some(Destination::Darkness),
-                _ if input.buttons & 0x80 != 0 => Some(Destination::Gaisen),
-                _ => None,
+                action => action.and_then(Action::other_game).or_else(|| {
+                    (input.buttons & 0xa0 != 0)
+                        .then(|| Destination::Tenchu2.adjacent(input.buttons & 0x20 != 0))
+                }),
             };
             if target.is_some() {
                 self.session.action = None;

@@ -126,6 +126,8 @@ impl Tool {
                     Runtime::Darkness => Game::Darkness,
                     #[cfg(not(target_arch = "wasm32"))]
                     Runtime::Kurenai => Game::Kurenai,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Runtime::Taizen => Game::Taizen,
                     _ => Game::Tenchu1,
                 };
                 if let Err(error) = menu.campaigns.open(game) {

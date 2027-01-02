@@ -5,6 +5,7 @@ pub(super) enum Page {
     Settings,
     Missions,
     Controls,
+    Saves,
     Games,
 }
 
@@ -119,6 +120,22 @@ impl Session {
     }
     pub(super) fn menu(&mut self, ctx: &egui::Context) {
         if self.page.is_none() && self.game.save_request().is_none() {
+            let message = self
+                .toast
+                .as_ref()
+                .filter(|(time, _)| time.elapsed() < Duration::from_secs(3))
+                .map(|(_, text)| text.as_str())
+                .or_else(|| {
+                    self.paused
+                        .then_some("Paused   ·   F3 Resume   ·   F4 Step")
+                });
+            if let Some(text) = message {
+                egui::Area::new("taizen-status".into())
+                    .anchor(egui::Align2::CENTER_TOP, [0., 10.])
+                    .show(ctx, |ui| {
+                        egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(text));
+                    });
+            }
             return;
         }
         let bounds = ctx.screen_rect();
@@ -136,7 +153,7 @@ impl Session {
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(9., 7.);
                 ui.spacing_mut().button_padding = egui::vec2(9., 5.);
-                if self.campaign.is_some() {
+                if self.practice_mission.is_some() {
                     ui.label("Practice saves are temporary. Return to title here to resume your campaign.");
                 }
                 if let Some(req) = self.game.save_request() {
@@ -148,6 +165,7 @@ impl Session {
                         ("Settings", Page::Settings),
                         ("Missions", Page::Missions),
                         ("Controls", Page::Controls),
+                        ("Saves", Page::Saves),
                         ("Games", Page::Games),
                     ] {
                         ui.selectable_value(&mut self.page, Some(page), label);
@@ -159,6 +177,7 @@ impl Session {
                     .show(ui, |ui| {
                         match self.page {
                             Some(Page::Settings) => self.options(ui),
+                            Some(Page::Saves) => self.states(ui),
                             Some(Page::Missions) => self.missions(ui),
                             Some(Page::Controls) => {
                                 if ui.button("Edit keyboard and controller bindings").clicked() {
@@ -176,10 +195,9 @@ impl Session {
                                         ("P  /  M", "Start  /  Select"),
                                         ("Enter  /  Backspace", "Confirm  /  Back"),
                                         ("F1  /  F6", "Settings  /  Missions"),
-                                        (
-                                            "F8  /  F11  /  F12",
-                                            "Filter  /  Fullscreen  /  Screenshot",
-                                        ),
+                                        ("F3  /  F4", "Pause or resume  /  Advance one tick"),
+                                        ("F8  /  F9", "Filter  /  Screenshot"),
+                                        ("F11  /  F12", "Save state  /  Load state"),
                                     ] {
                                         ui.strong(a);
                                         ui.label(b);
@@ -206,6 +224,7 @@ impl Session {
                 ui.separator();
                 ui.horizontal(|ui| {
                     if ui.button("Resume").clicked() {
+                        self.paused = false;
                         self.page = None;
                     }
                     if ui.button("Return to title").clicked()

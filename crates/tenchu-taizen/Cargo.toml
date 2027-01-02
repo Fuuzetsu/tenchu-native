@@ -7,6 +7,6 @@ license.workspace = true
 
 [dependencies]
 tenchu-assets.workspace = true
-glam.workspace = true
+glam = { workspace = true, features = ["serde"] }
 sha2.workspace = true
 serde.workspace = true

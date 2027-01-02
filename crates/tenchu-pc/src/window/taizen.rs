@@ -28,12 +28,14 @@ mod artwork;
 mod command;
 mod media;
 mod panel;
+mod state;
 pub(crate) use command::{Launch, audit, command};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct Settings {
     language: Language,
+    slot: u8,
     smooth: bool,
     swap: bool,
     touch: crate::touch::Settings,
@@ -45,9 +47,8 @@ struct Settings {
     integer_scale: bool,
 }
 
-fn optional(file: UserFile) -> Result<Option<Vec<u8>>> {
-    let path = file.path()?;
-    match storage::read(&path) {
+fn optional(path: &Path) -> Result<Option<Vec<u8>>> {
+    match storage::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{}: {e}", path.display())),
@@ -104,7 +105,13 @@ pub(super) struct Application {
 struct Session {
     game: Game,
     // A practice game has its own copy of the profile and editor stages.
-    campaign: Option<Saves>,
+    practice_mission: Option<u8>,
+    save_path: PathBuf,
+    campaigns: crate::campaign_saves::Manager,
+    paused: bool,
+    step: bool,
+    toast: Option<(Instant, String)>,
+    fitted: Option<u8>,
     artwork: Artwork,
     controls: Controls,
     touch: crate::touch::Overlay,
@@ -130,11 +137,12 @@ struct Session {
 const PERIOD: Duration = Duration::from_nanos(1_000_000_000 / tenchu_taizen::TICK_RATE as u64);
 impl Application {
     pub(super) fn new(mut assets: Assets, launch: Launch) -> Result<Self> {
-        let mut settings: Settings = optional(UserFile::TaizenSettings)?
+        let mut settings: Settings = optional(&UserFile::TaizenSettings.path()?)?
             .map(|bytes| serde_json::from_slice(&bytes))
             .transpose()
             .map_err(|e| format!("Taizen preferences: {e}"))?
             .unwrap_or_default();
+        settings.slot = settings.slot.min(4);
         let mut notice = String::new();
         if let Some(path) = launch.europe {
             assets.connect(Localization::open(source::open_disc(&path)?)?);
@@ -151,12 +159,8 @@ impl Application {
         if let Some(language) = launch.language {
             settings.language = language;
         }
-        let saves: Saves = optional(UserFile::TaizenProgress)?
-            .map(|bytes| postcard::from_bytes(&bytes))
-            .transpose()
-            .map_err(|e| format!("Taizen save: {e}"))?
-            .unwrap_or_default();
-        let campaign = launch.mission.map(|_| saves.clone());
+        let save_path = crate::campaign_saves::Catalog::active_path(state::TITLE.path()?)?;
+        let saves = state::profile(&save_path)?;
         let mut game = boot(
             assets,
             settings.language,
@@ -186,7 +190,13 @@ impl Application {
         let mut session = Session {
             artwork,
             game,
-            campaign,
+            practice_mission: launch.mission,
+            save_path,
+            campaigns: Default::default(),
+            paused: false,
+            step: false,
+            toast: None,
+            fitted: None,
             controls: Controls::taizen(),
             touch: crate::touch::Overlay::ps2(),
             held_menu: 0,
@@ -237,6 +247,10 @@ impl Application {
         .into_bytes())
     }
     fn toggle(&mut self, p: panel::Page) {
+        if self.session.campaigns.open {
+            self.session.campaigns.open = false;
+            return;
+        }
         if self.session.game.save_request().is_some() {
             return;
         }
@@ -291,7 +305,7 @@ impl Application {
         use tenchu_kurenai::input as pad;
         let s = &mut self.session;
         s.controls.poll(self.focused);
-        if !self.focused || s.controls.editor.open {
+        if !self.focused || s.controls.editor.open || s.campaigns.open {
             return;
         }
         let buttons = s.controls.kurenai_pads()[0].unwrap_or_default().buttons;
@@ -358,7 +372,21 @@ impl Application {
             }
             self.session.held_menu = 0;
             let s = &mut self.session;
+            if s.paused && !std::mem::take(&mut s.step) {
+                self.next = now + PERIOD;
+                break;
+            }
             s.media.advance(&mut s.game, input, &s.settings)?;
+            if !s.settings.imported.is_empty()
+                && s.game
+                    .player_character()
+                    .is_some_and(|id| Some(id) != s.fitted)
+                && let Err(e) = s.apply_character()
+            {
+                s.notice = e;
+                s.page = Some(panel::Page::Settings);
+                break;
+            }
             if let Some(peer) = &mut s.peer {
                 peer.tick(second)?;
                 peer.take_movie();
@@ -368,6 +396,10 @@ impl Application {
             }
             s.update = true;
             s.persist()?;
+            if s.paused {
+                self.next = now + PERIOD;
+                break;
+            }
             if s.game.save_request().is_some() {
                 self.session.controls.clear();
                 break;
@@ -383,10 +415,10 @@ impl Application {
 impl Session {
     fn persist(&mut self) -> Result<()> {
         if self.game.saves_changed() {
-            if self.campaign.is_none() {
+            if self.practice_mission.is_none() {
                 let bytes =
                     postcard::to_allocvec(&*self.game.saves()).map_err(|e| e.to_string())?;
-                storage::atomic_write(&UserFile::TaizenProgress.path()?, &bytes)?;
+                storage::atomic_write(&self.save_path, &bytes)?;
             }
             self.game.saved();
         }
@@ -398,15 +430,16 @@ impl Session {
             &serde_json::to_vec_pretty(&self.settings).map_err(|e| e.to_string())?,
         )
     }
-    fn campaign_saves(&self) -> Saves {
-        self.campaign
-            .clone()
-            .unwrap_or_else(|| self.game.saves().clone())
+    fn campaign_saves(&self) -> Result<Saves> {
+        if self.practice_mission.is_some() {
+            state::profile(&self.save_path)
+        } else {
+            Ok(self.game.saves().clone())
+        }
     }
     fn restart(&mut self, mission: Option<u8>) -> Result<()> {
         self.persist()?;
-        let saves = self.campaign_saves();
-        let campaign = mission.map(|_| saves.clone());
+        let saves = self.campaign_saves()?;
         let mut game = boot(
             self.game.assets().clone(),
             self.settings.language,
@@ -416,10 +449,17 @@ impl Session {
             true,
         )?;
         game.set_wardrobe(self.settings.wardrobe)?;
+        self.replace(game, mission);
+        Ok(())
+    }
+    fn replace(&mut self, game: Game, mission: Option<u8>) {
+        self.paused = false;
+        self.step = false;
+        self.controls.clear();
         self.media.reset();
         self.peer = None;
         self.controls.reserve_keyboard(false);
-        self.campaign = campaign;
+        self.practice_mission = mission;
         self.game = game;
         self.page = None;
         self.notice.clear();
@@ -428,7 +468,6 @@ impl Session {
             self.page = Some(panel::Page::Settings);
         }
         self.update = true;
-        Ok(())
     }
 }
 impl Content for Session {
@@ -500,7 +539,13 @@ impl Content for Session {
             .layout(ctx.screen_rect(), self.settings.touch, mode, tools, false);
         self.controls.touch(self.touch.sample());
         self.touch.paint(ctx, self.settings.touch);
-        if self.controls.editor.open {
+        if self.campaigns.open {
+            if let Some(id) = self.campaigns.show(ctx, &self.notice)
+                && let Err(e) = self.activate(id)
+            {
+                self.notice = e;
+            }
+        } else if self.controls.editor.open {
             self.controls.show_bindings(ctx);
         } else {
             self.menu(ctx);
@@ -585,8 +630,19 @@ impl ApplicationHandler for Application {
                         return;
                     }
                     if down && !event.repeat {
+                        if self.session.campaigns.open || self.session.game.save_request().is_some()
+                        {
+                            return;
+                        }
                         match key {
                             KeyCode::F1 | KeyCode::Escape => self.toggle(panel::Page::Settings),
+                            KeyCode::F3 | KeyCode::F4 => {
+                                let s = &mut self.session;
+                                s.page = None;
+                                s.step = key == KeyCode::F4;
+                                s.paused = s.step || !s.paused;
+                                self.next = Instant::now();
+                            }
                             KeyCode::F6 => self.toggle(panel::Page::Missions),
                             KeyCode::F8 => {
                                 self.session.settings.smooth = !self.session.settings.smooth;
@@ -595,8 +651,10 @@ impl ApplicationHandler for Application {
                                 }
                                 self.session.update = true;
                             }
-                            KeyCode::F11 => self.session.fullscreen = true,
-                            KeyCode::F12 => self.session.capture = true,
+                            KeyCode::F9 => self.session.capture = true,
+                            KeyCode::F11 | KeyCode::F12 => {
+                                self.session.state_slot(key == KeyCode::F11)
+                            }
                             _ => {}
                         }
                     }
@@ -664,6 +722,7 @@ impl Session {
     fn apply_character(&mut self) -> Result<()> {
         let id = &self.settings.imported;
         if id.is_empty() {
+            self.fitted = None;
             self.game.set_imported_character(None);
             return Ok(());
         }
@@ -671,15 +730,14 @@ impl Session {
             .roster
             .load(Destination::Taizen, true)
             .ok_or("Character library unavailable")?;
-        let target = self
+        let player = self
             .game
-            .character(
-                self.character
-                    .unwrap_or_else(|| Game::story_character(self.mission)),
-            )?
-            .mesh
-            .inverse_bind;
+            .player_character()
+            .or(self.character)
+            .unwrap_or_else(|| Game::story_character(self.mission));
+        let target = self.game.character(player)?.mesh.inverse_bind;
         let (_, character) = roster.fitted_model(id, target)?;
+        self.fitted = Some(player);
         self.game.set_imported_character(Some(character));
         Ok(())
     }
@@ -693,7 +751,7 @@ impl Session {
         let mut right = new()?;
         left.set_wardrobe(self.settings.wardrobe)?;
         right.set_wardrobe(self.settings.wardrobe)?;
-        let saves = self.campaign_saves();
+        let saves = self.campaign_saves()?;
         left.load_saves(saves.clone())?;
         right.load_saves(saves)?;
         Game::link_local(&mut left, &mut right);
@@ -701,7 +759,9 @@ impl Session {
         right.quick_multiplayer()?;
         self.controls.reserve_keyboard(self.keyboard_first);
         self.media.reset();
-        self.campaign = None;
+        self.paused = false;
+        self.step = false;
+        self.practice_mission = None;
         self.game = left;
         self.peer = Some(right);
         self.page = None;

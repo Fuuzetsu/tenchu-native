@@ -217,7 +217,7 @@ impl Game {
 
 /// Unpacked VFPU RCX state. The UMD uses the power-on stream independently
 /// of the scalar rand() used for gameplay and spherical particle spawns.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct EffectRng {
     linear: u32,
     shifts: u32,

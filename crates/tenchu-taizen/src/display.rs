@@ -3,7 +3,7 @@ use crate::Game;
 use glam::Mat4;
 use std::cell::Cell;
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Display {
     clear: Cell<u32>,
     depth: Cell<u32>,

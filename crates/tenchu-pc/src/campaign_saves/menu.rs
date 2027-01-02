@@ -19,12 +19,19 @@ mod tests {
         let output = PathBuf::from(std::env::var_os("TENCHU_SAVES_REVIEW").unwrap());
         std::fs::create_dir_all(&output).unwrap();
         let root = output.join("fixtures");
-        for game in [Game::Tenchu1, Game::Tenchu2, Game::Darkness, Game::Kurenai] {
+        for game in [
+            Game::Tenchu1,
+            Game::Tenchu2,
+            Game::Darkness,
+            Game::Kurenai,
+            Game::Taizen,
+        ] {
             let name = match game {
                 Game::Tenchu1 => "t1",
                 Game::Tenchu2 => "t2",
                 Game::Darkness => "rfd",
                 Game::Kurenai => "kurenai",
+                Game::Taizen => "taizen",
             };
             let path = root.join(name);
             if game == Game::Tenchu1 {
@@ -32,6 +39,9 @@ mod tests {
                 save.selection.character = 1;
                 save.progress.highest = [3, 7];
                 storage::Storage::at(path.clone()).write(&save).unwrap();
+            } else if game == Game::Taizen {
+                let save = postcard::to_allocvec(&tenchu_taizen::Saves::default()).unwrap();
+                storage::atomic_write(&path, &save).unwrap();
             } else if game == Game::Kurenai {
                 let mut save = tenchu_kurenai::save::Save::default();
                 save.game.missions[0].available = 1;
@@ -240,6 +250,8 @@ impl Manager {
                 egui::ScrollArea::vertical().id_salt("campaign-body").show(ui, |ui| {
             ui.label(self.game.name());
             ui.weak(match self.game {
+                #[cfg(not(target_arch = "wasm32"))]
+                Game::Taizen => "Each campaign keeps a separate player profile and Mission Builder stages.",
                 #[cfg(not(target_arch = "wasm32"))]
                 Game::Kurenai => "Each campaign keeps its own mission records, supplies, abilities and options.",
                 #[cfg(not(target_arch = "wasm32"))]

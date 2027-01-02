@@ -4,7 +4,7 @@
 use crate::Game;
 use tenchu_assets::audio::adpcm::Predictor;
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 struct Voice {
     samples: Vec<i16>,
     start: Option<usize>,
@@ -68,15 +68,20 @@ impl Voice {
     }
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Mixer {
     voices: [Voice; 24],
+    #[serde(skip, default = "silence")]
     buffer: Vec<[f32; 2]>,
+}
+fn silence() -> Vec<[f32; 2]> {
+    vec![[0.; 2]; 1600]
 }
 impl Default for Mixer {
     fn default() -> Self {
         Self {
             voices: Default::default(),
-            buffer: vec![[0.; 2]; 1600],
+            buffer: silence(),
         }
     }
 }

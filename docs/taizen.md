@@ -40,8 +40,10 @@ which takes longer. Both commands accept either disc.
 | P / M | Start / Select |
 | Enter / Backspace | Confirm / Back in the game menus |
 | F1 or right stick click | Settings, controls and game switching |
+| F3 / F4 | Pause or resume / advance one tick |
 | F6 | Practice and local multiplayer |
-| F8 / F11 / F12 | Scaling filter / fullscreen / game screenshot |
+| F8 / F9 | Scaling filter / game screenshot |
+| F11 / F12 | Save state / load state |
 
 Press Start at the title. On first launch the game opens the name and
 options screens. Follow the button icons. Circle selects in Japanese
@@ -55,10 +57,18 @@ or deleting occupied slots. Settings are in `taizen.json`. These files
 are separate from the other games. To override their locations, set
 `TENCHU_TAIZEN_SAVE` and `TENCHU_TAIZEN_SETTINGS`.
 
+**F1 → Saves → Manage campaigns…** creates, copies and renames campaigns.
+Selecting a campaign returns to the title. Each has its own profile and
+Mission Builder stages. The Saves tab also selects one of five mid-mission
+state slots per campaign. Press F11 to save during a solo mission and F12
+to load. Press F3 to resume. Music restarts when you load a state. A
+practice state stays in practice, even after a return to the title.
+Fullscreen is available at the bottom of F1.
+
 **F6 → Choose equipment** starts practice with a copy of the profile.
 Press Start on the item screen to deploy. Use **F1 → Return to title**
 to leave practice and restore the campaign. Practice saves are temporary.
-The command below starts the third character's first story mission.
+The command below starts Rikimaru’s first story mission.
 
 ```sh
 tenchu-native play-taizen --mission 16 --character rikimaru --language en

@@ -3,6 +3,8 @@ use glam::{Mat4, Vec4};
 use std::cell::{Cell, RefCell};
 use tenchu_assets::Result;
 mod assets;
+mod checkpoint;
+pub use checkpoint::Checkpoint;
 mod exchange;
 mod link;
 mod memory;

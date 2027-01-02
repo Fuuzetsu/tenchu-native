@@ -12,6 +12,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   German, Spanish and Italian.
 - Use the original title menus, Story Mode, Mission Builder and profile
   saves. F6 opens practice for 50 missions and local two-player lobbies.
+- Manage campaigns in **F1 → Saves**. Each campaign has five solo
+  mission state slots. F11 saves, F12 loads and F3 resumes.
 - F1 offers controls, display settings, character swaps with connected
   games and desktop PNG and music replacements.
 

@@ -16,6 +16,8 @@ pub enum Game {
     Darkness,
     #[cfg(not(target_arch = "wasm32"))]
     Kurenai,
+    #[cfg(not(target_arch = "wasm32"))]
+    Taizen,
 }
 
 impl Game {
@@ -28,6 +30,8 @@ impl Game {
             Self::Darkness => "Tenchu · Return from Darkness",
             #[cfg(not(target_arch = "wasm32"))]
             Self::Kurenai => "Tenchu Kurenai · Japan",
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Taizen => "Tenchu Shinobi Taizen",
         }
     }
 
@@ -40,6 +44,8 @@ impl Game {
             Self::Darkness => storage::UserFile::DarknessProgress.path(),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Kurenai => storage::UserFile::KurenaiProgress.path(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Taizen => storage::UserFile::TaizenProgress.path(),
         }
     }
 
@@ -86,6 +92,19 @@ impl Game {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Self::Kurenai => crate::kurenai::save::summary(bytes),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Taizen => {
+                let data: tenchu_taizen::Saves =
+                    postcard::from_bytes(bytes).map_err(|e| e.to_string())?;
+                data.validate()?;
+                let profile = if data.occupied(0) {
+                    "Saved profile"
+                } else {
+                    "No profile"
+                };
+                let stages = (1..=48).filter(|&slot| data.occupied(slot)).count();
+                Ok(vec![format!("{profile} · {stages} custom stages")])
+            }
             #[cfg(not(target_arch = "wasm32"))]
             Self::Darkness => {
                 let save = tenchu_rfd::save::SaveData::decode(bytes)
@@ -306,6 +325,7 @@ pub fn state_directory(game: Game) -> Result<PathBuf> {
             Game::Tenchu2 => "t2",
             Game::Darkness => "rfd",
             Game::Kurenai => "kurenai",
+            Game::Taizen => "taizen",
         };
         directory.join(format!("{game}-campaign-{active}"))
     })

@@ -3,7 +3,7 @@
 use crate::{Game, data, retail::field};
 use tenchu_assets::Result;
 
-const FIRST: i32 = 0x1c00000;
+pub(crate) const FIRST: i32 = 0x1c00000;
 const STRIDE: i32 = 0x100000;
 const MATERIAL: i32 = 1000;
 

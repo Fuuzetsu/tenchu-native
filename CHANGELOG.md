@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.92.0 — 2027-01-02
+
 ### Tenchu 1
 
 - **Opening movie** follows the title screen by default. Choose the US,

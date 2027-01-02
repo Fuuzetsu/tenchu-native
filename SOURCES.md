@@ -20581,3 +20581,40 @@ camera along Rikimaru's first waterway. The earlier fire probes did not advance
 that history. The new fixture checks Original, interpolated Original, Modern
 High/Ultra and zero heat shimmer; evidence remains outside Git. These are
 isolated presentation checks, not ordinary-play retail replay validation.
+
+## Shinobi Taizen for PSP
+
+The source for `crates/tenchu-taizen` is the owner's
+`../tenchu-taizen-decomp` checkout at
+`35ea3d4557579a9bdab38fd747d0ada7018dd8f4`. The matching target is
+ULJS-00018 v1.02. Its inventory covers 3,551 game functions. This is a
+source reference count, independent of the number of Rust methods and
+the extent of native runtime testing.
+
+The Rust files under `src/retail` were translated from the C translation
+units and headers using a one-time Clang AST conversion, then adapted
+for the port. Their module paths, operation order, case labels and
+record offsets follow the source. The `include` directory also contains
+the different expansions of shared mission routines. The callback match
+uses the original task identifiers to select native functions. The
+application uses no MIPS interpreter, C build step or PSP executable code.
+The input disc supplies initialized tables and assets at runtime.
+The scalar memory helpers address little-endian records in storage
+owned separately by each game. The platform, vector, rendering, audio,
+storage and local link adapters are native Rust. The 64-bit random number
+recurrence was checked against the supplied Japanese image at 0xfb20.
+
+The optional European disc is ULES-00277 v1.01. The five resource roots,
+font, character spacing, player names, keyboard rows and editor defaults
+were located in the owner's image by comparing its file layout and data
+with the Japanese disc and the decompilation's `docs/comparison.md`.
+The localized layout adjustments are native code. The image hashes in
+`assets.rs` cover the original BOOT files. The desktop audit hashes the
+logical UMD sectors, so an ISO and its CHD share the same digest.
+No game data, captured memory, media or disc images are distributed.
+
+The appearance adapters use the existing Kurenai bind-pose mapping,
+Return from Darkness character format and PlayStation mesh conversion.
+Textures use `tenchu_assets::pixels::image_id`. Effects use the shared
+ADPCM predictor. The desktop boundary feeds the supplied disc's AT3
+and PSMF streams to FFmpeg and PCM to the existing audio output.

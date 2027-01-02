@@ -1,0 +1,11 @@
+mod clock;
+mod heap;
+mod input;
+mod kanji;
+mod loading;
+mod profile;
+mod save_dialog;
+mod sound;
+mod sound_bank;
+mod sound_load;
+mod task;

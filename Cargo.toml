@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-kurenai", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita", "crates/tenchu-ps2", "crates/tenchu-ps4", "crates/tenchu-ps5"]
+members = ["crates/tenchu-assets", "crates/tenchu-audio", "crates/tenchu-core", "crates/tenchu-rfd", "crates/tenchu-kurenai", "crates/tenchu-taizen", "crates/tenchu-pc", "crates/tenchu-console", "crates/tenchu-vita", "crates/tenchu-ps2", "crates/tenchu-ps4", "crates/tenchu-ps5"]
 resolver = "3"
 exclude = ["vendor/gilrs", "vendor/winit", "vendor/ggrs"]
 
@@ -15,6 +15,7 @@ tenchu-assets = { path = "crates/tenchu-assets" }
 tenchu-audio = { path = "crates/tenchu-audio" }
 tenchu-core = { path = "crates/tenchu-core" }
 tenchu-kurenai = { path = "crates/tenchu-kurenai" }
+tenchu-taizen = { path = "crates/tenchu-taizen" }
 tenchu-rfd = { path = "crates/tenchu-rfd" }
 sha2 = "0.10.9"
 encoding_rs = "=0.8.35"
@@ -54,3 +55,7 @@ codegen-units = 256
 gilrs = { path = "vendor/gilrs" }
 winit = { path = "vendor/winit" }
 ggrs = { path = "vendor/ggrs" }
+
+# The PSP software renderer and game tasks run together at 30 Hz.
+[profile.dev.package.tenchu-taizen]
+opt-level = 1

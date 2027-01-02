@@ -3528,6 +3528,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenchu-taizen"
+version = "0.92.0"
+dependencies = [
+ "glam",
+ "serde",
+ "sha2 0.10.9",
+ "tenchu-assets",
+]
+
+[[package]]
 name = "tenchu-vita"
 version = "0.92.0"
 dependencies = [

@@ -413,7 +413,7 @@
             build = {
               buildPhaseCargoCommand = ''
                 cargo build --frozen --offline --release --target wasm32-unknown-unknown \
-                  -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd -p tenchu-kurenai --lib
+                  -p tenchu-assets -p tenchu-audio -p tenchu-core -p tenchu-rfd -p tenchu-kurenai -p tenchu-taizen --lib
               '';
               doCheck = false;
               installPhaseCommand = ''

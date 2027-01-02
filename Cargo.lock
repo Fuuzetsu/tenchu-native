@@ -3369,7 +3369,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-assets"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "encoding_rs",
  "oxideav-core",
@@ -3381,7 +3381,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-audio"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "serde",
  "sha2 0.10.9",
@@ -3390,7 +3390,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-console"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "ab_glyph",
  "glam",
@@ -3401,7 +3401,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-core"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3412,7 +3412,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-kurenai"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "glam",
  "serde",
@@ -3424,7 +3424,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-pc"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "ab_glyph",
  "base64",
@@ -3484,7 +3484,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-ps2"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "glam",
  "tenchu-assets",
@@ -3494,7 +3494,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-ps4"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "tenchu-assets",
  "tenchu-console",
@@ -3503,7 +3503,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-ps5"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "tenchu-assets",
  "tenchu-console",
@@ -3512,7 +3512,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-rfd"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -3530,7 +3530,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-taizen"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "glam",
  "serde",
@@ -3540,7 +3540,7 @@ dependencies = [
 
 [[package]]
 name = "tenchu-vita"
-version = "0.92.0"
+version = "0.93.0"
 dependencies = [
  "png 0.17.16",
  "tenchu-assets",

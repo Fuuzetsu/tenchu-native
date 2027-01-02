@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.93.0 — 2027-01-02
+
 ### Tenchu Shinobi Taizen
 
 - Launch the [Japanese PSP game](docs/taizen.md) from an ISO or CHD.

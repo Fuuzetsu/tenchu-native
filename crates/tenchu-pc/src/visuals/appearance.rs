@@ -125,7 +125,10 @@ pub fn choices(
         }
     }
     for (id, body) in &pack.player_models {
-        let name = if id.starts_with("rfd/") || id.starts_with("woh/") || id.starts_with("kurenai/")
+        let name = if id.starts_with("rfd/")
+            || id.starts_with("woh/")
+            || id.starts_with("kurenai/")
+            || id.starts_with("taizen/")
         {
             body.name.clone()
         } else {

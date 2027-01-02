@@ -221,9 +221,14 @@ impl Application {
         let mut panel = settings::menu::Menu::indexed();
         panel.open = !notice.is_empty();
         panel.notice = notice;
-        panel
-            .player_models
-            .push((String::new(), "Taizen outfit".into()));
+        panel.player_models.push((String::new(), "Original".into()));
+        panel.player_models.extend(
+            settings::taizen::NAMES
+                .iter()
+                .enumerate()
+                .map(|(id, name)| (format!("pack:taizen/{id}"), (*name).into())),
+        );
+        panel.cast.loading = true;
         let mut debug = crate::debug::Debug::default();
         debug.state_slot = settings.taizen.slot;
         settings.experiment.restore_tools(&mut debug);
@@ -719,6 +724,49 @@ mod tests {
         }
         Ok(())
     }
+    #[test]
+    #[ignore = "needs TENCHU_TAIZEN_DISC and TENCHU_KURENAI_DISC"]
+    fn taizen_portraits_and_outfits_use_the_same_disc_ids() -> Result<()> {
+        use settings::{menu::Item, overlay::Edit, runtime::Runtime, taizen::Control};
+        let path = Destination::Taizen.connected()?.ok_or("Missing PSP disc")?;
+        let mut app =
+            Application::new(Assets::open(source::open_disc(&path)?)?, Launch::default())?;
+        let s = &mut app.session;
+        let ctx = egui::Context::default();
+        s.roster
+            .load(Destination::Taizen, true)
+            .ok_or("No roster")?;
+        s.gallery(&ctx);
+        let player = Item::Taizen(Control::Player);
+        s.edit(Edit::Reset(player));
+        for i in 0..33 {
+            let (id, name) = s.panel.player_models[i + 1].clone();
+            assert_eq!(id, format!("pack:taizen/{i}"));
+            assert_eq!(name, panel::hero(i as u8));
+            s.panel.cast.requested = Some(id.clone());
+            s.gallery(&ctx);
+            s.panel.cast.portraits[&id].as_ref().map_err(Clone::clone)?;
+            s.edit(Edit::Change(player, 1));
+            assert_eq!(s.settings.taizen.wardrobe.player, Some(i as u8));
+            assert_eq!(s.settings.taizen.model(), id);
+        }
+        let index = s
+            .panel
+            .player_models
+            .iter()
+            .position(|(id, _)| id.starts_with("pack:kurenai/"))
+            .ok_or("Missing Kurenai model")?;
+        let id = s.panel.player_models[index].0.clone();
+        s.preview_model(&id)?;
+        s.edit(Edit::Change(player, index as i32 - 33));
+        assert_eq!(s.settings.taizen.model(), id);
+        assert_eq!(s.settings.taizen.wardrobe.player, None);
+        s.edit(Edit::Reset(player));
+        assert!(s.settings.taizen.model().is_empty());
+        crate::window::portrait::review(&mut s.panel, Runtime::Taizen, &ctx, "taizen-gallery.png")?;
+        Ok(())
+    }
+
     #[test]
     #[ignore = "needs TENCHU_TAIZEN_DISC and TENCHU_KURENAI_DISC"]
     fn connected_costumes_both_directions() -> Result<()> {

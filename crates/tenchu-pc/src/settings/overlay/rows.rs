@@ -189,7 +189,7 @@ impl Table<'_> {
             && matches!(
                 row.item,
                 Item::PlayerModel
-                    | Item::Taizen(crate::settings::taizen::Control::Imported)
+                    | Item::Taizen(crate::settings::taizen::Control::Player)
                     | Item::MovesetModel
                     | Item::CombatStyle(_)
                     | Item::VoiceModel

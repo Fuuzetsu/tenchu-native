@@ -5,6 +5,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- F1 → Player model now uses the same searchable disc tabs and model
+  gallery for Taizen as the other games. Native outfits and imports share
+  one selection. Taizen also appears as a source in Kurenai and Return
+  from Darkness.
 - Taizen now draws active enemies and their equipped weapons beyond the
   original camera cutoff with free camera, extended draw distance or fog
   disabled. Walls, scripted hiding and the normal enemy sleep rules still

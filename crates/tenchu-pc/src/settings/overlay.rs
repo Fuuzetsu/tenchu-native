@@ -165,7 +165,10 @@ fn show_on_screen(
         }
         return edits;
     }
-    let cast_picker = matches!(runtime, Runtime::Darkness | Runtime::Kurenai);
+    let cast_picker = matches!(
+        runtime,
+        Runtime::Darkness | Runtime::Kurenai | Runtime::Taizen
+    );
     if menu.model_picker
         && menu.page == Page::PlayerModel
         && (cast_picker || runtime.unavailable(Item::PlayerModel).is_none())
@@ -177,7 +180,7 @@ fn show_on_screen(
             [820., 640.],
             |ui| {
                 if cast_picker {
-                    cast::show(ui, menu, settings, &mut edits, runtime == Runtime::Kurenai);
+                    cast::show(ui, menu, settings, &mut edits, runtime);
                 } else if let Some(models) = &mut models {
                     models.show(ui, menu, settings, &mut edits);
                 }
@@ -468,7 +471,10 @@ fn section_controls(
         lights,
         ..
     } = state;
-    let cast_picker = matches!(runtime, Runtime::Darkness | Runtime::Kurenai);
+    let cast_picker = matches!(
+        runtime,
+        Runtime::Darkness | Runtime::Kurenai | Runtime::Taizen
+    );
     if runtime == Runtime::Tenchu2 && menu.page == Page::General {
         ui.weak("Dimmed controls are unavailable here. Select them for details.");
     }
@@ -571,7 +577,7 @@ fn section_controls(
         }
         if !compact {
             if cast_picker {
-                cast::show(ui, menu, settings, edits, runtime == Runtime::Kurenai);
+                cast::show(ui, menu, settings, edits, runtime);
             } else if let Some(models) = &mut models {
                 models.show(ui, menu, settings, edits);
             }
@@ -791,7 +797,7 @@ fn widget(
     let item = row.item;
     if matches!(
         item,
-        Item::Taizen(PSP::Imported)
+        Item::Taizen(PSP::Player)
             | Item::MovesetModel
             | Item::CombatStyle(_)
             | Item::WeaponModel
@@ -802,7 +808,7 @@ fn widget(
     {
         let styles;
         let (choices, search, fallback) = match item {
-            Item::Taizen(PSP::Imported) | Item::RfdBody(_) | Item::KurenaiBody(_) => (
+            Item::Taizen(PSP::Player) | Item::RfdBody(_) | Item::KurenaiBody(_) => (
                 &menu.player_models,
                 &mut menu.cast.body_search,
                 "Unavailable body",
@@ -856,7 +862,7 @@ fn widget(
                         && ui.selectable_label(id == &row.value, name).clicked()
                     {
                         edits.push(match item {
-                            Item::Taizen(PSP::Imported)
+                            Item::Taizen(PSP::Player)
                             | Item::RfdBody(_)
                             | Item::RfdMoveset(_)
                             | Item::KurenaiBody(_) => {
@@ -1057,7 +1063,7 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
-        Item::Taizen(PSP::Player | PSP::Others) => std::iter::once("Original")
+        Item::Taizen(PSP::Others) => std::iter::once("Original")
             .chain(super::taizen::NAMES)
             .map(str::to_owned)
             .collect(),

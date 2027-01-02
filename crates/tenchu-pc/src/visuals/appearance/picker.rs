@@ -209,6 +209,32 @@ pub(crate) fn gallery(
     }
 }
 
+pub(crate) fn tabs(ui: &mut egui::Ui, selected: &mut Source, available: impl Fn(Source) -> bool) {
+    ui.horizontal_wrapped(|ui| {
+        for source in [
+            Source::Gaisen,
+            Source::Demo,
+            Source::Europe,
+            Source::Japan,
+            Source::Darkness,
+            Source::Wrath,
+            Source::Kurenai,
+            Source::Taizen,
+            Source::Folder,
+        ] {
+            if available(source) {
+                ui.selectable_value(selected, source, source.name());
+            }
+        }
+    });
+}
+
+pub(crate) fn matches_query(query: &str, id: &str, name: &str) -> bool {
+    query
+        .split_whitespace()
+        .all(|word| name.to_lowercase().contains(word) || id.to_lowercase().contains(word))
+}
+
 pub(crate) fn search(ui: &mut egui::Ui, search: &mut String) {
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -583,28 +609,13 @@ impl State<'_> {
                 .find(|source| matches!(source, Source::Darkness | Source::Wrath))
                 .unwrap_or_default();
         }
-        ui.horizontal_wrapped(|ui| {
-            for source in [
-                Source::Gaisen,
-                Source::Demo,
-                Source::Europe,
-                Source::Japan,
-                Source::Darkness,
-                Source::Wrath,
-                Source::Kurenai,
-                Source::Taizen,
-                Source::Folder,
-            ] {
-                if source == Source::Gaisen
-                    || (source == Source::Folder && !settings.model_directory.is_empty())
-                    || menu
-                        .player_models
-                        .iter()
-                        .any(|(id, _)| Source::of(id) == source)
-                {
-                    ui.selectable_value(&mut self.picker.source, source, source.name());
-                }
-            }
+        tabs(ui, &mut self.picker.source, |source| {
+            source == Source::Gaisen
+                || (source == Source::Folder && !settings.model_directory.is_empty())
+                || menu
+                    .player_models
+                    .iter()
+                    .any(|(id, _)| Source::of(id) == source)
         });
         if matches!(self.picker.source, Source::Europe | Source::Japan) {
             ui.menu_button("⚙ Kagami costume", |ui| {
@@ -628,10 +639,7 @@ impl State<'_> {
             .player_models
             .iter()
             .filter(|(id, name)| {
-                Source::of(id) == self.picker.source
-                    && query.split_whitespace().all(|word| {
-                        name.to_lowercase().contains(word) || id.to_lowercase().contains(word)
-                    })
+                Source::of(id) == self.picker.source && matches_query(&query, id, name)
             })
             .cloned()
             .collect();

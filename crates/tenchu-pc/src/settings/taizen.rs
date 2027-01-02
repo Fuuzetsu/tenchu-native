@@ -28,6 +28,27 @@ pub struct Options {
     #[serde(skip)]
     pub european: bool,
 }
+impl Options {
+    pub(crate) fn model(&self) -> String {
+        if self.imported.is_empty()
+            && let Some(id) = self.wardrobe.player
+        {
+            format!("pack:taizen/{id}")
+        } else {
+            self.imported.clone()
+        }
+    }
+
+    pub(crate) fn select_model(&mut self, id: &str) {
+        self.wardrobe.player = id.strip_prefix("pack:taizen/").and_then(|i| i.parse().ok());
+        self.imported = if self.wardrobe.player.is_some() {
+            String::new()
+        } else {
+            id.to_owned()
+        };
+    }
+}
+
 impl Default for Options {
     fn default() -> Self {
         Self {
@@ -65,7 +86,6 @@ pub enum Control {
     Resolution,
     Player,
     Others,
-    Imported,
     Textures,
     Music,
     Effects,
@@ -414,8 +434,7 @@ pub fn rows(page: Page, settings: &super::Settings, entries: &mut Vec<Entry>) {
         ]),
         Page::Assets => entries.insert(0,(Taizen(Textures),"Texture replacements","Manage…".into(),"Export originals from this frame, select a PNG folder, reload edited textures or disconnect the folder.")),
         Page::PlayerModel => entries.extend([
-            (Taizen(Player),"Player outfit",hero(s.wardrobe.player),"Choose a native costume. Select Taizen outfit under Imported player to see it. Moves and combat stay the same."),
-            (Taizen(Imported),"Imported player",s.imported.clone(),"Fit a body from another connected game. Choose Taizen outfit to return to the native selection."),
+            (Taizen(Player),"Player model",s.model(),"Choose a native outfit or fit a body from any connected game. Original follows the selected character."),
             (Taizen(Others),"Other actors",hero(s.wardrobe.others),"Replace the appearance of other actors with a Taizen costume."),
         ]),
         Page::Experiment => entries.insert(0,(Taizen(Heal),"Refill health","Refill".into(),"Restore the living player to maximum health during a solo mission.")),

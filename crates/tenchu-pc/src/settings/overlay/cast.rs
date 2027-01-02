@@ -1,4 +1,4 @@
-//! Independent selections for the two Xbox players or the two Kurenai heroes.
+//! Player gallery for the skinned character engines.
 use super::*;
 use crate::visuals::appearance::picker::Source;
 
@@ -52,54 +52,57 @@ pub(super) fn show(
     menu: &mut Menu,
     settings: &Settings,
     edits: &mut Vec<Edit>,
-    kurenai: bool,
+    runtime: Runtime,
 ) {
     use crate::visuals::appearance::picker;
     let cast = &mut menu.cast;
     let models = &menu.player_models;
     let styles = &menu.moveset_models;
+    let xbox = runtime == Runtime::Darkness;
+    let taizen = runtime == Runtime::Taizen;
     if !cast.initialized {
-        if kurenai {
-            cast.source = Source::Kurenai;
-        }
+        cast.source = match runtime {
+            Runtime::Kurenai => Source::Kurenai,
+            Runtime::Taizen => Source::Taizen,
+            _ => Source::Darkness,
+        };
         cast.initialized = true;
     }
     let previous = (cast.player, cast.source, cast.search.clone());
     let top = ui.cursor().top();
+    let body_item = |slot| match runtime {
+        Runtime::Kurenai => Item::KurenaiBody(slot),
+        Runtime::Taizen => Item::Taizen(PSP::Player),
+        _ => Item::RfdBody(slot),
+    };
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Choose a character");
-        let players = if kurenai {
-            ["Rin", "Ayame"]
-        } else {
-            ["Player 1", "Player 2"]
-        };
-        for (i, label) in players.into_iter().enumerate() {
-            ui.selectable_value(&mut cast.player, i, label);
-        }
-        let item = if kurenai {
-            Item::KurenaiBody(cast.player)
-        } else {
-            Item::RfdBody(cast.player)
-        };
-        if ui
-            .button(if kurenai {
-                "Equipped outfit"
+        if !taizen {
+            let players = if xbox {
+                ["Player 1", "Player 2"]
             } else {
-                "Original body"
-            })
-            .clicked()
-        {
-            edits.push(Edit::Reset(item));
+                ["Rin", "Ayame"]
+            };
+            for (i, label) in players.into_iter().enumerate() {
+                ui.selectable_value(&mut cast.player, i, label);
+            }
         }
-        if !kurenai && ui.button("Original moves").clicked() {
+        let reset = if runtime == Runtime::Kurenai {
+            "Equipped outfit"
+        } else {
+            "Original body"
+        };
+        if ui.button(reset).clicked() {
+            edits.push(Edit::Reset(body_item(cast.player)));
+        }
+        if xbox && ui.button("Original moves").clicked() {
             edits.push(Edit::Reset(Item::RfdMoveset(cast.player)));
         }
     });
     let slot = cast.player;
-    let selected = if kurenai {
-        settings.kurenai_model(slot)
-    } else {
-        settings.rfd_bodies[slot].clone()
+    let selected = match runtime {
+        Runtime::Kurenai => settings.kurenai_model(slot),
+        Runtime::Taizen => settings.taizen.model(),
+        _ => settings.rfd_bodies[slot].clone(),
     };
     let current = models
         .iter()
@@ -109,27 +112,14 @@ pub(super) fn show(
         .iter()
         .position(|(id, _)| id == settings.rfd_style(slot))
         .unwrap_or(0);
-    ui.horizontal_wrapped(|ui| {
-        for tab in [
-            Source::Gaisen,
-            Source::Demo,
-            Source::Japan,
-            Source::Europe,
-            Source::Darkness,
-            Source::Wrath,
-            Source::Kurenai,
-        ] {
-            if models
-                .iter()
-                .any(|(id, _)| !id.is_empty() && source(id) == tab)
-                && ui
-                    .selectable_value(&mut cast.source, tab, tab.name())
-                    .changed()
-            {
-                cast.search.clear();
-            }
-        }
+    picker::tabs(ui, &mut cast.source, |tab| {
+        models
+            .iter()
+            .any(|(id, _)| !id.is_empty() && source(id) == tab)
     });
+    if cast.source != previous.1 {
+        cast.search.clear();
+    }
     if cast.loading {
         ui.weak("Reading connected discs…");
         ui.ctx().request_repaint();
@@ -146,10 +136,7 @@ pub(super) fn show(
             continue;
         }
         let mut add = |label: &str, moves: Option<&str>| {
-            if query
-                .split_whitespace()
-                .all(|term| label.to_lowercase().contains(term) || id.to_lowercase().contains(term))
-            {
+            if picker::matches_query(&query, id, label) {
                 choices.push((id.clone(), label.to_owned()));
                 indices.push((
                     index,
@@ -157,7 +144,7 @@ pub(super) fn show(
                 ));
             }
         };
-        if kurenai {
+        if !xbox {
             add(name, None);
             continue;
         }
@@ -170,6 +157,15 @@ pub(super) fn show(
             }
         }
     }
+    ui.weak(format!(
+        "{} models · {}",
+        choices.len(),
+        if xbox {
+            "Choose a body, moves or both"
+        } else {
+            "Appearance only · player moves"
+        }
+    ));
     let mut action = |ui: &mut Ui, index: usize| {
         let (body, moves) = indices[index];
         let mut change = ui.selectable_label(body == current, "Body").clicked();
@@ -209,17 +205,12 @@ pub(super) fn show(
         &selected,
         reset,
         menu.model_picker,
-        if kurenai { None } else { Some(&mut action) },
+        if xbox { Some(&mut action) } else { None },
     );
     if let Some(id) = gallery.clicked
         && let Some(index) = models.iter().position(|(key, _)| key == &id)
     {
-        let item = if kurenai {
-            Item::KurenaiBody(slot)
-        } else {
-            Item::RfdBody(slot)
-        };
-        edits.push(Edit::Change(item, index as i32 - current as i32));
+        edits.push(Edit::Change(body_item(slot), index as i32 - current as i32));
     }
     let painter = ui.painter().with_clip_rect(gallery.viewport);
     for (id, rect) in gallery.tiles {
@@ -255,7 +246,9 @@ pub(super) fn show(
     if choices.is_empty() && !cast.loading {
         ui.label("No matching characters.");
     }
-    ui.weak(if kurenai {"Appearance only. Retro uses the equipped outfit."} else {"Bodies change on the next tick. Moves start on the next mission load. Retro hides cosmetic changes."});
+    if xbox {
+        ui.weak("Bodies change on the next tick. Moves start on the next mission load. Retro hides cosmetic changes.");
+    }
     ui.separator();
 }
 
@@ -327,6 +320,40 @@ mod tests {
             }
             edits
         }
+    }
+
+    #[test]
+    fn taizen_gallery_uses_one_selection_across_native_and_connected_tabs() {
+        let mut menu = Menu {
+            open: true,
+            model_picker: true,
+            ..Default::default()
+        };
+        menu.select_page(Page::PlayerModel);
+        menu.player_models = [
+            ("", "Original"),
+            ("pack:taizen/27", "Security Guard"),
+            ("pack:taizen/30", "Kumagorou"),
+            ("pack:kurenai/0", "Rin Original"),
+        ]
+        .map(|(id, name)| (id.into(), name.into()))
+        .into();
+        let mut s = Settings::default();
+        s.taizen.wardrobe.player = Some(27);
+        let mut click = driver(menu, s, Runtime::Taizen);
+        assert!(matches!(
+            click("Kumagorou").as_slice(),
+            [Edit::Change(Item::Taizen(PSP::Player), 1)]
+        ));
+        assert!(click("Tenchu Kurenai").is_empty());
+        assert!(matches!(
+            click("Rin Original").as_slice(),
+            [Edit::Change(Item::Taizen(PSP::Player), 2)]
+        ));
+        assert!(matches!(
+            click("Original body").as_slice(),
+            [Edit::Reset(Item::Taizen(PSP::Player))]
+        ));
     }
 
     #[test]

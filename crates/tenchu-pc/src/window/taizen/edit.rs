@@ -361,35 +361,29 @@ impl Session {
                     1
                 }
             }
-            Control::Player | Control::Others | Control::Imported => {
+            Control::Player | Control::Others => {
                 let previous = s.clone();
-                if control == Control::Imported {
+                if control == Control::Player {
                     let choices = &self.panel.player_models;
+                    let current = s.model();
                     let i = choices
                         .iter()
-                        .position(|(id, _)| *id == s.imported)
+                        .position(|(id, _)| *id == current)
                         .unwrap_or(0);
                     let next = if delta.is_some() {
                         (i as i32 + by).rem_euclid(choices.len() as i32) as usize
                     } else {
                         0
                     };
-                    s.imported.clone_from(&choices[next].0);
+                    s.select_model(&choices[next].0);
                 } else {
-                    let id = if control == Control::Player {
-                        &mut s.wardrobe.player
-                    } else {
-                        &mut s.wardrobe.others
-                    };
+                    let id = &mut s.wardrobe.others;
                     let n = (id.map_or(0, |i| i32::from(i) + 1) + by).rem_euclid(34);
                     *id = if n == 0 || delta.is_none() {
                         None
                     } else {
                         Some((n - 1) as u8)
                     };
-                    if control == Control::Player && delta.is_some() {
-                        s.imported.clear();
-                    }
                 }
                 if let Err(error) = self.apply_outfits() {
                     self.settings.taizen = previous;

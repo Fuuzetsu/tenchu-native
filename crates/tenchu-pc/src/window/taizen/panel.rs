@@ -555,6 +555,46 @@ impl Session {
         screen
     }
 
+    pub(super) fn gallery(&mut self, ctx: &egui::Context) {
+        if self.panel.cast.loading
+            && let Some(discs) = self.roster.load(Destination::Taizen, false)
+        {
+            discs.populate(&mut self.panel, false);
+            self.panel.cast.loading = false;
+        }
+        if let Some(id) = self.panel.cast.requested.take() {
+            let portrait = self
+                .preview_model(&id)
+                .map(|image| ctx.load_texture(&id, image, egui::TextureOptions::LINEAR));
+            self.panel.cast.portraits.insert(id, portrait);
+        }
+    }
+
+    pub(super) fn preview_model(&self, id: &str) -> Result<egui::ColorImage> {
+        let character = if let Some(native) = id.strip_prefix("pack:taizen/") {
+            self.game
+                .character(native.parse().map_err(|_| "Invalid Taizen outfit")?)?
+        } else {
+            let target = self.game.character(2)?.mesh.inverse_bind;
+            self.roster
+                .discs
+                .as_ref()
+                .ok_or("Character library unavailable")?
+                .fitted_model(id, target)?
+                .1
+        };
+        crate::window::portrait::draw(
+            &character.textures,
+            character.mesh.triangles.iter().map(|tri| {
+                (
+                    tri.texture,
+                    tri.vertices
+                        .map(|v| (v.position.into(), v.normal.into(), v.uv)),
+                )
+            }),
+        )
+    }
+
     pub(super) fn menu(&mut self, ctx: &egui::Context, screen: egui::Rect) {
         if self.multiplayer.active() {
             if let Some(event) = self.multiplayer.show(ctx, || self.clipboard.take()) {
@@ -615,14 +655,8 @@ impl Session {
         } else if self.panel.open || self.rewind.preview {
             if self.panel.open {
                 self.navigation(ctx);
-                if self.panel.page == Page::PlayerModel
-                    && self.panel.player_models.len() == 1
-                    && let Some(discs) = self.roster.load(Destination::Taizen, false)
-                {
-                    discs.populate(&mut self.panel, false);
-                    if !discs.errors.is_empty() {
-                        self.panel.notice = discs.errors.join("\n");
-                    }
+                if self.panel.page == Page::PlayerModel || self.panel.model_picker {
+                    self.gallery(ctx);
                 }
                 self.refresh_practice();
             }

@@ -33,6 +33,10 @@ public final class GameActivity extends NativeActivity {
     return "1".equals(getIntent().getStringExtra("RECOMPLAUNCHER"));
   }
 
+  public boolean launchTaizen() {
+    return "taizen-path".equals(getIntent().getStringExtra("game"));
+  }
+
   public boolean launchKurenai() {
     return "kurenai-path".equals(getIntent().getStringExtra("game"));
   }

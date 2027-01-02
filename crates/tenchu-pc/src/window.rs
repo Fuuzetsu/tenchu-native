@@ -31,6 +31,8 @@ mod settings_reset;
 mod sound_markers;
 mod studio;
 mod styles;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod taizen;
 mod tenchu2;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use tenchu2::network as tenchu2_network;

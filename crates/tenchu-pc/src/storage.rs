@@ -113,6 +113,15 @@ pub enum UserFile {
     #[cfg(not(target_arch = "wasm32"))]
     Kurenai,
     #[cfg(not(target_arch = "wasm32"))]
+    Taizen,
+    #[cfg(not(target_arch = "wasm32"))]
+    Assassins,
+    #[cfg(not(target_arch = "wasm32"))]
+    TaizenProgress,
+    #[cfg(not(target_arch = "wasm32"))]
+    TaizenSettings,
+
+    #[cfg(not(target_arch = "wasm32"))]
     Wrath,
     #[cfg(not(target_arch = "wasm32"))]
     Tenchu2Progress,
@@ -333,6 +342,30 @@ impl UserFile {
                 "XDG_CONFIG_HOME",
                 ".config",
             ),
+            Self::Taizen => (
+                "taizen-disc.json",
+                "TENCHU_TAIZEN_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::Assassins => (
+                "assassins-disc.json",
+                "TENCHU_ASSASSINS_CONFIG",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
+            Self::TaizenProgress => (
+                "taizen.sav",
+                "TENCHU_TAIZEN_SAVE",
+                "XDG_DATA_HOME",
+                ".local/share",
+            ),
+            Self::TaizenSettings => (
+                "taizen.json",
+                "TENCHU_TAIZEN_SETTINGS",
+                "XDG_CONFIG_HOME",
+                ".config",
+            ),
             Self::Kurenai => (
                 "kurenai-disc.json",
                 "TENCHU_KURENAI_CONFIG",
@@ -378,6 +411,7 @@ impl UserFile {
                 Self::Progress | Self::Randomizer | Self::Trials => "saves/gaisen",
                 Self::Tenchu2Progress | Self::Tenchu2Randomizer => "saves/tenchu2",
                 Self::DarknessProgress | Self::DarknessRandomizer => "saves/rfd",
+                Self::TaizenProgress => "saves/taizen",
                 Self::KurenaiProgress | Self::KurenaiRandomizer => "saves/kurenai",
                 _ => "",
             };

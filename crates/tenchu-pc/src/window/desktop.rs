@@ -39,6 +39,7 @@ impl Destination {
         let variable = match self {
             Self::Darkness => "TENCHU_RFD_DISC",
             Self::Kurenai => "TENCHU_KURENAI_DISC",
+            Self::Taizen => "TENCHU_TAIZEN_DISC",
             Self::Gaisen => "TENCHU_DISC",
             Self::Tenchu2 => "TENCHU2_JP_DISC",
         };
@@ -76,6 +77,7 @@ pub(super) enum Current {
     Tenchu2(Box<Tenchu2>),
     Darkness(Box<darkness::Application>),
     Kurenai(Box<kurenai::Application>),
+    Taizen(Box<taizen::Application>),
 }
 
 impl Current {
@@ -85,6 +87,7 @@ impl Current {
             Self::Tenchu2(app) => app.as_mut(),
             Self::Darkness(app) => app.as_mut(),
             Self::Kurenai(app) => app.as_mut(),
+            Self::Taizen(app) => app.as_mut(),
         }
     }
     fn switch(
@@ -97,6 +100,15 @@ impl Current {
             return Ok(());
         };
         let next = match target {
+            Destination::Taizen => {
+                let crate::startup::Game::Taizen(assets) = crate::startup::open_game(&path)? else {
+                    return Err("Select Japanese Shinobi Taizen (ULJS-00018)".into());
+                };
+                Self::Taizen(Box::new(taizen::Application::new(
+                    assets,
+                    Default::default(),
+                )?))
+            }
             Destination::Kurenai => {
                 let crate::startup::Game::Kurenai(assets) = crate::startup::open_game(&path)?
                 else {
@@ -147,6 +159,7 @@ impl Current {
         match self {
             Self::Darkness(app) => app.switch_error(error),
             Self::Kurenai(app) => app.switch_error(error),
+            Self::Taizen(app) => app.switch_error(error),
             Self::Tenchu2(app) => app.switch_error(error),
             Self::Gaisen(app) => {
                 if app.menu.open {
@@ -191,6 +204,7 @@ impl Current {
                     Self::Gaisen(app) => &app.error,
                     Self::Darkness(app) => &app.error,
                     Self::Kurenai(app) => &app.error,
+                    Self::Taizen(app) => &app.error,
                     Self::Tenchu2(app) => &app.error,
                 };
                 error.clone().map_or(Ok(()), Err)
@@ -199,6 +213,7 @@ impl Current {
                 Self::Gaisen(app) => app.diagnostic_report(),
                 Self::Darkness(app) => app.crash_report(),
                 Self::Kurenai(app) => app.crash_report(),
+                Self::Taizen(app) => app.crash_report(),
                 Self::Tenchu2(app) => app.diagnostic_report(false),
             },
         );
@@ -248,6 +263,7 @@ impl ApplicationHandler for Desktop {
             Current::Gaisen(app) => app.switch_title.take(),
             Current::Darkness(app) => app.destination(),
             Current::Kurenai(app) => app.destination(),
+            Current::Taizen(app) => app.destination(),
             Current::Tenchu2(app) => app.destination.take(),
         };
         if let Some(target) = destination
@@ -283,6 +299,7 @@ mod tests {
                 Some(Destination::Gaisen),
                 Some(Destination::Darkness),
                 kurenai,
+                std::env::var_os("TENCHU_TAIZEN_DISC").map(|_| Destination::Taizen),
                 Some(Destination::Tenchu2),
                 Some(Destination::Darkness),
                 kurenai,
@@ -350,6 +367,10 @@ mod tests {
                         assert_eq!(target, Destination::Tenchu2);
                         app.check_title();
                     }
+                    Current::Taizen(app) => {
+                        assert_eq!(target, Destination::Taizen);
+                        self.window = app.check_title();
+                    }
                     Current::Darkness(app) => self.window = app.check_title(),
                     Current::Kurenai(app) => {
                         assert_eq!(target, Destination::Kurenai);
@@ -406,6 +427,17 @@ mod tests {
                     .unwrap_or_else(|| panic!("Set {key} in the private test environment"));
             }
             saves.push(UserFile::KurenaiProgress);
+        }
+        if std::env::var_os("TENCHU_TAIZEN_DISC").is_some() {
+            for key in [
+                "TENCHU_TAIZEN_CONFIG",
+                "TENCHU_TAIZEN_SAVE",
+                "TENCHU_TAIZEN_SETTINGS",
+            ] {
+                std::env::var_os(key)
+                    .unwrap_or_else(|| panic!("Set {key} in the private test environment"));
+            }
+            saves.push(UserFile::TaizenProgress);
         }
         let paths: Vec<_> = saves.into_iter().map(|file| file.path().unwrap()).collect();
         let saved = || {

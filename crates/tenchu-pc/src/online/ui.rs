@@ -54,6 +54,7 @@ pub fn artwork(ui: &mut egui::Ui, runtime: crate::settings::runtime::Runtime) {
         Runtime::Tenchu2 => Artwork::Tenchu2,
         Runtime::Darkness => Artwork::Darkness,
         Runtime::Kurenai => Artwork::Kurenai,
+        Runtime::Taizen => return,
     };
     let pack = |ui: &mut egui::Ui, artwork: Artwork| {
         let release = artwork.release();

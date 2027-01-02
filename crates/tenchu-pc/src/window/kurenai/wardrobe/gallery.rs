@@ -9,7 +9,6 @@ use crate::{
 use glam::Vec3;
 use tenchu_assets::{
     Result,
-    darkness::characters::Character,
     kurenai::{
         menu::Screen,
         skin::{Geometry, Skin},
@@ -21,35 +20,7 @@ impl Discs {
     pub(super) fn outfit(&self, assets: &Disc, hero: usize, id: &str) -> Result<Skin> {
         let template = models::template(assets, hero)?;
         let target = models::bind(&template)?;
-        let (index, character) = if let Some((i, (_, model))) = self
-            .external
-            .iter()
-            .enumerate()
-            .find(|(_, (_, m))| m.id == id)
-        {
-            let mut mesh = model.mesh.clone();
-            tenchu_rfd::fit_body(&mut mesh, target);
-            (
-                self.library.bodies.len() + i,
-                Character {
-                    id: model.id.clone(),
-                    mesh,
-                    textures: model.textures.clone(),
-                },
-            )
-        } else {
-            let i = self
-                .library
-                .bodies
-                .iter()
-                .position(|b| b.id == id)
-                .ok_or_else(|| format!("Connect the source disc for {id}"))?;
-            let body = &self.library.bodies[i];
-            (
-                i,
-                tenchu_rfd::playstation_character(id, &body.parts, &body.vram, target)?,
-            )
-        };
+        let (index, character) = self.fitted_model(id, target)?;
         // The GPU caches textures by resource, independently of the local
         // player's slot. Keep imported IDs outside the disc's archive range.
         let resource =

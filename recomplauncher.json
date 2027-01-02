@@ -43,6 +43,15 @@
       "args": ["{input:kurenai}", "--game", "kurenai"],
       "opens": "game",
       "saves": ["{data}/saves/kurenai"]
+    },
+    {
+      "id": "taizen",
+      "name": "Tenchu: Shinobi Taizen",
+      "console": "psp",
+      "inputs": ["taizen"],
+      "args": ["{input:taizen}", "--game", "taizen"],
+      "opens": "game",
+      "saves": ["{data}/saves/taizen"]
     }
   ],
   "inputs": [
@@ -84,6 +93,15 @@
       "formats": [{ "type": "file", "extensions": ["iso", "chd"] }],
       "check": { "ids": ["SLPS-25384"] },
       "dumps": [{ "name": "Japan", "size": 3112632320, "crc32": "1bc93f34" }]
+    },
+    {
+      "id": "taizen",
+      "role": "game",
+      "label": "Shinobi Taizen (Japan, ULJS-00018) .iso or .chd",
+      "help": "Connect the optional European Time of the Assassins UMD under F1 to add five languages.",
+      "formats": [{ "type": "file", "extensions": ["iso", "chd"] }],
+      "check": { "ids": ["ULJS-00018"] },
+      "dumps": [{ "name": "Japan", "size": 421822464, "crc32": "8a591272" }]
     }
   ],
   "saves": ["{data}/saves"],

@@ -68,7 +68,7 @@ impl Tool {
         match self {
             Title => "return main menu quit exit mission title screen",
             Jump => {
-                "quick switch game title menu shinobi gaisen tenchu 2 kurenai return from darkness rfd"
+                "quick switch game title menu shinobi gaisen tenchu 2 kurenai taizen return from darkness rfd"
             }
             Controls => {
                 "controller gamepad keyboard buttons key bindings mapping remap rebind pad connection input test SDL XInput"
@@ -172,7 +172,7 @@ impl Focus {
         use crate::campaign::Action;
         let end = match self.prompt {
             Some(Title) => 2,
-            Some(Jump) => 4,
+            Some(Jump) => 5,
             _ => Tool::ACTIONS.len(),
         };
         let i = self.selected;
@@ -276,6 +276,7 @@ fn other_games(runtime: Runtime) -> impl Iterator<Item = Runtime> {
         Runtime::Tenchu2,
         Runtime::Darkness,
         Runtime::Kurenai,
+        Runtime::Taizen,
     ]
     .into_iter()
     .filter(move |&game| game != runtime)

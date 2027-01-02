@@ -7,6 +7,7 @@ pub enum Runtime {
     Tenchu2,
     Darkness,
     Kurenai,
+    Taizen,
 }
 
 impl Runtime {
@@ -18,12 +19,14 @@ impl Runtime {
             Self::Tenchu2 => Destination::Tenchu2,
             Self::Darkness => Destination::Darkness,
             Self::Kurenai => Destination::Kurenai,
+            Self::Taizen => Destination::Taizen,
         }
     }
     pub(super) fn filters(self) -> [&'static str; 7] {
         let original = match self {
             Self::Darkness => "Xbox",
             Self::Kurenai => "PS2",
+            Self::Taizen => "PSP",
             Self::Gaisen | Self::Tenchu2 => "Nearest",
         };
         [
@@ -52,6 +55,7 @@ impl Runtime {
             Self::Tenchu2 => "Tenchu 2",
             Self::Darkness => "Return from Darkness",
             Self::Kurenai => "Tenchu Kurenai",
+            Self::Taizen => "Shinobi Taizen",
         }
     }
 

@@ -29,6 +29,12 @@ fn run() -> Result<()> {
     if matches!(args[0].to_str(), Some("render-kurenai" | "play-kurenai")) {
         return window::kurenai::command(&args);
     }
+    if matches!(
+        args[0].to_str(),
+        Some("render-taizen" | "play-taizen" | "import-taizen" | "import-assassins")
+    ) {
+        return window::taizen::command(&args);
+    }
     if args[0] == "import-fatal-shadows" {
         if args.len() != 2 {
             return Err("Usage: tenchu-native import-fatal-shadows GAME.chd|GAME.iso".into());
@@ -57,7 +63,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "play-rfd" {
         if !matches!(args.len(), 2 | 3) || args.get(2).is_some_and(|flag| flag != "--quick") {
-            return Err("Usage: tenchu-native play-rfd GAME.iso [--quick]".into());
+            return Err("Usage: tenchu-native play-taizen [GAME.iso|GAME.chd] [--language LANGUAGE] [--europe DISC] [--quick | --mission 0..49 [--character ID]]\ntenchu-native render-taizen GAME OUTPUT.png [--language LANGUAGE] [--europe DISC] [--mission 0..49] [--ticks N]\ntenchu-native import-taizen GAME.chd|GAME.iso\ntenchu-native import-assassins GAME.chd|GAME.iso\ntenchu-native play-rfd GAME.iso [--quick]".into());
         }
         let path = std::path::PathBuf::from(&args[1]);
         let disc = source::open_disc(&path)?;
@@ -122,12 +128,23 @@ fn run() -> Result<()> {
     }
     if args[0] == "--help" {
         println!(
-            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native play-kurenai [GAME.iso] [--quick | --episode 0..17|21..39 [--layout 1..3]] [--coop | --two-pads]\ntenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--layout 1..3] [--ticks N] [--coop] [--size WIDTHxHEIGHT]\ntenchu-native export-rfd-artwork GAME.iso DIRECTORY\ntenchu-native export-kurenai-artwork GAME.iso DIRECTORY\ntenchu-native import-fatal-shadows GAME.chd|GAME.iso\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json[.gz]\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen or Japanese Tenchu 2 CUE, a Return from Darkness Xbox ISO or XISO, or a Japanese Kurenai PS2 ISO onto the executable.\nDISC for play or verify: Shinobi Gaisen SLPS-019.01, Tenchu 2 SLPS-030.40, Return from Darkness Xbox 41560026 or Tenchu Kurenai PS2 SLPS-25384. Each game needs only its own disc. Keep PlayStation .cue files with their referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso and PlayStation .chd images are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation for Gaisen or stage tables and ground data for Japanese Tenchu Kurenai (SLPS-25384); render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
+            "tenchu-native play [DISC] [OPTIONS] [--quick] [--record DIRECTORY]\ntenchu-native play-taizen [GAME.iso|GAME.chd] [--language ja|en|fr|de|es|it] [--europe DISC] [--quick | --mission 0..49 [--character 0..32]]\ntenchu-native render-taizen DISC OUTPUT.png [--mission 0..49] [--language CODE] [--europe DISC] [--ticks N] [--export-artwork DIR] [--artwork DIR]\ntenchu-native import-taizen DISC\ntenchu-native import-assassins DISC\ntenchu-native play-rfd GAME.iso [--quick]\ntenchu-native render-rfd GAME.iso OUTPUT.png\ntenchu-native play-kurenai [GAME.iso] [--quick | --episode 0..17|21..39 [--layout 1..3]] [--coop | --two-pads]\ntenchu-native render-kurenai GAME.iso OUTPUT.png [--episode 0..17|21..39] [--layout 1..3] [--ticks N] [--coop] [--size WIDTHxHEIGHT]\ntenchu-native export-rfd-artwork GAME.iso DIRECTORY\ntenchu-native export-kurenai-artwork GAME.iso DIRECTORY\ntenchu-native import-fatal-shadows GAME.chd|GAME.iso\ntenchu-native net-relay [--bind HOST:PORT]\ntenchu-native benchmark DISC [--preset NAME] [--output REPORT.json]\ntenchu-native demo DISC [--clips IDS] [--loop] [--clean]\ntenchu-native demo --list\ntenchu-native replay DISC INPUT.txt [OPTIONS] [--capture OUTPUT.png]\ntenchu-native check-retail DISC UPDATES.ram.gz [UPDATE_LIMIT | --scenario]\ntenchu-native prepare-retail DISC UPDATES.ram.gz ARCHIVE.json REPLAY.json [--scenario]\ntenchu-native record-retail DISC REPLAY.json VIDEO.mp4 [START_FRAME [END_FRAME]]\ntenchu-native inspect-report REPORT.json[.gz]\ntenchu-native check-controllers [gilrs|sdl|sdl-xinput|sdl-wgi]\ntenchu-native import-t2-moves TENCHU2.cue OUTPUT.t2moves [tatsumaru|wang-xiaohai]\ntenchu-native inspect-t2 TENCHU2.cue\ntenchu-native play-t2 GAISEN.cue TENCHU2.cue [--map ID | --sequence ID] [--guards sword|spear|archer]\ntenchu-native render-t2 GAISEN.cue TENCHU2.cue OUTPUT.png [OPTIONS]\ntenchu-native verify DISC\ntenchu-native inspect DISC [ASSET]\ntenchu-native audit DISC\ntenchu-native render DISC OUTPUT.png [OPTIONS]\ntenchu-native export-assets DISC DIRECTORY [OPTIONS]\ntenchu-native export-interface DISC DIRECTORY\ntenchu-native preview-materials DISC DIRECTORY TEXTURE_IDS [OPTIONS]\ntenchu-native preview-models DISC DIRECTORY MODEL_IDS [OPTIONS] [--outfit normal|armour|alternate] [--background black|grey]\ntenchu-native preview-sprites DISC DIRECTORY SPRITE_INDICES [OPTIONS]\ntenchu-native prepare-web DISC DIRECTORY [--artwork]\n\nStart without arguments to reuse the last verified disc, or choose one if it is unavailable. You can also drag a Gaisen or Japanese Tenchu 2 CUE, a Return from Darkness Xbox ISO or XISO, a Japanese Kurenai PS2 ISO or a Japanese Shinobi Taizen PSP ISO or CHD onto the executable.\nDISC for play or verify: Shinobi Gaisen SLPS-019.01, Tenchu 2 SLPS-030.40, Return from Darkness Xbox 41560026 , Tenchu Kurenai PS2 SLPS-25384 or Shinobi Taizen PSP ULJS-00018. Each game needs only its own disc. Keep PlayStation .cue files with their referenced .bin files. CUE/BIN folders and ZIP, TAR, TAR.GZ, TAR.XZ, TAR.ZST archives are accepted and unpacked once into a local cache. Raw .bin/.iso and PlayStation .chd images are also accepted. Native play verifies the executable and base artwork hashes.\nOPTIONS: --character rikimaru|ayame --mission 1..10|training --layout 1..3|random --difficulty easy|normal|hard --language english|french|italian|japanese\nplay opens the original menu; F6 opens the quick launcher, or use --quick at launch. F1 opens PC settings. replay reads a recorded session or lines of tick count and hex buttons, and prints a state trace. --record writes a separate input file for each mission attempt.\ninspect lists mission resources; audit validates mission assets and animation for Gaisen or stage tables and ground data for Japanese Tenchu Kurenai (SLPS-25384); render captures the selected mission after 30 ticks. Explicit TENCHU_SETTINGS applies visual settings to render/replay/record-retail captures."
         );
         return Ok(());
     }
     if args[0] == "verify" && args.len() == 2 {
-        let message = match crate::startup::open_game(args[1].as_ref())? {
+        let disc = source::open_disc(args[1].as_ref())?;
+        if tenchu_taizen::Localization::recognizes(&disc) {
+            tenchu_taizen::Localization::open(disc)?;
+            println!(
+                "Verified Time of the Assassins PSP ULES-00277 (Europe) and five language archives."
+            );
+            return Ok(());
+        }
+        let message = match crate::startup::identify(disc)? {
+            crate::startup::Game::Taizen(_) => {
+                "Verified Shinobi Taizen PSP ULJS-00018 (Japan) executable SHA-256, menus and mission archives."
+            }
             crate::startup::Game::Kurenai(_) => {
                 "Verified Tenchu Kurenai PS2 SLPS-25384 (Japan) executable SHA-256, title artwork, controls and save tables."
             }
@@ -392,7 +409,7 @@ fn run() -> Result<()> {
     }
     if args[0] == "play" && args.get(1).is_some_and(|s| s == "--help") {
         println!(
-            "tenchu-native play [DISC] [--game gaisen|tenchu2|rfd|kurenai] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME] [--mode MODE]]\nModes: coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill.\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, BIN, ISO, PlayStation CHD, disc folder, ZIP or compressed TAR. Select Shinobi Gaisen (SLPS-019.01) or Japanese Tenchu 2 (SLPS-030.40) directly. Tenchu 2 opens its own title and campaign. Use --quick for mission selection. Use --tenchu2 DISC to connect extra resources.\nReturn from Darkness accepts a full Xbox ISO or game-partition XISO (41560026) and --quick. Kurenai needs a Japanese PS2 ISO or DVD CHD (SLPS-25384).\nUse --game with a DISC to require a specific title. Without a DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Each game requires only its own disc. F1: settings and benchmarks."
+            "tenchu-native play [DISC] [--game gaisen|tenchu2|rfd|kurenai|taizen] [--quick] [--tenchu2 DISC]... [--record DIRECTORY] [--relay URL --room CODE [--players N] [--name NAME] [--mode MODE]]\nModes: coop, deathmatch, team-deathmatch, ctf, tag, hill, team-hill.\nUse --players to create a room and automatically start when N players join; omit it to join. The in-game lobby can start with fewer players. Start a relay with tenchu-native net-relay.\nDISC can be a CUE, BIN, ISO, PlayStation CHD, disc folder, ZIP or compressed TAR. Select Shinobi Gaisen (SLPS-019.01) or Japanese Tenchu 2 (SLPS-030.40) directly. Tenchu 2 opens its own title and campaign. Use --quick for mission selection. Use --tenchu2 DISC to connect extra resources.\nReturn from Darkness accepts a full Xbox ISO or game-partition XISO (41560026) and --quick. Kurenai needs a Japanese PS2 ISO or DVD CHD (SLPS-25384). Taizen accepts a Japanese PSP ISO or CHD (ULJS-00018) and --europe DISC for Time of the Assassins (ULES-00277).\nUse --game with a DISC to require a specific title. Without a DISC, reuses the last verified disc if available; otherwise opens a file picker. Keep the referenced BIN files with the CUE. Each game requires only its own disc. F1: settings and benchmarks."
         );
         return Ok(());
     }
@@ -420,7 +437,7 @@ fn run() -> Result<()> {
             if key == "--game" {
                 expected = Some(
                     crate::startup::Destination::from_key(value.as_encoded_bytes())
-                        .ok_or("--game needs gaisen, tenchu2, rfd or kurenai")?,
+                        .ok_or("--game needs gaisen, tenchu2, rfd, kurenai or taizen")?,
                 );
             } else if key == "--relay" {
                 relay = Some(value.to_string_lossy().into_owned());
@@ -448,8 +465,8 @@ fn run() -> Result<()> {
                 launch.extend([key.clone(), value.clone()]);
             }
         }
-        let options = session::Options::parse(&launch)?;
         if relay.is_some() || room.is_some() || players.is_some() {
+            let options = session::Options::parse(&launch)?;
             startup.multiplayer = Some(crate::netplay::Launch {
                 name: network_name,
                 auto_start: players.is_some(),
@@ -470,10 +487,6 @@ fn run() -> Result<()> {
         for path in imported_discs {
             crate::tenchu2::menu::connect(&path)?;
         }
-        startup.difficulty = launch
-            .chunks(2)
-            .any(|p| p[0] == "--difficulty")
-            .then_some(options.difficulty);
         let selected = crate::startup::select(
             disc.map(std::path::Path::new),
             expected,
@@ -497,6 +510,15 @@ fn run() -> Result<()> {
             return Ok(());
         };
         crate::diagnostics::crash::launcher_log(assets.destination().name());
+        let options = if matches!(assets, crate::startup::Game::Taizen(_)) {
+            session::Options::default()
+        } else {
+            session::Options::parse(&launch)?
+        };
+        startup.difficulty = launch
+            .chunks(2)
+            .any(|p| p[0] == "--difficulty")
+            .then_some(options.difficulty);
         return match assets {
             crate::startup::Game::Gaisen(assets) => {
                 window::run(*assets, options, &path, recordings, None, startup)
@@ -516,6 +538,14 @@ fn run() -> Result<()> {
                     startup.quick_launcher,
                     events,
                 )
+            }
+            crate::startup::Game::Taizen(assets) => {
+                if recordings.is_some() || startup.multiplayer.is_some() {
+                    return Err("Use play-taizen for Shinobi Taizen launch options".into());
+                }
+                let mut options = window::taizen::Launch::parse(&launch)?;
+                options.quick = startup.quick_launcher;
+                window::taizen::run_with_loop(&path, assets, options, startup.take_events()?)
             }
             crate::startup::Game::Kurenai(assets) => {
                 if !launch.is_empty() || recordings.is_some() || startup.multiplayer.is_some() {
@@ -572,6 +602,9 @@ fn run() -> Result<()> {
     }
     if args[0] == "audit" && args.len() == 2 {
         let disc = source::open_disc(args[1].as_ref())?;
+        if disc.find("UMD_DATA.BIN").is_ok() {
+            return window::taizen::audit(disc);
+        }
         if disc.find("SLPS_253.84").is_ok() {
             return crate::kurenai::audit(disc);
         }

@@ -12,7 +12,7 @@ pub(crate) mod chooser;
 
 type Assets = GameAssets<source::DiscSource>;
 
-const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n\nFor Kurenai, select the PS2 ISO or DVD CHD. For PlayStation 1 games, select the CUE with its BIN files nearby or a raw CD CHD. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
+const DISC_HELP: &str = "Select one game disc. Each game works on its own.\n\n• Shinobi Gaisen (Japan, SLPS-019.01)\n• Tenchu 2 (Japan, SLPS-030.40)\n• Return from Darkness (Xbox USA/Asia, 41560026)\n• Tenchu Kurenai (PS2 Japan, SLPS-25384)\n• Shinobi Taizen (PSP Japan, ULJS-00018)\n\nFor Taizen, select the UMD ISO or CHD. For Kurenai, select the PS2 ISO or DVD CHD. For PlayStation 1 games, select the CUE with its BIN files nearby or a raw CD CHD. For Xbox, select the full ISO or game-partition XISO. Disc folders and ZIP, TAR, TAR.GZ, TAR.XZ or TAR.ZST archives are accepted. Game assets are not included.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Destination {
@@ -20,10 +20,17 @@ pub(crate) enum Destination {
     Tenchu2,
     Darkness,
     Kurenai,
+    Taizen,
 }
 
 impl Destination {
-    const ALL: [Self; 4] = [Self::Gaisen, Self::Tenchu2, Self::Darkness, Self::Kurenai];
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Gaisen,
+        Self::Tenchu2,
+        Self::Darkness,
+        Self::Kurenai,
+        Self::Taizen,
+    ];
 
     pub(crate) fn name(self) -> &'static str {
         match self {
@@ -31,6 +38,7 @@ impl Destination {
             Self::Tenchu2 => "Tenchu 2",
             Self::Darkness => "Return from Darkness",
             Self::Kurenai => "Tenchu Kurenai",
+            Self::Taizen => "Tenchu Shinobi Taizen",
         }
     }
 
@@ -38,6 +46,7 @@ impl Destination {
     pub(crate) fn pick_disc(self) -> Option<PathBuf> {
         FileDialog::new()
             .set_title(match self {
+                Self::Taizen => "Select Shinobi Taizen · Japanese PSP ULJS-00018",
                 Self::Kurenai => "Select Tenchu Kurenai · Japanese PS2 SLPS-25384",
                 Self::Darkness => "Select Return from Darkness · Xbox ISO or XISO",
                 Self::Tenchu2 => "Select Tenchu 2 · Japanese SLPS-030.40",
@@ -68,6 +77,7 @@ impl Destination {
     pub(crate) fn registered(self) -> Option<PathBuf> {
         match self {
             Self::Gaisen => registered_path(&UserFile::LastDisc.path().ok()?),
+            Self::Taizen => registered_path(&UserFile::Taizen.path().ok()?),
             Self::Kurenai => registered_path(&UserFile::Kurenai.path().ok()?),
             Self::Darkness => registered_path(&UserFile::Darkness.path().ok()?),
             Self::Tenchu2 => crate::tenchu2::menu::known_discs()
@@ -83,6 +93,7 @@ impl Destination {
             Self::Tenchu2 => "tenchu2-japan-path",
             Self::Darkness => "darkness-path",
             Self::Kurenai => "kurenai-path",
+            Self::Taizen => "taizen-path",
         }
     }
 
@@ -99,6 +110,7 @@ impl Destination {
             Self::Tenchu2 => b"tenchu2",
             Self::Darkness => b"rfd",
             Self::Kurenai => b"kurenai",
+            Self::Taizen => b"taizen",
         }
     }
 }
@@ -107,6 +119,7 @@ pub enum Game {
     Gaisen(Box<Assets>),
     Tenchu2(tenchu_assets::disc::Disc<source::DiscSource>),
     Darkness(tenchu_assets::disc::Disc<source::DiscSource>),
+    Taizen(tenchu_taizen::Assets),
     Kurenai(Box<tenchu_kurenai::Assets<source::DiscSource>>),
 }
 
@@ -116,6 +129,7 @@ impl Game {
             Self::Gaisen(_) => Destination::Gaisen,
             Self::Tenchu2(_) => Destination::Tenchu2,
             Self::Darkness(_) => Destination::Darkness,
+            Self::Taizen(_) => Destination::Taizen,
             Self::Kurenai(_) => Destination::Kurenai,
         }
     }
@@ -148,19 +162,29 @@ pub(crate) fn connect_kurenai(
 }
 
 fn load_game(path: &Path) -> Result<Game> {
-    let load = || {
-        let disc = source::open_disc(path)?;
-        if disc.is_xbox() {
-            tenchu_rfd::verify(&disc)?;
-            return Ok(Game::Darkness(disc));
+    source::open_disc(path)
+        .and_then(identify)
+        .map_err(|error| format!("{}\n{error}", path.display()))
+}
+
+pub(crate) fn identify(disc: tenchu_assets::disc::Disc<source::DiscSource>) -> Result<Game> {
+    if disc.is_xbox() {
+        tenchu_rfd::verify(&disc)?;
+        return Ok(Game::Darkness(disc));
+    }
+    if disc.find("UMD_DATA.BIN").is_ok() {
+        if tenchu_taizen::Localization::recognizes(&disc) {
+            return Err("Time of the Assassins supplies five languages. Import it with import-assassins or from F1 in Shinobi Taizen (ULJS-00018).".into());
         }
-        if is_kurenai(&disc) {
-            return Ok(Game::Kurenai(open_kurenai(disc)?));
-        }
-        if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
-            return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());
-        }
-        match Edition::detect(&disc) {
+        return Ok(Game::Taizen(tenchu_taizen::Assets::open(disc)?));
+    }
+    if is_kurenai(&disc) {
+        return Ok(Game::Kurenai(open_kurenai(disc)?));
+    }
+    if disc.find("VIDEO_TS").is_ok_and(|entry| entry.directory) {
+        return Err("Found DVD video but no Xbox game partition. Select a complete Xbox disc image or the game partition (XISO).".into());
+    }
+    match Edition::detect(&disc) {
             Ok(Edition::Japan) => {
                 tenchu_assets::tenchu2::campaign::Campaign::load(&disc)?;
                 tenchu_assets::tenchu2::title::Resources::load(&disc)?;
@@ -170,17 +194,15 @@ fn load_game(path: &Path) -> Result<Game> {
             Ok(Edition::Europe) => return Err("This European Tenchu 2 disc provides optional voices and cinematics. Select Japanese Tenchu 2 (SLPS-030.40) to play the campaign.".into()),
             Err(_) => {}
         }
-        let assets = GameAssets::open(disc)?;
-        assets.verify_contents()?;
-        Ok(Game::Gaisen(Box::new(assets)))
-    };
-    load().map_err(|error: String| format!("{}\n{error}", path.display()))
+    let assets = GameAssets::open(disc)?;
+    assets.verify_contents()?;
+    Ok(Game::Gaisen(Box::new(assets)))
 }
 
 pub fn open(path: &Path) -> Result<Assets> {
     match open_game(path)? {
         Game::Gaisen(game) => Ok(*game),
-        Game::Darkness(_) | Game::Tenchu2(_) | Game::Kurenai(_) => {
+        Game::Darkness(_) | Game::Tenchu2(_) | Game::Kurenai(_) | Game::Taizen(_) => {
             Err("Select Shinobi Gaisen for this mode".into())
         }
     }
@@ -196,6 +218,7 @@ pub(crate) fn remember(path: &Path, title: Destination) {
 fn register(path: &Path, title: Destination) -> Result<()> {
     match title {
         Destination::Gaisen => save_path(&UserFile::LastDisc.path()?, path)?,
+        Destination::Taizen => save_path(&UserFile::Taizen.path()?, path)?,
         Destination::Kurenai => save_path(&UserFile::Kurenai.path()?, path)?,
         Destination::Darkness => save_path(&UserFile::Darkness.path()?, path)?,
         Destination::Tenchu2 => {
@@ -206,7 +229,7 @@ fn register(path: &Path, title: Destination) -> Result<()> {
     Ok(())
 }
 
-fn save_path(file: &Path, path: &Path) -> Result<()> {
+pub(crate) fn save_path(file: &Path, path: &Path) -> Result<()> {
     let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
     let previous = registered_path(file);
     let bytes = serde_json::to_vec(&absolute).map_err(|e| e.to_string())?;
@@ -303,7 +326,10 @@ pub(crate) fn android_games(root: &Path) -> Vec<Destination> {
         candidates,
         preferences().0,
         |title, path| {
-            if matches!(title, Destination::Darkness | Destination::Kurenai) {
+            if matches!(
+                title,
+                Destination::Darkness | Destination::Kurenai | Destination::Taizen
+            ) {
                 open_registered(title, path)?;
             }
             Ok(())

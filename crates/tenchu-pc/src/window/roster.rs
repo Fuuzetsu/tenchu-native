@@ -1,4 +1,4 @@
-//! The two skinned games share one connected-disc reader. Read each library
+//! The skinned games share one connected-disc reader. Read each library
 //! on demand and keep failures isolated to the missing source.
 use crate::{
     settings::menu::Menu,
@@ -60,7 +60,48 @@ impl Discs {
         {
             discs.errors.push(format!("Kurenai · {error}"));
         }
+        if target != Destination::Taizen
+            && let Err(error) = super::taizen::connected_models(|name, mut character| {
+                character.id.insert_str(0, "pack:");
+                discs.external.push((name, character));
+                Ok(())
+            })
+        {
+            discs.errors.push(format!("Shinobi Taizen · {error}"));
+        }
         discs
+    }
+    pub fn fitted_model(&self, id: &str, target: [[f32; 16]; 31]) -> Result<(usize, Character)> {
+        let (index, character) = if let Some((i, (_, model))) = self
+            .external
+            .iter()
+            .enumerate()
+            .find(|(_, (_, m))| m.id == id)
+        {
+            let mut mesh = model.mesh.clone();
+            tenchu_rfd::fit_body(&mut mesh, target);
+            (
+                self.library.bodies.len() + i,
+                Character {
+                    id: model.id.clone(),
+                    mesh,
+                    textures: model.textures.clone(),
+                },
+            )
+        } else {
+            let i = self
+                .library
+                .bodies
+                .iter()
+                .position(|b| b.id == id)
+                .ok_or_else(|| format!("Connect the source disc for {id}"))?;
+            let body = &self.library.bodies[i];
+            (
+                i,
+                tenchu_rfd::playstation_character(id, &body.parts, &body.vram, target)?,
+            )
+        };
+        Ok((index, character))
     }
 
     fn darkness(&mut self, path: &Path, edition: crate::darkness::Edition) -> Result<()> {

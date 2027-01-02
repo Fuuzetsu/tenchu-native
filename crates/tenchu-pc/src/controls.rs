@@ -286,6 +286,7 @@ impl Controls {
             Runtime::Tenchu2 => "tenchu2.json",
             Runtime::Darkness => "rfd.json",
             Runtime::Kurenai => "kurenai.json",
+            Runtime::Taizen => "taizen.json",
         };
         let path = self.bindings_path.insert(base.with_extension(extension));
         // Keep the shared file as a read-only migration source. The first game

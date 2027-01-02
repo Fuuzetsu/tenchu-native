@@ -253,7 +253,7 @@ impl Controls {
     pub(super) fn console(runtime: Runtime, keyboard_first: bool) -> Self {
         let mut controls = Self::new(runtime);
         controls.xbox = Some(Ports {
-            ps2: runtime == Runtime::Kurenai,
+            ps2: matches!(runtime, Runtime::Kurenai | Runtime::Taizen),
             keyboard_first,
             ..Ports::default()
         });

@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu Shinobi Taizen
+
+- Launch the [Japanese PSP game](docs/taizen.md) from an ISO or CHD.
+  Connect Time of the Assassins (Europe) in F1 for English, French,
+  German, Spanish and Italian.
+- Use the original title menus, Story Mode, Mission Builder and profile
+  saves. F6 opens practice for 50 missions and local two-player lobbies.
+- F1 offers controls, display settings, character swaps with connected
+  games and desktop PNG and music replacements.
+
 ## 0.92.0 — 2027-01-02
 
 ### Tenchu 1

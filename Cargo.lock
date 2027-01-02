@@ -3469,6 +3469,7 @@ dependencies = [
  "tenchu-core",
  "tenchu-kurenai",
  "tenchu-rfd",
+ "tenchu-taizen",
  "tungstenite",
  "ureq",
  "url",

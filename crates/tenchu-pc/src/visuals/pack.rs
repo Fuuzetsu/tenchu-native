@@ -228,6 +228,12 @@ impl Pack {
             if let Err(error) = crate::kurenai::models::include_models(&mut pack) {
                 eprintln!("Kurenai models unavailable: {error}");
             }
+            if let Err(error) = crate::window::taizen::connected_models(|name, model| {
+                let id = model.id.clone();
+                crate::darkness::models::include_character(&mut pack, model, id, name, true)
+            }) {
+                eprintln!("Shinobi Taizen models unavailable: {error}");
+            }
             if let Err(error) = crate::darkness::include_models(&mut pack) {
                 eprintln!("Resource disc models unavailable: {error}");
             }

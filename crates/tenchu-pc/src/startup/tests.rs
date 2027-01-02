@@ -1,5 +1,5 @@
 use super::*;
-use Destination::{Darkness, Gaisen, Kurenai, Tenchu2};
+use Destination::{Darkness, Gaisen, Kurenai, Taizen, Tenchu2};
 use std::{cell::RefCell, fs};
 
 fn select_with<T>(
@@ -271,7 +271,13 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
         preferred(true, Some(Darkness)),
         Some(Tenchu2),
     ] {
-        for response in [None, Some(Gaisen), Some(Darkness), Some(Kurenai)] {
+        for response in [
+            None,
+            Some(Gaisen),
+            Some(Darkness),
+            Some(Kurenai),
+            Some(Taizen),
+        ] {
             let game = previous_or_choose(
                 candidates.clone(),
                 preference,
@@ -283,7 +289,7 @@ fn last_game_opens_alone_and_ask_or_first_run_only_offers_playable_games() -> Re
                     }
                 },
                 |titles| {
-                    assert_eq!(titles, [Gaisen, Darkness, Kurenai]);
+                    assert_eq!(titles, [Gaisen, Darkness, Kurenai, Taizen]);
                     Ok(response)
                 },
                 |_| unreachable!(),
@@ -423,13 +429,17 @@ fn recomplauncher_profile() -> Result<()> {
     for title in Destination::ALL {
         let id = std::str::from_utf8(title.key()).unwrap();
         let game = games.iter().find(|g| g["id"] == id).unwrap();
+        let saves = Path::new(game["saves"][0].as_str().unwrap());
         let campaign = match title {
+            Taizen => {
+                assert!(UserFile::TaizenProgress.path()?.starts_with(saves));
+                continue;
+            }
             Gaisen => Campaign::Tenchu1,
             Tenchu2 => Campaign::Tenchu2,
             Darkness => Campaign::Darkness,
             Kurenai => Campaign::Kurenai,
         };
-        let saves = Path::new(game["saves"][0].as_str().unwrap());
         assert!(campaign.path()?.starts_with(saves));
         assert!(state_directory(campaign)?.starts_with(saves));
     }

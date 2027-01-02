@@ -80,15 +80,16 @@ public final class LauncherActivity extends Activity {
     setContentView(scroll);
     label("Tenchu Native", 26);
     label(
-        "Choose one game and import its disc. Shinobi Gaisen (SLPS-019.01), Japanese Tenchu 2 (SLPS-030.40), Return from Darkness (Xbox) and Tenchu Kurenai (PS2 Japan, SLPS-25384) each work on their own.",
+        "Choose one game and import its disc. Shinobi Gaisen (SLPS-019.01), Japanese Tenchu 2 (SLPS-030.40), Return from Darkness (Xbox), Tenchu Kurenai (PS2 Japan, SLPS-25384) and Shinobi Taizen (PSP Japan, ULJS-00018) each work on their own.",
         16);
     status = label("", 16);
     button("Play Shinobi Gaisen", () -> play("disc-path"));
     button("Play Tenchu 2", () -> play("tenchu2-japan-path"));
     button("Play Return from Darkness", () -> play("darkness-path"));
+    button("Play Shinobi Taizen", () -> play("taizen-path"));
     button("Play Tenchu Kurenai", () -> play("kurenai-path"));
     button("Import Shinobi Gaisen…", () -> chooseDisc(false));
-    button("Import Tenchu 2, Kurenai, Xbox game or another disc…", () -> chooseDisc(true));
+    button("Import Tenchu 2, PS2, PSP, Xbox or another disc…", () -> chooseDisc(true));
     button("Manage discs…", this::manageDiscs);
     label("HD artwork", 20);
     label("Choose an archive below, or open Settings → Visual assets in a game to download its pack.", 16);
@@ -137,6 +138,7 @@ public final class LauncherActivity extends Activity {
       switch (games[i]) {
         case "disc-path": names[i] = "Shinobi Gaisen"; break;
         case "tenchu2-japan-path": names[i] = "Tenchu 2"; break;
+        case "taizen-path": names[i] = "Shinobi Taizen"; break;
         case "kurenai-path": names[i] = "Tenchu Kurenai"; break;
         case "darkness-path": names[i] = "Return from Darkness"; break;
         default: return;
@@ -330,6 +332,10 @@ public final class LauncherActivity extends Activity {
       summary.append("Return from Darkness imported. ");
     if (new File(getFilesDir(), "kurenai-path.txt").isFile())
       summary.append("Tenchu Kurenai imported. ");
+    if (new File(getFilesDir(), "taizen-path.txt").isFile())
+      summary.append("Shinobi Taizen imported. ");
+    if (new File(getFilesDir(), "assassins-path.txt").isFile())
+      summary.append("Time of the Assassins languages imported. ");
     for (Artwork pack : Artwork.values()) {
       if (new File(getFilesDir(), pack.archive).isFile())
         summary.append(pack.title).append(" HD artwork installed. ");

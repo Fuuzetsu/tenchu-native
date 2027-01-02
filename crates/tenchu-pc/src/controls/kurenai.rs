@@ -85,6 +85,10 @@ fn digital(bits: u32) -> u16 {
 }
 
 impl Controls {
+    pub(crate) fn taizen() -> Self {
+        Self::console(crate::settings::runtime::Runtime::Taizen, false)
+    }
+
     pub(crate) fn kurenai(keyboard_first: bool) -> Self {
         Self::console(crate::settings::runtime::Runtime::Kurenai, keyboard_first)
     }

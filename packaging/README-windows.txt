@@ -3,6 +3,7 @@ Tenchu Native — Windows x64
 Extract the whole archive. Double-click tenchu-native.exe and choose
 your own disc for the game you want to play.
 
+  Shinobi Taizen         Japanese PSP ISO or CHD (ULJS-00018)
   Tenchu Kurenai         Japanese PS2 ISO or CHD (SLPS-25384)
   Return from Darkness   Xbox ISO or XISO (41560026)
   Tenchu 2               Japanese CUE or raw CD CHD (SLPS-030.40)
@@ -14,9 +15,15 @@ settings, logs and separate saves for each game under recompdata/. Existing
 standalone profiles stay in place.
 
 To start directly from PowerShell, use the matching command.
+  .\tenchu-native.exe play-taizen 'C:\Games\Tenchu\Shinobi Taizen.iso'
   .\tenchu-native.exe play-kurenai 'C:\Games\Tenchu\Tenchu Kurenai.iso'
   .\tenchu-native.exe play-rfd 'C:\Games\Tenchu\Return from Darkness.iso'
   .\tenchu-native.exe play 'C:\Games\Tenchu\game.cue'
+
+For Shinobi Taizen, connect Time of the Assassins (Europe, ULES-00277)
+in F1 > Settings to add English, French, German, Spanish and Italian.
+F6 opens practice and local multiplayer. Music and movies use FFmpeg.
+See docs/taizen.md in the source repository.
 
 For Tenchu Kurenai, turn on F1 > General > English menu guide for help
 with the Japanese menus. Press P for Start, Shift for Circle and Space

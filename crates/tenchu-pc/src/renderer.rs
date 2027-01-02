@@ -13,7 +13,7 @@ mod geometry;
 mod light_grid;
 mod materials;
 mod overlay;
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use overlay::draw_interface;
 mod pipelines;
 mod posing;

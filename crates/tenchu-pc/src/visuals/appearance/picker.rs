@@ -44,6 +44,7 @@ pub(crate) enum Source {
     Darkness,
     Wrath,
     Kurenai,
+    Taizen,
     Folder,
 }
 
@@ -59,6 +60,8 @@ impl Source {
             Self::Darkness
         } else if id.starts_with("pack:woh/") {
             Self::Wrath
+        } else if id.starts_with("pack:taizen/") {
+            Self::Taizen
         } else if id.starts_with("pack:kurenai/") {
             Self::Kurenai
         } else if id.starts_with("pack:") {
@@ -78,6 +81,7 @@ impl Source {
             Self::Wrath => "Wrath of Heaven",
             Self::Folder => "Custom folder",
             Self::Kurenai => "Tenchu Kurenai",
+            Self::Taizen => "Shinobi Taizen",
         }
     }
 }
@@ -566,7 +570,7 @@ impl State<'_> {
         let previous_source = self.picker.source;
         if matches!(
             previous_source,
-            Source::Darkness | Source::Wrath | Source::Kurenai
+            Source::Darkness | Source::Wrath | Source::Kurenai | Source::Taizen
         ) && !menu
             .player_models
             .iter()
@@ -588,6 +592,7 @@ impl State<'_> {
                 Source::Darkness,
                 Source::Wrath,
                 Source::Kurenai,
+                Source::Taizen,
                 Source::Folder,
             ] {
                 if source == Source::Gaisen

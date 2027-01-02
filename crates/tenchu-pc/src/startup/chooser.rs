@@ -114,7 +114,7 @@ impl dialog::Content for Chooser {
                 ui.add_space(10.);
                 for (index, &title) in self.titles.iter().enumerate() {
                     let name = title.name();
-                    let key = [Key::Num1, Key::Num2, Key::Num3, Key::Num4][index];
+                    let key = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5][index];
                     let label = if index < self.connected {
                         RichText::new(name).size(17.).strong()
                     } else {
@@ -190,7 +190,8 @@ mod tests {
         assert_eq!(key(Key::Num2), (true, Some(Destination::Darkness)));
         assert_eq!(key(Key::Escape), (true, None));
         assert_eq!(key(Key::ArrowUp), (false, None));
-        assert_eq!(key(Key::Enter), (true, Some(Destination::Kurenai)));
+        assert_eq!(key(Key::Enter), (true, Some(Destination::Taizen)));
+        assert_eq!(key(Key::Num4), (true, Some(Destination::Kurenai)));
         assert_eq!(key(Key::Num1), (true, Some(Destination::Gaisen)));
     }
 }

@@ -1,19 +1,20 @@
 //! A short-lived native dialog on the caller's winit event loop.
 use std::sync::Arc;
+#[cfg(not(target_os = "android"))]
 use winit::{
-    application::ApplicationHandler,
-    event::WindowEvent,
-    event_loop::{ActiveEventLoop, EventLoop},
-    platform::run_on_demand::EventLoopExtRunOnDemand,
-    window::{Window, WindowId},
+    application::ApplicationHandler, event::WindowEvent, event_loop::EventLoop,
+    platform::run_on_demand::EventLoopExtRunOnDemand, window::WindowId,
 };
+use winit::{event_loop::ActiveEventLoop, window::Window};
 
 pub(crate) trait Content {
     /// Return true to dismiss the window.
     fn paint(&mut self, ctx: &egui::Context) -> bool;
+    #[cfg(not(target_os = "android"))]
     fn about_to_wait(&mut self, _window: &Window, _events: &ActiveEventLoop) {}
 }
 
+#[cfg(not(target_os = "android"))]
 pub(crate) fn show(
     events: &mut EventLoop<()>,
     title: &str,
@@ -33,6 +34,7 @@ pub(crate) fn show(
     dialog.result
 }
 
+#[cfg(not(target_os = "android"))]
 struct Dialog<'a> {
     title: &'a str,
     size: [f64; 2],
@@ -41,6 +43,7 @@ struct Dialog<'a> {
     result: tenchu_assets::Result<()>,
 }
 
+#[cfg(not(target_os = "android"))]
 impl ApplicationHandler for Dialog<'_> {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.view.is_some() {
@@ -84,16 +87,16 @@ impl ApplicationHandler for Dialog<'_> {
     }
 }
 
-struct View {
-    window: Arc<Window>,
+pub(crate) struct View {
+    pub(crate) window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     gpu: egui_wgpu::RenderState,
-    input: egui_winit::State,
+    pub(crate) input: egui_winit::State,
     size: [u32; 2],
 }
 
 impl View {
-    fn new(
+    pub(crate) fn new(
         events: &ActiveEventLoop,
         title: &str,
         size: [f64; 2],
@@ -137,7 +140,7 @@ impl View {
         })
     }
 
-    fn draw(&mut self, content: &mut dyn Content) -> tenchu_assets::Result<bool> {
+    pub(crate) fn draw(&mut self, content: &mut dyn Content) -> tenchu_assets::Result<bool> {
         let size: [u32; 2] = self.window.inner_size().into();
         if size.contains(&0) {
             return Ok(false);

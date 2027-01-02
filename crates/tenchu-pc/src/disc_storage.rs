@@ -13,7 +13,9 @@ use tenchu_assets::Result;
 const GAISEN: &str = "Shinobi Gaisen";
 const DARKNESS: &str = "Return from Darkness";
 const KURENAI: &str = "Tenchu Kurenai (Japan)";
-const ANDROID_PATHS: [(&str, &str); 12] = [
+const TAIZEN: &str = "Tenchu Shinobi Taizen (Japan)";
+const ASSASSINS: &str = "Time of the Assassins (Europe)";
+const ANDROID_PATHS: [(&str, &str); 14] = [
     ("disc-path.txt", GAISEN),
     ("demo-path.txt", "Rittai Ninja Katsugeki demo (PAPX-90029)"),
     ("rnk-path.txt", "Rittai Ninja Katsugeki (Japan)"),
@@ -23,6 +25,8 @@ const ANDROID_PATHS: [(&str, &str); 12] = [
     ("tenchu2-europe-path.txt", "Tenchu 2 (Europe)"),
     ("darkness-path.txt", DARKNESS),
     ("kurenai-path.txt", KURENAI),
+    ("taizen-path.txt", TAIZEN),
+    ("assassins-path.txt", ASSASSINS),
     ("wrath-path.txt", "Wrath of Heaven"),
     ("tenchu2-path.txt", "Tenchu 2"),
     ("connected-disc-path.txt", "Additional disc"),
@@ -129,16 +133,16 @@ impl Library {
             UserFile::Wrath.path()?,
             archive::cache_directory()?,
         )?;
-        for edition in tenchu_assets::tenchu1::Edition::ALL {
-            let file = UserFile::Tenchu1(edition).path()?;
+        for (kind, name) in tenchu_assets::tenchu1::Edition::ALL
+            .into_iter()
+            .map(|edition| (UserFile::Tenchu1(edition), edition.name()))
+            .chain([(UserFile::Taizen, TAIZEN), (UserFile::Assassins, ASSASSINS)])
+        {
+            let file = kind.path()?;
             if let Some(data) = read(&file)? {
                 let path = serde_json::from_slice(&data)
                     .map_err(|e| format!("{}: {e}", file.display()))?;
-                library.paths.push(Preference {
-                    file,
-                    name: edition.name(),
-                    path,
-                });
+                library.paths.push(Preference { file, name, path });
             }
         }
         Ok(library)

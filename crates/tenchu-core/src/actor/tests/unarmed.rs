@@ -356,3 +356,22 @@ fn tatsumaru_contacts_follow_each_imported_attack() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; stowed guard-step continuation on both heroes"]
+fn circle_guard_forward_step_can_lunge_with_onikage_kicks() {
+    for character in 0..2 {
+        let (mut game, _) = ready(character);
+        game.intelligence.circle_action = CircleAction::Guard;
+        game.step(CIRCLE).unwrap();
+        game.step(CIRCLE | UP).unwrap();
+        assert_eq!(game.player().motion.action, MOT_CHASE_DASH_FWD);
+        game.step(CIRCLE | UP | SQUARE).unwrap();
+        assert_eq!(game.player().motion.action, MOT_ATTACK_LUNGE);
+        assert!(game.player().unarmed_attack());
+        assert_eq!(
+            game.mission.clips[game.player().motion.clip.unwrap()].id,
+            461
+        );
+    }
+}

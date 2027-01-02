@@ -2,7 +2,7 @@ use super::*;
 use tenchu_assets::weapon::{Attachment, Draw};
 use tenchu_core::{actor::State, ids::*};
 
-pub(super) fn unarmed_kill(game: &Game) -> bool {
+pub(in crate::visuals) fn unarmed_kill(game: &Game) -> bool {
     let player = game.player();
     player.health > 0
         && player.status == State::Attack
@@ -17,6 +17,13 @@ pub(super) fn unarmed_kill(game: &Game) -> bool {
         })
 }
 
+pub(in crate::visuals) fn draw(game: &Game) -> Draw {
+    let player = game.player();
+    player
+        .imported_weapon_draw
+        .unwrap_or_else(|| Draw::gaisen(game.mission.characters[player.definition].weapon))
+}
+
 pub(super) fn visit(
     game: &Game,
     sheath: Option<&Attachment>,
@@ -27,10 +34,7 @@ pub(super) fn visit(
 ) {
     let player = game.player();
     let mut slots = player.weapons.each_ref().map(Option::as_ref);
-    let draw = player
-        .imported_weapon_draw
-        .unwrap_or_else(|| Draw::gaisen(game.mission.characters[player.definition].weapon));
-    draw.swap(&mut slots);
+    draw(game).swap(&mut slots);
     for weapon in [slots[0], slots[1], slots[4]].into_iter().flatten() {
         let key = Part::Actor {
             root: player.root_model,

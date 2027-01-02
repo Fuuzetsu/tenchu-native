@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu 1
+
+- Sheathed speed no longer changes cutscene movement. Both heroes can
+  use Onikage’s unarmed lunge during a forward Circle-guard dash.
+- Sheathing preserves blood on both heroes’ weapons and on the kunoichi’s
+  paired weapons, including the visible stowed models.
+
 ## 0.91.0 — 2027-01-01
 
 ### Tenchu 1

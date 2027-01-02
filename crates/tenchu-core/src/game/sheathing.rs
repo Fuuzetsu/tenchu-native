@@ -294,6 +294,8 @@ impl Game {
                 player.play_pose(&mut ctx)?;
                 player.initialize_rendered(ctx.scene, ctx.math);
             }
+        } else if player.scripted || self.intelligence.cinematic {
+            return Ok(());
         } else if refresh_pose {
             player.enter(&ctx, player.motion.action, true);
             player.play_pose(&mut ctx)?;

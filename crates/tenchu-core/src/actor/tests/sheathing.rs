@@ -443,3 +443,33 @@ fn unarmed_side_pair_can_leave_the_blade_sheathed() {
         assert_eq!(game.player().status, ActorState::Normal);
     }
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; a script owns movement from its first command"]
+fn sheathing_speed_does_not_change_cinematic_distance() {
+    for character in 0..2 {
+        let (mut game, _) = ready(
+            character,
+            Settings {
+                speed: 200,
+                ..Default::default()
+            },
+        );
+        let id = game.player_id;
+        with_actor(&mut game, id, |a, ctx, _| {
+            a.rotation[1] = 0;
+            for action in [MOT_CHASE, MOT_CHASE_BACK] {
+                a.scripted = false;
+                assert!(a.enter(ctx, action, true));
+                let boosted = a.velocity[2];
+                assert_ne!(boosted, 0);
+                assert!(a.enter_cinematic(ctx, action));
+                let scripted = a.velocity[2];
+                assert_eq!(boosted, scripted * 2);
+                a.scripted = true;
+                a.motion_velocity(ctx);
+                assert_eq!(a.velocity[2], scripted);
+            }
+        });
+    }
+}

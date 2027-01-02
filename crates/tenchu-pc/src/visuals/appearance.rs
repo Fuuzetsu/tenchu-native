@@ -19,7 +19,7 @@ pub mod library;
 pub mod picker;
 pub(crate) mod sheath;
 pub mod skin;
-mod stowed;
+pub(super) mod stowed;
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

@@ -4,8 +4,21 @@ use tenchu_core::{actor::State, effects::RumbleAction};
 
 const COATING_LIMIT: usize = 128;
 
+fn holstered_for_kill(
+    game: &Game,
+    models: &Models,
+    id: usize,
+) -> Option<tenchu_assets::weapon::Draw> {
+    use crate::visuals::appearance::stowed;
+    (id == game.player_id
+        && models.stow_unarmed_kills
+        && models.equipment.is_none()
+        && stowed::unarmed_kill(game))
+    .then(|| stowed::draw(game))
+}
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-struct Coating {
+pub(super) struct Coating {
     vertices: Vec<Vertex>,
     tip: Vec3,
     film: WeaponFilm,
@@ -153,23 +166,34 @@ impl Weapons {
         settings: &settings::Blood,
     ) {
         let mut live = BTreeMap::new();
+        let mut stowed = BTreeSet::new();
         for &id in &game.roster.order {
             let actor = game.roster.get(id);
-            for weapon in actor.weapons[..2].iter().flatten().filter(|weapon| {
-                weapon.imported_contact.unwrap_or_else(|| {
+            let mut slots = actor.weapons.each_ref().map(Option::as_ref);
+            if let Some(draw) = holstered_for_kill(game, models, id) {
+                draw.swap(&mut slots);
+            }
+            for (slot, weapon) in slots[..4].iter().enumerate() {
+                let Some(weapon) = weapon else { continue };
+                if !weapon.imported_contact.unwrap_or_else(|| {
                     actor
                         .weapon_hitbox
                         .iter()
                         .flatten()
                         .any(|&index| game.mission.weapons.hitboxes[index].kind == weapon.kind)
-                })
-            }) {
+                }) {
+                    continue;
+                }
                 let key = Part::Actor {
                     root: actor.root_model,
                     model: weapon.model,
                     kind: weapon.kind,
                     inspection: false,
                 };
+                if slot >= 2 {
+                    stowed.insert(key);
+                    continue;
+                }
                 live.insert(key, actor.status == State::Attack);
                 if !hits.contains(&id) {
                     continue;
@@ -189,7 +213,7 @@ impl Weapons {
                 });
             }
         }
-        self.advance(game.tick, &live, transforms, drops, settings);
+        self.advance(game.tick, &live, &stowed, transforms, drops, settings);
     }
 
     fn contact(
@@ -202,71 +226,9 @@ impl Weapons {
     ) {
         if let std::collections::btree_map::Entry::Vacant(entry) = self.coatings.entry(key) {
             let (vertices, lift) = geometry();
-            let has_metal = vertices
-                .iter()
-                .any(|v| v.flags & render_mesh::WEAPON_METAL != 0);
-            let mut vertices: Vec<_> = vertices
-                .chunks_exact(3)
-                .filter(|t| {
-                    t[0].flags & render_mesh::TRANSLUCENT == 0
-                        && (!settings.weapon_metal_only
-                            || !has_metal
-                            || t[0].flags & render_mesh::WEAPON_METAL != 0)
-                })
-                .flat_map(|t| t.iter().copied())
-                .collect();
-            if vertices.is_empty() {
+            let Some((vertices, tip)) = Self::surface(vertices, lift, settings) else {
                 return;
-            }
-            let tip = Vec3::from(
-                vertices
-                    .iter()
-                    .max_by(|a, b| {
-                        Vec3::from(a.position)
-                            .length_squared()
-                            .total_cmp(&Vec3::from(b.position).length_squared())
-                    })
-                    .unwrap()
-                    .position,
-            );
-            for triangle in vertices.chunks_exact_mut(3) {
-                let [a, b, c] = std::array::from_fn(|i| Vec3::from(triangle[i].position));
-                // Lighting normals may face inward; offset toward the clockwise front face.
-                let normal = (c - a).cross(b - a).normalize_or_zero();
-                for v in triangle {
-                    let supplied = Vec3::from(v.normal);
-                    v.normal = if supplied.length_squared() < 0.001 {
-                        normal
-                    } else if supplied.dot(normal) < 0.0 {
-                        -supplied
-                    } else {
-                        supplied
-                    }
-                    .to_array();
-                }
-            }
-            let backs: Vec<_> = vertices
-                .chunks_exact(3)
-                .filter(|t| t[0].flags & render_mesh::DOUBLE_SIDED != 0)
-                .flat_map(|t| {
-                    [t[0], t[2], t[1]].map(|mut v| {
-                        v.normal = v.normal.map(|n| -n);
-                        v
-                    })
-                })
-                .collect();
-            vertices.extend(backs);
-            for v in &mut vertices {
-                let p = Vec3::from(v.position);
-                v.position = (p + Vec3::from(v.normal).normalize_or_zero() * lift).to_array();
-                v.color = [p.x * 0.008 + p.z * 0.003, p.y * 0.006 + p.z * 0.007, 0.0];
-                v.flags = (v.flags & (render_mesh::WEAPON_METAL | render_mesh::TEXTURED))
-                    | render_mesh::WEAPON_COAT
-                    | render_mesh::FOG
-                    | render_mesh::STAIN
-                    | render_mesh::ALPHA
-                    | render_mesh::DOUBLE_SIDED;
-            }
+            };
             let pose = matrix.into();
             entry.insert(Coating {
                 vertices,
@@ -277,15 +239,93 @@ impl Weapons {
         self.coatings.get_mut(&key).unwrap().film.stain(tick);
     }
 
+    fn surface(
+        vertices: Vec<Vertex>,
+        lift: f32,
+        settings: &settings::Blood,
+    ) -> Option<(Vec<Vertex>, Vec3)> {
+        let has_metal = vertices
+            .iter()
+            .any(|v| v.flags & render_mesh::WEAPON_METAL != 0);
+        let mut vertices: Vec<_> = vertices
+            .chunks_exact(3)
+            .filter(|t| {
+                t[0].flags & render_mesh::TRANSLUCENT == 0
+                    && (!settings.weapon_metal_only
+                        || !has_metal
+                        || t[0].flags & render_mesh::WEAPON_METAL != 0)
+            })
+            .flat_map(|t| t.iter().copied())
+            .collect();
+        if vertices.is_empty() {
+            return None;
+        }
+        let tip = Vec3::from(
+            vertices
+                .iter()
+                .max_by(|a, b| {
+                    Vec3::from(a.position)
+                        .length_squared()
+                        .total_cmp(&Vec3::from(b.position).length_squared())
+                })
+                .unwrap()
+                .position,
+        );
+        for triangle in vertices.chunks_exact_mut(3) {
+            let [a, b, c] = std::array::from_fn(|i| Vec3::from(triangle[i].position));
+            // Lighting normals may face inward; offset toward the clockwise front face.
+            let normal = (c - a).cross(b - a).normalize_or_zero();
+            for v in triangle {
+                let supplied = Vec3::from(v.normal);
+                v.normal = if supplied.length_squared() < 0.001 {
+                    normal
+                } else if supplied.dot(normal) < 0.0 {
+                    -supplied
+                } else {
+                    supplied
+                }
+                .to_array();
+            }
+        }
+        let backs: Vec<_> = vertices
+            .chunks_exact(3)
+            .filter(|t| t[0].flags & render_mesh::DOUBLE_SIDED != 0)
+            .flat_map(|t| {
+                [t[0], t[2], t[1]].map(|mut v| {
+                    v.normal = v.normal.map(|n| -n);
+                    v
+                })
+            })
+            .collect();
+        vertices.extend(backs);
+        for v in &mut vertices {
+            let p = Vec3::from(v.position);
+            v.position = (p + Vec3::from(v.normal).normalize_or_zero() * lift).to_array();
+            v.color = [p.x * 0.008 + p.z * 0.003, p.y * 0.006 + p.z * 0.007, 0.0];
+            v.flags = (v.flags & (render_mesh::WEAPON_METAL | render_mesh::TEXTURED))
+                | render_mesh::WEAPON_COAT
+                | render_mesh::FOG
+                | render_mesh::STAIN
+                | render_mesh::ALPHA
+                | render_mesh::DOUBLE_SIDED;
+        }
+        Some((vertices, tip))
+    }
+
     fn advance(
         &mut self,
         tick: u64,
         live: &BTreeMap<Part, bool>,
+        stowed: &BTreeSet<Part>,
         transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
         drops: &mut Vec<Drop>,
         settings: &settings::Blood,
     ) {
         self.coatings.retain(|key, c| {
+            if stowed.contains(key) {
+                c.film.wet = (c.film.wet - 1.0 / 1800.0).max(0.0);
+                return true;
+            }
             let Some(&attacking) = live.get(key) else {
                 return false;
             };
@@ -318,6 +358,89 @@ impl Weapons {
         }
     }
 
+    // Visible holsters use different geometry. Keep the film on the original
+    // hand model and project it only onto the part submitted for this pose.
+    pub(super) fn visible<'a>(
+        &'a self,
+        game: &Game,
+        models: &Models,
+        settings: &settings::Blood,
+    ) -> BTreeMap<Part, std::borrow::Cow<'a, Coating>> {
+        use std::borrow::Cow;
+        use tenchu_assets::weapon::kind::{EN, JYUTE};
+        let mut visible: BTreeMap<_, _> = self
+            .coatings
+            .iter()
+            .map(|(&key, c)| (key, Cow::Borrowed(c)))
+            .collect();
+        if visible.is_empty() {
+            return visible;
+        }
+        for &id in &game.roster.order {
+            let actor = game.roster.get(id);
+            let key = |model, kind| Part::Actor {
+                root: actor.root_model,
+                model,
+                kind,
+                inspection: false,
+            };
+            let mut slots = actor.weapons.each_ref().map(Option::as_ref);
+            let holstered = holstered_for_kill(game, models, id);
+            if let Some(draw) = holstered {
+                draw.swap(&mut slots);
+            }
+            for (slot, blade) in slots.iter().enumerate().take(4).skip(2) {
+                let Some(blade) = blade else {
+                    continue;
+                };
+                let Some(coating) = visible.remove(&key(blade.model, blade.kind)) else {
+                    continue;
+                };
+                let (target, geometry) = if matches!(blade.kind, JYUTE | EN) {
+                    // The guard carries both blades as one model on the hip.
+                    let Some(pair) = slots[0].filter(|w| w.kind == blade.kind + 1) else {
+                        continue;
+                    };
+                    (
+                        key(pair.model, pair.kind),
+                        &game.mission.weapons.models[&pair.kind],
+                    )
+                } else if (holstered.is_some() && actor.imported_weapon_draw.is_none())
+                    || crate::sheathing::stowed_mount(actor, slot).is_some()
+                {
+                    let Some(grip) = game.mission.weapons.grips.get(&blade.kind) else {
+                        continue;
+                    };
+                    (key(blade.model, blade.kind), grip)
+                } else {
+                    continue;
+                };
+                if visible.contains_key(&target) {
+                    continue;
+                }
+                let mut vertices = Vec::new();
+                render_mesh::append_geometry(
+                    &mut vertices,
+                    geometry,
+                    Matrix::default(),
+                    Some(models),
+                );
+                if let Some((vertices, tip)) = Self::surface(vertices, 1.2, settings) {
+                    visible.insert(
+                        target,
+                        Cow::Owned(Coating {
+                            vertices,
+                            tip,
+                            film: coating.film.clone(),
+                        }),
+                    );
+                }
+            }
+        }
+        visible
+    }
+
+    #[cfg(any(not(target_arch = "wasm32"), test))]
     pub fn append(
         &self,
         out: &mut Vec<Vertex>,
@@ -325,7 +448,17 @@ impl Weapons {
         settings: &settings::Blood,
         alpha: f32,
     ) {
-        for (key, coating) in &self.coatings {
+        Self::append_visible(self.coatings.iter(), out, transforms, settings, alpha);
+    }
+
+    pub(super) fn append_visible<'a>(
+        coatings: impl IntoIterator<Item = (&'a Part, &'a Coating)>,
+        out: &mut Vec<Vertex>,
+        transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
+        settings: &settings::Blood,
+        alpha: f32,
+    ) {
+        for (key, coating) in coatings {
             let Some(&matrix) = transforms.get(key) else {
                 continue;
             };
@@ -407,8 +540,14 @@ impl Blood {
         live: &BTreeMap<Part, bool>,
         transforms: &BTreeMap<Part, impl Copy + Into<PartPose>>,
     ) {
-        self.weapons
-            .advance(tick, live, transforms, &mut self.drops, &self.settings);
+        self.weapons.advance(
+            tick,
+            live,
+            &BTreeSet::new(),
+            transforms,
+            &mut self.drops,
+            &self.settings,
+        );
     }
 
     pub(crate) fn append_weapon_blood(
@@ -642,6 +781,111 @@ mod tests {
                     .filter(|part| matches!(part, Part::Actor { root, .. } if *root == actor.root_model))
                     .count();
                 assert_eq!(coated, 2, "M{mission}, replacement artwork: {artwork}");
+                let root = actor.root_model;
+                let guard = game.roster.get_mut(guard);
+                guard.weapons.swap(0, 2);
+                guard.weapons.swap(1, 3);
+                let mut drops = Vec::new();
+                blood.weapons.tick(
+                    &game,
+                    &models,
+                    &Default::default(),
+                    &Default::default(),
+                    &mut drops,
+                    &graphics.blood,
+                );
+                let stowed = blood.weapons.visible(&game, &models, &graphics.blood);
+                assert!(
+                    stowed.keys().any(
+                        |k| matches!(k,Part::Actor{root:r,kind:k,..} if *r==root && *k==kind+1)
+                    )
+                );
+                assert!(drops.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires TENCHU_DISC; stow and redraw both heroes' bloodied weapons"]
+    fn sheathing_keeps_coating_without_drawing_a_full_sword_on_the_grip() {
+        use tenchu_core::{game::sheathing::Settings, ids::ATTR_WEAPON_DRAWN};
+        let path = std::env::var_os("TENCHU_DISC").unwrap();
+        let assets = crate::startup::open(path.as_ref()).unwrap();
+        for character in 0..2 {
+            let mut game = crate::session::Options {
+                character,
+                ..Default::default()
+            }
+            .load(&assets)
+            .unwrap();
+            game.events = Default::default();
+            for _ in 0..30 {
+                game.step(0).unwrap();
+            }
+            crate::sheathing::configure(
+                &mut game,
+                &assets,
+                Settings {
+                    enabled: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let graphics = settings::Graphics {
+                blood: settings::Blood::modern(),
+                ..Default::default()
+            };
+            let models = Models::build(&game.mission, &Default::default(), &graphics).unwrap();
+            let mut weapons = Weapons::default();
+            let parts = game.player().weapons[..2]
+                .iter()
+                .flatten()
+                .map(|w| Part::Actor {
+                    root: game.player().root_model,
+                    model: w.model,
+                    kind: w.kind,
+                    inspection: false,
+                })
+                .collect();
+            let poses = transforms(&game, &models, None, true, &parts);
+            weapons.tick(
+                &game,
+                &models,
+                &poses,
+                &BTreeSet::from([game.player_id]),
+                &mut Vec::new(),
+                &graphics.blood,
+            );
+            assert_eq!(weapons.coatings.len(), character as usize + 1);
+            let drawn: usize = weapons.coatings.values().map(|c| c.vertices.len()).sum();
+            for draw in [false, true] {
+                for tick in 0..100 {
+                    game.roster
+                        .get_mut(game.player_id)
+                        .sheathing
+                        .as_mut()
+                        .unwrap()
+                        .input(tick == 0);
+                    game.step(0).unwrap();
+                    let poses = transforms(&game, &models, None, true, &parts);
+                    weapons.tick(
+                        &game,
+                        &models,
+                        &poses,
+                        &BTreeSet::new(),
+                        &mut Vec::new(),
+                        &graphics.blood,
+                    );
+                }
+                assert_eq!(game.player().attribute & ATTR_WEAPON_DRAWN != 0, draw);
+                let shown = weapons.visible(&game, &models, &graphics.blood);
+                assert_eq!(shown.len(), character as usize + 1);
+                let count: usize = shown.values().map(|c| c.vertices.len()).sum();
+                if draw {
+                    assert_eq!(count, drawn);
+                } else {
+                    assert!(count > 0 && count < drawn, "{character}: {count}/{drawn}");
+                }
             }
         }
     }

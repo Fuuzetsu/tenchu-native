@@ -1371,7 +1371,9 @@ swings shed more, reducing coverage. It dries over about a minute, leaving faint
 traces. Weapon drops stay smooth even if wound drips use an original style or are
 off, and use the selected ground-stain setting on contact. **Clear blood** clears
 weapons too. Coatings are capped at 128 weapons and share the 128 live-drop budget.
-They survive mid-mission savestates and rewind.
+They survive mid-mission savestates and rewind. In T1, sheathing keeps
+the coating on the blade. Blood on visible stowed parts dries without
+shedding drops. Drawing the weapon restores its remaining coating.
 
 **Metal weapon reflections** controls sky and shadow-aware light highlights from
 0–200%. Highlights change with the view, blade pose, time of day and nearby lights;
@@ -2043,7 +2045,8 @@ stows the weapons using NinjaA/Kunoichi animations from your disc. It cannot
 cancel an attack, injury, jump or cutscene, and holding the button does not repeat.
 Grounded attacks draw first; press attack again once drawn. Stealth kills equip
 the blades immediately so the original paired kill can proceed. Scripted scenes
-use their original motions, and disabling the option restores drawn weapons.
+keep their original movement speed with any sheathed speed setting.
+Disabling the option restores drawn weapons.
 In T1, enable **Stay sheathed for unarmed kills** to leave stowed blades put
 away through an unarmed side kill or imported draw counter and afterwards.
 This is off by default. **Stow blades for unarmed kills** under Player model
@@ -2083,7 +2086,9 @@ draws automatically after the reaction; already-drawn weapons remain drawn.
 **Unarmed attacks while sheathed** is a separate option on the same page.
 With sheathing enabled and weapons put away, Attack uses Onikage's three-kick
 combo; timed presses continue the combo. His available left/right, crouched and
-forward-dash lunge attacks also work. They use the Gaisen disc's original limb
+forward-dash lunge attacks also work. With **Block / dodge**, hold Circle,
+press Up to dash, then press Attack during the dash for the scissor kick.
+These moves use the Gaisen disc's original limb
 hitboxes, damage and timing. Weapons remain stowed until you draw explicitly,
 perform a stealth kill, or use an armed aerial attack. Drawing restores your
 chosen armed moveset. Turning the unarmed option off lets a kick finish; turning

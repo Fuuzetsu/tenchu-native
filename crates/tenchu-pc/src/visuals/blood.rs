@@ -1171,13 +1171,14 @@ impl Blood {
         vertices.extend(self.pool_vertices());
         let view_matrix = camera.unwrap_or_else(|| frame.map_or(game.rendered_view, |f| f.view));
         if !self.marks.attached.is_empty() || self.has_drops() || !self.weapons.is_empty() {
-            let transforms = if !self.marks.attached.is_empty() || !self.weapons.is_empty() {
+            let weapons = self.weapons.visible(game, models, &self.settings);
+            let transforms = if !self.marks.attached.is_empty() || !weapons.is_empty() {
                 let needed = self
                     .marks
                     .attached
                     .iter()
                     .flat_map(|(_, mark)| mark.0.iter().filter_map(|patch| patch.part))
-                    .chain(self.weapons.parts())
+                    .chain(weapons.keys().copied())
                     .collect();
                 transforms(
                     game,
@@ -1189,8 +1190,13 @@ impl Blood {
             } else {
                 BTreeMap::new()
             };
-            self.weapons
-                .append(&mut vertices, &transforms, &self.settings, alpha);
+            weapons::Weapons::append_visible(
+                weapons.iter().map(|(key, c)| (key, c.as_ref())),
+                &mut vertices,
+                &transforms,
+                &self.settings,
+                alpha,
+            );
             self.append_attached(
                 &view,
                 |key| {

@@ -72,7 +72,10 @@ impl Actor {
             ctx.effects
                 .smoke_burst(self.position, 150, 12, 1, ctx.random);
         }
-        if self.pad.trigger & SQUARE != 0 && self.attribute & ATTR_WEAPON_DRAWN != 0 {
+        if self.pad.trigger & SQUARE != 0
+            && (self.attribute & ATTR_WEAPON_DRAWN != 0
+                || self.sheathed_settings().is_some_and(|s| s.unarmed))
+        {
             pending = self.attack_input(ctx, world, held, pending)?;
         }
         Ok(pending)

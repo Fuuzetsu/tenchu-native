@@ -622,15 +622,18 @@ impl Actor {
             .script_kind
             .and_then(|kind| ctx.mission.characters.iter().position(|c| c.kind == kind))
             .unwrap_or(self.definition);
-        let entered = self.enter_definition(ctx, definition, action, true, None);
-        if entered
-            && self.sheathing.is_some()
+        if !self.enter_definition(ctx, definition, action, false, None) {
+            return false;
+        }
+        // The first script command runs before the actor is marked scripted.
+        self.apply_motion_velocity(ctx, 100);
+        if self.sheathing.is_some()
             && self.health > 0
             && State::from_motion(action) == State::Attack
         {
             self.equip(ctx, true);
         }
-        entered
+        true
     }
 
     fn enter_definition(
@@ -677,13 +680,17 @@ impl Actor {
     }
 
     pub(crate) fn motion_velocity(&mut self, ctx: &Context) {
+        let speed = if !self.scripted && matches!(self.motion.action, MOT_CHASE | MOT_CHASE_BACK) {
+            self.sheathed_settings().map_or(100, |s| s.speed)
+        } else {
+            100
+        };
+        self.apply_motion_velocity(ctx, speed);
+    }
+
+    fn apply_motion_velocity(&mut self, ctx: &Context, speed: u16) {
         if let Some(i) = self.motion.clip {
             let clip = &ctx.mission.clips[i];
-            let speed = if matches!(self.motion.action, MOT_CHASE | MOT_CHASE_BACK) {
-                self.sheathed_settings().map_or(100, |s| s.speed)
-            } else {
-                100
-            };
             self.move_at(
                 ctx.math,
                 (i32::from(clip.forward_speed) * i32::from(speed) / 100) as i16,

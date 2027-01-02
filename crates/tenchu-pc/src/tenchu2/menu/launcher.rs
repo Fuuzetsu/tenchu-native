@@ -20,16 +20,7 @@ impl Menu {
         self.patrol_preview = None;
         #[cfg(not(target_arch = "wasm32"))]
         {
-            use PatrolSource::*;
-            let connected = |edition: &PatrolSource| {
-                crate::tenchu1::discs::path(*edition).is_some_and(|p| p.exists())
-            };
-            self.patrol_sources = [StealthAssassinsUs, StealthAssassinsEurope]
-                .into_iter()
-                .find(connected)
-                .into_iter()
-                .chain(Some(Rittai).filter(connected))
-                .collect();
+            self.patrol_sources = crate::tenchu1::discs::patrol_sources();
             self.kurenai_connected = crate::startup::Destination::Kurenai
                 .connected()
                 .is_ok_and(|path| path.is_some());

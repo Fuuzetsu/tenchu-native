@@ -2,7 +2,6 @@ use super::{
     Action, Campaign, Canvas, Frontend, Image, Title,
     raster::{Blend, Sprite},
 };
-#[cfg(not(target_arch = "wasm32"))]
 use crate::tenchu1::MenuArt;
 use egui::Color32;
 use std::collections::BTreeMap;
@@ -25,8 +24,7 @@ pub(super) struct Options {
 
 #[derive(Default)]
 pub(super) struct Artwork {
-    #[cfg(not(target_arch = "wasm32"))]
-    selected: MenuArt,
+    pub selected: MenuArt,
     pub title: Option<UsTitle>,
     pub hints: BTreeMap<usize, Image>,
     pub items: Option<Items>,
@@ -147,7 +145,7 @@ impl Frontend {
         self.dirty = true;
     }
 
-    pub(super) fn regional_art(&mut self, selected: MenuArt, campaign: &Campaign) {
+    pub(crate) fn regional_art(&mut self, selected: MenuArt, campaign: &Campaign) {
         if self.regional.selected != selected {
             let options = self.regional.options.is_some();
             self.regional = Artwork::load(selected, campaign);

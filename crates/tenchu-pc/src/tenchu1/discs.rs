@@ -67,3 +67,15 @@ pub(crate) fn resource<T>(
         .map_err(|e| eprintln!("{}: {e}", edition.name()))
         .ok()
 }
+
+pub(crate) fn patrol_sources() -> Vec<Edition> {
+    use Edition::*;
+    let connected =
+        |edition: &Edition| crate::tenchu1::discs::path(*edition).is_some_and(|p| p.exists());
+    [StealthAssassinsUs, StealthAssassinsEurope]
+        .into_iter()
+        .find(connected)
+        .into_iter()
+        .chain(Some(Rittai).filter(connected))
+        .collect()
+}

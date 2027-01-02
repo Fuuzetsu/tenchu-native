@@ -108,9 +108,10 @@ impl Frontend {
             self.dirty = false;
         }
         let screen = ctx.screen_rect();
+        let patrols = self.page == Page::Missions && !self.patrol_sources.is_empty();
         let margin = if clean {
             0.0
-        } else if matches!(self.page, Page::Shop | Page::GameOver) {
+        } else if patrols || matches!(self.page, Page::Shop | Page::GameOver) {
             90.0
         } else if self.page == Page::Title && !cfg!(target_arch = "wasm32") {
             100.0
@@ -220,6 +221,27 @@ impl Frontend {
             return None;
         }
         let mut action = None;
+        if patrols {
+            egui::Area::new("enemy layouts".into())
+                .anchor(Align2::CENTER_BOTTOM, [0.0, -5.0])
+                .show(ctx, |ui| {
+                    let label = match self.patrol {
+                        Some(edition) => format!("Enemy layouts · {} · practice", edition.name()),
+                        None => "Enemy layouts · Shinobi Gaisen".to_owned(),
+                    };
+                    if (1..=3).any(|i| {
+                        self.patrol_sources
+                            .iter()
+                            .any(|e| e.supports_patrols(self.mission, i))
+                    }) {
+                        if ui.button(format!("{label}    □ / R")).clicked() {
+                            action = Some(Action::Replay);
+                        }
+                    } else {
+                        ui.weak(label);
+                    }
+                });
+        }
         if self.page == Page::Title {
             egui::Area::new("frontend game switch".into())
                 .anchor(Align2::CENTER_BOTTOM, [0.0, -6.0])
@@ -382,7 +404,7 @@ impl Frontend {
             Page::Missions => {
                 if y > 30.0 {
                     let layout = ((x + 102.0) / 120.0).clamp(0.0, 2.0) as usize;
-                    if layout_available(campaign, self.mission, layout) {
+                    if self.layout_available(campaign, layout) {
                         self.layout = layout;
                     }
                 } else {
@@ -396,6 +418,7 @@ impl Frontend {
                         })
                         .unwrap_or(1);
                     self.layout = 0;
+                    self.normalize_layout(campaign);
                     self.cursor = self.tables.cursor_starts[self.mission - 1].map(f32::from);
                     self.dirty = true;
                     return None;
@@ -547,7 +570,9 @@ impl Frontend {
                     reward,
                     if campaign.randomized.is_some() {
                         "next roll"
-                    } else if campaign.options.mission == 10 {
+                    } else if campaign.patrols.is_some() && campaign.quick_launcher {
+                        "quick launcher"
+                    } else if campaign.patrols.is_some() || campaign.options.mission == 10 {
                         "main menu"
                     } else if campaign.options.mission == 0 {
                         "train again"
@@ -879,7 +904,7 @@ impl Frontend {
             .iter()
             .enumerate()
         {
-            let id = if record.played() {
+            let id = if self.patrol.is_none() && record.played() {
                 27 - record.score(stage).grade as usize
             } else {
                 29

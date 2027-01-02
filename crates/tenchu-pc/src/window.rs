@@ -2057,6 +2057,8 @@ fn prepare(
         } else if title {
             frontend.enter_title(&assets)?;
         } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            frontend.regional_art(settings.t1_menu, &campaign);
             frontend.play_movie(tenchu_assets::frontend::Movie::Opening, &assets)?;
         }
         Some(frontend)

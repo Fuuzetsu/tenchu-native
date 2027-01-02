@@ -1,5 +1,27 @@
 # Source provenance
 
+## T1 movies, controls and weapon presentation (2027-01-02)
+
+- US SLUS-00706 Rev 1 `MENU.EXE` selects `TENCHU/MOVIE/OPEN06.STR` at
+  `80022500` with stop counter `0x72b`. RNK SLPS-01272 at `80038d68`
+  selects root `OPEN03.STR`. RNK `ENDING.EXE` lists `ENDRIKI.STR`,
+  `ENDAYA.STR` and `ENDING.STR`. Disc sector and frame inspection places
+  the monochrome illustration sequence in the last one. The RNK intro
+  and credits contain 1,860 and 5,302 complete frames respectively.
+  The existing STR/XA decoder reads the connected disc at playback.
+- The Gaisen shop and result TIMs are selected by `Screens::load` and
+  `DEMO/RS_E_*.TIM`. Localized legend positions were checked against all
+  four languages and RNK `DEMO/SEL_ITEM.TIM`. Button samples come from
+  Gaisen `DEMO/ITEMSELE.TIM` and entry 3 in `DEMO/MENU/MENU_E.ARC`.
+  The port draws a Square inset for its own Remove binding.
+- Checked `MOTION.C` in the local decompilation and glitch research trees
+  for the chase-dash to lunge transition. The optional sheathed attack
+  uses Gaisen character 0x87’s existing registration and clip 461.
+  `tenchu-viewer/src/weapons.rs` confirms the two hand attachments for
+  kinds 4, 5 and 7 and the combined stowed model for 5 and 7. The port
+  retains coating state by the hand model and renders the visible mount.
+  No disc contents or external code were imported.
+
 ## T1 regional menu artwork (2027-01-01)
 
 - US SLUS-00706 Rev 1 `MENU.EXE` at `80018e30`, `80019808` and `80019ebc`

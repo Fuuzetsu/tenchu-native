@@ -375,33 +375,22 @@ impl Frontend {
         };
         let positions = self.shop_positions(campaign);
         let rnk = self.regional.items.is_some();
-        let (room, prompt_y, prompt_width) = if let Some(items) = &self.regional.items {
-            (&items.room, 218, 168)
-        } else {
-            (&self.mission_art.shop, 207, 192)
-        };
-        // Both discs bake a controller legend into the room.
-        let height = if rnk { 12 } else { 20 };
-        let x = prompt_width as f32 / 2.0 - 160.0;
-        let y = (prompt_y + height / 2) as f32 - 120.0;
-        let below = prompt_y + height;
-        self.canvas
-            .background_without(room, [0, prompt_y, prompt_width, height]);
-        self.canvas.sprite(
-            Sprite::new(room, x, y)
-                .region([0, below, prompt_width, 240 - below])
-                .scale(1.0, height as f32 / (240 - below) as f32),
-        );
+        let room = self
+            .regional
+            .items
+            .as_ref()
+            .map_or(&self.mission_art.shop, |items| &items.room);
+        self.canvas.sprite(Sprite::new(room, 0.0, 0.0));
         if let Some(lighting) = self.shop_lighting
             && let Some(frame) = &mut self.canvas.frame
         {
             frame.light_room(lighting);
         }
-        self.canvas.text_label(
-            Sprite::new(room, x, y).region([0, prompt_y, prompt_width, 12]),
-            labels::shop_buttons(self.language, self.menu_buttons),
-            egui::Color32::LIGHT_GRAY,
-        );
+        if !rnk {
+            prompts::legend(&mut self.canvas, room, [0, 205, 192, 22]);
+        }
+        self.prompts
+            .shop(&mut self.canvas, self.menu_buttons, self.language, rnk);
         for (&item, &[x, y]) in campaign.shop.order.iter().zip(&positions) {
             if loadout.stock[item] == LOCKED {
                 continue;

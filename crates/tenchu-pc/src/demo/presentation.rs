@@ -284,6 +284,7 @@ pub fn animate(player: &Player, settings: &mut Settings, debug: &mut Debug) {
                 rnk_hints: p >= 0.5 && matches!(page, Menu::MissionHint),
                 rnk_items: p >= 0.5 && matches!(page, Menu::Shop),
                 rnk_options: p >= 0.5 && matches!(page, Menu::Options),
+                ..Default::default()
             };
             g.asset_pack = false;
             g.shop_lighting = false;

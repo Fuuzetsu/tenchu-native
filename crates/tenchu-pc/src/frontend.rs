@@ -10,6 +10,7 @@ mod mission_hint;
 mod movie;
 mod paint;
 mod preparation;
+mod prompts;
 pub(crate) mod raster;
 mod regional;
 mod results;
@@ -36,6 +37,7 @@ use tenchu_assets::{
     frontend::{Image, Movie, Tables, language_suffix, sound_directory},
     game::GameAssets,
     script::Language,
+    tenchu1::Edition,
 };
 use tenchu_core::frontend::Title;
 
@@ -93,7 +95,7 @@ pub enum Event {
     Narration(tenchu_assets::audio::stream::Track),
     Effect(i16),
     Voice(i16),
-    Launch,
+    Launch(Option<Edition>),
     StartMission,
     CancelPreparation,
     QuickLauncher,
@@ -144,6 +146,7 @@ pub struct Frontend {
     high_definition: bool,
     artwork_enabled: bool,
     menu_buttons: crate::settings::MenuButtons,
+    prompts: prompts::Buttons,
     english_shuriken: bool,
     subtitle_language: Option<Language>,
     dirty: bool,
@@ -155,6 +158,8 @@ pub struct Frontend {
     choice: usize,
     mission: usize,
     layout: usize,
+    patrol_sources: Vec<Edition>,
+    patrol: Option<Edition>,
     cursor: [f32; 2],
     sound_choices: [usize; 2],
     sound_effects: Vec<i16>,
@@ -239,6 +244,7 @@ impl Frontend {
             high_definition: false,
             artwork_enabled: false,
             menu_buttons: Default::default(),
+            prompts: prompts::Buttons::load(assets)?,
             english_shuriken: false,
             subtitle_language: None,
             dirty: true,
@@ -250,6 +256,8 @@ impl Frontend {
             choice: 0,
             mission: 1,
             layout: 0,
+            patrol_sources: Vec::new(),
+            patrol: None,
             cursor: [35.0, -250.0],
             sound_choices: [0; 2],
             sound_effects: vec![],
@@ -374,6 +382,13 @@ impl Frontend {
         if page != Page::MissionHint {
             self.mission_hint = None;
         }
+        if page == Page::Missions {
+            self.patrol = None;
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.patrol_sources = crate::tenchu1::discs::patrol_sources();
+            }
+        }
         self.page = page;
         self.ticks = 0;
         self.elapsed = 0.0;
@@ -407,7 +422,13 @@ impl Frontend {
                 .push(Event::Bank(Arc::new(Bank::parse(&assets.asset(&path)?)?)));
         }
         self.set_page(Page::Movie(movie));
-        self.movie = match movie::Player::new(&self.disc, assets, movie, self.language) {
+        self.movie = match movie::Player::new(
+            &self.disc,
+            assets,
+            movie,
+            self.language,
+            self.regional.selected,
+        ) {
             Ok(player) => Some(player),
             Err(error) => {
                 self.notice = format!("{error} — Enter to continue");
@@ -430,7 +451,7 @@ impl Frontend {
                 self.menu_bank(assets)?;
                 self.events.push(Event::Music(Some(14)));
             }
-            Movie::Training => self.events.push(Event::Launch),
+            Movie::Training => self.events.push(Event::Launch(None)),
             Movie::Rikimaru | Movie::Ayame => self.play_movie(Movie::Credits, assets)?,
             Movie::Credits => {
                 self.set_page(Page::Results);
@@ -618,24 +639,33 @@ impl Frontend {
                 Action::Up | Action::Down => {
                     let highest = unlocked_mission(campaign);
                     self.mission = (self.mission as i32 + delta).clamp(1, highest as i32) as usize;
-                    while self.layout > 0 && !layout_available(campaign, self.mission, self.layout)
-                    {
-                        self.layout -= 1;
-                    }
+                    self.normalize_layout(campaign);
                     self.cursor = self.tables.cursor_starts[self.mission - 1].map(f32::from);
                     self.events.push(Event::Effect(3));
                 }
                 Action::Left | Action::Right => {
                     let layout = (self.layout as i32 + delta).clamp(0, 2) as usize;
-                    if layout_available(campaign, self.mission, layout) {
+                    if self.layout_available(campaign, layout) {
                         self.layout = layout;
                         self.events.push(Event::Effect(5));
                     }
                 }
+                Action::Replay if !self.patrol_sources.is_empty() => {
+                    let start = self
+                        .patrol
+                        .and_then(|e| self.patrol_sources.iter().position(|&p| p == e))
+                        .map_or(0, |i| i + 1);
+                    self.patrol = self.patrol_sources[start..]
+                        .iter()
+                        .copied()
+                        .find(|e| (1..=3).any(|i| e.supports_patrols(self.mission, i)));
+                    self.normalize_layout(campaign);
+                    self.events.push(Event::Effect(5));
+                }
                 Action::Confirm => {
                     campaign.options.mission = self.mission;
                     campaign.options.layout = self.layout + 1;
-                    self.events.push(Event::Launch);
+                    self.events.push(Event::Launch(self.patrol));
                 }
                 Action::Back => {
                     self.characters.reset(&self.tables);
@@ -902,8 +932,28 @@ fn unlocked_mission(campaign: &Campaign) -> usize {
     (campaign.progress.highest[campaign.options.character as usize] as usize + 1).min(10)
 }
 
-fn layout_available(campaign: &Campaign, mission: usize, layout: usize) -> bool {
-    let records = &campaign.progress.records[campaign.options.character as usize]
-        [stage_id(campaign, mission)];
-    layout == 0 || records[layout].played() || records[layout - 1].played()
+impl Frontend {
+    fn layout_available(&self, campaign: &Campaign, layout: usize) -> bool {
+        if let Some(edition) = self.patrol {
+            return edition.supports_patrols(self.mission, layout + 1);
+        }
+        let records = &campaign.progress.records[campaign.options.character as usize]
+            [stage_id(campaign, self.mission)];
+        layout == 0 || records[layout].played() || records[layout - 1].played()
+    }
+
+    fn normalize_layout(&mut self, campaign: &Campaign) {
+        if self
+            .patrol
+            .is_some_and(|e| !(1..=3).any(|i| e.supports_patrols(self.mission, i)))
+        {
+            self.patrol = None;
+        }
+        if !self.layout_available(campaign, self.layout) {
+            self.layout = (0..3)
+                .rev()
+                .find(|&i| self.layout_available(campaign, i))
+                .unwrap_or(0);
+        }
+    }
 }

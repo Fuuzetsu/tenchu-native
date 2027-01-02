@@ -230,6 +230,8 @@ pub enum Item {
     #[cfg(not(target_arch = "wasm32"))]
     StartupGame,
     UsTitle,
+    OpeningMovie,
+    RnkCredits,
     MissionHints,
     RnkItems,
     RnkOptions,
@@ -2663,6 +2665,18 @@ pub fn rows_for(
                 "US Stealth Assassins title screen",
                 on(s.t1_menu.us_title),
                 "Connect Stealth Assassins (USA) in F6 for the western title, seals and menu. The Mission editor stays available. A missing disc keeps the Gaisen title.",
+            ),
+            (
+                Item::OpeningMovie,
+                "Opening movie",
+                s.t1_menu.opening.label().into(),
+                "Play the intro from the selected disc at startup and after idling on the title screen. Match title screen follows the US title option. Connect the disc in F6 or Gaisen plays.",
+            ),
+            (
+                Item::RnkCredits,
+                "RNK illustrated ending",
+                on(s.t1_menu.rnk_credits),
+                "Connect Rittai Ninja Katsugeki in F6 for the original Japanese illustrated ending and credits after either hero’s epilogue. A missing disc keeps Gaisen.",
             ),
             (
                 Item::MissionHints,

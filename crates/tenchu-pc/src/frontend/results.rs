@@ -10,6 +10,13 @@ impl Frontend {
     ) {
         self.canvas
             .sprite(Sprite::new(&self.mission_art.training, 0.0, 0.0));
+        prompts::legend(
+            &mut self.canvas,
+            &self.mission_art.training,
+            [170, 204, 150, 22],
+        );
+        self.prompts
+            .training(&mut self.canvas, self.menu_buttons, self.language);
         let record = results.record;
         let score = results.score;
         self.result_time(record.clock, 70.0, -97.0);
@@ -157,12 +164,16 @@ impl Frontend {
             self.paint_training_results(campaign, results);
             return;
         }
-        let background = if campaign.options.mission == 10 {
-            &self.result_background
-        } else {
+        let has_next = campaign.options.mission != 10 && campaign.patrols.is_none();
+        let background = if has_next {
             &self.mission_art.results
+        } else {
+            &self.result_background
         };
         self.canvas.sprite(Sprite::new(background, 0.0, 0.0));
+        prompts::legend(&mut self.canvas, background, [0, 196, 150, 28]);
+        self.prompts
+            .results(&mut self.canvas, self.menu_buttons, self.language, has_next);
         let record = results.record;
         let score = results.score;
         let best = results.best.score(campaign.game.mission.stage.id);

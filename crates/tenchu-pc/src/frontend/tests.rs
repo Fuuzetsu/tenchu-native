@@ -391,7 +391,7 @@ fn menu_navigation_does_not_change_preferences_or_gameplay() {
         }
     }
     assert_eq!(unlocked_mission(&campaign), 1);
-    assert!(!layout_available(&campaign, 1, 1));
+    assert!(!frontend.layout_available(&campaign, 1));
     // A zero-score clear advances the campaign even when it doesn't replace a record.
     let stage = campaign.stages.iter().find(|s| s.order == 1).unwrap();
     campaign.progress.complete(
@@ -413,11 +413,11 @@ fn menu_navigation_does_not_change_preferences_or_gameplay() {
     assert!(!campaign.progress.records[0][stage.id][0].played());
     assert_eq!(unlocked_mission(&campaign), 2);
     campaign.progress.records[0][stage.id][0].enemies = 10;
-    assert!(layout_available(&campaign, 1, 1));
-    assert!(!layout_available(&campaign, 1, 2));
+    assert!(frontend.layout_available(&campaign, 1));
+    assert!(!frontend.layout_available(&campaign, 2));
     campaign.options.character = 1;
     assert_eq!(unlocked_mission(&campaign), 1);
-    assert!(!layout_available(&campaign, 1, 1));
+    assert!(!frontend.layout_available(&campaign, 1));
     frontend.quick_launcher();
     assert!(frontend.movie.is_none());
     assert!(matches!(frontend.events.as_slice(), [Event::QuickLauncher]));
@@ -541,7 +541,7 @@ fn showcase_pages_restart_identically_without_advancing_gameplay() {
                 previous = Some(frontend.canvas.pixels.clone());
                 assert!(frontend.events.iter().all(|event| !matches!(
                     event,
-                    Event::Save | Event::Load | Event::Launch | Event::Quit
+                    Event::Save | Event::Load | Event::Launch(_) | Event::Quit
                 )));
             }
         }
@@ -554,6 +554,20 @@ fn showcase_pages_restart_identically_without_advancing_gameplay() {
 #[test]
 #[ignore = "requires TENCHU_DISC; verifies all retail briefings, localized shop/results artwork and narrated transitions"]
 fn mission_preparation_assets_and_transitions() {
+    use crate::settings::MenuButtons;
+    let changed = |first: &[u8], other: &[u8]| {
+        let mut count = 0;
+        for (i, (a, b)) in first.chunks_exact(4).zip(other.chunks_exact(4)).enumerate() {
+            if a != b {
+                assert!(
+                    (205..224).contains(&(i / 320)),
+                    "menu remap changed the artwork"
+                );
+                count += 1;
+            }
+        }
+        count
+    };
     use tenchu_core::{game::score::Record, progress::Completion};
     let path = std::env::var_os("TENCHU_DISC").expect("Set TENCHU_DISC");
     let assets = GameAssets::open(crate::source::open_disc(path.as_ref()).unwrap()).unwrap();
@@ -629,6 +643,14 @@ fn mission_preparation_assets_and_transitions() {
             assert_eq!(frontend.page, Page::Shop);
             frontend.ticks = 120;
             frontend.paint(&campaign);
+            if mission == 1 {
+                let shop = frontend.canvas.pixels.clone();
+                frontend.menu_buttons = MenuButtons::CircleCross;
+                frontend.paint(&campaign);
+                assert!((1..=100).contains(&changed(&shop, &frontend.canvas.pixels)));
+                frontend.menu_buttons = MenuButtons::CrossCircle;
+                frontend.paint(&campaign);
+            }
             if mission == 1
                 && let Some(path) = std::env::var_os("TENCHU_FRONTEND_CAPTURE")
             {
@@ -671,6 +693,15 @@ fn mission_preparation_assets_and_transitions() {
                     &format!("results-{language:?}-{mission}"),
                 );
             }
+            let reference = frontend.canvas.pixels.clone();
+            frontend.menu_buttons = MenuButtons::CircleCross;
+            frontend.paint(&campaign);
+            assert!((1..=200).contains(&changed(&reference, &frontend.canvas.pixels)));
+            frontend.menu_buttons = MenuButtons::CrossTriangle;
+            frontend.paint(&campaign);
+            let delta = changed(&reference, &frontend.canvas.pixels);
+            assert_eq!(delta == 0, mission == 10, "only the Back button changed");
+            frontend.menu_buttons = MenuButtons::CrossCircle;
         }
         campaign.progress = tenchu_core::progress::Progress::default();
     }
@@ -1098,7 +1129,8 @@ fn regional_menu_settings_are_independent_and_keep_legacy_hints() {
                 us_title: true,
                 rnk_hints: true,
                 rnk_items: true,
-                rnk_options: true
+                rnk_options: true,
+                ..Default::default()
             }
         );
     }
@@ -1130,6 +1162,7 @@ fn regional_menu_navigation_and_missions() {
             rnk_hints: true,
             rnk_items: true,
             rnk_options: true,
+            ..Default::default()
         },
         &campaign,
     );
@@ -1272,10 +1305,46 @@ fn unavailable_regional_menus_keep_gaisen() {
             rnk_hints: true,
             rnk_items: true,
             rnk_options: true,
+            ..Default::default()
         },
         &campaign,
     );
     assert!(front.regional.title.is_none() && front.regional.hints.is_empty());
     assert!(front.regional.items.is_none() && front.regional.options.is_none());
     assert_eq!(front.shop_positions(&campaign), campaign.shop.positions);
+}
+
+#[test]
+#[ignore = "requires TENCHU_DISC; normal menu patrol selection, layout unlocks and unsupported missions"]
+fn mission_select_offers_regional_enemy_layouts() {
+    use tenchu_assets::tenchu1::Edition::{Rittai, StealthAssassinsUs};
+    let path = std::env::var_os("TENCHU_DISC").unwrap();
+    let assets = crate::startup::open(path.as_ref()).unwrap();
+    let mut campaign = Campaign::new(&assets, Default::default(), None).unwrap();
+    let mut front = Frontend::new(&assets, path.as_ref(), &campaign, Default::default()).unwrap();
+    campaign.progress.highest[0] = 9;
+    front.set_page(Page::Missions);
+    front.ticks = 60;
+    front.patrol_sources = vec![StealthAssassinsUs, Rittai];
+    front.mission = 7;
+    let mut press =
+        |front: &mut Frontend, action| front.action(action, &mut campaign, &assets).unwrap();
+    press(&mut front, Action::Right);
+    assert_eq!(front.layout, 0);
+    press(&mut front, Action::Replay);
+    assert_eq!(front.patrol, Some(StealthAssassinsUs));
+    press(&mut front, Action::Replay);
+    press(&mut front, Action::Right);
+    press(&mut front, Action::Right);
+    assert_eq!(front.layout, 2);
+    press(&mut front, Action::Confirm);
+    assert!(matches!(
+        front.events.last(),
+        Some(Event::Launch(Some(Rittai)))
+    ));
+    press(&mut front, Action::Up);
+    assert_eq!((front.patrol, front.layout), (Some(Rittai), 1));
+    press(&mut front, Action::Up);
+    assert_eq!((front.patrol, front.layout), (None, 0));
+    assert_eq!((campaign.options.mission, campaign.options.layout), (7, 3));
 }

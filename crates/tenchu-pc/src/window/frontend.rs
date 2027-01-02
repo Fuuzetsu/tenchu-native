@@ -289,7 +289,20 @@ impl Application {
                     self.sync_pause();
                     self.update_view();
                 }
-                Event::Launch => {
+                Event::Launch(source) => {
+                    self.campaign.patrols = match source
+                        .map(|edition| self.storage.load_patrols(edition))
+                        .transpose()
+                    {
+                        Ok(patrols) => patrols,
+                        Err(error) => {
+                            self.frontend.as_mut().unwrap().notice = error;
+                            continue;
+                        }
+                    };
+                    if source.is_some() {
+                        self.campaign.save_request = None;
+                    }
                     self.campaign.quick_launcher = false;
                     self.campaign.inventory();
                     self.save();

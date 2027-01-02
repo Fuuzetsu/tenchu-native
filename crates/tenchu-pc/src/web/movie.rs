@@ -33,6 +33,7 @@ impl Player {
         assets: &GameAssets<DiscSource>,
         movie: Movie,
         language: Language,
+        _: crate::tenchu1::MenuArt,
     ) -> Result<Self> {
         let mut vram = Vram::default();
         let font = Font::load(assets, &mut vram)?;

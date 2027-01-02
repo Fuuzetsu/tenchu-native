@@ -7,6 +7,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ### Tenchu 1
 
+- **Opening movie** follows the title screen by default. Choose the US,
+  RNK or Gaisen intro independently and optionally play the RNK illustrated
+  ending and credits. Connect the matching disc in F6. (#206)
+- Select **Enemy layouts** on the mission screen with Square / R or a
+  click to play supported US and RNK patrols with separate practice scores.
+- Results respect the configured menu buttons. The item screen uses the
+  original legend art with the correct Add, Remove and Start controls.
 - Sheathed speed no longer changes cutscene movement. Both heroes can
   use Onikage’s unarmed lunge during a forward Circle-guard dash.
 - Sheathing preserves blood on both heroes’ weapons and on the kunoichi’s

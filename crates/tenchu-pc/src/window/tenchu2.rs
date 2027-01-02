@@ -277,7 +277,7 @@ impl Application {
                         let hint = if edition == tenchu_assets::tenchu1::Edition::Demo {
                             "Choose demo characters in F1 → Player model → T1 demo."
                         } else {
-                            "Choose patrols under Layout in F6 and regional menu artwork in F1 → General."
+                            "Choose Enemy layouts at mission select or Layout in F6. Choose movies and menu artwork in F1 → General."
                         };
                         self.tenchu2.notice = format!(
                             "{} connected. {hint} Choose T1 HUD artwork in F1 → Graphics.",

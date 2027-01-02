@@ -6,9 +6,37 @@ pub mod hud;
 #[serde(default)]
 pub struct MenuArt {
     pub us_title: bool,
+    pub opening: Opening,
+    pub rnk_credits: bool,
     pub rnk_hints: bool,
     pub rnk_items: bool,
     pub rnk_options: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Opening {
+    #[default]
+    FollowTitle,
+    Gaisen,
+    StealthAssassinsUs,
+    Rittai,
+}
+
+impl Opening {
+    pub const ALL: [Self; 4] = [
+        Self::FollowTitle,
+        Self::Gaisen,
+        Self::StealthAssassinsUs,
+        Self::Rittai,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::FollowTitle => "Match title screen",
+            Self::Gaisen => "Shinobi Gaisen",
+            Self::StealthAssassinsUs => "Stealth Assassins (US)",
+            Self::Rittai => "Rittai Ninja Katsugeki",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

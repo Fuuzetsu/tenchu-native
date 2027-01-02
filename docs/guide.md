@@ -1122,14 +1122,16 @@ see [Mission editor](#mission-editor).
 
 Normal mission selection plays the original narrated briefing, then opens the
 item shop. Enter/Start skips the briefing. In the shop, use arrows/D-pad to select,
-Enter/South (or click) to take an item, R/West (or right-click) to return one, and
-Space/Start or the **Begin mission** button to launch. Esc/East cancels without
-spending stock. The original carry/type limits and localized item-help images
-apply. F6/`--quick` and retries skip the briefing; training starts with its fixed
+Enter/Confirm (or click) to take an item, R/West (or right-click) to return one, and
+Space/Start or the **Begin mission** button to launch. Esc/Back cancels without
+spending stock. The shop shows the disc artwork with your confirm button,
+Square for Remove and Start for beginning a mission. Results use your menu
+confirm and back buttons. Start retries. The original carry/type limits
+and localized item-help images apply. F6/`--quick` and retries skip the briefing; training starts with its fixed
 loadout. No game assets are bundled; narration and artwork come from the disc.
 
 **F1 → General → T1 menu artwork** lets you choose each screen separately.
-All four options start off. Graphics presets leave these choices alone.
+The default is Gaisen. Graphics presets leave these choices alone.
 On desktop and Android, connect your other discs under **F6 → T1 resource
 discs**. Shinobi Gaisen remains the game disc and supplies any missing
 artwork.
@@ -1137,6 +1139,14 @@ artwork.
 - **US Stealth Assassins title screen** uses the US disc for the western
   logo and menu. Use Up/Down or tap the arrows to cycle through Start,
   Training, Options and the Gaisen Mission editor.
+- **Opening movie** defaults to **Match title screen**. Enabling the US
+  title also selects its opening, including on the next normal startup.
+  You can override the title and choose Gaisen, Stealth Assassins (US)
+  or RNK. The selected movie also plays when the title sits idle.
+- **RNK illustrated ending** plays the Japanese disc’s illustrated sequence
+  and credits after either character’s Gaisen epilogue. Missing movie discs
+  fall back to Gaisen. Training, mission dialogue and language settings
+  stay unchanged.
 - **Pre-mission hints** shows the illustrated mission title and tips after
   equipment selection, on retries and in Training. Choose **Shinobi Gaisen**
   for the original localized screen, or connect the Japanese *Rittai Ninja
@@ -2701,8 +2711,14 @@ original music; these preferences do not add data to gameplay saves or replays.
 
 **Regional patrol practice** is available through **F6 → Connect another disc…**.
 Connect Rittai Ninja Katsugeki (Japan) or Stealth Assassins (USA or Europe).
-Select Shinobi Gaisen and Gaisen rules, choose a mission, then use the **Layout**
-list, L2 / R2 or D-pad left and right to cycle through editions and numbered patrols.
+On the normal mission select screen, click **Enemy layouts** or press
+**Square / R** to cycle through connected editions. Choose a layout with
+Left/Right. Only supported editions appear, and normal campaign mission
+unlocks still apply.
+
+For quick practice in F6, select Shinobi Gaisen and Gaisen rules, choose a
+mission, then use the **Layout** list, L2 / R2 or D-pad left and right to
+cycle through editions and numbered patrols.
 Gaisen remains the default. **Random** draws from that edition's three layouts.
 A retry keeps the chosen layout.
 

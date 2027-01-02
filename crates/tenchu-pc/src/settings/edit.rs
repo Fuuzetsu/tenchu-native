@@ -468,6 +468,7 @@ impl Item {
             Self::Focus => &mut settings.pause_on_defocus,
             Self::MenuPause => &mut settings.pause_in_menu,
             Self::MusicWhilePaused => &mut settings.music_while_paused,
+            Self::RnkCredits => &mut settings.t1_menu.rnk_credits,
             Self::UsTitle => &mut settings.t1_menu.us_title,
             Self::RnkItems => &mut settings.t1_menu.rnk_items,
             Self::RnkOptions => &mut settings.t1_menu.rnk_options,
@@ -668,6 +669,13 @@ impl Item {
                     ];
                     let current = settings.graphics.blood.preset().unwrap_or(0) as i32;
                     settings.graphics.blood = presets[(current + direction).rem_euclid(3) as usize];
+                }
+                Item::OpeningMovie => {
+                    settings.t1_menu.opening = cycle(
+                        settings.t1_menu.opening,
+                        &crate::tenchu1::Opening::ALL,
+                        direction,
+                    )
                 }
                 Item::MissionHints => {
                     (settings.mission_hints, settings.t1_menu.rnk_hints) = cycle(
@@ -898,6 +906,7 @@ impl Item {
         } else {
             match self {
                 Item::BloodPreset => settings.graphics.blood = Default::default(),
+                Item::OpeningMovie => settings.t1_menu.opening = Default::default(),
                 Item::MissionHints => {
                     settings.mission_hints = false;
                     settings.t1_menu.rnk_hints = false;

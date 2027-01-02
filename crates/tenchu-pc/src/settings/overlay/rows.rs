@@ -490,7 +490,9 @@ fn section(page: Page, item: Item) -> &'static str {
             Randomizer | Preset | GameplayPreset | Retro => "Presets & modes",
             Fps | Performance => "Performance",
             Focus | MenuPause | MusicWhilePaused => "Pausing",
-            UsTitle | RnkItems | RnkOptions | MissionHints => "T1 menu artwork",
+            UsTitle | OpeningMovie | RnkCredits | RnkItems | RnkOptions | MissionHints => {
+                "T1 menu artwork"
+            }
             T2GameOver | WaitAfterDeath | LiveDeathScene | ShopLighting => "Missions",
             Fullscreen | Vsync | Hud | TrialTimer => "Display",
             Volume | BurningSpatial | BurningVolume | BurningRange => "Sound",

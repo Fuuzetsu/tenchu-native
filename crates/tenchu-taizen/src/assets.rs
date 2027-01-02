@@ -77,7 +77,7 @@ pub struct Localization {
     editor: Rc<[u8]>,
 }
 
-const JP_HASH: &str = "f756290d5e03013eff09e8602f81a4bf7615076adde08ab533c258fe9ffa3bda";
+pub const JP_HASH: &str = "f756290d5e03013eff09e8602f81a4bf7615076adde08ab533c258fe9ffa3bda";
 const EU_HASH: &str = "d3fe03311f36d1aed6c221e3c91391f2892b907afd84bfeab290724cac83d405";
 const DIRECTORY: &str = "PSP_GAME/USRDIR/";
 const BOOT: &str = "PSP_GAME/SYSDIR/BOOT.BIN";

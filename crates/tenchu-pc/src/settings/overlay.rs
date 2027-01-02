@@ -6,6 +6,7 @@ mod rows;
 pub(crate) mod search;
 pub(crate) mod tools;
 pub(crate) mod weather;
+use super::taizen::Control as PSP;
 use super::{
     Settings,
     menu::{self, Item, Menu, Page, Row},
@@ -119,7 +120,9 @@ fn show_on_screen(
         }
         return edits;
     }
-    if crate::online::ui::artwork_changed(&mut menu.artwork_generation) {
+    if runtime != Runtime::Taizen
+        && crate::online::ui::artwork_changed(&mut menu.artwork_generation)
+    {
         edits.push(Edit::Change(Item::ReloadAssets, 1));
     }
     menu.hovered = None;
@@ -192,7 +195,7 @@ fn show_on_screen(
                 ctx,
                 match runtime {
                     Runtime::Darkness => crate::touch::Controller::Xbox,
-                    Runtime::Kurenai => crate::touch::Controller::Ps2,
+                    Runtime::Kurenai | Runtime::Taizen => crate::touch::Controller::Ps2,
                     _ => crate::touch::Controller::Ps1,
                 },
                 runtime == Runtime::Gaisen,
@@ -237,6 +240,8 @@ fn show_on_screen(
                     ui.label("Edit layout to move controls and adjust their size, opacity or tap-to-hold behavior.");
                     ui.label(if runtime == Runtime::Darkness {
                         "Touch uses Xbox port 1. Change assignments in the game’s Options menu."
+                    } else if runtime == Runtime::Taizen {
+                        "Touch controls player one. Both shoulder pairs operate the PSP L and R buttons."
                     } else if runtime == Runtime::Kurenai {
                         "Touch operates PS2 port 1. The directional buttons select items independently of the left stick."
                     } else if runtime == Runtime::Tenchu2 {
@@ -543,7 +548,9 @@ fn section_controls(
         ui.separator();
     }
     if menu.page == Page::Assets {
-        crate::online::ui::artwork(ui, runtime);
+        if runtime != Runtime::Taizen {
+            crate::online::ui::artwork(ui, runtime);
+        }
         if !menu.artwork_status.is_empty() {
             ui.collapsing("Artwork details", |ui| {
                 ui.label(&menu.artwork_status);
@@ -595,7 +602,7 @@ fn section_controls(
         });
         ui.separator();
     }
-    if menu.page == Page::Movement && runtime != Runtime::Darkness {
+    if menu.page == Page::Movement && !matches!(runtime, Runtime::Darkness | Runtime::Taizen) {
         ui.horizontal_wrapped(|ui| {
             action_button(
                 ui,
@@ -632,7 +639,10 @@ fn section_controls(
                         });
         ui.separator();
     }
-    if menu.page == Page::Lighting && runtime.unavailable(Item::Lighting).is_none() {
+    if menu.page == Page::Lighting
+        && runtime != Runtime::Taizen
+        && runtime.unavailable(Item::Lighting).is_none()
+    {
         let light = &settings.graphics.lighting;
         let shadowed = if light.enabled && (runtime == Runtime::Kurenai || light.shadows) {
             lights.min(light.shadow_count as usize)
@@ -660,7 +670,7 @@ fn section_controls(
         }
         ui.separator();
     }
-    if menu.page == Page::Actor {
+    if menu.page == Page::Actor && runtime != Runtime::Taizen {
         actors::show(ui, menu, models.as_deref(), runtime, edits);
     }
 }
@@ -780,7 +790,8 @@ fn widget(
     let item = row.item;
     if matches!(
         item,
-        Item::MovesetModel
+        Item::Taizen(PSP::Imported)
+            | Item::MovesetModel
             | Item::CombatStyle(_)
             | Item::WeaponModel
             | Item::VoiceModel
@@ -790,7 +801,7 @@ fn widget(
     {
         let styles;
         let (choices, search, fallback) = match item {
-            Item::RfdBody(_) | Item::KurenaiBody(_) => (
+            Item::Taizen(PSP::Imported) | Item::RfdBody(_) | Item::KurenaiBody(_) => (
                 &menu.player_models,
                 &mut menu.cast.body_search,
                 "Unavailable body",
@@ -844,7 +855,10 @@ fn widget(
                         && ui.selectable_label(id == &row.value, name).clicked()
                     {
                         edits.push(match item {
-                            Item::RfdBody(_) | Item::RfdMoveset(_) | Item::KurenaiBody(_) => {
+                            Item::Taizen(PSP::Imported)
+                            | Item::RfdBody(_)
+                            | Item::RfdMoveset(_)
+                            | Item::KurenaiBody(_) => {
                                 let current = choices
                                     .iter()
                                     .position(|(id, _)| *id == row.value)
@@ -937,8 +951,10 @@ fn widget(
         return response;
     }
     if let Some(mut slider) = item.slider() {
-        if matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
-            && matches!(item, Item::Inventory(_))
+        if matches!(
+            runtime,
+            Runtime::Darkness | Runtime::Kurenai | Runtime::Taizen
+        ) && matches!(item, Item::Inventory(_))
         {
             slider.max = 25;
         } else if matches!(runtime, Runtime::Darkness | Runtime::Kurenai)
@@ -1040,6 +1056,15 @@ fn widget(
         return response;
     }
     let choices: Vec<String> = match item {
+        Item::Taizen(PSP::Player | PSP::Others) => std::iter::once("Original")
+            .chain(super::taizen::NAMES)
+            .map(str::to_owned)
+            .collect(),
+        Item::Taizen(PSP::Language) => tenchu_taizen::Language::ALL
+            .into_iter()
+            .map(|lang| lang.name().to_owned())
+            .collect(),
+        Item::Taizen(PSP::Resolution) => strings(&super::taizen::SIZES),
         Item::RfdWeapon(_) => (0..tenchu_assets::darkness::characters::WEAPON_CHOICES)
             .map(tenchu_assets::darkness::characters::weapon_label)
             .collect(),

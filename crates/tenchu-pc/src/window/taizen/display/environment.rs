@@ -1,0 +1,308 @@
+//! Use the PSP depth buffer for distance, surface normals and precipitation cover.
+use super::*;
+use crate::visuals::sky::Daylight;
+use std::f32::consts::TAU;
+fn ratio(n: u16) -> f32 {
+    f32::from(n) * 0.01
+}
+fn pixel(p: Vec2, width: usize, height: usize) -> Vec2 {
+    (p + Vec2::splat(0.5)) * Vec2::new(2. / width as f32, -2. / height as f32) + Vec2::new(-1., 1.)
+}
+struct Sky<'a> {
+    sky: &'a settings::Sky,
+    skybox: Option<std::sync::Arc<tenchu_assets::pixels::Image>>,
+    light: Option<Daylight>,
+    time: f32,
+}
+impl Sky<'_> {
+    fn color(&self, dir: Vec3, mut c: Vec3) -> Vec3 {
+        let s = self.sky;
+        let azimuth = dir.x.atan2(dir.z) + f32::from(s.backdrop_heading).to_radians();
+        let elevation = -dir.y;
+        let night = self.light.map_or(1., |l| 1. - l.day);
+        if let Some(day) = self.light {
+            let sky = day.horizon.powf(0.45);
+            let sun = day.direction.dot(dir).max(0.);
+            c = sky.lerp(sky * Vec3::new(0.35, 0.6, 0.92), elevation.max(0.))
+                + day.color * day.strength * (sun.powi(2000) + sun.powi(32) * 0.24);
+        }
+        if s.stars != 0 && elevation > 0. && night > 0. {
+            let p = Vec2::new(azimuth * 75., elevation * 110.);
+            let hash = (p.floor().dot(Vec2::new(89.14, 63.23)).sin() * 16823.)
+                .fract()
+                .abs();
+            if hash < ratio(s.star_density) * 0.05 {
+                c += Vec3::splat(
+                    night
+                        * ratio(s.stars)
+                        * (1.
+                            - ratio(s.twinkle)
+                                * (0.5 + 0.5 * (self.time * 3. + hash * 880.).cos())),
+                );
+            }
+            if s.meteor_interval > 0 {
+                let t = self.time % f32::from(s.meteor_interval);
+                let shift = (self.time / f32::from(s.meteor_interval)).floor() * 2.4;
+                let x = (azimuth + shift).rem_euclid(TAU);
+                if t < 1.
+                    && (elevation - 0.85 + x * 0.8).abs() < 0.004
+                    && (0.0..0.25).contains(&(t - x))
+                {
+                    c += Vec3::splat(night * (1. - t));
+                }
+            }
+        }
+        let h = ratio(s.horizon);
+        if let Some(img) = &self.skybox {
+            let [w, height] = img.size.map(|v| v as usize);
+            let x = ((azimuth / TAU).rem_euclid(1.) * w as f32) as usize % w;
+            let y = ((0.5 - elevation.asin() / std::f32::consts::PI + h - 0.5).clamp(0., 1.)
+                * height as f32) as usize;
+            let i = 4 * (x + w * y.min(height - 1));
+            let source = Vec3::from_array(std::array::from_fn(|j| img.rgba[i + j] as f32 / 255.));
+            c = c.lerp(source, img.rgba[i + 3] as f32 / 255.);
+        } else if (1..4).contains(&s.backdrop) {
+            let ridge = 0.11 * (azimuth * 5.).sin()
+                + 0.055 * (azimuth * 13.).sin()
+                + 0.02 * (azimuth * 41.).cos();
+            let (edge, color) = match s.backdrop {
+                1 => (ridge + 0.15, Vec3::new(0.24, 0.32, 0.45)),
+                2 => (
+                    ridge * 0.5 + 0.11 + 0.03 * (azimuth * 430.).cos(),
+                    Vec3::new(0.075, 0.22, 0.17),
+                ),
+                _ => (ridge.max(0.) * 0.7, Vec3::new(0.14, 0.31, 0.42)),
+            };
+            if elevation < edge * h * 2. {
+                c = color * (1. - night * 0.82);
+            }
+        }
+        c
+    }
+}
+impl Layer<'_, '_> {
+    pub(super) fn environment(
+        &mut self,
+        lens: Lens,
+        g: &Graphics,
+        w: &World,
+        day: Option<Daylight>,
+        lights: &[Vec3],
+    ) {
+        let weather = w.weather.sample(&g.weather, 1.);
+        let rain = g.weather.resolved(weather.conditions);
+        let wet = weather.wet + weather.snow + weather.puddles > 0.;
+        let water = &g.water;
+        let sky = &g.sky;
+        let skybox = if sky.backdrop == 4 {
+            sky.image.as_ref().and_then(|i| i.image().ok())
+        } else {
+            None
+        };
+        let sky = Sky {
+            sky,
+            light: day,
+            time: w.tick as f32 / 30.,
+            skybox,
+        };
+        let haze = rain.haze_strength();
+        if day.is_none()
+            && lights.is_empty()
+            && !sky.sky.scenery()
+            && !wet
+            && !water.enabled
+            && weather.flash == 0.
+            && haze == 0.
+        {
+            return;
+        }
+        let f = &mut self.frame;
+        let (width, height) = (f.width, f.height);
+        let inverse = self.clip.inverse();
+        let lighting = &g.lighting;
+        let radius = (f32::from(lighting.radius) * 1000.).max(1.);
+        let emitters: Vec<_> = lights
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let t = w.tick as f32 * 0.53 + i as f32;
+                let flicker =
+                    1. + (t.sin() + (1.7 * t).cos()) * 0.10 * ratio(lighting.flame_motion);
+                (
+                    *p * 10.,
+                    Vec3::new(1., 0.71, 0.37) * ratio(lighting.intensity) * flicker,
+                )
+            })
+            .collect();
+        let eye = lens.eye * 10.;
+        let position = |x: usize, y: usize, z| {
+            inverse.project_point3(pixel(Vec2::new(x as f32, y as f32), width, height).extend(z))
+        };
+        let source = (water.enabled || wet).then(|| f.image.to_vec());
+        let mut cover = std::collections::HashMap::new();
+        for y in 0..height {
+            for x in 0..width {
+                let i = y * width + x;
+                let z = f.depth[i];
+                let p = position(x, y, z);
+                let mut c = rgb(f.image[i]);
+                if z >= 0.999999 {
+                    c = sky.color((p - eye).normalize_or_zero(), c);
+                } else {
+                    if let Some(light) = day {
+                        let tint = Vec3::splat(light.ambient) + light.color * light.strength * 0.65;
+                        c = c.lerp(c * tint, light.relighting);
+                    }
+                    for (index, &(source, color)) in emitters.iter().enumerate() {
+                        let distance = p.distance(source);
+                        if distance >= radius {
+                            continue;
+                        }
+                        let mut strength = (1. - distance / radius).powi(2);
+                        if lighting.shadows && index < usize::from(lighting.shadow_count) {
+                            for step in 1..=10 {
+                                let ray = p.lerp(source, step as f32 / 11.);
+                                let v = self.clip * ray.extend(1.);
+                                if v.w <= 0. || v.x.abs() >= v.w || v.y.abs() >= v.w {
+                                    break;
+                                }
+                                let sx = (((1. + v.x / v.w) * 0.5 * width as f32) as usize)
+                                    .min(width - 1);
+                                let sy = (((1. - v.y / v.w) * 0.5 * height as f32) as usize)
+                                    .min(height - 1);
+                                let depth = f.depth[sy * width + sx];
+                                if depth < v.z / v.w
+                                    && (60.0..1100.0)
+                                        .contains(&ray.distance(position(sx, sy, depth)))
+                                {
+                                    strength *= 0.16;
+                                    break;
+                                }
+                            }
+                        }
+                        c += (c + Vec3::splat(0.09)) * color * strength;
+                    }
+                    if wet && f.scenery[i] || water.enabled && f.water[i] {
+                        let mut surface = 0.;
+                        if x + 1 < width
+                            && y + 1 < height
+                            && f.scenery[i + 1]
+                            && f.scenery[i + width]
+                        {
+                            let dx = position(x + 1, y, f.depth[i + 1]) - p;
+                            let dy = position(x, y + 1, f.depth[i + width]) - p;
+                            surface = dx.cross(dy).normalize_or_zero().y.abs();
+                        }
+                        let wave = |time: f32, detail: f32| {
+                            ((p.x * 0.007 + time) * detail).sin() * (p.z * 0.008 - time * 1.2).cos()
+                        };
+                        let reflect = |wave: f32| {
+                            let offset = wave * width as f32 * 0.025;
+                            let u = (x as f32 + offset).clamp(0., (width - 1) as f32) as usize;
+                            let v = (height as f32 - y as f32 + offset)
+                                .clamp(0., (height - 1) as f32)
+                                as usize;
+                            rgb(source.as_ref().unwrap()[v * width + u])
+                        };
+                        if f.water[i] && water.enabled {
+                            let flow = sky.time * ratio(water.flow);
+                            let ripple =
+                                wave(flow, 1. + water.detail as f32 * 0.4) * ratio(water.ripples);
+                            c += Vec3::splat(ripple * 0.085);
+                            if water.reflective {
+                                c = c.lerp(reflect(ripple), ratio(water.reflections).min(1.));
+                            }
+                            c += Vec3::splat((ripple - 0.4).max(0.) * ratio(water.foam));
+                        } else if surface > 0.35 && wet {
+                            let key = (p / 450.).floor().as_ivec3();
+                            let exposed = *cover.entry(key).or_insert_with(|| {
+                                w.floor.as_ref().is_none_or(|ground| {
+                                    ground.exposed(p - Vec3::Y * 40., rain.direction())
+                                })
+                            });
+                            if exposed {
+                                c *= 1. - weather.wet * 0.14;
+                                let shine = (weather.puddles + wave(0., 0.25) * 0.28).clamp(0., 1.)
+                                    * surface;
+                                c = c.lerp(
+                                    reflect(wave(weather.time * 3., 1.)),
+                                    shine * ratio(rain.reflections).min(1.) * 0.55,
+                                );
+                                c = c.lerp(
+                                    Vec3::new(0.68, 0.72, 0.83) * (c.max_element() * 0.7 + 0.5),
+                                    weather.snow.min(1.) * surface,
+                                );
+                            }
+                        }
+                    }
+                    c = c.lerp(
+                        Vec3::splat(0.67),
+                        (haze * p.distance(eye) / 52000.).min(0.85),
+                    );
+                }
+                f.image[i] = pack(c + Vec3::splat(weather.flash * 0.55));
+            }
+        }
+    }
+    pub(super) fn post(&mut self, g: &Graphics) {
+        let s = g.post;
+        if !s.enabled && g.exposure == 100 {
+            return;
+        }
+        let f = &mut self.frame;
+        let (width, height) = (f.width, f.height);
+        let input = f.image.to_vec();
+        let warmth = f32::from(s.temperature) * 0.002;
+        let fog = Vec3::from(s.fog_color());
+        for y in 0..height {
+            for x in 0..width {
+                let i = y * width + x;
+                let value = rgb(input[i]);
+                let mut c = value * ratio(g.exposure);
+                if s.enabled {
+                    let taps = |r: usize| {
+                        [
+                            y * width + x.saturating_sub(r),
+                            y * width + (x + r).min(width - 1),
+                            y.saturating_sub(r) * width + x,
+                            (y + r).min(height - 1) * width + x,
+                        ]
+                    };
+                    let avg = |r| taps(r).into_iter().map(|i| rgb(input[i])).sum::<Vec3>() * 0.25;
+                    if s.sharpen > 0 {
+                        c += (value - avg(1)) * ratio(s.sharpen);
+                    }
+                    if s.bloom > 0 {
+                        let light = avg(3) * ratio(g.exposure);
+                        c += light
+                            * (light.max_element() - ratio(s.bloom_threshold) * 0.65).max(0.)
+                            * ratio(s.bloom);
+                    }
+                    if s.occlusion > 0 {
+                        let near = f.depth[i];
+                        let count = taps(usize::from(s.occlusion_radius))
+                            .into_iter()
+                            .filter(|&j| (0.0003..0.025).contains(&(near - f.depth[j])))
+                            .count();
+                        c *= 1. - ratio(s.occlusion) * count as f32 * 0.18;
+                    }
+                    let far = f.depth[i].clamp(0., 1.).powi(48);
+                    c = c.lerp(fog * 12., far * ratio(s.haze)).max(Vec3::ZERO) + fog * far;
+                    if s.filmic {
+                        c = (c * (c * 2.51 + 0.03)) / (c * (c * 2.43 + 0.59) + 0.14);
+                    }
+                    let luma = c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+                    c = Vec3::splat(luma).lerp(c, ratio(s.saturation))
+                        + Vec3::new(warmth, 0., -warmth);
+                    c = ((c - 0.5) * ratio(s.contrast) + 0.5).max(Vec3::ZERO);
+                    if s.gamma != 100 {
+                        c = c.powf(ratio(s.gamma).recip());
+                    }
+                    let offset = pixel(Vec2::new(x as f32, y as f32), width, height);
+                    c *= 1. - offset.length_squared() * ratio(s.vignette) * 0.5;
+                }
+                f.image[i] = pack(c);
+            }
+        }
+    }
+}

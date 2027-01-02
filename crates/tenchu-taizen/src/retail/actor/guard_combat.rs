@@ -8,7 +8,7 @@ impl Game {
             let place = actor + field::Actor_flags;
             self.put_u32(place, self.u32(place) & ((!0x200000) as u32));
         };
-        let mut choice1 = move_;
+        let mut choice1 = self.combat_choice(actor, move_);
         'cases1: loop {
             match choice1 {
                 0 => {

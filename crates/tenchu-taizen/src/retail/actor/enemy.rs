@@ -877,10 +877,14 @@ impl Game {
             visible = 0;
             self.put_i16(actor + field::Actor_visibilityTimer, 0);
         } else {
-            visible = self.mapPositionVisible(
-                actor + field::Actor_position,
-                actor + field::Actor_visibilityCell,
-            ) as i32
+            visible = if self.practice.active {
+                1
+            } else {
+                self.mapPositionVisible(
+                    actor + field::Actor_position,
+                    actor + field::Actor_visibilityCell,
+                ) as i32
+            }
         }
         if visible != 0 {
             self.put_i16(actor + field::Actor_visibilityTimer, 10);

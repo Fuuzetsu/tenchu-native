@@ -163,10 +163,13 @@ impl Game {
                 );
                 side = self.dotXYZ(offset, direction);
                 evade = 0;
-                if (self.u8(self.i32(actor + field::Actor_profile) + field::ActorProfile_evadeAim)
-                    != 0)
-                    && (self.randomBelow(100)
-                        <= (self.i16(evadeChance + (self.i16(data::difficulty) as i32) * 2) as i32))
+                if self.practice.quick_dodge
+                    || (self
+                        .u8(self.i32(actor + field::Actor_profile) + field::ActorProfile_evadeAim)
+                        != 0)
+                        && (self.randomBelow(100)
+                            <= (self.i16(evadeChance + (self.i16(data::difficulty) as i32) * 2)
+                                as i32))
                 {
                     if side < 0.0f32 {
                         input = 4130;

@@ -22,17 +22,17 @@ struct State {
 impl Session {
     pub(super) fn activate(&mut self, id: u64) -> Result<()> {
         self.persist()?;
-        let path = self.campaigns.path(id)?;
+        let path = self.panel.campaigns.path(id)?;
         let mut game = boot(
             self.game.assets().clone(),
-            self.settings.language,
+            self.settings.taizen.language,
             profile(&path)?,
             None,
             None,
             true,
         )?;
-        game.set_wardrobe(self.settings.wardrobe)?;
-        self.campaigns.activate(id)?;
+        game.set_wardrobe(self.settings.taizen.wardrobe)?;
+        self.panel.campaigns.activate(id)?;
         self.save_path = path;
         self.replace(game, None);
         Ok(())
@@ -50,89 +50,74 @@ impl Session {
                 practice: self.practice_mission,
                 game: self.game.checkpoint()?,
             };
-            let mut payload = b"ULJS00018\x01".to_vec();
-            payload = postcard::to_extend(&state, payload).map_err(|e| e.to_string())?;
+            let mut payload = b"ULJS00018\x02".to_vec();
+            payload = postcard::to_extend(
+                &(state, self.game.tags(), &self.world, self.rules()),
+                payload,
+            )
+            .map_err(|e| e.to_string())?;
             storage::atomic_write(path, &savestate::encode_payload(&payload)?)?;
         } else {
             let payload = savestate::decode_payload(&savestate::read(path)?)?;
-            let state: State = savestate::deserialize_payload(
-                payload
+            let (state, tags, world, rules): (
+                State,
+                tenchu_taizen::render::Tags,
+                effects::World,
+                tenchu_taizen::practice::Practice,
+            ) = if let Some(data) = payload.strip_prefix(b"ULJS00018\x02") {
+                savestate::deserialize_payload(data)?
+            } else {
+                let data = payload
                     .strip_prefix(b"ULJS00018\x01")
-                    .ok_or("Not a Taizen state")?,
-            )?;
+                    .ok_or("Not a Taizen state")?;
+                (
+                    savestate::deserialize_payload(data)?,
+                    Default::default(),
+                    Default::default(),
+                    self.rules(),
+                )
+            };
             self.persist()?;
             let saves = self.campaign_saves()?;
             let mut game = Game::restore(self.game.assets().clone(), state.game, saves)?;
-            game.set_wardrobe(self.settings.wardrobe)?;
+            game.set_wardrobe(self.settings.taizen.wardrobe)?;
             if let Some(id) = state.practice {
                 self.mission = id;
                 self.character = game.player_character();
             }
-            self.settings.language = game.language();
+            self.settings.taizen.language = game.language();
+            game.set_tags(tags);
             self.replace(game, state.practice);
+            self.world = world;
+            self.world.rebind(&self.game);
+            self.debug.god_mode = rules.invulnerable;
+            self.debug.stealth = rules.hidden;
+            self.debug.sight_percent = rules.sight;
+            self.settings.keep_enemies_active = rules.active;
             self.paused = true;
         }
         Ok(())
     }
 
     pub(super) fn state_slot(&mut self, save: bool) {
-        let slot = self.settings.slot + 1;
+        let slot = self.settings.taizen.slot + 1;
         let result = campaign_saves::state_directory(TITLE).and_then(|directory| {
             self.state_file(&directory.join(format!("taizen-slot-{slot}.tstate")), save)
         });
         self.controls.clear();
         match result {
             Err(e) => {
-                self.page = Some(panel::Page::Saves);
-                self.notice = e;
+                self.panel.open = true;
+                self.panel.select_page(settings::menu::Page::Simulation);
+                self.panel.notice = e;
             }
             Ok(()) => {
-                self.notice.clear();
+                self.panel.notice.clear();
                 self.toast = Some((
                     Instant::now(),
                     format!("{} state {slot}", if save { "Saved" } else { "Loaded" }),
                 ));
             }
-        }
-    }
-
-    pub(super) fn states(&mut self, ui: &mut egui::Ui) {
-        if ui.button("Manage campaigns…").clicked()
-            && let Err(e) = self.campaigns.open(TITLE)
-        {
-            self.notice = e;
-        }
-        ui.label("Each campaign keeps its own profile, custom stages and state slots.");
-        ui.separator();
-        ui.strong("Solo mission states");
-        ui.horizontal(|ui| {
-            ui.label("Slot");
-            for slot in 0..5 {
-                if ui
-                    .selectable_value(&mut self.settings.slot, slot, (slot + 1).to_string())
-                    .changed()
-                    && let Err(e) = self.settings_changed()
-                {
-                    self.notice = e;
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(self.game.playing(), egui::Button::new("Save state   F11"))
-                .clicked()
-            {
-                self.state_slot(true);
-            }
-            if ui.button("Load state   F12").clicked() {
-                self.state_slot(false);
-            }
-        });
-        ui.label("Loading pauses the game. Use F3 or Resume to continue.");
-        if let Some((start, message)) = &self.toast
-            && start.elapsed() < Duration::from_secs(3)
-        {
-            ui.label(message);
         }
     }
 }
@@ -194,13 +179,15 @@ mod tests {
         assert!(session.game.audio() == samples);
         assert!(!session.save_path.exists());
         session
+            .panel
             .campaigns
             .open_at(TITLE, session.save_path.clone())?;
         let id = session
+            .panel
             .campaigns
             .catalog()?
             .create("Separate profile", None)?;
-        let alternate = session.campaigns.path(id)?;
+        let alternate = session.panel.campaigns.path(id)?;
         session.activate(id)?;
         assert!(session.game.at_title());
         assert_eq!(session.save_path, alternate);

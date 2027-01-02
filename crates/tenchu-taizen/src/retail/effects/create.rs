@@ -271,6 +271,10 @@ impl Game {
                     break 'cases1;
                 }
                 34 => {
+                    self.display
+                        .contacts
+                        .borrow_mut()
+                        .push((34, self.vec3(point)));
                     if self.i8(data::profileData + field::SaveProfile_bloodEffects) != 0 {
                         {
                             let place = position + field::Vec4_y;
@@ -285,6 +289,10 @@ impl Game {
                     break 'cases1;
                 }
                 35 => {
+                    self.display
+                        .contacts
+                        .borrow_mut()
+                        .push((35, self.vec3(point)));
                     if self.i8(data::profileData + field::SaveProfile_bloodEffects) != 0 {
                         self.spawnEffect(id, 46, point, 0, owner, 1, 20, 0);
                         effect = self.spawnEffect(id, 48, point, 0, owner, 1, 20, 0);
@@ -306,6 +314,10 @@ impl Game {
                     break 'cases1;
                 }
                 36 => {
+                    self.display
+                        .contacts
+                        .borrow_mut()
+                        .push((36, self.vec3(point)));
                     if self.i8(data::profileData + field::SaveProfile_bloodEffects) != 0 {
                         self.spawnEffect(id, 52, point, 0, owner, 1, 8, 0);
                         effect = self.spawnEffect(id, 54, point, 0, owner, 1, 8, 0);
@@ -313,6 +325,10 @@ impl Game {
                     break 'cases1;
                 }
                 38 => {
+                    self.display
+                        .contacts
+                        .borrow_mut()
+                        .push((38, self.vec3(point)));
                     self.spawnEffect(id, 58, point, angles, 0, 0, joint, 0);
                     self.spawnEffect(id, 59, point, angles, 0, 0, joint, 0);
                     break 'cases1;

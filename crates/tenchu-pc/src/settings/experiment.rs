@@ -18,6 +18,7 @@ pub struct Experiment {
     tenchu2_items: [Option<u8>; 21],
     darkness_items: [Option<u8>; 30],
     kurenai_items: [tenchu_kurenai::practice::Counts; 2],
+    pub(crate) taizen_items: [[Option<u8>; 32]; 4],
 }
 
 #[derive(Default, Deserialize)]
@@ -35,6 +36,7 @@ struct SavedExperiment {
     tenchu2_items: [Option<u8>; 21],
     darkness_items: [Option<u8>; 30],
     kurenai_items: [tenchu_kurenai::practice::Counts; 2],
+    pub(crate) taizen_items: [[Option<u8>; 32]; 4],
 }
 
 impl Default for Experiment {
@@ -63,6 +65,9 @@ impl From<SavedExperiment> for Experiment {
             armor: saved.armor,
             click_teleport: saved.click_teleport,
             click_kill: saved.click_kill,
+            taizen_items: saved
+                .taizen_items
+                .map(|row| row.map(|x| x.map(|n| n.min(25)))),
             gaisen_items: saved.gaisen_items,
             tenchu2_items: saved.tenchu2_items,
             darkness_items: saved.darkness_items.map(|count| count.map(|n| n.min(25))),
@@ -80,6 +85,7 @@ impl From<SavedExperiment> for Experiment {
 impl Experiment {
     fn forget_items(&mut self) {
         self.reduce_item_counts = true;
+        self.taizen_items = Default::default();
         self.gaisen_items.fill(None);
         self.tenchu2_items.fill(None);
         self.darkness_items.fill(None);
@@ -133,7 +139,15 @@ impl Experiment {
             Runtime::Tenchu2 => &mut self.tenchu2_items,
             Runtime::Darkness => &mut self.darkness_items,
             Runtime::Kurenai => &mut self.kurenai_items[debug.kurenai.hero],
-            Runtime::Taizen => return,
+            Runtime::Taizen => {
+                if matches!(
+                    item,
+                    Item::Inventory(_) | Item::GiveItems | Item::ClearItems
+                ) {
+                    return;
+                }
+                self.taizen_items.as_flattened_mut()
+            }
         };
         match item {
             Item::Inventory(_) | Item::GiveItems | Item::ClearItems => {

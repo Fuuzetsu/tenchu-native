@@ -42,7 +42,7 @@ impl Runtime {
 
     pub fn pages(self) -> &'static [super::menu::Page] {
         use super::menu::Page;
-        if self == Self::Kurenai {
+        if matches!(self, Self::Kurenai | Self::Taizen) {
             &Page::ALL[..Page::Tenchu2 as usize]
         } else {
             &Page::ALL
@@ -60,6 +60,9 @@ impl Runtime {
     }
 
     pub fn help(self, item: Item, fallback: &'static str) -> &'static str {
+        if self == Self::Taizen {
+            return super::taizen::help(item, fallback);
+        }
         if self == Self::Kurenai {
             return match item {
                 Item::CutsceneSpeed => {
@@ -1339,9 +1342,16 @@ impl Runtime {
     pub fn unavailable(self, item: Item) -> Option<&'static str> {
         use Item::*;
         use tenchu_core::effects::RumbleAction;
+        if matches!(item, Taizen(_)) && self != Self::Taizen {
+            return Some("Only available in Shinobi Taizen.");
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if item == StartupGame {
             return None;
+        }
+        if self == Self::Taizen {
+            return (!super::taizen::supported(item))
+                .then_some("This setting is unavailable in Shinobi Taizen.");
         }
         #[cfg(not(target_arch = "wasm32"))]
         if self == Self::Kurenai {

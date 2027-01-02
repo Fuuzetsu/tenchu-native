@@ -1550,6 +1550,13 @@ impl Game {
                 }
             }
         }
+        if actor == self.i32(data::primaryPlayer) {
+            if self.practice.invulnerable {
+                damage = 0.;
+            } else if self.practice.bonus != 0 && source != 0 && source != actor {
+                damage *= 1. + f32::from(self.practice.bonus) / 100.;
+            }
+        }
         if !((self.u32(actor + field::Actor_flags) & 2) != 0) {
             self.put_f32(
                 actor + field::Actor_previousHealth,

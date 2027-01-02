@@ -2,15 +2,117 @@
 use crate::{Game, data, retail::field};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 use tenchu_assets::pixels::{Image, image_id};
 
 pub type Artwork = BTreeMap<String, Image>;
+
+/// Command addresses for the current frame only. Kept out of PSP address space.
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+pub struct Tags {
+    shadow: (usize, usize),
+    water: (usize, usize),
+    blood: Vec<(usize, usize, usize)>,
+    models: Vec<(usize, usize, i32, bool)>,
+}
+impl Game {
+    pub fn tags(&self) -> Tags {
+        Tags {
+            shadow: self.display.shadow.get(),
+            water: self.display.water.get(),
+            blood: self.display.blood.borrow().clone(),
+            models: self.display.models.borrow().clone(),
+        }
+    }
+    pub fn set_tags(&mut self, t: Tags) {
+        self.display.shadow.set(t.shadow);
+        self.display.water.set(t.water);
+        self.display.blood.replace(t.blood);
+        self.display.models.replace(t.models);
+    }
+}
+#[derive(Clone, Copy, Default)]
+pub struct Model {
+    pub slot: usize,
+    pub offsets: [Vec3; 4],
+    pub coat: f32,
+    pub reflect: f32,
+    pub metal_only: bool,
+    pub wound: Option<Vec3>,
+    pub color: Vec3,
+}
+#[derive(Clone, Copy, Default)]
+struct Part {
+    base: usize,
+    weapon: bool,
+    model: Model,
+}
+/// Presentation-only controls. The UMD's command lists and simulation are untouched.
+#[derive(Clone)]
+pub struct Options {
+    pub models: Vec<Model>,
+    pub refinement: u16,
+    pub magnification: u16,
+    pub relief: u16,
+    pub relief_strength: f32,
+    pub mipmaps: bool,
+    pub anisotropy: u16,
+    pub upscale: u16,
+    pub scale: usize,
+    pub camera: Option<Mat4>,
+    pub bilinear: bool,
+    pub textures: bool,
+    pub shading: bool,
+    pub fog: bool,
+    pub distance: f32,
+    pub shadows: bool,
+    pub hud: bool,
+    pub light: Option<(Vec3, Vec3, f32)>,
+    pub blood: [bool; 3],
+    pub blood_color: Option<Vec3>,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            models: Vec::new(),
+            refinement: 0,
+            magnification: 0,
+            relief: 0,
+            relief_strength: 0.,
+            mipmaps: false,
+            anisotropy: 1,
+            upscale: 1,
+            scale: 1,
+            camera: None,
+            bilinear: false,
+            textures: true,
+            shading: true,
+            fog: true,
+            distance: 1.,
+            shadows: true,
+            hud: true,
+            light: None,
+            blood: [true; 3],
+            blood_color: None,
+        }
+    }
+}
+pub struct Frame<'a> {
+    pub width: usize,
+    pub height: usize,
+    pub image: &'a mut [u32],
+    pub water: &'a [bool],
+    pub scenery: &'a [bool],
+    pub depth: &'a [f32],
+}
 
 pub const WIDTH: usize = 480;
 pub const HEIGHT: usize = 272;
 
 #[derive(Default, Clone, Copy)]
 struct Vertex {
+    local: Vec3,
+    normal: Vec3,
     position: Vec4,
     uv: Vec2,
     color: Vec4,
@@ -19,6 +121,8 @@ struct Vertex {
 impl Vertex {
     fn mix(self, b: Self, t: f32) -> Self {
         Self {
+            local: self.local.lerp(b.local, t),
+            normal: self.normal.lerp(b.normal, t),
             position: self.position.lerp(b.position, t),
             uv: self.uv.lerp(b.uv, t),
             color: self.color.lerp(b.color, t),
@@ -58,16 +162,22 @@ impl Texture {
         let coord = |x: f32, size: usize, clamp| {
             if clamp {
                 x.floor().clamp(0., size as f32 - 1.) as usize
-            } else {
+            } else if size.is_power_of_two() {
                 x.floor() as i32 as usize & (size - 1)
+            } else {
+                (x.floor() as i32).rem_euclid(size as i32) as usize
             }
         };
         let x = coord(uv.x, self.width, self.clamp & 1 != 0);
         let y = coord(uv.y, self.height, self.clamp & 256 != 0);
         if let Some(image) = replacement {
             let [w, h] = image.size.map(|i| i as usize);
-            let u = x * w / self.width;
-            let v = y * h / self.height;
+            let u = coord(uv.x * w as f32 / self.width as f32, w, self.clamp & 1 != 0);
+            let v = coord(
+                uv.y * h as f32 / self.height as f32,
+                h,
+                self.clamp & 256 != 0,
+            );
             return rgba(word(&image.rgba, 4 * (v * w + u)));
         }
         let byte = |x: usize| match self.format {
@@ -93,8 +203,127 @@ impl Texture {
         rgba(word(bytes, self.palette + idx * 4))
     }
 }
+type Levels = Arc<[Image]>;
+
+#[derive(Default)]
+pub(crate) struct Cache {
+    bytes: usize,
+    entries: HashMap<Texture, Entry>,
+}
+#[derive(Default)]
+struct Entry {
+    pixels: Vec<u8>,
+    palette: Vec<u8>,
+    id: Option<String>,
+    filter: (u16, bool),
+    replacement: bool,
+    levels: Levels,
+}
+
+impl Cache {
+    // PSP addresses can be reused at any time, including on a state restore.
+    // Compare both sources once per frame before reusing any decoded artwork.
+    fn entry(&mut self, tex: Texture, mem: &[u8]) -> &mut Entry {
+        let bytes = |x: usize| match tex.format {
+            3 => x * 4,
+            4 => x.div_ceil(2),
+            _ => x,
+        };
+        let stride = bytes(tex.stride);
+        let line = bytes(tex.width);
+        let length = if tex.swizzle {
+            (tex.height - 1) / 8 * stride * 8 + line.div_ceil(16) * 128
+        } else {
+            (tex.height - 1) * stride + line
+        };
+        let range =
+            |base: usize, len: usize| mem.get(base..).map_or(&[][..], |v| &v[..v.len().min(len)]);
+        let pixels = range(tex.base, length);
+        let palette = range(
+            tex.palette,
+            match tex.format {
+                3 => 0,
+                4 => 64,
+                _ => 1024,
+            },
+        );
+        if self.bytes > 96 * 1024 * 1024 {
+            self.entries.clear();
+            self.bytes = 0;
+        }
+        let e = self.entries.entry(tex).or_default();
+        if pixels != e.pixels || palette != e.palette {
+            self.bytes += pixels.len() + palette.len();
+            *e = Entry {
+                pixels: pixels.to_vec(),
+                palette: palette.to_vec(),
+                ..Entry::default()
+            };
+        }
+        e
+    }
+
+    fn pyramid(
+        &mut self,
+        tex: Texture,
+        mem: &[u8],
+        replacement: Option<&Image>,
+        filter: (u16, bool),
+    ) -> Levels {
+        let entry = self.entry(tex, mem);
+        if entry.filter == filter
+            && !entry.levels.is_empty()
+            && replacement.map_or(!entry.replacement, |r| {
+                entry.replacement && entry.levels.first() == Some(r)
+            })
+        {
+            return entry.levels.clone();
+        }
+        let (upscale, mipmaps) = filter;
+        let base = if let Some(img) = replacement {
+            img.clone()
+        } else if upscale > 1 {
+            tex.image(mem).upscale(upscale)
+        } else {
+            tex.image(mem)
+        };
+        let mut levels = vec![base];
+        if mipmaps {
+            while let Some(prev) = levels.last() {
+                if prev.size == [1, 1] {
+                    break;
+                }
+                let rgba = tenchu_assets::pixels::reduce_mip(&prev.rgba, prev.size, true);
+                levels.push(Image {
+                    size: prev.size.map(|x| (x / 2).max(1)),
+                    rgba,
+                });
+            }
+        }
+        let bytes = levels.iter().map(|l| l.rgba.len()).sum::<usize>();
+        entry.replacement = replacement.is_some();
+        entry.filter = filter;
+        entry.levels = levels.into();
+        let result = entry.levels.clone();
+        self.bytes += bytes;
+        result
+    }
+}
 struct Raster<'a> {
     game: &'a Game,
+    options: Options,
+    blood: bool,
+    model_clip: Mat4,
+    pyramids: HashMap<Texture, Levels>,
+    active_levels: Option<Levels>,
+    footprint: [Vec2; 2],
+    part: Option<Part>,
+    bones: [usize; 8],
+    surface: bool,
+    water: Vec<bool>,
+    scenery: Vec<bool>,
+    width: usize,
+    height: usize,
     material: Option<&'a Image>,
     replacements: Option<&'a Artwork>,
     export: Option<Artwork>,
@@ -119,12 +348,20 @@ impl Game {
         self.render_with(&Artwork::new())
     }
     pub fn render_with(&self, artwork: &Artwork) -> Vec<u8> {
+        self.render_frame(artwork, Options::default(), |_| {})
+    }
+    pub fn render_frame(
+        &self,
+        artwork: &Artwork,
+        options: Options,
+        mut effects: impl FnMut(Frame<'_>),
+    ) -> Vec<u8> {
         let mem = self.memory.borrow();
-        let mut gpu = Raster::new(self, &mem);
+        let mut gpu = Raster::new(self, &mem, options);
         if !artwork.is_empty() {
             gpu.replacements = Some(artwork);
         }
-        gpu.draw();
+        gpu.draw(&mut effects);
         gpu.image
             .into_iter()
             .flat_map(|v| (v | 0xff000000).to_le_bytes())
@@ -134,14 +371,14 @@ impl Game {
     /// The shared image identifier includes size and decoded RGBA pixels.
     pub fn artwork(&self) -> Artwork {
         let mem = self.memory.borrow();
-        let mut gpu = Raster::new(self, &mem);
+        let mut gpu = Raster::new(self, &mem, Options::default());
         gpu.export = Some(Artwork::new());
-        gpu.draw();
+        gpu.draw(&mut |_| {});
         gpu.export.unwrap()
     }
 }
 impl Raster<'_> {
-    fn draw(&mut self) {
+    fn draw(&mut self, effects: &mut dyn FnMut(Frame<'_>)) {
         let gpu = self;
         let (near, far, color) = gpu.game.display.fog.get();
         if far > near {
@@ -150,11 +387,13 @@ impl Raster<'_> {
             gpu.reg[0xcf] = color;
         }
         gpu.light = gpu.game.display.light.get();
-        gpu.list(data::frameCommands as usize, 0);
+        gpu.list(data::frameCommands as usize, 0, effects);
     }
 }
 impl<'a> Raster<'a> {
-    fn new(game: &'a Game, mem: &'a [u8]) -> Self {
+    fn new(game: &'a Game, mem: &'a [u8], mut options: Options) -> Self {
+        options.scale = options.scale.clamp(1, 3);
+        let (width, height) = (WIDTH * options.scale, HEIGHT * options.scale);
         let mut reg = [0; 256];
         reg[0x55] = 0xffffff;
         reg[0x58] = 255;
@@ -169,15 +408,28 @@ impl<'a> Raster<'a> {
         reg[0x4d] = (2048 - 136) * 16;
         Self {
             game,
+            options,
+            blood: false,
+            model_clip: Mat4::IDENTITY,
+            footprint: [Vec2::ZERO; 2],
+            pyramids: HashMap::new(),
+            active_levels: None,
+            part: None,
+            bones: [0; 8],
+            surface: false,
+            water: vec![false; width * height],
+            scenery: vec![false; width * height],
+            width,
+            height,
             material: None,
             replacements: None,
             export: None,
             selected: None,
             textures: HashMap::new(),
             mem,
-            image: vec![0; WIDTH * HEIGHT],
-            depth: vec![1.; WIDTH * HEIGHT],
-            stencil: vec![0; WIDTH * HEIGHT],
+            image: vec![0; width * height],
+            depth: vec![1.; width * height],
+            stencil: vec![0; width * height],
             reg,
             tex: Texture::default(),
             matrices: [Mat4::IDENTITY.to_cols_array(); 11],
@@ -188,7 +440,7 @@ impl<'a> Raster<'a> {
             budget: 1_000_000,
         }
     }
-    fn list(&mut self, mut p: usize, level: usize) {
+    fn list(&mut self, mut p: usize, level: usize, effects: &mut dyn FnMut(Frame<'_>)) {
         if level >= 12 || p == 0 {
             return;
         }
@@ -217,10 +469,58 @@ impl<'a> Raster<'a> {
                     }
                     p += 8;
                 }
-                4 => self.primitive(v >> 16, (v & 0xffff) as usize),
+                4 => {
+                    let (a, b) = self.game.display.water.get();
+                    self.set_part(p);
+                    self.surface = p > a && p <= b;
+                    let kind = self
+                        .game
+                        .display
+                        .blood
+                        .borrow()
+                        .iter()
+                        .find(|&&(a, b, _)| p > a && p <= b)
+                        .map(|e| e.2);
+                    self.blood = kind.is_some();
+                    let (start, end) = self.game.display.shadow.get();
+                    if (self.options.shadows || p <= start || p > end)
+                        && kind.is_none_or(|k| self.options.blood.get(k).copied().unwrap_or(true))
+                    {
+                        self.primitive(v >> 16, (v & 0xffff) as usize)
+                    }
+                }
                 8 => p = addr,
-                9 => self.imported(),
-                10 => self.list(addr, level + 1),
+                9 => {
+                    self.set_part(p);
+                    self.imported();
+                }
+                10 => {
+                    self.set_part(p);
+                    if let Some(part) = self.part.filter(|part| {
+                        !part.weapon && addr >= part.base && addr - part.base < 29 * 52
+                    }) {
+                        let slot = self.reg[0x2a] as usize / 12;
+                        if slot < 8 {
+                            self.bones[slot] = (addr - part.base) / 52;
+                        }
+                    }
+                    let overlay = level == 0
+                        && (addr == data::overlayCommands as usize
+                            || addr == data::overlayCommands as usize + 114688);
+                    if overlay {
+                        effects(Frame {
+                            image: &mut self.image,
+                            water: &self.water,
+                            scenery: &self.scenery,
+                            depth: &self.depth,
+                            width: self.width,
+                            height: self.height,
+                        });
+                    }
+                    if !overlay || self.options.hud {
+                        self.list(addr, level + 1, effects);
+                    }
+                }
                 11 | 12 => return,
                 0x10 => self.base = (v & 0xf0000) << 8,
                 0x2b | 0x3b | 0x3d | 0x3f => {
@@ -242,6 +542,42 @@ impl<'a> Raster<'a> {
                     self.reg[op - 1] += 1;
                 }
                 _ => {}
+            }
+        }
+    }
+    fn set_part(&mut self, command: usize) {
+        if self.options.models.is_empty() {
+            return;
+        }
+        self.part = None;
+        let list = self.game.display.models.borrow();
+        let Some(&(_, _, ptr, weapon)) = list
+            .iter()
+            .find(|&&(a, b, _, _)| command > a && command <= b)
+        else {
+            return;
+        };
+        let g = self.game;
+        for &model in &self.options.models {
+            let Some(actor) = g.actor_ptr(model.slot) else {
+                continue;
+            };
+            let body = actor + field::Actor_model;
+            let matches = if weapon {
+                [field::Actor_equipment, field::Actor_otherEquipment]
+                    .iter()
+                    .any(|&off| g.i32(actor + off) + field::ActorEquipment_model == ptr)
+            } else {
+                body == ptr
+            };
+            if matches {
+                let base = body + field::ActorModel_boneCommands + g.i32(data::drawBuffer) * 1508;
+                self.part = Some(Part {
+                    base: base as usize,
+                    weapon,
+                    model,
+                });
+                return;
             }
         }
     }
@@ -276,20 +612,52 @@ impl<'a> Raster<'a> {
                 ..self.tex
             };
             self.selected = *self.textures.entry(key).or_insert_with(|| {
-                let original = key.image(self.mem);
-                let id = image_id(original.size.map(|v| v as u16), &original.rgba);
+                let mut cache = self.game.textures.borrow_mut();
+                let entry = cache.entry(key, self.mem);
+                let id = entry.id.get_or_insert_with(|| {
+                    let original = key.image(self.mem);
+                    image_id(original.size.map(|v| v as u16), &original.rgba)
+                });
                 if let Some(out) = &mut self.export {
-                    out.insert(id.clone(), original);
+                    out.insert(id.clone(), key.image(self.mem));
                 }
-                self.replacements.and_then(|map| map.get(&id))
+                self.replacements.and_then(|map| map.get(&*id))
             });
         } else {
             self.selected = None;
         }
         let projection = Mat4::from_cols_array(&self.matrices[10]);
         let world = Mat4::from_cols_array(&self.matrices[8]);
-        let clip = projection * Mat4::from_cols_array(&self.matrices[9]) * world;
+        let clip = self
+            .options
+            .camera
+            .unwrap_or_else(|| projection * Mat4::from_cols_array(&self.matrices[9]))
+            * world;
+        self.model_clip = clip;
         let screen = fmt & 0x800000 != 0;
+        self.active_levels = if !screen
+            && (self.options.upscale > 1 || self.options.mipmaps)
+            && self.reg[0x1e] != 0
+            && self.tex.base != 0
+            && self.tex.width <= 512
+            && self.tex.height <= 512
+        {
+            let tex = Texture {
+                clamp: 0,
+                ..self.tex
+            };
+            let levels = self.pyramids.entry(tex).or_insert_with(|| {
+                self.game.textures.borrow_mut().pyramid(
+                    tex,
+                    self.mem,
+                    self.selected,
+                    (self.options.upscale, self.options.mipmaps),
+                )
+            });
+            Some(levels.clone())
+        } else {
+            None
+        };
         let mut recent = [Vertex::default(); 3];
         let mut first = Vertex::default();
         let mut stride = 0;
@@ -335,10 +703,14 @@ impl<'a> Raster<'a> {
         let mut p = start;
         let kind = (fmt >> 9) & 3;
         let mut skin = Mat4::ZERO;
+        let mut movement = Vec3::ZERO;
         if kind != 0 {
             for i in 0..=((fmt >> 14) & 7) as usize {
                 let w = component(self.mem, &mut p, kind, false, false);
                 if w != 0.0 {
+                    if let Some(part) = self.part {
+                        movement += part.model.offset(self.bones[i]) * w;
+                    }
                     skin += Mat4::from_cols_array(&self.matrices[i]) * w;
                 }
             }
@@ -366,14 +738,33 @@ impl<'a> Raster<'a> {
         let normal = (fmt >> 5) & 3;
         let mut dir = if normal == 0 { Vec3::ZERO } else { xyz(normal) };
         let mut pos = xyz((fmt >> 7) & 3).extend(1.);
+        let mut local = Vec3::ZERO;
         let mut fog = 0.;
         if !screen {
             if kind != 0 {
                 pos = skin * pos;
                 dir = skin.transform_vector3(dir);
             }
+            if let Some(part) = self.part {
+                if part.weapon {
+                    pos += part.model.offsets[2].extend(0.);
+                } else {
+                    pos += movement.extend(0.);
+                }
+            }
+            local = pos.truncate();
             pos = *clip * pos;
-            if self.reg[0x17] != 0 && normal != 0 {
+            if self.options.shading
+                && normal != 0
+                && let Some((direction, diffuse, ambient)) = self.options.light
+            {
+                let strength = world
+                    .transform_vector3(dir)
+                    .normalize_or_zero()
+                    .dot(direction)
+                    .max(0.);
+                color *= (Vec3::splat(ambient) + diffuse * strength).extend(1.);
+            } else if self.options.shading && self.reg[0x17] != 0 && normal != 0 {
                 let light = self.light;
                 let amount = world
                     .transform_vector3(dir)
@@ -385,12 +776,18 @@ impl<'a> Raster<'a> {
                     .min(Vec4::ONE)
                     .with_w(color.w);
             }
-            if self.reg[0x1f] != 0 && self.reg[0xce] != 0 {
-                fog = (1. - (self.float(0xcd) - pos.w) * self.float(0xce)).clamp(0., 1.);
+            if self.options.fog && self.reg[0x1f] != 0 && self.reg[0xce] != 0 {
+                fog = (1. - (self.float(0xcd) - pos.w / self.options.distance) * self.float(0xce))
+                    .clamp(0., 1.);
             }
+        } else {
+            pos.x *= self.options.scale as f32;
+            pos.y *= self.options.scale as f32;
         }
         (
             Vertex {
+                local,
+                normal: dir.normalize_or_zero(),
                 position: pos,
                 uv,
                 color,
@@ -410,11 +807,17 @@ impl<'a> Raster<'a> {
         let lo = a.position.min(b.position);
         let hi = a.position.max(b.position);
         let step = (b.uv - a.uv) / delta.truncate().truncate();
-        for y in lo.y.max(0.) as usize..(hi.y as usize).min(HEIGHT) {
+        for y in lo.y.max(0.) as usize..(hi.y as usize).min(self.height) {
             let v = a.uv.y + (y as f32 + 0.5 - a.position.y) * step.y;
-            for x in lo.x.max(0.) as usize..(hi.x as usize).min(WIDTH) {
+            for x in lo.x.max(0.) as usize..(hi.x as usize).min(self.width) {
                 let u = a.uv.x + (x as f32 + 0.5 - a.position.x) * step.x;
-                self.pixel(y * WIDTH + x, b.position.z, Vec2::new(u, v), b.color, 0.);
+                self.pixel(
+                    y * self.width + x,
+                    b.position.z,
+                    Vec2::new(u, v),
+                    b.color,
+                    0.,
+                );
             }
         }
     }
@@ -424,8 +827,8 @@ impl<'a> Raster<'a> {
         let x = self.float(0x45) - self.reg[0x4c] as f32 / 16.;
         let y = self.float(0x46) - self.reg[0x4d] as f32 / 16.;
         v.position = Vec4::new(
-            x + p.x * w * self.float(0x42),
-            y + p.y * w * self.float(0x43),
+            (x + p.x * w * self.float(0x42)) * self.options.scale as f32,
+            (y + p.y * w * self.float(0x43)) * self.options.scale as f32,
             p.z * w,
             w,
         );
@@ -448,9 +851,9 @@ impl<'a> Raster<'a> {
         for i in 0..=count {
             let v = a.mix(b, i as f32 / count as f32);
             let p = v.position;
-            if p.x >= 0. && p.y >= 0. && p.x < WIDTH as f32 && p.y < HEIGHT as f32 {
+            if p.x >= 0. && p.y >= 0. && p.x < self.width as f32 && p.y < self.height as f32 {
                 self.pixel(
-                    p.y as usize * WIDTH + p.x as usize,
+                    p.y as usize * self.width + p.x as usize,
                     p.z,
                     v.uv,
                     v.color,
@@ -459,7 +862,39 @@ impl<'a> Raster<'a> {
             }
         }
     }
-    fn triangle(&mut self, mut tri: [Vertex; 3], screen: bool) {
+    fn triangle(&mut self, tri: [Vertex; 3], screen: bool) {
+        if !screen
+            && self.options.refinement > 0
+            && self.part.is_some_and(|p| !p.weapon)
+            && tri
+                .iter()
+                .all(|v| v.normal != Vec3::ZERO && v.position.w > 0.)
+        {
+            let [a, b, c] = tri;
+            let midpoint = |a: Vertex, b: Vertex| {
+                let mut q = a.mix(b, 0.5);
+                let edge = b.local - a.local;
+                let strength = if self.options.refinement == 1 {
+                    0.055
+                } else {
+                    0.12
+                };
+                if a.normal.dot(b.normal) > 0.15 {
+                    q.local +=
+                        strength * (b.normal * b.normal.dot(edge) - a.normal * a.normal.dot(edge));
+                    q.position = self.model_clip * q.local.extend(1.);
+                }
+                q
+            };
+            let (ab, bc, ca) = (midpoint(a, b), midpoint(b, c), midpoint(c, a));
+            for sub in [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]] {
+                self.clip_triangle(sub, false);
+            }
+        } else {
+            self.clip_triangle(tri, screen);
+        }
+    }
+    fn clip_triangle(&mut self, mut tri: [Vertex; 3], screen: bool) {
         if !screen {
             let z = |v: Vertex| v.position.z + v.position.w;
             if tri.iter().any(|&v| z(v) < 0.) {
@@ -495,8 +930,17 @@ impl<'a> Raster<'a> {
             return;
         }
         let inv = area.recip();
-        for y in lo.y.max(0.) as usize..(hi.y.ceil() as usize).min(HEIGHT) {
-            for x in lo.x.max(0.) as usize..(hi.x.ceil() as usize).min(WIDTH) {
+        if self.options.mipmaps {
+            let t = |v: Vertex| v.uv / v.position.w;
+            let ds = t(b) - t(a);
+            let dt = t(c) - t(a);
+            self.footprint = [
+                (ds * (r.y - p.y) - dt * (q.y - p.y)) * inv,
+                (dt * (q.x - p.x) - ds * (r.x - p.x)) * inv,
+            ];
+        }
+        for y in lo.y.max(0.) as usize..(hi.y.ceil() as usize).min(self.height) {
+            for x in lo.x.max(0.) as usize..(hi.x.ceil() as usize).min(self.width) {
                 let d = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - p;
                 let v = d.perp_dot(r - p) * inv;
                 let w = (q - p).perp_dot(d) * inv;
@@ -509,7 +953,7 @@ impl<'a> Raster<'a> {
                 let uv = (a.uv * u + b.uv * v + c.uv * w) / depth;
                 let color = a.color * u + b.color * v + c.color * w;
                 self.pixel(
-                    y * WIDTH + x,
+                    y * self.width + x,
                     z,
                     uv,
                     color,
@@ -518,12 +962,86 @@ impl<'a> Raster<'a> {
             }
         }
     }
+    fn filtered(&self, mut uv: Vec2, index: usize) -> Vec4 {
+        let s = &self.options;
+        let tex = self.tex;
+        let mut image = self.selected;
+        let mut count = 1;
+        let mut axis = Vec2::ZERO;
+        let mut close = true;
+        if let Some(levels) = &self.active_levels {
+            let [mut a, mut b] = self.footprint;
+            if a.length_squared() < b.length_squared() {
+                std::mem::swap(&mut a, &mut b);
+            }
+            let extent = a.length();
+            close = extent <= 1.;
+            if s.mipmaps && !close {
+                count = ((extent / b.length().max(1.)).round() as u16)
+                    .clamp(1, s.anisotropy.clamp(1, 16));
+                axis = a / f32::from(count);
+            }
+            let scale = levels[0].size[0] as f32 / tex.width as f32;
+            let level = if s.mipmaps {
+                (extent * scale / f32::from(count)).log2().round() as usize
+            } else {
+                0
+            };
+            image = levels.get(level.min(levels.len() - 1));
+        }
+        let sample = |p: Vec2| tex.sample(self.mem, p, image);
+        if !s.bilinear || s.magnification == 3 && close {
+            return sample(uv);
+        }
+        let delta = image.map_or(Vec2::ONE, |img| {
+            Vec2::new(
+                tex.width as f32 / img.size[0] as f32,
+                tex.height as f32 / img.size[1] as f32,
+            )
+        });
+        let lit = s.relief != 0 && self.part.is_none() && self.reg[0x21] == 0;
+        let mut shade = 1.;
+        if lit {
+            let height = |v: Vec2| sample(v).truncate().dot(Vec3::new(0.299, 0.587, 0.114));
+            let h = height(uv);
+            let gradient = Vec2::new(h - height(uv - Vec2::X), h - height(uv - Vec2::Y));
+            let light = s.light.map_or(self.light, |l| l.0);
+            shade += gradient.dot(light.truncate()) * s.relief_strength;
+            if s.relief > 1 {
+                let ray = Vec2::new(
+                    (index % self.width) as f32 / self.width as f32,
+                    (index / self.width) as f32 / self.height as f32,
+                ) - 0.5;
+                uv += ray * (h - 0.5) * s.relief_strength * 3.;
+            }
+        }
+        let mut color = Vec4::ZERO;
+        for i in 0..count {
+            let q = uv + axis * (f32::from(i) - f32::from(count - 1) * 0.5) - delta * 0.5;
+            let mut t = (q / delta).fract_gl();
+            if close {
+                if s.magnification == 1 {
+                    t = ((t - 0.5) * 2. + 0.5).clamp(Vec2::ZERO, Vec2::ONE);
+                } else if s.magnification == 2 {
+                    t = t * t * (3. - 2. * t);
+                }
+            }
+            color += sample(q).lerp(sample(q + Vec2::X * delta), t.x).lerp(
+                sample(q + Vec2::Y * delta).lerp(sample(q + delta), t.x),
+                t.y,
+            );
+        }
+        color / f32::from(count) * Vec3::splat(shade).extend(1.)
+    }
     fn pixel(&mut self, i: usize, z: f32, uv: Vec2, mut color: Vec4, fog: f32) {
         let r = &self.reg;
         if r[0x23] != 0 && (z > 1. || !compare(r[0xde], z, self.depth[i])) {
             return;
         }
-        if let Some(image) = self.material {
+        let screen = r[0x12] & 0x800000 != 0;
+        if !screen && !self.options.textures {
+            color.w = 1.;
+        } else if let Some(image) = self.material {
             let [w, h] = image.size.map(|v| v as usize);
             let x = (uv.x.rem_euclid(1.) * w as f32) as usize % w;
             let y = (uv.y.rem_euclid(1.) * h as f32) as usize % h;
@@ -532,8 +1050,44 @@ impl<'a> Raster<'a> {
                 return;
             }
         } else if r[0x1e] != 0 && self.tex.base != 0 {
-            let texel = self.tex.sample(self.mem, uv, self.selected);
-            color *= texel;
+            color *= if screen {
+                self.tex.sample(self.mem, uv, self.selected)
+            } else {
+                self.filtered(uv, i)
+            };
+        }
+        if let Some(part) = self.part
+            && !screen
+        {
+            let m = part.model;
+            if part.weapon {
+                let brightness = color.truncate().max_element();
+                let metal = !m.metal_only || brightness - color.truncate().min_element() < 0.16;
+                if metal {
+                    let gloss = (uv.y * 0.2 + self.game.frame() as f32 * 0.05)
+                        .sin()
+                        .max(0.)
+                        .powi(12);
+                    color += (Vec3::splat(gloss * m.reflect * brightness)).extend(0.);
+                    color = color.lerp(
+                        (m.color * (brightness + 0.2)).extend(color.w),
+                        m.coat.clamp(0., 1.),
+                    );
+                }
+            } else if let Some(center) = m.wound {
+                let d =
+                    Vec2::new((i % self.width) as f32, (i / self.width) as f32) - center.truncate();
+                let noise = (uv.x * 2.7 + uv.y * 1.7).sin() * 0.18;
+                color = color.lerp(
+                    m.color.extend(color.w),
+                    (1. - d.length() / center.z + noise).clamp(0., 0.78),
+                );
+            }
+        }
+        if self.blood
+            && let Some(tint) = self.options.blood_color
+        {
+            color = (tint * color.truncate().max_element()).extend(color.w);
         }
         if r[0x22] != 0 {
             let test = r[0xdb];
@@ -591,6 +1145,9 @@ impl<'a> Raster<'a> {
                 _ => src + bg,
             }
         }
+        self.water[i] = self.surface;
+        self.scenery[i] =
+            self.part.is_none() && !screen && r[0x23] != 0 && r[0xe7] == 0 && r[0x21] == 0;
         self.image[i] = packed(color);
         if r[0xe7] == 0 && r[0x23] != 0 {
             self.depth[i] = z
@@ -680,9 +1237,10 @@ impl Raster<'_> {
         }
         let joints = g.i32(actor + field::Actor_model + field::ActorModel_joints);
         let world = Mat4::from_cols_array(&self.matrices[8]);
-        let clip = Mat4::from_cols_array(&self.matrices[10])
-            * Mat4::from_cols_array(&self.matrices[9])
-            * world;
+        let clip = self.options.camera.unwrap_or_else(|| {
+            Mat4::from_cols_array(&self.matrices[10]) * Mat4::from_cols_array(&self.matrices[9])
+        }) * world;
+        self.model_clip = clip;
         let matrices: [_; 31] = std::array::from_fn(|i| {
             let bind = Mat4::from_cols_array(&model.mesh.inverse_bind[i]);
             let joint = crate::exchange::JOINTS[i] as i32;
@@ -699,20 +1257,36 @@ impl Raster<'_> {
             let vertices = tri.vertices.map(|v| {
                 let [a, b] = v.joints.map(|i| matrices[i as usize]);
                 let m = a * v.weights[0] + b * v.weights[1];
-                let position = clip * m.transform_point3(v.position.into()).extend(1.);
+                let mut p = m.transform_point3(v.position.into());
+                if let Some(part) = self.part {
+                    for (joint, weight) in v.joints.into_iter().zip(v.weights) {
+                        p += part.model.offset(crate::exchange::JOINTS[joint as usize]) * weight;
+                    }
+                }
+                let position = clip * p.extend(1.);
                 let normal = world
                     .transform_vector3(m.transform_vector3(v.normal.into()))
                     .normalize_or_zero();
                 let amount = normal.dot(self.light).max(0.);
-                let color = (rgba(self.reg[0x5c]) + amount * rgba(0x7f7f7f))
-                    .min(Vec4::ONE)
-                    .with_w(1.);
-                let fog = if self.reg[0x1f] != 0 && self.reg[0xce] != 0 {
-                    (1. - (self.float(0xcd) - position.w) * self.float(0xce)).clamp(0., 1.)
+                let color = if !self.options.shading {
+                    Vec4::ONE
+                } else if let Some((light, diffuse, ambient)) = self.options.light {
+                    (Vec3::splat(ambient) + diffuse * normal.dot(light).max(0.)).extend(1.)
+                } else {
+                    (rgba(self.reg[0x5c]) + amount * rgba(0x7f7f7f))
+                        .min(Vec4::ONE)
+                        .with_w(1.)
+                };
+                let fog = if self.options.fog && self.reg[0x1f] != 0 && self.reg[0xce] != 0 {
+                    (1. - (self.float(0xcd) - position.w / self.options.distance)
+                        * self.float(0xce))
+                    .clamp(0., 1.)
                 } else {
                     0.
                 };
                 Vertex {
+                    local: p,
+                    normal: m.transform_vector3(v.normal.into()).normalize_or_zero(),
                     position,
                     uv: v.uv.into(),
                     color,
@@ -722,6 +1296,17 @@ impl Raster<'_> {
             self.triangle(vertices, false);
         }
         self.material = None;
+    }
+}
+
+impl Model {
+    fn offset(self, joint: usize) -> Vec3 {
+        match joint {
+            10 | 11 | 27 | 28 => self.offsets[0],
+            1 | 2 | 20 | 21 | 24 => self.offsets[1],
+            3..=9 | 12..=19 => self.offsets[3],
+            _ => Vec3::ZERO,
+        }
     }
 }
 

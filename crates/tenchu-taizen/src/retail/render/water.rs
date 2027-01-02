@@ -228,6 +228,13 @@ impl Game {
         self.put_f32(v + field::TextureVertex_z, z);
     }
     pub(crate) fn drawWater(&self, task: i32) {
+        let start = self.display.cursor.get() as usize;
+        self.drawWaterCommands(task);
+        self.display
+            .water
+            .set((start, self.display.cursor.get() as usize));
+    }
+    fn drawWaterCommands(&self, task: i32) {
         let locals = self.locals(96);
         let mut state: i32 = 0;
         let position = locals.at(0);

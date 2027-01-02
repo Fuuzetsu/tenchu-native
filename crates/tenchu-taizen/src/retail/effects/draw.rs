@@ -27,6 +27,23 @@ impl Game {
         self.put_f32(vertex + field::TextureVertex_z, z);
     }
     pub(crate) fn drawEffect(&self, effect: i32) {
+        let kind = match self.u16(effect + field::Effect_type) {
+            45 | 56 => 0,
+            46..=51 => 1,
+            52..=55 => 2,
+            _ => return self.drawEffectCommands(effect),
+        };
+        let start = self.display.cursor.get();
+        self.drawEffectCommands(effect);
+        let end = self.display.cursor.get();
+        if end > start {
+            self.display
+                .blood
+                .borrow_mut()
+                .push((start as usize, end as usize, kind));
+        }
+    }
+    fn drawEffectCommands(&self, effect: i32) {
         let locals = self.locals(2240);
         let mut count: i32 = 0;
         let mut front: i32 = 0;

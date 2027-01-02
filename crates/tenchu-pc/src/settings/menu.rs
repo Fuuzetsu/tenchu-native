@@ -7,6 +7,7 @@ use tenchu_core::effects::RumbleAction;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Item {
+    Taizen(super::taizen::Control),
     Tenchu2Difficulty,
     Tenchu2Cinematics,
     Tenchu2Missions,
@@ -410,9 +411,14 @@ pub enum Item {
 
 impl Item {
     pub fn button(self) -> bool {
+        if let Self::Taizen(control) = self {
+            return control.button();
+        }
         matches!(
             self,
-            Self::Tenchu2Missions
+            Self::MoveActor
+                | Self::ActorPosition
+                | Self::Tenchu2Missions
                 | Self::Tenchu2Diagnostics
                 | Self::Tenchu2Launcher
                 | Self::UseBandage
@@ -3025,7 +3031,7 @@ pub fn rows_for(
             (
                 Item::FollowActor,
                 "Follow selected actor",
-                on(d.camera_actor.is_some()),
+                on(d.camera_actor.is_some() || d.follow_camera.is_some()),
                 "Orbit the selected actor with RMB/right stick, including after death. Player input stays enabled; F2 returns to the game camera.",
             ),
             (
@@ -3759,6 +3765,10 @@ pub fn rows_for(
             )
         });
         entries.splice(..0, chances);
+    }
+    if runtime == super::runtime::Runtime::Taizen {
+        entries.retain(|e| runtime.unavailable(e.0).is_none());
+        super::taizen::rows(page, s, &mut entries);
     }
     entries
         .into_iter()

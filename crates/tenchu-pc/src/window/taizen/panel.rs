@@ -1,51 +1,161 @@
 use super::*;
+use crate::{
+    campaign::Action,
+    controls,
+    settings::{
+        self,
+        menu::{Item, Page},
+        overlay::{self, Edit},
+        runtime::Runtime,
+        taizen,
+    },
+};
+
+const RUNTIME: Runtime = Runtime::Taizen;
 
 #[derive(PartialEq, Eq, Clone, Copy)]
-pub(super) enum Page {
-    Settings,
+pub(super) enum Dialog {
     Missions,
-    Controls,
-    Saves,
-    Games,
+    Randomizer,
+    Audio,
+    Assets,
+    Exit,
+    Benchmark,
+}
+
+pub(super) struct Shuffle {
+    seed: String,
+    round: u32,
+    shuffle_missions: bool,
+    heroes: usize,
+    assignments: bool,
+    position: usize,
+}
+
+impl Default for Shuffle {
+    fn default() -> Self {
+        Self {
+            seed: "Shinobi".into(),
+            round: 1,
+            shuffle_missions: true,
+            heroes: 1,
+            assignments: true,
+            position: 1,
+        }
+    }
+}
+impl Shuffle {
+    fn stages(&self) -> Vec<(u8, Option<u8>)> {
+        use crate::randomizer::random::Random;
+        let mut order = (0..if self.assignments { 50 } else { 40 }).collect::<Vec<_>>();
+        if self.shuffle_missions {
+            Random::new(&self.seed, self.round, "taizen/missions", 0).shuffle(&mut order);
+        }
+        order
+            .into_iter()
+            .map(|id| {
+                let mut random =
+                    Random::new(&self.seed, self.round, "taizen/character", u32::from(id));
+                let character = match self.heroes {
+                    0 => None,
+                    1 => Some(Game::story_character(random.index(5) as u8 * 8)),
+                    _ => Some(random.index(33) as u8),
+                };
+                (id, character)
+            })
+            .collect()
+    }
+}
+impl Session {
+    pub(super) fn randomize(&mut self) {
+        if !self.modal() {
+            self.dialog = Some(Dialog::Randomizer);
+            self.controls.clear();
+        }
+    }
+    fn randomizer_ui(&mut self, ui: &mut egui::Ui) {
+        let r = &mut self.randomizer;
+        ui.horizontal(|ui| {
+            ui.label("Seed");
+            ui.text_edit_singleline(&mut r.seed);
+            ui.label("Round");
+            ui.add(egui::DragValue::new(&mut r.round).range(1..=99999));
+            if ui.button("Shuffle again").clicked() {
+                r.round = r.round % 99999 + 1;
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut r.shuffle_missions, "Shuffle missions");
+            ui.checkbox(&mut r.assignments, "Include assignments");
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Play as");
+            for (i, label) in ["Story character", "Random lead", "Any of 33"]
+                .iter()
+                .enumerate()
+            {
+                ui.selectable_value(&mut r.heroes, i, *label);
+            }
+        });
+        let stages = r.stages();
+        r.position = r.position.clamp(1, stages.len());
+        ui.separator();
+        ui.label("Choose a stage to practice. The campaign and editor saves stay unchanged.");
+        ui.add(egui::Slider::new(&mut r.position, 1..=stages.len()).text("Stage"));
+        let (id, character) = stages[r.position - 1];
+        let label = |id, character: Option<u8>| {
+            format!(
+                "{}  ·  {}",
+                mission(id),
+                hero(character.unwrap_or_else(|| Game::story_character(id)))
+            )
+        };
+        let launch = ui
+            .button(format!("Play  ·  {}", label(id, character)))
+            .clicked();
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .id_salt("taizen-order")
+            .max_height(170.)
+            .show(ui, |ui| {
+                for (i, &(m, h)) in stages.iter().enumerate() {
+                    ui.selectable_value(
+                        &mut r.position,
+                        i + 1,
+                        format!("{:02}   {}", i + 1, label(m, h)),
+                    );
+                }
+            });
+        if launch {
+            self.mission = id;
+            self.character = character;
+            if let Err(e) = self.restart(Some(id)) {
+                self.panel.notice = e;
+            }
+        }
+    }
+}
+
+#[test]
+fn shuffling_keeps_every_mission_and_preserves_independent_character_rolls() {
+    let mut options = Shuffle {
+        heroes: 2,
+        ..Default::default()
+    };
+    let mut plan = options.stages();
+    assert_eq!(options.stages(), plan);
+    options.shuffle_missions = false;
+    assert_ne!(options.stages(), plan);
+    plan.sort_unstable();
+    assert_eq!(options.stages(), plan);
+    assert!(plan.iter().all(|(_, c)| c.is_some_and(|id| id < 33)));
 }
 
 pub(super) fn hero(id: u8) -> String {
-    const NAMES: [&str; 33] = [
-        "Rin",
-        "Ayame",
-        "Rikimaru",
-        "Tesshu",
-        "Tatsumaru",
-        "Onikage",
-        "Jyuzou",
-        "Shinogi",
-        "Shou",
-        "Ranzou",
-        "Jinnai",
-        "Tajima",
-        "Yuge",
-        "Mr. D",
-        "Mifuyu",
-        "Gohda",
-        "Sekiya",
-        "Kiku",
-        "Ikomaya",
-        "Ogin",
-        "Echigoya",
-        "Mistress",
-        "Magistrate",
-        "Ronin",
-        "Samurai",
-        "Ninja",
-        "Kunoichi",
-        "Ex Ninja",
-        "Ex Kunoichi",
-        "Villager",
-        "Armored samurai",
-        "Masseur",
-        "Woman",
-    ];
-    NAMES.get(id as usize).unwrap_or(&"Unknown").to_string()
+    taizen::NAMES
+        .get(usize::from(id))
+        .unwrap_or(&"Unknown")
+        .to_string()
 }
 fn mission(id: u8) -> String {
     if id < 40 {
@@ -118,281 +228,19 @@ impl Session {
             self.game.select_save(None);
         }
     }
-    pub(super) fn menu(&mut self, ctx: &egui::Context) {
-        if self.page.is_none() && self.game.save_request().is_none() {
-            let message = self
-                .toast
-                .as_ref()
-                .filter(|(time, _)| time.elapsed() < Duration::from_secs(3))
-                .map(|(_, text)| text.as_str())
-                .or_else(|| {
-                    self.paused
-                        .then_some("Paused   ·   F3 Resume   ·   F4 Step")
-                });
-            if let Some(text) = message {
-                egui::Area::new("taizen-status".into())
-                    .anchor(egui::Align2::CENTER_TOP, [0., 10.])
-                    .show(ctx, |ui| {
-                        egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(text));
-                    });
-            }
-            return;
-        }
-        let bounds = ctx.screen_rect();
-        ctx.layer_painter(egui::LayerId::background()).rect_filled(
-            bounds,
-            0.,
-            egui::Color32::from_black_alpha(145),
-        );
-        egui::Window::new("Tenchu    ·    Shinobi Taizen")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .default_width(490.)
-            .max_width(bounds.width() - 40.)
-            .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing = egui::vec2(9., 7.);
-                ui.spacing_mut().button_padding = egui::vec2(9., 5.);
-                if self.practice_mission.is_some() {
-                    ui.label("Practice saves are temporary. Return to title here to resume your campaign.");
-                }
-                if let Some(req) = self.game.save_request() {
-                    self.files(ui, req);
-                    return;
-                }
-                ui.horizontal(|ui| {
-                    for (label, page) in [
-                        ("Settings", Page::Settings),
-                        ("Missions", Page::Missions),
-                        ("Controls", Page::Controls),
-                        ("Saves", Page::Saves),
-                        ("Games", Page::Games),
-                    ] {
-                        ui.selectable_value(&mut self.page, Some(page), label);
-                    }
-                });
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .max_height((bounds.height() - 180.).max(100.))
-                    .show(ui, |ui| {
-                        match self.page {
-                            Some(Page::Settings) => self.options(ui),
-                            Some(Page::Saves) => self.states(ui),
-                            Some(Page::Missions) => self.missions(ui),
-                            Some(Page::Controls) => {
-                                if ui.button("Edit keyboard and controller bindings").clicked() {
-                                    self.controls.editor.open = true;
-                                }
-                                ui.label("Click the right stick for F1. Use the D-pad to move, Cross to select and Circle to close.");
-                                ui.label("Keyboard defaults   ·   PlayStation controls");
-                                egui::Grid::new("controls").striped(true).show(ui, |ui| {
-                                    for (a, b) in [
-                                        ("W A S D", "Analog stick"),
-                                        ("Arrow keys", "Directional buttons"),
-                                        ("Space  /  Shift", "Cross  /  Circle"),
-                                        ("J  /  E", "Square  /  Triangle"),
-                                        ("Q  /  K", "L  /  R"),
-                                        ("P  /  M", "Start  /  Select"),
-                                        ("Enter  /  Backspace", "Confirm  /  Back"),
-                                        ("F1  /  F6", "Settings  /  Missions"),
-                                        ("F3  /  F4", "Pause or resume  /  Advance one tick"),
-                                        ("F8  /  F9", "Filter  /  Screenshot"),
-                                        ("F11  /  F12", "Save state  /  Load state"),
-                                    ] {
-                                        ui.strong(a);
-                                        ui.label(b);
-                                        ui.end_row();
-                                    }
-                                });
-                            }
-                            Some(Page::Games) => {
-                                ui.label("Switch games. Unsaved mission progress will be lost.");
-                                for title in Destination::ALL {
-                                    if title != Destination::Taizen
-                                        && ui.button(title.name()).clicked()
-                                    {
-                                        self.destination = Some(title)
-                                    }
-                                }
-                            }
-                            None => {}
-                        }
-                        if !self.notice.is_empty() {
-                            ui.colored_label(egui::Color32::LIGHT_YELLOW, &self.notice);
-                        }
-                    });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    if ui.button("Resume").clicked() {
-                        self.paused = false;
-                        self.page = None;
-                    }
-                    if ui.button("Return to title").clicked()
-                        && let Err(e) = self.restart(None)
-                    {
-                        self.notice = e;
-                    }
-                    if ui.button("Fullscreen").clicked() {
-                        self.fullscreen = true;
-                    }
-                    if ui.button("Quit").clicked() {
-                        self.close = true;
-                    }
-                });
-            });
-    }
-    fn options(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Language and resources");
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt("lang")
-                .selected_text(self.settings.language.name())
-                .show_ui(ui, |ui| {
-                    for &l in self.game.assets().languages() {
-                        ui.selectable_value(&mut self.settings.language, l, l.name());
-                    }
-                });
-            #[cfg(not(target_os = "android"))]
-            if ui.button("Connect Time of the Assassins…").clicked()
-                && let Some(path) = rfd::FileDialog::new()
-                    .add_filter("UMD image", source::DISC_EXTENSIONS)
-                    .pick_file()
-            {
-                match import(&path) {
-                    Ok(disc) => {
-                        self.game.connect(disc);
-                        self.notice = "Five additional languages connected.".into()
-                    }
-                    Err(e) => self.notice = e,
-                }
-            }
-        });
-        if self.settings.language != self.game.language()
-            && ui.button("Apply language and return to title").clicked()
-            && let Err(e) = self.restart(None).and_then(|_| self.settings_changed())
-        {
-            self.notice = e;
-        }
-        ui.separator();
-        let mut changed = ui
-            .checkbox(&mut self.settings.smooth, "Smooth display scaling")
-            .changed();
-        changed |= ui
-            .checkbox(&mut self.settings.integer_scale, "Integer display scaling")
-            .changed();
-        changed |= ui
-            .checkbox(&mut self.settings.swap, "Swap Cross and Circle in menus")
-            .changed();
-        changed |= ui
-            .checkbox(&mut self.settings.muted, "Mute audio")
-            .changed();
-        ui.separator();
-        ui.collapsing("Touch controls", |ui| {
-            use crate::touch::Visibility;
-            let touch = &mut self.settings.touch;
-            ui.horizontal(|ui| {
-                changed |= ui
-                    .selectable_value(&mut touch.visibility, Visibility::Auto, "Auto")
-                    .changed();
-                changed |= ui
-                    .selectable_value(&mut touch.visibility, Visibility::Always, "Always")
-                    .changed();
-                changed |= ui
-                    .selectable_value(&mut touch.visibility, Visibility::Hidden, "Hidden")
-                    .changed();
-            });
-            changed |= ui
-                .add(egui::Slider::new(&mut touch.opacity, 10..=100).text("Opacity"))
-                .changed();
-            changed |= ui
-                .add(egui::Slider::new(&mut touch.size, 60..=140).text("Size"))
-                .changed();
-            changed |= ui.checkbox(&mut touch.left_handed, "Left-handed").changed();
-        });
-        ui.strong("Character appearance");
-        let old = self.settings.wardrobe;
-        ui.horizontal(|ui| {
-            for (name, model) in [
-                ("Player", &mut self.settings.wardrobe.player),
-                ("Other actors", &mut self.settings.wardrobe.others),
-            ] {
-                ui.label(name);
-                egui::ComboBox::from_id_salt(name)
-                    .width(120.)
-                    .selected_text(model.map(hero).unwrap_or_else(|| "Original".into()))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(model, None, "Original");
-                        for id in 0..33 {
-                            ui.selectable_value(model, Some(id), hero(id));
-                        }
-                    });
-            }
-        });
-        if old != self.settings.wardrobe {
-            if let Err(e) = self.game.set_wardrobe(self.settings.wardrobe) {
-                self.settings.wardrobe = old;
-                self.notice = e;
-            } else {
-                changed = true;
+
+    fn audio(&mut self, ui: &mut egui::Ui) {
+        use crate::audio::replacements::Event;
+        let mut events = Vec::new();
+        self.mission_music.show(ui, &mut events, false);
+        for event in events {
+            match event {
+                Event::MissionPreview => self.media.preview(self.mission_music.clip().cloned()),
+                Event::Stop => self.media.preview(None),
+                _ => {}
             }
         }
-        if let Some(discs) = self.roster.load(Destination::Taizen, false) {
-            let selected = &mut self.settings.imported;
-            let previous = selected.clone();
-            let names = discs
-                .library
-                .bodies
-                .iter()
-                .filter(|b| b.parts.len() == 15 && b.has_player_texture())
-                .map(|b| (&b.id, &b.name))
-                .chain(discs.external.iter().map(|(label, m)| (&m.id, label)))
-                .collect::<Vec<_>>();
-            let current = names
-                .iter()
-                .find(|(id, _)| *id == selected)
-                .map_or("Taizen outfit", |(_, name)| name.as_str());
-            egui::ComboBox::from_label("Imported player")
-                .width(228.)
-                .selected_text(current)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(selected, String::new(), "Taizen outfit");
-                    for (id, label) in names {
-                        let source = crate::visuals::appearance::picker::Source::of(id);
-                        ui.selectable_value(
-                            selected,
-                            id.clone(),
-                            format!("{label} · {}", source.name()),
-                        );
-                    }
-                });
-            if !discs.errors.is_empty() {
-                ui.collapsing("Disc library notices", |ui| {
-                    ui.label(discs.errors.join("\n"));
-                });
-            }
-            if previous != *selected {
-                if let Err(e) = self.apply_character() {
-                    self.settings.imported = previous;
-                    self.notice = e;
-                } else {
-                    changed = true;
-                }
-            }
-        } else {
-            ui.label("Loading connected characters…");
-        }
-        ui.separator();
-        ui.collapsing("Mission music from connected games", |ui| {
-            use crate::audio::replacements::Event;
-            let mut events = Vec::new();
-            self.mission_music.show(ui, &mut events, false);
-            for event in events {
-                match event {
-                    Event::MissionPreview => self.media.preview(self.mission_music.clip().cloned()),
-                    Event::Stop => self.media.preview(None),
-                    _ => {}
-                }
-            }
-        });
+        let mut changed = false;
         if let Some(track) = self.game.music() {
             ui.horizontal(|ui| {
                 ui.label(format!("Music   {track}"));
@@ -402,26 +250,22 @@ impl Session {
                         .add_filter("Audio", &["wav", "flac", "ogg", "mp3", "at3"])
                         .pick_file()
                 {
-                    self.settings.tracks.insert(track.clone(), path);
+                    self.settings.taizen.tracks.insert(track.clone(), path);
                     self.media.reset();
                     changed = true;
                 }
-                if self.settings.tracks.contains_key(&track) && ui.button("Original").clicked() {
-                    self.settings.tracks.remove(&track);
+                if self.settings.taizen.tracks.contains_key(&track)
+                    && ui.button("Original").clicked()
+                {
+                    self.settings.taizen.tracks.remove(&track);
                     self.media.reset();
                     changed = true;
                 }
             });
         }
-        #[cfg(not(target_os = "android"))]
-        {
-            changed |= self.texture_settings(ui);
-        }
+
         if changed {
-            self.update = true;
-            if let Err(e) = self.settings_changed() {
-                self.notice = e;
-            }
+            self.save();
         }
     }
     fn missions(&mut self, ui: &mut egui::Ui) {
@@ -452,7 +296,7 @@ impl Session {
         if ui.button("Choose equipment").clicked()
             && let Err(e) = self.restart(Some(self.mission))
         {
-            self.notice = e;
+            self.panel.notice = e;
         }
         ui.separator();
         ui.strong("Local multiplayer");
@@ -464,7 +308,377 @@ impl Session {
         if ui.button("Open two linked lobbies").clicked()
             && let Err(e) = self.multiplayer()
         {
-            self.notice = e;
+            self.panel.notice = e;
         }
+    }
+}
+
+impl Session {
+    pub(super) fn save(&mut self) {
+        self.update = true;
+        if let Err(error) = self.settings_changed() {
+            self.notify(error);
+        }
+    }
+    pub(super) fn notify(&mut self, message: String) {
+        if self.tools_open() {
+            self.panel.notice = message;
+        } else {
+            self.toast = Some((Instant::now(), message));
+        }
+    }
+    pub(super) fn tools_open(&self) -> bool {
+        self.multiplayer.open
+            || self.panel.open
+            || self.dialog.is_some()
+            || self.game.save_request().is_some()
+            || self.report_save.active()
+    }
+    pub(super) fn modal(&self) -> bool {
+        self.controls.editor.open
+            || self.presets.open
+            || self.panel.campaigns.open
+            || self.panel.touch_controls
+            || self.dialog.is_some()
+            || self.game.save_request().is_some()
+    }
+    pub(super) fn close_tools(&mut self) {
+        self.panel.open = false;
+        self.panel.search.clear();
+        self.panel.campaigns.open = false;
+        self.panel.touch_controls = false;
+        self.dialog = None;
+        self.presets.open = false;
+        self.controls.clear();
+        self.media.preview(None);
+    }
+    pub(super) fn back(&mut self) {
+        if self.game.save_request().is_some() {
+            if self.confirm.take().is_none() {
+                self.game.select_save(None);
+            }
+        } else if self.dialog.take().is_some() {
+            self.media.preview(None);
+        } else if self.panel.campaigns.open {
+            self.panel.campaigns.open = false;
+        } else if self.presets.open {
+            self.presets.open = false;
+        } else if self.panel.layout_editor.take().is_some() {
+        } else if self.panel.touch_controls {
+            self.panel.touch_controls = false;
+        } else if self.panel.edit.take().is_none() && !self.panel.search.clear() {
+            if self.panel.open {
+                self.close_tools();
+            } else if self.debug.click_kill
+                || self.debug.click_teleport
+                || self.debug.teleport_armed
+            {
+                self.debug.click_kill = false;
+                self.debug.click_teleport = false;
+                self.debug.teleport_armed = false;
+                self.debug.pick_actor_position = false;
+            } else if self.debug.camera.is_some() || self.debug.follow_camera.is_some() {
+                self.debug.return_camera();
+                self.practice = Default::default();
+                self.update = true;
+            } else {
+                self.toggle_settings();
+            }
+        }
+        self.controls.clear();
+    }
+    pub(super) fn toggle_settings(&mut self) {
+        if self.tools_open() {
+            self.back();
+            return;
+        }
+        self.panel.open = true;
+        self.panel.notice = if self.practice_mission.is_some() {
+            "Practice uses temporary saves. Use Tools to return to the title.".into()
+        } else {
+            String::new()
+        };
+        self.controls.clear();
+    }
+    pub(super) fn quick(&mut self) {
+        if self.dialog == Some(Dialog::Missions) {
+            self.back();
+        } else if !self.modal() {
+            self.dialog = Some(Dialog::Missions);
+            self.controls.clear();
+        }
+    }
+    pub(super) fn pause(&mut self, step: bool) {
+        if self.rewind.preview
+            && let Err(e) = self.branch_rewind()
+        {
+            self.notify(e);
+            return;
+        }
+        self.close_tools();
+        self.step = step;
+        self.paused = step || !self.paused;
+    }
+    fn page(&mut self, delta: i32) {
+        let pages = RUNTIME.pages();
+        let page = settings::edit::cycle(self.panel.page, pages, delta);
+        self.panel.select_page(page);
+    }
+    fn rows(&self) -> Vec<settings::menu::Row> {
+        settings::menu::rows_for(
+            RUNTIME,
+            self.panel.page,
+            &self.settings,
+            &self.debug,
+            self.paused,
+        )
+    }
+    fn navigate(&mut self, action: Action) {
+        if matches!(action, Action::Back) {
+            self.back();
+            return;
+        }
+        let rows = self.rows();
+        self.panel.row = self.panel.row.min(rows.len().saturating_sub(1));
+        if let Some(row) = rows.get(self.panel.row)
+            && let Some(delta) = self.panel.action(action, rows.len())
+            && (!row.item.button() || matches!(action, Action::Confirm | Action::Start))
+        {
+            self.edit(Edit::Change(row.item, delta));
+        }
+    }
+    pub(super) fn controller(&mut self, pressed: u16, events: &mut Vec<egui::Event>) {
+        use tenchu_kurenai::input as pad;
+        if pressed & pad::R3 != 0 {
+            self.toggle_settings();
+            return;
+        }
+        if self.controls.capturing() {
+            return;
+        }
+        let command =
+            controls::gamepad_command(pressed, false, false, self.settings.menu_buttons());
+        if self.modal() {
+            let Some(controls::Command::Menu(action)) = command else {
+                return;
+            };
+            let (key, shift) = match action {
+                Action::Back => {
+                    if self.controls.editor.open {
+                        self.controls.editor_key(KeyCode::Escape);
+                    } else {
+                        self.back();
+                    }
+                    return;
+                }
+                Action::Up | Action::Left => (egui::Key::Tab, true),
+                Action::Down | Action::Right => (egui::Key::Tab, false),
+                Action::Start | Action::Confirm => (egui::Key::Enter, false),
+                _ => return,
+            };
+            for pressed in [true, false] {
+                events.push(egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: egui::Modifiers {
+                        shift,
+                        ..Default::default()
+                    },
+                });
+            }
+        } else if pressed & pad::L1 != 0 {
+            self.page(-1);
+        } else if pressed & pad::R1 != 0 {
+            self.page(1);
+        } else if let Some(controls::Command::Menu(action)) = command {
+            self.navigate(action);
+        }
+    }
+    fn navigation(&mut self, ctx: &egui::Context) {
+        use egui::{Key as K, Modifiers as M};
+        if self.modal() || self.panel.search.active() || ctx.wants_keyboard_input() {
+            return;
+        }
+        ctx.input_mut(|keys| {
+            if keys.consume_key(M::SHIFT, K::Tab) || keys.consume_key(M::NONE, K::PageUp) {
+                self.page(-1);
+            }
+            if keys.consume_key(M::NONE, K::Tab) || keys.consume_key(M::NONE, K::PageDown) {
+                self.page(1);
+            }
+            if keys.consume_key(M::NONE, K::R)
+                && self.panel.can_reset_selected()
+                && let Some(item) = self
+                    .panel
+                    .hovered
+                    .or_else(|| self.rows().get(self.panel.row).map(|row| row.item))
+            {
+                self.edit(Edit::Reset(item));
+            }
+            for (key, action) in [
+                (K::ArrowUp, Action::Up),
+                (K::ArrowDown, Action::Down),
+                (K::ArrowLeft, Action::Left),
+                (K::ArrowRight, Action::Right),
+                (K::Space, Action::Confirm),
+                (K::Enter, Action::Confirm),
+            ] {
+                if keys.consume_key(M::NONE, key) {
+                    self.navigate(action);
+                }
+            }
+        });
+    }
+    pub(super) fn menu(&mut self, ctx: &egui::Context) {
+        if self.multiplayer.active() {
+            if let Some(event) = self.multiplayer.show(ctx, || self.clipboard.take()) {
+                self.room_action(event);
+            }
+        } else if let Some(req) = self.game.save_request() {
+            if settings::surface::editor(
+                ctx,
+                "Shinobi Taizen · Save data",
+                "taizen-files",
+                [480., 385.],
+                |ui| self.files(ui, req),
+            ) {
+                self.back();
+            }
+        } else if let Some(dialog) = self.dialog {
+            let title = match dialog {
+                Dialog::Audio => "Custom audio",
+                Dialog::Assets => "Visual assets",
+                Dialog::Exit => "Quit Shinobi Taizen?",
+                Dialog::Randomizer => "Randomizer · Shinobi Taizen",
+                Dialog::Missions => "Quick launcher · Shinobi Taizen",
+                Dialog::Benchmark => "Benchmarks · Shinobi Taizen",
+            };
+            let mut done = false;
+            let closed = settings::surface::editor(ctx, title, "taizen-tool", [630., 450.], |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    match dialog {
+                        Dialog::Missions => self.missions(ui),
+                        Dialog::Randomizer => self.randomizer_ui(ui),
+                        Dialog::Audio => self.audio(ui),
+                        Dialog::Assets => {
+                            #[cfg(not(target_os = "android"))]
+                            if self.texture_settings(ui) {
+                                self.save();
+                            }
+                            #[cfg(target_os = "android")]
+                            ui.label("Load PNGs using the desktop texture manager.");
+                        }
+                        Dialog::Benchmark => self.benchmark_ui(ui),
+                        Dialog::Exit => {
+                            ui.label("Unsaved progress will be lost.");
+                            if ui.button("Quit").clicked() {
+                                self.close = true;
+                            }
+                        }
+                    }
+                    if !self.panel.notice.is_empty() {
+                        ui.colored_label(crate::ui::theme::AMBER, &self.panel.notice);
+                    }
+                    ui.separator();
+                    done = ui.button("Back").clicked();
+                });
+            });
+            if (done || closed) && self.dialog.is_some() {
+                self.back();
+            }
+        } else if self.panel.open || self.rewind.preview {
+            if self.panel.open {
+                self.navigation(ctx);
+                if self.panel.page == Page::PlayerModel
+                    && self.panel.player_models.len() == 1
+                    && let Some(discs) = self.roster.load(Destination::Taizen, false)
+                {
+                    discs.populate(&mut self.panel, false);
+                    if !discs.errors.is_empty() {
+                        self.panel.notice = discs.errors.join("\n");
+                    }
+                }
+                self.refresh_practice();
+            }
+            let open = self.panel.open;
+            let edits = overlay::show(
+                ctx,
+                &mut self.panel,
+                overlay::State {
+                    runtime: RUNTIME,
+                    settings: &self.settings,
+                    debug: &self.debug,
+                    paused: self.paused,
+                    lights: 0,
+                    samples: &[1],
+                },
+                Some(&self.presets.library),
+                None,
+            );
+            if open && !self.panel.open {
+                self.close_tools();
+            }
+            for edit in edits {
+                self.edit(edit);
+            }
+            if let Some(choice) = self.presets.show(ctx, &self.settings) {
+                self.edit(Edit::Preset(choice));
+            }
+            self.controls.show_bindings(ctx);
+        } else if !self.debug.photo_mode {
+            if self.settings.show_fps {
+                egui::Area::new("taizen-fps".into())
+                    .anchor(egui::Align2::RIGHT_TOP, [-12., 12.])
+                    .show(ctx, |ui| {
+                        ui.label(format!("{:.0} FPS · Tick {}", self.fps, self.game.frame()));
+                    });
+            }
+            let message = self
+                .toast
+                .as_ref()
+                .filter(|(time, _)| time.elapsed() < Duration::from_secs(3))
+                .map(|(_, text)| text.as_str())
+                .or_else(|| {
+                    self.paused
+                        .then_some("Paused   ·   F3 Resume   ·   F4 Step")
+                });
+            if let Some(text) = message {
+                egui::Area::new("taizen-status".into())
+                    .anchor(egui::Align2::CENTER_TOP, [0., 10.])
+                    .show(ctx, |ui| {
+                        egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(text));
+                    });
+            }
+        }
+        if self.settings.show_performance && !self.debug.photo_mode {
+            let mut visible = true;
+            self.performance
+                .show(ctx, &mut visible, self.panel.open, false, false);
+            if !visible {
+                self.edit(Edit::Change(Item::Performance, 1));
+            }
+        }
+        if self.panel.touch_controls {
+            self.touch.suspend();
+        } else {
+            let mode = if self.debug.camera.is_some() {
+                crate::touch::Mode::FreeCamera
+            } else if self.paused {
+                crate::touch::Mode::Paused
+            } else if self.game.menu_controls() {
+                crate::touch::Mode::Menus
+            } else {
+                crate::touch::Mode::Gameplay
+            };
+            let tools = self.tools_open();
+            self.touch
+                .layout(ctx.screen_rect(), self.settings.touch, mode, tools, false);
+            if !self.debug.photo_mode || tools {
+                self.touch.paint(ctx, self.settings.touch);
+            }
+        }
+        self.controls.touch(self.touch.sample());
     }
 }

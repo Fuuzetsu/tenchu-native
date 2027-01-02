@@ -49,6 +49,13 @@ impl Game {
         self.put_f32(vertex + field::TextureVertex_z, z);
     }
     pub(crate) fn drawShadows(&self, task: i32) {
+        let start = self.display.cursor.get() as usize;
+        self.drawShadowCommands(task);
+        self.display
+            .shadow
+            .set((start, self.display.cursor.get() as usize));
+    }
+    fn drawShadowCommands(&self, task: i32) {
         let locals = self.locals(64);
         let mut i: i32 = 0;
         let mut vertices: i32 = 0;

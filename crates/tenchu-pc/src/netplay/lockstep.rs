@@ -75,7 +75,7 @@ impl Pair {
     fn new(title: Title, slot: u16, configuration: Configuration, socket: Socket) -> Result<Self> {
         let rate = match title {
             Title::Darkness | Title::Kurenai => 60,
-            Title::Tenchu2 => 30,
+            Title::Tenchu2 | Title::Taizen => 30,
             Title::Gaisen => return Err("Gaisen uses rollback sessions".into()),
         };
         let mut builder = SessionBuilder::<Config>::new()

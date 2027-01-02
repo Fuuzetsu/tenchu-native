@@ -188,9 +188,13 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     );
     Ok(())
 }
-pub(super) fn capture(game: &Game, art: &Artwork) -> Result<()> {
+pub(super) fn capture(size: [usize; 2], pixels: &[u8]) -> Result<()> {
     let path = crate::capture::screenshot_path("taizen")?;
-    write_png(&path, game, art)?;
+    encode(
+        std::fs::File::create(&path).map_err(|e| e.to_string())?,
+        size.map(|x| x as u32),
+        pixels,
+    )?;
     println!("Saved {}", path.display());
     Ok(())
 }

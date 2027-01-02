@@ -1,5 +1,6 @@
 mod experiment;
 mod menu_buttons;
+pub mod taizen;
 pub use experiment::Experiment;
 pub use menu_buttons::MenuButtons;
 pub(crate) mod behavior;
@@ -79,6 +80,8 @@ impl KurenaiSplit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    #[serde(skip)]
+    pub taizen: taizen::Options,
     #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub pinned_settings: std::collections::BTreeSet<String>,
     pub network_name: String,
@@ -229,6 +232,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            taizen: Default::default(),
             pinned_settings: Default::default(),
             network_name: "Ninja".into(),
             experiment: Default::default(),

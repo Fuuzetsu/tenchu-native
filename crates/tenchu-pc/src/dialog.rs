@@ -93,6 +93,7 @@ pub(crate) struct View {
     gpu: egui_wgpu::RenderState,
     pub(crate) input: egui_winit::State,
     size: [u32; 2],
+    vsync: bool,
 }
 
 impl View {
@@ -137,7 +138,15 @@ impl View {
             gpu,
             input,
             size: [0; 2],
+            vsync: true,
         })
+    }
+
+    pub(crate) fn set_vsync(&mut self, enabled: bool) {
+        if enabled != self.vsync {
+            self.vsync = enabled;
+            self.size = [0; 2];
+        }
     }
 
     pub(crate) fn draw(&mut self, content: &mut dyn Content) -> tenchu_assets::Result<bool> {
@@ -153,6 +162,9 @@ impl View {
                 return Err("Cannot configure the dialog surface".into());
             };
             config.format = self.gpu.target_format;
+            if !self.vsync {
+                config.present_mode = wgpu::PresentMode::AutoNoVsync;
+            }
             self.surface.configure(&self.gpu.device, &config);
             self.size = size;
         }

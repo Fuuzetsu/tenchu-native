@@ -64,7 +64,7 @@ struct Movie {
 
 #[derive(Default)]
 pub(super) struct Media {
-    output: Option<Pcm>,
+    pub(super) output: Option<Pcm>,
     custom: Option<tenchu_audio::Music>,
     preview: bool,
     movie: Option<Movie>,
@@ -83,7 +83,13 @@ impl Media {
     pub fn frame(&self) -> Option<&[u8]> {
         self.movie.as_ref().map(|m| m.frame.as_slice())
     }
+    pub fn silence_weather(&mut self) {
+        if let Some(output) = &mut self.output {
+            output.stop_ambience();
+        }
+    }
     pub fn reset(&mut self) {
+        self.silence_weather();
         self.movie = None;
         self.track = None;
         self.music = None;
@@ -105,6 +111,7 @@ impl Media {
         input: Input,
         settings: &Settings,
         mission: &Music,
+        audible: bool,
     ) -> Result<()> {
         self.preview(None);
         if self.movie.is_none() {
@@ -130,14 +137,31 @@ impl Media {
                 }
             }
         }
+        self.mix(g, settings, mission, input.buttons & 8 != 0, audible, false);
+        Ok(())
+    }
+    pub(super) fn mix(
+        &mut self,
+        g: &mut Game,
+        settings: &Settings,
+        mission: &Music,
+        skip: bool,
+        audible: bool,
+        network: bool,
+    ) {
         let mut pcm = [[0f32; 2]; 1600];
+        let master = f32::from(settings.volume) / 100.;
+        let settings = &settings.taizen;
         if let Some(m) = self.movie.as_mut() {
-            if input.buttons & 8 != 0 || m.video.read(&mut m.frame) != m.frame.len() {
+            if skip || m.video.read(&mut m.frame) != m.frame.len() {
                 self.movie = None;
-                return Ok(());
+                return;
             }
             if let Some(audio) = m.sound.as_mut() {
                 audio.read(bytemuck::cast_slice_mut(&mut pcm));
+                for sample in pcm.iter_mut().flatten() {
+                    *sample *= master * f32::from(settings.movies) / 100.;
+                }
             }
         } else {
             let track = g.music();
@@ -179,7 +203,9 @@ impl Media {
                         Ok(m) => self.music = Some(m),
                         Err(e) => {
                             eprintln!("{path}: {e}");
-                            g.music_finished()
+                            if !network {
+                                g.music_finished()
+                            }
                         }
                     }
                 }
@@ -199,23 +225,26 @@ impl Media {
                         self.music = Some(next);
                     } else {
                         self.reset();
-                        g.music_finished();
+                        if !network {
+                            g.music_finished()
+                        };
                     }
                 }
             }
-            let volume = f32::from(g.music_volume()) / 100.;
+            let volume = f32::from(g.music_volume()) * f32::from(settings.music) / 10000.;
+            let effects = f32::from(settings.effects) / 100.;
             for (dest, fx) in pcm.iter_mut().zip(g.audio()) {
                 for i in 0..2 {
-                    dest[i] = (dest[i] * volume + fx[i]).clamp(-1., 1.);
+                    dest[i] = ((dest[i] * volume + fx[i] * effects) * master).clamp(-1., 1.);
                 }
             }
         }
-        if !settings.muted
+        if audible
+            && !settings.muted
             && let Some(output) = &self.output
         {
             output.write(&pcm);
         }
-        Ok(())
     }
 }
 

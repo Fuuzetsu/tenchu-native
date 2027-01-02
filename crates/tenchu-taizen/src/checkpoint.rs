@@ -29,6 +29,20 @@ impl Game {
     }
 
     pub fn checkpoint(&self) -> Result<Checkpoint> {
+        let mut state = self.header()?;
+        state.memory = self.mission_memory().to_vec();
+        Ok(state)
+    }
+
+    /// The page recorder compares slices before copying. Assets and empty
+    /// regions usually remain shared throughout a mission.
+    pub fn mission_memory(&self) -> std::cell::Ref<'_, [u8]> {
+        std::cell::Ref::map(self.memory.borrow(), |mem| {
+            &mem[..crate::wardrobe::FIRST as usize]
+        })
+    }
+
+    pub fn header(&self) -> Result<Checkpoint> {
         if !self.playing()
             || self.u32(data::missionRules) & 4 != 0
             || self.dialog.get().is_some()
@@ -48,7 +62,7 @@ impl Game {
             volume: self.volume.get(),
             looping: self.looping.get(),
             mixer: self.mixer.borrow().clone(),
-            memory: self.memory.borrow()[..crate::wardrobe::FIRST as usize].to_vec(),
+            memory: Vec::new(),
         })
     }
 
@@ -58,10 +72,26 @@ impl Game {
         }
         let mut game = Self::new(assets, state.language)?;
         game.load_saves(saves)?;
-        game.memory.get_mut()[..state.memory.len()].copy_from_slice(&state.memory);
+        game.restore_frame(state)?;
+        Ok(game)
+    }
+
+    pub fn restore_frame(&mut self, mut state: Checkpoint) -> Result<()> {
+        if state.language != self.language || state.memory.len() != crate::wardrobe::FIRST as usize
+        {
+            return Err("Wrong language or size for Taizen frame".into());
+        }
+        let game = self;
+        state
+            .memory
+            .extend_from_slice(&game.memory.get_mut()[crate::wardrobe::FIRST as usize..]);
+        std::mem::swap(game.memory.get_mut(), &mut state.memory);
         if !game.playing() || game.u32(data::missionRules) & 4 != 0 {
+            std::mem::swap(game.memory.get_mut(), &mut state.memory);
             return Err("Expected a solo Taizen mission".into());
         }
+        game.dialog.set(None);
+        game.movie.set(None);
         game.map_sphere.set(state.map_sphere);
         game.transform.set(state.transform);
         game.bounds.set(state.bounds);
@@ -72,6 +102,27 @@ impl Game {
         game.volume.set(state.volume);
         game.looping.set(state.looping);
         game.mixer.replace(state.mixer);
-        Ok(game)
+        Ok(())
+    }
+}
+
+impl Checkpoint {
+    pub fn language(&self) -> Language {
+        self.language
+    }
+    pub fn load_pages(&mut self, pages: impl Iterator<Item = impl AsRef<[u8]>>) -> Result<()> {
+        let size = crate::wardrobe::FIRST as usize;
+        self.memory.clear();
+        self.memory.reserve(size);
+        for page in pages {
+            if page.as_ref().len() > size - self.memory.len() {
+                return Err("Oversized PSP snapshot".into());
+            }
+            self.memory.extend_from_slice(page.as_ref());
+        }
+        if self.memory.len() != size {
+            return Err("Incomplete PSP snapshot".into());
+        }
+        Ok(())
     }
 }

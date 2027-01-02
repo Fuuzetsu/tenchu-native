@@ -15,6 +15,7 @@ pub enum Title {
     Tenchu2,
     Darkness,
     Kurenai,
+    Taizen,
 }
 
 impl Title {
@@ -24,6 +25,7 @@ impl Title {
             Self::Tenchu2 => "Tenchu 2",
             Self::Darkness => "Return from Darkness",
             Self::Kurenai => "Tenchu Kurenai",
+            Self::Taizen => "Shinobi Taizen",
         }
     }
 
@@ -40,6 +42,11 @@ impl Title {
             ) {
                 return Err("The randomizer must match the room's game".into());
             }
+        }
+        if self == Self::Taizen
+            && configuration.options.mission >= tenchu_taizen::Language::ALL.len()
+        {
+            return Err("Invalid Taizen room language.".into());
         }
         if self == Self::Kurenai {
             configuration.kurenai_request()?;

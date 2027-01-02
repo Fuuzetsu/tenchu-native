@@ -2,6 +2,8 @@
 use crate::{
     controls::Controls,
     dialog::{Content, View},
+    performance::{CpuFrame, Performance},
+    settings::{self, Settings},
     source,
     startup::{self, Destination},
     storage::{self, UserFile},
@@ -26,26 +28,17 @@ use winit::{
 
 mod artwork;
 mod command;
+mod display;
+mod edit;
+mod effects;
+mod history;
+mod input;
 mod media;
+mod network;
 mod panel;
+mod practice;
 mod state;
 pub(crate) use command::{Launch, audit, command};
-
-#[derive(Default, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-struct Settings {
-    language: Language,
-    slot: u8,
-    smooth: bool,
-    swap: bool,
-    touch: crate::touch::Settings,
-    muted: bool,
-    wardrobe: tenchu_taizen::Wardrobe,
-    imported: String,
-    artwork: Option<PathBuf>,
-    tracks: std::collections::BTreeMap<String, PathBuf>,
-    integer_scale: bool,
-}
 
 fn optional(path: &Path) -> Result<Option<Vec<u8>>> {
     match storage::read(path) {
@@ -107,7 +100,27 @@ struct Session {
     // A practice game has its own copy of the profile and editor stages.
     practice_mission: Option<u8>,
     save_path: PathBuf,
-    campaigns: crate::campaign_saves::Manager,
+    panel: settings::menu::Menu,
+    store: settings::Store,
+    debug: crate::debug::Debug,
+    presets: settings::library::Manager,
+    dialog: Option<panel::Dialog>,
+    randomizer: panel::Shuffle,
+    report_save: crate::diagnostics::Save,
+    rewind: super::rewind::native::Rewind<Self>,
+    performance: Performance,
+    cpu: CpuFrame,
+    last: Instant,
+    fps: f32,
+    recent: crate::diagnostics::Recent<tenchu_taizen::Input>,
+    practice: practice::Tools,
+    world: effects::World,
+    partner_world: effects::World,
+    multiplayer: super::multiplayer::Multiplayer,
+    room: Option<network::Room>,
+    clipboard: Option<String>,
+    benchmark: display::Benchmark,
+    ctrl: bool,
     paused: bool,
     step: bool,
     toast: Option<(Instant, String)>,
@@ -122,8 +135,6 @@ struct Session {
     media: media::Media,
     mission_music: crate::audio::replacements::mission::Music,
     settings: Settings,
-    page: Option<panel::Page>,
-    notice: String,
     destination: Option<Destination>,
     texture: Option<egui::TextureHandle>,
     update: bool,
@@ -131,19 +142,28 @@ struct Session {
     character: Option<u8>,
     confirm: Option<usize>,
     close: bool,
-    fullscreen: bool,
     capture: bool,
 }
 
 const PERIOD: Duration = Duration::from_nanos(1_000_000_000 / tenchu_taizen::TICK_RATE as u64);
 impl Application {
     pub(super) fn new(mut assets: Assets, launch: Launch) -> Result<Self> {
-        let mut settings: Settings = optional(&UserFile::TaizenSettings.path()?)?
+        let store = settings::Store::new()?;
+        let mut settings = store.load()?;
+        let mut options: settings::taizen::Options = optional(&UserFile::TaizenSettings.path()?)?
             .map(|bytes| serde_json::from_slice(&bytes))
             .transpose()
             .map_err(|e| format!("Taizen preferences: {e}"))?
             .unwrap_or_default();
-        settings.slot = settings.slot.min(4);
+        options.slot = options.slot.min(4);
+        options.resolution = options.resolution.clamp(1, 3);
+        options.music = options.music.min(100);
+        options.effects = options.effects.min(100);
+        options.movies = options.movies.min(100);
+        if let Some(touch) = options.touch.take() {
+            settings.touch = touch;
+        }
+        settings.taizen = options;
         let mut notice = String::new();
         if let Some(path) = launch.europe {
             assets.connect(Localization::open(source::open_disc(&path)?)?);
@@ -153,47 +173,74 @@ impl Application {
                 Err(e) => notice = format!("{}\n{e}", path.display()),
             }
         }
-        if !assets.languages().contains(&settings.language) {
+        settings.taizen.european = assets.languages().len() > 1;
+        if !assets.languages().contains(&settings.taizen.language) {
             notice = "Reconnect Time of the Assassins in F1 to use the saved language.".into();
-            settings.language = Language::Japanese;
+            settings.taizen.language = Language::Japanese;
         }
         if let Some(language) = launch.language {
-            settings.language = language;
+            settings.taizen.language = language;
         }
         let save_path = crate::campaign_saves::Catalog::active_path(state::TITLE.path()?)?;
         let saves = state::profile(&save_path)?;
         let mut game = boot(
             assets,
-            settings.language,
+            settings.taizen.language,
             saves,
             launch.mission,
             launch.character,
             launch.quick,
         )?;
-        game.set_wardrobe(settings.wardrobe)?;
+        game.set_wardrobe(settings.taizen.wardrobe)?;
         if let Some(path) = launch.artwork {
-            settings.artwork = Some(path);
+            settings.taizen.artwork = Some(path);
         }
-        let artwork = match artwork::load(settings.artwork.as_deref()) {
+        let artwork = match artwork::load(settings.taizen.artwork.as_deref()) {
             Ok(art) => art,
             Err(e) => {
                 notice = e;
                 Artwork::new()
             }
         };
-        let page = if launch.quick {
-            Some(panel::Page::Missions)
-        } else if !notice.is_empty() {
-            Some(panel::Page::Settings)
-        } else {
-            None
-        };
+        let mut panel = settings::menu::Menu::indexed();
+        panel.open = !notice.is_empty();
+        panel.notice = notice;
+        panel
+            .player_models
+            .push((String::new(), "Taizen outfit".into()));
+        let mut debug = crate::debug::Debug::default();
+        debug.state_slot = settings.taizen.slot;
+        settings.experiment.restore_tools(&mut debug);
+        if settings.experiment.remember {
+            debug.god_mode = settings.experiment.god_mode;
+            debug.stealth = settings.experiment.stealth;
+        }
         let mut session = Session {
             artwork,
             game,
             practice_mission: launch.mission,
             save_path,
-            campaigns: Default::default(),
+            panel,
+            debug,
+            store,
+            presets: settings::library::Manager::new(UserFile::Presets.path()?),
+            randomizer: Default::default(),
+            dialog: launch.quick.then_some(panel::Dialog::Missions),
+            report_save: Default::default(),
+            rewind: Default::default(),
+            performance: Default::default(),
+            cpu: Default::default(),
+            last: Instant::now(),
+            fps: 0.,
+            recent: Default::default(),
+            practice: Default::default(),
+            world: Default::default(),
+            partner_world: Default::default(),
+            multiplayer: Default::default(),
+            room: None,
+            clipboard: None,
+            benchmark: Default::default(),
+            ctrl: false,
             paused: false,
             step: false,
             toast: None,
@@ -211,8 +258,6 @@ impl Application {
                     .with_extension("music.json"),
             ),
             settings,
-            page,
-            notice,
             destination: None,
             texture: None,
             update: true,
@@ -220,12 +265,11 @@ impl Application {
             character: launch.character,
             confirm: None,
             close: false,
-            fullscreen: false,
             capture: false,
         };
         if let Err(e) = session.apply_character() {
-            session.notice = e;
-            session.page = Some(panel::Page::Settings);
+            session.panel.notice = e;
+            session.panel.open = true;
         }
         Ok(Self {
             view: None,
@@ -239,42 +283,48 @@ impl Application {
         self.session.destination.take()
     }
     pub(super) fn switch_error(&mut self, message: String) {
-        self.session.notice = message;
-        self.session.page = Some(panel::Page::Settings);
+        self.session.panel.notice = message;
+        self.session.panel.open = true;
     }
     pub(super) fn crash_report(&self) -> Result<Vec<u8>> {
-        let g = &self.session.game;
-        Ok(format!(
-            "Shinobi Taizen ULJS-00018, {} frame {}, in mission {}",
-            g.language().name(),
-            g.frame(),
-            g.playing()
-        )
-        .into_bytes())
-    }
-    fn toggle(&mut self, p: panel::Page) {
-        if self.session.campaigns.open {
-            self.session.campaigns.open = false;
-            return;
-        }
-        if self.session.game.save_request().is_some() {
-            return;
-        }
-        self.session.page = (self.session.page != Some(p)).then_some(p);
-        self.session.controls.clear();
+        self.session.report()
     }
     fn inputs(&mut self) -> [Input; 2] {
         let s = &mut self.session;
-        s.controls.poll(self.focused);
+        let walk = s.controls.kurenai_keyboard_walk();
         let pads = s.controls.kurenai_pads();
         let mut inputs = std::array::from_fn(|i| {
             let pad = pads[i].unwrap_or_default();
-            let game = if i == 0 {
+            let game = if let Some(room) = &s.room {
+                &room.games[room.slot]
+            } else if i == 0 {
                 &s.game
             } else {
                 s.peer.as_ref().unwrap_or(&s.game)
             };
-            let [x, y] = pad.left;
+            let [mut x, mut y] = pad.left;
+            if !game.menu_controls() {
+                let stick = glam::Vec2::new(f32::from(x) - 128., f32::from(y) - 128.) / 128.;
+                let magnitude = stick.length();
+                let walking = s.settings.walking;
+                if magnitude < f32::from(s.settings.navigation.deadzone) / 100. {
+                    x = 128;
+                    y = 128;
+                } else if walking.enabled {
+                    let speed = if i == 0 && walk
+                        || pad.buttons & tenchu_kurenai::input::L3 != 0
+                        || magnitude < f32::from(walking.threshold) / 100.
+                    {
+                        64.
+                    } else {
+                        128.
+                    };
+                    [x, y] = stick
+                        .normalize_or_zero()
+                        .to_array()
+                        .map(|v| (128. + v * speed) as u8);
+                }
+            }
             let raw = pad.buttons.swap_bytes();
             // The PSP has one shoulder button per side. Accept both pairs.
             let mut bits = (raw & !0xc00) | ((raw & 0xc00) >> 2);
@@ -289,7 +339,7 @@ impl Application {
                 } else if x > 202 {
                     bits |= 32
                 }
-                if s.settings.swap ^ game.european_buttons() {
+                if s.settings.taizen.swap ^ game.european_buttons() {
                     bits = (bits & !0x6000) | ((bits & 0x2000) << 1) | ((bits & 0x4000) >> 1);
                 }
             }
@@ -300,139 +350,13 @@ impl Application {
             }
         });
         if s.controls.held(KeyCode::Enter) {
-            inputs[0].buttons |= if s.game.at_title() { 8 } else { 0x2000 }
+            let local = s.room.as_ref().map_or(&s.game, |r| &r.games[r.slot]);
+            inputs[0].buttons |= if local.at_title() { 8 } else { 0x2000 }
         }
         if s.controls.held(KeyCode::Backspace) {
             inputs[0].buttons |= 0x4000
         }
         inputs
-    }
-    fn menu_input(&mut self) {
-        use tenchu_kurenai::input as pad;
-        let s = &mut self.session;
-        s.controls.poll(self.focused);
-        if !self.focused || s.controls.editor.open || s.campaigns.open {
-            return;
-        }
-        let buttons = s.controls.kurenai_pads()[0].unwrap_or_default().buttons;
-        let pressed = buttons & !s.held_menu;
-        s.held_menu = buttons;
-        if pressed & (pad::CIRCLE | pad::R3) != 0 {
-            if s.confirm.take().is_none() {
-                s.game.select_save(None);
-                s.page = None;
-            }
-            s.controls.clear();
-            return;
-        }
-        let Some(view) = self.view.as_mut() else {
-            return;
-        };
-        let events = &mut view.input.egui_input_mut().events;
-        let mut key = |key, shift| {
-            for pressed in [true, false] {
-                events.push(egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed,
-                    repeat: false,
-                    modifiers: egui::Modifiers {
-                        shift,
-                        ..Default::default()
-                    },
-                });
-            }
-        };
-        if pressed & (pad::UP | pad::LEFT) != 0 {
-            key(egui::Key::Tab, true);
-        }
-        if pressed & (pad::DOWN | pad::RIGHT) != 0 {
-            key(egui::Key::Tab, false);
-        }
-        if pressed & (pad::CROSS | pad::START) != 0 {
-            key(egui::Key::Enter, false);
-        }
-    }
-    fn advance(&mut self) -> Result<()> {
-        let now = Instant::now();
-        self.session.mission_music.poll();
-        #[cfg(target_os = "android")]
-        if let Some(response) = crate::android::poll_file()
-            && let Err(e) = response.and_then(|response| {
-                if let Some(error) = response.error {
-                    return Err(error);
-                }
-                if let Some(path) = response.path
-                    && response.kind == "rfd-music"
-                {
-                    self.session.mission_music.import(&path, response.name)?;
-                }
-                Ok(())
-            })
-        {
-            self.session.notice = e;
-        }
-        if !self.focused
-            || self.session.page.is_some()
-            || self.session.game.save_request().is_some()
-        {
-            self.menu_input();
-            self.next = now + PERIOD;
-            return Ok(());
-        }
-        for _ in 0..4 {
-            if self.next > now {
-                break;
-            }
-            self.next += PERIOD;
-            let [input, second] = self.inputs();
-            // R3 has no PSP counterpart. Keep the native overlay reachable
-            // on a controller without taking a gameplay chord away.
-            if input.buttons & 4 != 0 {
-                self.toggle(panel::Page::Settings);
-                self.session.held_menu = tenchu_kurenai::input::R3;
-                break;
-            }
-            self.session.held_menu = 0;
-            let s = &mut self.session;
-            if s.paused && !std::mem::take(&mut s.step) {
-                self.next = now + PERIOD;
-                break;
-            }
-            s.media
-                .advance(&mut s.game, input, &s.settings, &s.mission_music)?;
-            if !s.settings.imported.is_empty()
-                && s.game
-                    .player_character()
-                    .is_some_and(|id| Some(id) != s.fitted)
-                && let Err(e) = s.apply_character()
-            {
-                s.notice = e;
-                s.page = Some(panel::Page::Settings);
-                break;
-            }
-            if let Some(peer) = &mut s.peer {
-                peer.tick(second)?;
-                peer.take_movie();
-                if peer.save_request().is_some() {
-                    peer.select_save(None);
-                }
-            }
-            s.update = true;
-            s.persist()?;
-            if s.paused {
-                self.next = now + PERIOD;
-                break;
-            }
-            if s.game.save_request().is_some() {
-                self.session.controls.clear();
-                break;
-            }
-        }
-        if self.next < now {
-            self.next = now + PERIOD;
-        }
-        Ok(())
     }
 }
 
@@ -449,9 +373,12 @@ impl Session {
         Ok(())
     }
     fn settings_changed(&mut self) -> Result<()> {
+        self.save_common()?;
+        let mut psp = self.settings.taizen.clone();
+        psp.language = self.game.language();
         storage::atomic_write(
             &UserFile::TaizenSettings.path()?,
-            &serde_json::to_vec_pretty(&self.settings).map_err(|e| e.to_string())?,
+            &serde_json::to_vec_pretty(&psp).map_err(|e| e.to_string())?,
         )
     }
     fn campaign_saves(&self) -> Result<Saves> {
@@ -466,13 +393,13 @@ impl Session {
         let saves = self.campaign_saves()?;
         let mut game = boot(
             self.game.assets().clone(),
-            self.settings.language,
+            self.settings.taizen.language,
             saves,
             mission,
             self.character,
             true,
         )?;
-        game.set_wardrobe(self.settings.wardrobe)?;
+        game.set_wardrobe(self.settings.taizen.wardrobe)?;
         self.replace(game, mission);
         Ok(())
     }
@@ -485,95 +412,24 @@ impl Session {
         self.controls.reserve_keyboard(false);
         self.practice_mission = mission;
         self.game = game;
-        self.page = None;
-        self.notice.clear();
+        self.close_tools();
+        self.panel.notice.clear();
+        self.reset_mission_tools();
         if let Err(e) = self.apply_character() {
-            self.notice = e;
-            self.page = Some(panel::Page::Settings);
+            self.panel.notice = e;
+            self.panel.open = true;
         }
         self.update = true;
     }
 }
 impl Content for Session {
     fn paint(&mut self, ctx: &egui::Context) -> bool {
-        if self.update || self.texture.is_none() {
-            self.update = false;
-            let render;
-            let split;
-            let pixels = if let Some(frame) = self.media.frame() {
-                frame
-            } else {
-                render = self.game.render_with(&self.artwork);
-                &render
-            };
-            let (pixels, width) = if let Some(peer) = &self.peer {
-                let other = peer.render_with(&self.artwork);
-                split = pixels
-                    .chunks_exact(WIDTH * 4)
-                    .zip(other.chunks_exact(WIDTH * 4))
-                    .flat_map(|(a, b)| a.iter().chain(b).copied())
-                    .collect::<Vec<u8>>();
-                (&split[..], WIDTH * 2)
-            } else {
-                (pixels, WIDTH)
-            };
-            let frame = egui::ColorImage::from_rgba_unmultiplied([width, HEIGHT], pixels);
-            let opts = if self.settings.smooth {
-                egui::TextureOptions::LINEAR
-            } else {
-                egui::TextureOptions::NEAREST
-            };
-            if let Some(t) = &mut self.texture {
-                t.set(frame, opts)
-            } else {
-                self.texture = Some(ctx.load_texture("Taizen", frame, opts))
-            }
-        }
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(egui::Color32::BLACK))
-            .show(ctx, |ui| {
-                let rect = ui.max_rect();
-                let width = self.texture.as_ref().unwrap().size()[0] as f32;
-                let mut factor = (rect.width() / width).min(rect.height() / HEIGHT as f32);
-                if self.settings.integer_scale {
-                    let scale = ctx.pixels_per_point();
-                    if factor * scale > 1. {
-                        factor = (factor * scale).floor() / scale;
-                    }
-                }
-                let area = egui::Rect::from_center_size(
-                    rect.center(),
-                    egui::vec2(width, HEIGHT as f32) * factor,
-                );
-                ui.painter().image(
-                    self.texture.as_ref().unwrap().id(),
-                    area,
-                    egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
-                    egui::Color32::WHITE,
-                );
-            });
-        let tools =
-            self.page.is_some() || self.game.save_request().is_some() || self.controls.editor.open;
-        let mode = if self.game.menu_controls() {
-            crate::touch::Mode::Menus
-        } else {
-            crate::touch::Mode::Gameplay
-        };
-        self.touch
-            .layout(ctx.screen_rect(), self.settings.touch, mode, tools, false);
-        self.controls.touch(self.touch.sample());
-        self.touch.paint(ctx, self.settings.touch);
-        if self.campaigns.open {
-            if let Some(id) = self.campaigns.show(ctx, &self.notice)
-                && let Err(e) = self.activate(id)
-            {
-                self.notice = e;
-            }
-        } else if self.controls.editor.open {
-            self.controls.show_bindings(ctx);
-        } else {
-            self.menu(ctx);
-        }
+        let start = Instant::now();
+        self.draw_game(ctx);
+        self.cpu.prepare = start.elapsed().as_secs_f32() * 1000.;
+        let start = Instant::now();
+        self.menu(ctx);
+        self.cpu.overlay = start.elapsed().as_secs_f32() * 1000.;
         self.close
     }
 }
@@ -585,7 +441,10 @@ impl ApplicationHandler for Application {
                 "Tenchu Shinobi Taizen · F1 Settings · F6 Missions",
                 [960., 544.],
             ) {
-                Ok(v) => self.view = Some(v),
+                Ok(v) => {
+                    v.input.egui_ctx().set_zoom_factor(1.);
+                    self.view = Some(v)
+                }
                 Err(err) => {
                     self.error = Some(err.to_string());
                     e.exit()
@@ -617,17 +476,10 @@ impl ApplicationHandler for Application {
             self.session.controls.touch(self.session.touch.sample());
             if handled || action.is_some() {
                 match action {
-                    Some(Action::Settings) => self.toggle(panel::Page::Settings),
-                    Some(Action::QuickMenu) => self.toggle(panel::Page::Missions),
-                    Some(Action::Back) => {
-                        self.session.game.select_save(None);
-                        self.session.page = None;
-                        self.session.confirm = None;
-                    }
-                    Some(Action::Pause) => {
-                        self.session.controls.key(KeyCode::KeyP, true);
-                        self.session.controls.key(KeyCode::KeyP, false);
-                    }
+                    Some(Action::Settings) => self.session.toggle_settings(),
+                    Some(Action::QuickMenu) => self.session.quick(),
+                    Some(Action::Back) => self.session.back(),
+                    Some(Action::Pause) => self.session.pause(false),
                     _ => {}
                 }
                 return;
@@ -640,69 +492,34 @@ impl ApplicationHandler for Application {
             WindowEvent::CloseRequested => e.exit(),
             WindowEvent::Focused(f) => {
                 self.focused = f;
+                self.session.ctrl = false;
+                self.session.debug.looking = false;
                 self.session.touch.clear();
                 self.session.controls.clear();
                 self.next = Instant::now();
-            }
-            WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(key) = event.physical_key {
-                    let down = event.state == ElementState::Pressed;
-                    if self.session.controls.editor.open {
-                        if down && !event.repeat {
-                            self.session.controls.editor_key(key);
-                        }
-                        return;
-                    }
-                    if down && !event.repeat {
-                        if self.session.campaigns.open || self.session.game.save_request().is_some()
-                        {
-                            return;
-                        }
-                        match key {
-                            KeyCode::F1 | KeyCode::Escape => self.toggle(panel::Page::Settings),
-                            KeyCode::F3 | KeyCode::F4 => {
-                                let s = &mut self.session;
-                                s.page = None;
-                                s.step = key == KeyCode::F4;
-                                s.paused = s.step || !s.paused;
-                                self.next = Instant::now();
-                            }
-                            KeyCode::F6 => self.toggle(panel::Page::Missions),
-                            KeyCode::F8 => {
-                                self.session.settings.smooth = !self.session.settings.smooth;
-                                if let Err(error) = self.session.settings_changed() {
-                                    self.session.notice = error;
-                                }
-                                self.session.update = true;
-                            }
-                            KeyCode::F9 => self.session.capture = true,
-                            KeyCode::F11 | KeyCode::F12 => {
-                                self.session.state_slot(key == KeyCode::F11)
-                            }
-                            _ => {}
-                        }
-                    }
-                    if self.session.page.is_none() && self.session.game.save_request().is_none() {
-                        self.session.controls.key(key, down);
-                    }
-                }
             }
             WindowEvent::RedrawRequested => {
                 let result = self.advance().and_then(|_| {
                     let view = self.view.as_mut().unwrap();
                     let s = &mut self.session;
-                    if std::mem::take(&mut s.fullscreen) {
-                        let win = &view.window;
+                    let win = &view.window;
+                    if s.settings.fullscreen != win.fullscreen().is_some() {
                         win.set_fullscreen(
-                            win.fullscreen()
-                                .is_none()
+                            s.settings
+                                .fullscreen
                                 .then_some(Fullscreen::Borderless(None)),
                         );
                     }
-                    if std::mem::take(&mut s.capture) {
-                        command::capture(&s.game, &s.artwork)?;
+                    view.set_vsync(s.settings.vsync);
+                    let start = Instant::now();
+                    if s.multiplayer.open {
+                        s.clipboard = view.input.clipboard_text();
                     }
                     let close = view.draw(s)?;
+                    s.cpu.draw.submit =
+                        (start.elapsed().as_secs_f32() * 1000. - s.cpu.prepare - s.cpu.overlay)
+                            .max(0.);
+                    s.performance.record(s.cpu, None);
                     s.persist()?;
                     Ok(close)
                 });
@@ -715,7 +532,7 @@ impl ApplicationHandler for Application {
                     }
                 }
             }
-            _ => {}
+            event => self.event(event),
         }
     }
 }
@@ -744,7 +561,7 @@ pub(crate) fn connected_models(
 }
 impl Session {
     fn apply_character(&mut self) -> Result<()> {
-        let id = &self.settings.imported;
+        let id = &self.settings.taizen.imported;
         if id.is_empty() {
             self.fitted = None;
             self.game.set_imported_character(None);
@@ -770,11 +587,11 @@ impl Session {
 impl Session {
     fn multiplayer(&mut self) -> Result<()> {
         self.persist()?;
-        let new = || Game::new(self.game.assets().clone(), self.settings.language);
+        let new = || Game::new(self.game.assets().clone(), self.settings.taizen.language);
         let mut left = new()?;
         let mut right = new()?;
-        left.set_wardrobe(self.settings.wardrobe)?;
-        right.set_wardrobe(self.settings.wardrobe)?;
+        left.set_wardrobe(self.settings.taizen.wardrobe)?;
+        right.set_wardrobe(self.settings.taizen.wardrobe)?;
         let saves = self.campaign_saves()?;
         left.load_saves(saves.clone())?;
         right.load_saves(saves)?;
@@ -788,7 +605,8 @@ impl Session {
         self.practice_mission = None;
         self.game = left;
         self.peer = Some(right);
-        self.page = None;
+        self.close_tools();
+        self.reset_mission_tools();
         self.update = true;
         self.apply_character()
     }

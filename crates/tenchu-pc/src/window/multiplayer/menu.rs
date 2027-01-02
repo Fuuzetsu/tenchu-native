@@ -298,7 +298,9 @@ fn two_player(
     lobby: &crate::netplay::protocol::Lobby,
 ) -> Option<Event> {
     let mut event = None;
-    if title == Title::Darkness {
+    if title == Title::Taizen {
+        ui.label("Two PSP screens, one per device. After starting, player one hosts in the PSP lobby and player two joins. Choose versus or co-op in the game.");
+    } else if title == Title::Darkness {
         ui.label(if configuration.rfd_arena.as_ref().is_some_and(|a| a.mission.is_some()) {
             "Cooperative story mission. Each device has its own full-screen camera."
         } else if configuration.rfd_arena.is_some() {
@@ -317,6 +319,15 @@ fn two_player(
             let before = configuration.clone();
             if title == Title::Darkness {
                 rfd_arena(ui, configuration, false);
+            }
+            if title == Title::Taizen {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Room language");
+                    for (i, language) in tenchu_taizen::Language::ALL.iter().enumerate() {
+                        ui.selectable_value(&mut configuration.options.mission, i, language.name());
+                    }
+                });
+                ui.weak("Both players need the European disc for languages other than Japanese.");
             }
             if matches!(title, Title::Tenchu2 | Title::Kurenai)
                 && configuration.randomizer.is_none()

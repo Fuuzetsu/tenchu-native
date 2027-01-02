@@ -29,6 +29,9 @@ impl Game {
         };
     }
     pub(crate) fn pauseToLook(&self, actor: i32) -> i32 {
+        if matches!(self.orders(actor).patrol, crate::practice::Patrol::Route) {
+            return 0;
+        }
         let mut steps: i32 = 0;
         match self.i16(data::difficulty) as i32 {
             1 => steps = 20,
@@ -73,6 +76,9 @@ impl Game {
         self.put_i16(actor + field::Actor_routeObstacle, 0);
     }
     pub(crate) fn runPatrol(&self, actor: i32) -> u32 {
+        if let Some(input) = self.patrol_input(actor) {
+            return input;
+        }
         let locals = self.locals(112);
         let mut step: i32 = 0;
         let mut input: u32 = 0;

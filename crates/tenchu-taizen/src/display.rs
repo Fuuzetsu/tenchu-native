@@ -12,7 +12,16 @@ pub(crate) struct Display {
     pub(crate) light: Cell<glam::Vec3>,
     matrix: Cell<Mat4>,
     sprite: Cell<[i32; 4]>,
-    cursor: Cell<i32>,
+    pub(crate) cursor: Cell<i32>,
+    #[serde(skip)]
+    pub(crate) models: std::cell::RefCell<Vec<(usize, usize, i32, bool)>>,
+    #[serde(skip)]
+    pub(crate) contacts: std::cell::RefCell<Vec<(u8, glam::Vec3)>>,
+    #[serde(skip)]
+    pub(crate) shadow: Cell<(usize, usize)>,
+    pub(crate) water: Cell<(usize, usize)>,
+    #[serde(skip)]
+    pub(crate) blood: std::cell::RefCell<Vec<(usize, usize, usize)>>,
     start: Cell<i32>,
     end: Cell<i32>,
 }

@@ -6,7 +6,7 @@ mod generate;
 pub(crate) mod imports;
 pub(crate) mod kurenai;
 mod menu;
-mod random;
+pub(crate) mod random;
 mod sources;
 pub use sources::{Game as Origin, Sources};
 #[cfg(test)]

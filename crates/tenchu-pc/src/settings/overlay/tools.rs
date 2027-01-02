@@ -134,6 +134,10 @@ impl Tool {
                     menu.notice = error;
                 }
             }
+            Audio if runtime == Runtime::Taizen => edits.push(Edit::Change(
+                super::Item::Taizen(crate::settings::taizen::Control::Audio),
+                1,
+            )),
             Audio => menu.combat_sounds.open(runtime == Runtime::Darkness),
             Touch => {
                 menu.layout_editor = None;

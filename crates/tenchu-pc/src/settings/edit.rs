@@ -335,7 +335,13 @@ impl Item {
                 1,
                 1,
             ),
-            Item::Volume | Item::SurfaceStrength => (0, 100, 5, 1),
+            Item::Taizen(
+                super::taizen::Control::Music
+                | super::taizen::Control::Effects
+                | super::taizen::Control::Movies,
+            )
+            | Item::Volume
+            | Item::SurfaceStrength => (0, 100, 5, 1),
             Item::FogDistance | Item::SightDistance => {
                 (if self == Item::FogDistance { 25 } else { 0 }, 400, 25, 1)
             }

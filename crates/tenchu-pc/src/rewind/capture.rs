@@ -44,6 +44,16 @@ pub struct Recorder {
 }
 
 impl Recorder {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn page_bytes(&mut self, bytes: &[u8]) -> Result<()> {
+        let data = self
+            .pages
+            .get(self.page_index)
+            .filter(|p| p.data.as_ref() == bytes)
+            .map_or_else(|| Arc::from(bytes), |p| p.data.clone());
+        self.page(&data)
+    }
+
     pub fn begin(&mut self) {
         self.cursor = 0;
         self.page_index = 0;

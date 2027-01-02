@@ -150,6 +150,13 @@ impl Game {
         }
         range =
             self.f32(self.i32(observer + field::Actor_profile) + field::ActorProfile_sightRange);
+        let sight_percent = self.orders(observer).sight.unwrap_or(self.practice.sight);
+        if self.practice.hidden || sight_percent == 0 {
+            return 0;
+        }
+        if sight_percent != 100 {
+            range *= f32::from(sight_percent) / 100.;
+        }
         flags = self.getActorActionFlags(target);
         {
             let place = observer + field::Actor_flags;

@@ -8,6 +8,8 @@ pub use checkpoint::Checkpoint;
 mod exchange;
 mod link;
 mod memory;
+pub mod practice;
+pub use assets::JP_HASH as EXECUTABLE;
 mod platform;
 mod retail;
 mod sound;
@@ -21,7 +23,7 @@ pub mod render;
 pub use assets::{Assets, Language, Localization};
 use retail::{data, field};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize)]
 pub struct Input {
     pub buttons: u16,
     pub x: u8,
@@ -39,6 +41,7 @@ impl Default for Input {
 pub const TICK_RATE: u32 = 30;
 
 pub struct Game {
+    practice: practice::Practice,
     link: link::Link,
     imported: Option<tenchu_assets::darkness::characters::Character>,
     wardrobe: Wardrobe,
@@ -55,6 +58,7 @@ pub struct Game {
     error: RefCell<Option<String>>,
     drive: Cell<bool>,
     display: display::Display,
+    textures: RefCell<render::Cache>,
     saves: RefCell<Saves>,
     dialog: Cell<Option<SaveRequest>>,
     dirty: Cell<bool>,
@@ -70,6 +74,7 @@ impl Game {
         let mut memory = vec![0; 32 * 1024 * 1024];
         assets.initialize(&mut memory, language)?;
         let game = Self {
+            practice: Default::default(),
             imported: None,
             link: link::Link::default(),
             wardrobe: Wardrobe::default(),
@@ -86,6 +91,7 @@ impl Game {
             error: RefCell::default(),
             drive: Cell::default(),
             display: display::Display::default(),
+            textures: RefCell::default(),
             saves: RefCell::default(),
             dialog: Cell::default(),
             dirty: Cell::default(),
@@ -130,6 +136,11 @@ impl Game {
         &self.assets
     }
     pub fn tick(&mut self, input: Input) -> Result<()> {
+        self.display.blood.get_mut().clear();
+        self.display.models.get_mut().clear();
+        self.display.contacts.get_mut().clear();
+        self.display.shadow.set((0, 0));
+        self.display.water.set((0, 0));
         if self.dialog.get().is_some() {
             return Ok(());
         }

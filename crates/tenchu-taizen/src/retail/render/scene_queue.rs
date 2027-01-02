@@ -76,10 +76,16 @@ impl Game {
                         self.beginObjectList();
                         self.geAlphaTest(7, 240, 255);
                         if !(self.i8(data::hideModels) != 0) {
+                            let start = self.i32(data::listCursor) as usize;
                             self.drawSceneModel(
                                 model,
                                 (self.u16(entry + field::SceneEntry_options) as i32) & 3,
                             );
+                            let end = self.i32(data::listCursor) as usize;
+                            self.display
+                                .models
+                                .borrow_mut()
+                                .push((start, end, model, false));
                         }
                         if self.i8(data::hideModelDetails) != 0 {
                             self.drawModelDetail(model, 0);
@@ -108,10 +114,16 @@ impl Game {
                         self.beginObjectList();
                         self.geCulling(0);
                         if !(self.i8(data::hideEffects) != 0) {
+                            let start = self.i32(data::listCursor) as usize;
                             self.drawSceneEffect(
                                 entry,
                                 (self.u16(entry + field::SceneEntry_options) as i32) & 3,
                             );
+                            let end = self.i32(data::listCursor) as usize;
+                            self.display
+                                .models
+                                .borrow_mut()
+                                .push((start, end, entry, true));
                         }
                         self.geCulling(1);
                         break 'cases2;

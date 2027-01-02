@@ -69,7 +69,12 @@ impl Rules {
         (self != value).then_some(value)
     }
 
-    fn exposure(self, daylight: f32, conditions: super::Conditions, flash: bool) -> Exposure {
+    pub(crate) fn exposure(
+        self,
+        daylight: f32,
+        conditions: super::Conditions,
+        flash: bool,
+    ) -> Exposure {
         let loss = match conditions.mode {
             WeatherMode::Rain | WeatherMode::Snow => self.precipitation,
             WeatherMode::Rainstorm | WeatherMode::Snowstorm | WeatherMode::Blizzard => self.storm,

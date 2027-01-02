@@ -161,6 +161,15 @@ pub fn current_for(runtime: Runtime, settings: &Settings, debug: &Debug) -> Opti
     let armor = runtime == Runtime::Kurenai && k.initial_armor[k.player];
     PRESETS.iter().position(|p| {
         let rules = match runtime {
+            Runtime::Taizen => {
+                !settings.environment_sight.enabled
+                    && !settings.independent_attacks
+                    && !settings.behavior_profiles.enabled
+                    && !settings.bleeding.enabled
+                    && !settings.walking.enabled
+                    && !settings.damage_escalation.enabled()
+                    && !settings.quick_shuriken_dodge
+            }
             Runtime::Kurenai => {
                 let opts = kurenai_options(settings, debug);
                 opts.keep_active == p.active

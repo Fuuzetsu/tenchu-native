@@ -4,6 +4,9 @@ use crate::{
 };
 impl Game {
     pub(crate) fn reserveAttacker(&self, mut actor: i32) -> i32 {
+        if self.practice.independent {
+            return 1;
+        }
         let mut i: i32 = 0;
         let mut current: i32 = 0;
         let mut accepted: i32 = 0;

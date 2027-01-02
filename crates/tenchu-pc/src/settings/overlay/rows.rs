@@ -189,6 +189,7 @@ impl Table<'_> {
             && matches!(
                 row.item,
                 Item::PlayerModel
+                    | Item::Taizen(crate::settings::taizen::Control::Imported)
                     | Item::MovesetModel
                     | Item::CombatStyle(_)
                     | Item::VoiceModel
@@ -428,6 +429,7 @@ fn select(menu: &mut Menu, entry: &Entry) {
 }
 
 fn section(page: Page, item: Item) -> &'static str {
+    use crate::settings::taizen::Control as PSP;
     use Item::*;
     match page {
         Page::Graphics => match item {
@@ -480,7 +482,8 @@ fn section(page: Page, item: Item) -> &'static str {
             _ => "Rain & wet surfaces",
         },
         Page::General => match item {
-            SubtitleLanguage
+            Taizen(PSP::Language | PSP::Apply | PSP::Connect | PSP::Swap)
+            | SubtitleLanguage
             | KurenaiEnglishMenus
             | KurenaiEnglishSubtitles
             | KurenaiMenuGuide
@@ -495,8 +498,13 @@ fn section(page: Page, item: Item) -> &'static str {
             }
             T2GameOver | WaitAfterDeath | LiveDeathScene | ShopLighting => "Missions",
             Fullscreen | Vsync | Hud | TrialTimer => "Display",
-            Volume | BurningSpatial | BurningVolume | BurningRange => "Sound",
+            Taizen(PSP::Mute | PSP::Music | PSP::Effects | PSP::Movies | PSP::Audio)
+            | Volume
+            | BurningSpatial
+            | BurningVolume
+            | BurningRange => "Sound",
             EnglishShuriken => "Item names",
+            Taizen(PSP::Missions | PSP::Quit) => "Game navigation",
             Reset => "Defaults",
             _ => "More settings",
         },

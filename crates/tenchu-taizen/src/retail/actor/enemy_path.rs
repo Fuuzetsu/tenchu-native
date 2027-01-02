@@ -348,6 +348,11 @@ impl Game {
         0
     }
     pub(crate) fn turnTowardYaw(&self, actor: i32, yaw: f32, limit: f32) {
+        let limit = if self.orders(actor).quick_turns {
+            limit * 2.
+        } else {
+            limit
+        };
         let mut delta: f32 = 0.0f32;
         if self.i32(actor + field::Actor_target) != 0 {
             delta = self.wrapAngle(yaw - self.f32((actor + field::Actor_rotation) + field::Vec4_y));

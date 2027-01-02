@@ -433,3 +433,63 @@ fn selectable_characters_enter_the_mission() {
         g.render();
     }
 }
+
+#[test]
+#[ignore = "requires TAIZEN_ISO"]
+fn practice_camera_matches_the_game_view() -> Result<()> {
+    use glam::Vec3;
+    let mut g = Game::new(Assets::open(disc("TAIZEN_ISO"))?, Language::Japanese)?;
+    g.quick_mission(16, 2)?;
+    for _ in 0..600 {
+        g.tick(Input {
+            buttons: if g.briefing_ready() || g.in_scene() && g.frame().is_multiple_of(12) {
+                8
+            } else {
+                0
+            },
+            ..Default::default()
+        })?;
+        g.take_movie();
+        if !g.menu_controls() {
+            break;
+        }
+    }
+    for _ in 0..25 {
+        g.tick(Input::default())?;
+    }
+    let view = g.view();
+    let slot = g
+        .actors()
+        .find(|a| a.slot > 0 && a.health > 0.)
+        .unwrap()
+        .slot;
+    let near = g.actor(0).unwrap().position - Vec3::Z * 210.;
+    assert!(view.matrix().abs_diff_eq(
+        g.matrix(data::projectionMatrix) * g.matrix(data::viewMatrix),
+        0.001
+    ));
+    g.move_actor(slot, near, true)?;
+    g.tick(Input::default())?;
+    let mut camera = g.view();
+    let a = g.actor(slot).unwrap();
+    assert!(a.position.distance(near) < 50.);
+    camera.focus = a.center;
+    camera.eye = camera.focus - (view.focus - view.eye).normalize() * 360.;
+    g.defeat(slot)?;
+    for _ in 0..30 {
+        g.tick(Input::default())?;
+    }
+    let mut scenery = 0;
+    g.render_frame(
+        &render::Artwork::new(),
+        render::Options {
+            camera: Some(camera.matrix()),
+            ..Default::default()
+        },
+        |f| {
+            scenery = f.scenery.iter().filter(|b| **b).count();
+        },
+    );
+    assert!(scenery > 1000);
+    Ok(())
+}

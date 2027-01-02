@@ -12,11 +12,19 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   German, Spanish and Italian.
 - Use the original title menus, Story Mode, Mission Builder and profile
   saves. F6 opens practice for 50 missions and local two-player lobbies.
-- Manage campaigns in **F1 → Saves**. Each campaign has five solo
+- Manage campaigns in **F1 → Tools**. Each campaign has five solo
   mission state slots. F11 saves, F12 loads and F3 resumes.
 - F1 offers controls, display settings, character swaps with connected
   games and desktop PNG and music replacements. Use the connected
   disc library to swap mission music with Kurenai and Return from Darkness.
+- Search and pin settings in the shared F1 panel. Use graphics presets,
+  free camera, photo mode, rewind, actor inspection, guard profiles,
+  remembered equipment and a seeded practice randomizer.
+- Adjust blood spray, wounds, trails and pools, weather, surface cover,
+  time of day, water, lighting and model detail. F8 compares the original
+  graphics. Optional bleeding and bandages have separate gameplay settings.
+- Play on two computers using **F1 → Tools → Network multiplayer**.
+  Each player needs a local copy of the game and the same language.
 
 ## 0.92.0 — 2027-01-02
 

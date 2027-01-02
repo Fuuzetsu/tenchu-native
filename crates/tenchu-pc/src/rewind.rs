@@ -36,6 +36,11 @@ impl Limits {
     fn for_disc(executable: &str) -> Self {
         if executable == tenchu_assets::darkness::EXECUTABLE {
             Self::XBOX
+        } else if executable == tenchu_taizen::EXECUTABLE {
+            Self {
+                rate: tenchu_taizen::TICK_RATE,
+                bytes: 256 * 1024 * 1024,
+            }
         } else if executable == tenchu_assets::kurenai::EXECUTABLE {
             Self {
                 rate: 60,

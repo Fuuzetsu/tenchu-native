@@ -347,7 +347,7 @@ impl Session {
             Control::Apply => {
                 self.restart(None)?;
             }
-            Control::Swap => s.swap = toggle(s.swap),
+            Control::Swap => s.cross_confirm = toggle(s.cross_confirm),
             Control::Mute => s.muted = toggle(s.muted),
             Control::Music => s.music = volume(s.music),
             Control::Effects => s.effects = volume(s.effects),

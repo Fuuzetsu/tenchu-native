@@ -5,6 +5,15 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Tenchu Shinobi Taizen
+
+- A tap moves one menu entry. Holding a direction now uses the original
+  repeat delay. Fixed repeated action presses while moving the stick.
+- Use one confirm button from the title through Options and save prompts.
+  Change **PSP menu confirm** in F1. The default touch layout now uses
+  PSP shoulders and keeps Start and Select clear of the menu prompts.
+- Fixed thrown items writing motion and contact data into their hitboxes.
+
 ## 0.93.0 — 2027-01-02
 
 ### Tenchu Shinobi Taizen

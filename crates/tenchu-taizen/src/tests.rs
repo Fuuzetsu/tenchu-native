@@ -493,3 +493,109 @@ fn practice_camera_matches_the_game_view() -> Result<()> {
     assert!(scenery > 1000);
     Ok(())
 }
+
+#[test]
+#[ignore = "needs TAIZEN_ISO"]
+fn title_navigation_repeats_only_after_the_retail_delay() -> Result<()> {
+    let mut g = Game::new(Assets::open(disc("TAIZEN_ISO"))?, Language::Japanese)?;
+    g.quick_title()?;
+    g.put_i32(data::profileData + field::SaveProfile_visitedOptions, 1);
+    g.tick(Input {
+        buttons: START,
+        ..Default::default()
+    })?;
+    let menu = g.task(data::updateTitle).unwrap() + field::Title_selection;
+    assert_eq!(g.i32(menu), 0);
+    for tick in 0..21 {
+        g.tick(Input {
+            buttons: DOWN,
+            ..Default::default()
+        })?;
+        assert_eq!(
+            g.i32(menu),
+            match tick {
+                0..=15 => 1,
+                16..=19 => 2,
+                _ => 3,
+            },
+            "held tick {tick}"
+        );
+    }
+    g.tick(Input::default())?;
+    for _ in 0..3 {
+        g.tick(Input {
+            buttons: UP,
+            ..Default::default()
+        })?;
+        assert_eq!(g.i32(menu), 2);
+    }
+    g.tick(Input::default())?;
+    for _ in 0..3 {
+        g.tick(Input {
+            y: 0,
+            ..Default::default()
+        })?;
+        assert_eq!(g.i32(menu), 1);
+    }
+    Ok(())
+}
+#[test]
+#[ignore = "needs TAIZEN_ISO and ASSASSINS_ISO"]
+fn confirm_opens_controls_once_and_back_returns_to_options() -> Result<()> {
+    let mut g = title_choice(&assets(), 6);
+    let step = g.task(data::updateOptions).unwrap() + field::OptionsMenu_step;
+    assert_eq!(g.i32(step), 200);
+    let prompt = |cross| {
+        let frame = g.render_frame(
+            &Default::default(),
+            render::Options {
+                cross_confirm: Some(cross),
+                ..Default::default()
+            },
+            |_| {},
+        );
+        let center = |x: usize| frame[(256 * 480 + x) * 4];
+        [center(80), center(208)]
+    };
+    let [circle, cross] = prompt(false);
+    assert!(circle < cross);
+    assert_eq!(prompt(true), [cross, circle]);
+    for tick in 0..5 {
+        g.tick(Input {
+            buttons: OK,
+            x: 0,
+            y: 255,
+        })?;
+        assert_eq!(g.i32(step), 202);
+        assert_eq!(
+            g.u32(data::buttonsPressed),
+            if tick == 0 { u32::from(OK) } else { 0 }
+        );
+        assert_eq!(g.u16(data::stickPosition), 0x701);
+    }
+    g.tick(Input::default())?;
+    assert_eq!(g.u32(data::buttonsReleased), u32::from(OK));
+    g.tick(Input {
+        buttons: BACK,
+        ..Default::default()
+    })?;
+    assert_eq!(g.i32(step), 200);
+    Ok(())
+}
+#[test]
+#[ignore = "needs TAIZEN_ISO"]
+fn bouncing_projectile_keeps_its_hitbox_and_updates_the_motion_vector() -> Result<()> {
+    let g = Game::new(Assets::open(disc("TAIZEN_ISO"))?, Language::Japanese)?;
+    let object = g.locals(1024);
+    let p = object.at(0);
+    g.memset(p, 0, 1024);
+    g.put_f32(p + field::HeldObject_bounceSpeed, -13.25);
+    g.bounceToss(p, 1.);
+    assert_eq!(g.vec4(p + 48), glam::Vec4::ZERO);
+    // The fourth vector shares storage with the grappling hook step.
+    assert_eq!(
+        g.vec4(p + field::HeldObject_volley + field::HeldObject_hookStep),
+        glam::Vec4::Y * -13.25
+    );
+    Ok(())
+}

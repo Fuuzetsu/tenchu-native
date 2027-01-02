@@ -317,11 +317,6 @@ impl Game {
     pub fn menu_controls(&self) -> bool {
         !self.playing() || self.u32(data::gameFlags) & (1 << 31) != 0 || self.in_scene()
     }
-    /// Localized selectors use the European button artwork. The initial
-    /// profile editor and the in-game controls retain the Japanese mapping.
-    pub fn european_buttons(&self) -> bool {
-        self.language != Language::Japanese && self.task(data::updateOptions).is_none()
-    }
 }
 
 #[cfg(test)]

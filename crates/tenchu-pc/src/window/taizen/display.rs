@@ -246,6 +246,7 @@ fn render(
     let sun = sun::Frame::new(&g.lighting, daylight);
     let active = game.playing() && !game.menu_controls() && !game.in_scene();
     let mut options = Options {
+        cross_confirm: game.menu_controls().then_some(s.taizen.cross_confirm),
         scale,
         ..Default::default()
     };
@@ -282,6 +283,7 @@ fn render(
             distance: f32::from(g.fog_distance.max(1)) * 0.01,
             shadows: g.blob_shadows,
             hud: s.show_hud && !photo,
+            cross_confirm: None,
             light: sun.settings.enabled.then_some((
                 sun.direction * Vec3::new(1., -1., -1.),
                 sun.color * sun.strength,

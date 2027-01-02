@@ -31,7 +31,7 @@ impl Game {
         self.put_u32(controller + field::Controller_previous, 0);
         self.put_u32(controller + field::Controller_pressed, 0);
         self.put_u32(controller + field::Controller_released, 0);
-        self.put_u32((controller + 16) + field::Controller_recent, 0);
+        self.put_u32(controller + field::Controller_recent, 0);
         self.put_i16(
             (controller + field::Controller_stick) + field::StickPosition_value,
             0,
@@ -424,13 +424,13 @@ impl Game {
             self.put_u16(controller + field::Controller_historyIndex, 0);
         }
         self.put_u32(
-            (controller + 16) + field::Controller_recent,
+            controller + field::Controller_recent,
             self.u32((controller + field::Controller_history) + 0),
         );
         i = 1;
         'cycle1: while i < 3 {
             {
-                let place = (controller + 16) + field::Controller_recent;
+                let place = controller + field::Controller_recent;
                 self.put_u32(
                     place,
                     self.u32(place) | self.u32((controller + field::Controller_history) + i * 4),
@@ -571,7 +571,7 @@ impl Game {
         self.put_u32(
             data::recentButtons + i * 4,
             self.u32(
-                (((data::inputDevices + i * 196) + field::InputDevice_state) + 16)
+                ((data::inputDevices + i * 196) + field::InputDevice_state)
                     + field::Controller_recent,
             ),
         );

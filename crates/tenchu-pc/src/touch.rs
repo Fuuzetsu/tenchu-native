@@ -156,6 +156,7 @@ pub(crate) enum Controller {
     #[default]
     Ps1,
     Ps2,
+    Psp,
     Xbox,
 }
 
@@ -182,6 +183,13 @@ impl Overlay {
     pub fn ps2() -> Self {
         Self {
             controller: Controller::Ps2,
+            ..Self::default()
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn psp() -> Self {
+        Self {
+            controller: Controller::Psp,
             ..Self::default()
         }
     }
@@ -362,7 +370,7 @@ impl Overlay {
                         input::SQUARE => "X",
                         _ => "Y",
                     }
-                } else if playing && self.controller != Controller::Ps2 {
+                } else if playing && !matches!(self.controller, Controller::Ps2 | Controller::Psp) {
                     label
                 } else {
                     match button {
@@ -375,43 +383,79 @@ impl Overlay {
             );
         }
         if self.controller != Controller::Ps1 && !free {
-            let ps2 = self.controller == Controller::Ps2;
-            for (x, button, label) in [
-                (32., input::L1, if ps2 { "L1" } else { "White" }),
-                (92., input::R1, if ps2 { "R1" } else { "Black" }),
-                (152., input::L2, if ps2 { "L2" } else { "LT" }),
-                (212., input::R2, if ps2 { "R2" } else { "RT" }),
-            ] {
-                add(
-                    x * scale,
-                    42. * scale,
-                    radius,
-                    Target::Button(u32::from(button)),
-                    label,
-                );
-            }
-            for (x, y, button, label) in [
-                (210. * scale, bottom - 36. * scale, input::START, "Start"),
-                (
-                    270. * scale,
-                    bottom - 36. * scale,
-                    input::SELECT,
-                    if ps2 { "Select" } else { "Back" },
-                ),
-                (
-                    210. * scale,
-                    bottom - 100. * scale,
-                    crate::controls::WALK,
-                    if ps2 { "L3" } else { "LS" },
-                ),
-                (
-                    w - 260. * scale,
-                    bottom - 177. * scale,
-                    crate::controls::SHEATHE,
-                    if ps2 { "R3" } else { "RS" },
-                ),
-            ] {
-                add(x, y, radius, Target::Button(u32::from(button)), label);
+            if self.controller == Controller::Psp {
+                // Keep the bottom strip clear for the PSP's menu legends.
+                for (x, button, label) in [
+                    (32., input::L1, "L"),
+                    (92., input::R1, "R"),
+                    (152., input::SELECT, "Select"),
+                    (212., input::START, "Start"),
+                ] {
+                    add(
+                        x * scale,
+                        42. * scale,
+                        radius,
+                        Target::Button(u32::from(button)),
+                        label,
+                    );
+                }
+                if playing {
+                    add(
+                        210. * scale,
+                        bottom - 94. * scale,
+                        radius,
+                        Target::Button(u32::from(crate::controls::WALK)),
+                        "Walk",
+                    );
+                    if self.bandage {
+                        add(
+                            272. * scale,
+                            42. * scale,
+                            radius,
+                            Target::Button(crate::controls::BANDAGE),
+                            "Aid",
+                        );
+                    }
+                }
+            } else {
+                let ps2 = self.controller == Controller::Ps2;
+                for (x, button, label) in [
+                    (32., input::L1, if ps2 { "L1" } else { "White" }),
+                    (92., input::R1, if ps2 { "R1" } else { "Black" }),
+                    (152., input::L2, if ps2 { "L2" } else { "LT" }),
+                    (212., input::R2, if ps2 { "R2" } else { "RT" }),
+                ] {
+                    add(
+                        x * scale,
+                        42. * scale,
+                        radius,
+                        Target::Button(u32::from(button)),
+                        label,
+                    );
+                }
+                for (x, y, button, label) in [
+                    (210. * scale, bottom - 36. * scale, input::START, "Start"),
+                    (
+                        270. * scale,
+                        bottom - 36. * scale,
+                        input::SELECT,
+                        if ps2 { "Select" } else { "Back" },
+                    ),
+                    (
+                        210. * scale,
+                        bottom - 100. * scale,
+                        crate::controls::WALK,
+                        if ps2 { "L3" } else { "LS" },
+                    ),
+                    (
+                        w - 260. * scale,
+                        bottom - 177. * scale,
+                        crate::controls::SHEATHE,
+                        if ps2 { "R3" } else { "RS" },
+                    ),
+                ] {
+                    add(x, y, radius, Target::Button(u32::from(button)), label);
+                }
             }
             let horizontal = if settings.left_handed { -1. } else { 1. };
             for (dx, dy, button, label) in [
@@ -427,6 +471,9 @@ impl Overlay {
                     Target::Button(u32::from(button)),
                     label,
                 );
+            }
+            if self.controller == Controller::Psp {
+                return;
             }
             if self.bandage && playing {
                 add(

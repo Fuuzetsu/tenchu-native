@@ -195,7 +195,8 @@ fn show_on_screen(
                 ctx,
                 match runtime {
                     Runtime::Darkness => crate::touch::Controller::Xbox,
-                    Runtime::Kurenai | Runtime::Taizen => crate::touch::Controller::Ps2,
+                    Runtime::Kurenai => crate::touch::Controller::Ps2,
+                    Runtime::Taizen => crate::touch::Controller::Psp,
                     _ => crate::touch::Controller::Ps1,
                 },
                 runtime == Runtime::Gaisen,
@@ -1064,6 +1065,7 @@ fn widget(
             .into_iter()
             .map(|lang| lang.name().to_owned())
             .collect(),
+        Item::Taizen(PSP::Swap) => strings(&["Circle", "Cross"]),
         Item::Taizen(PSP::Resolution) => strings(&super::taizen::SIZES),
         Item::RfdWeapon(_) => (0..tenchu_assets::darkness::characters::WEAPON_CHOICES)
             .map(tenchu_assets::darkness::characters::weapon_label)

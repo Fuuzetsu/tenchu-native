@@ -456,8 +456,12 @@ impl Session {
         if self.controls.capturing() {
             return;
         }
-        let command =
-            controls::gamepad_command(pressed, false, false, self.settings.menu_buttons());
+        let buttons = if self.game.save_request().is_some() {
+            settings::MenuButtons::from(!self.settings.taizen.cross_confirm)
+        } else {
+            self.settings.menu_buttons()
+        };
+        let command = controls::gamepad_command(pressed, false, false, buttons);
         if self.modal() {
             let Some(controls::Command::Menu(action)) = command else {
                 return;
@@ -673,6 +677,7 @@ impl Session {
                 crate::touch::Mode::Gameplay
             };
             let tools = self.tools_open();
+            self.touch.bandage = self.world.bleeding.is_some();
             self.touch
                 .layout(ctx.screen_rect(), self.settings.touch, mode, tools, false);
             if !self.debug.photo_mode || tools {

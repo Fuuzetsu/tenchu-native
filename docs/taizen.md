@@ -50,9 +50,10 @@ which takes longer. Both commands accept either disc.
 | F11 / F12 | Save state / load state |
 
 Press Start at the title. On first launch the game opens the name and
-options screens. Follow the button icons. Circle selects in Japanese
-and in Options. Most other European menus use Cross. You can reverse
-the pair in F1 and edit keyboard and controller bindings in **Controls**.
+options screens. Circle selects and Cross goes back, including in Options
+and save prompts. Use **PSP menu confirm** in F1 to choose Cross instead.
+Upgrading keeps the button you used on the title screen. The **Menu buttons**
+setting controls F1 itself. Edit keyboard and controller bindings in **Controls**.
 
 Use Story Mode from the title screen for campaign progress. The native
 save picker stores a player profile and sixteen Mission Builder slots

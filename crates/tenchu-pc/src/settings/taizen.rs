@@ -10,7 +10,9 @@ pub struct Options {
     pub language: Language,
     pub slot: u8,
     pub smooth: bool,
-    pub swap: bool,
+    pub cross_confirm: bool,
+    #[serde(rename = "swap", skip_serializing)]
+    pub(crate) legacy_swap: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub touch: Option<crate::touch::Settings>,
     pub muted: bool,
@@ -32,7 +34,8 @@ impl Default for Options {
             language: Language::Japanese,
             slot: 0,
             smooth: false,
-            swap: false,
+            cross_confirm: false,
+            legacy_swap: None,
             touch: None,
             muted: false,
             music: 100,
@@ -387,7 +390,7 @@ pub fn rows(page: Page, settings: &super::Settings, entries: &mut Vec<Entry>) {
                 (Taizen(Language),"Game language",s.language.name().into(),"Choose Japanese or a translation from the European disc. Apply below to restart in this language."),
                 (Taizen(Apply),"Apply language and return to title","Apply".into(),"Save first. Restart the game with the selected menus, dialogue, artwork and movies."),
                 (Taizen(Connect),"Time of the Assassins",if s.european {"Reconnect…"}else{"Connect…"}.into(),"Choose the European ULES-00277 ISO or CHD to use English, French, German, Spanish and Italian."),
-                (Taizen(Swap),"Swap Cross and Circle",on(s.swap),"Reverse confirm and back in PSP menus. The game normally follows the symbols on your language's artwork."),
+                (Taizen(Swap),"PSP menu confirm",if s.cross_confirm {"Cross"} else {"Circle"}.into(),"Choose the confirm button for every PSP menu and save prompt. The other button goes back. This leaves movement and combat bindings alone."),
             ]);
             let i = entries.iter().position(|e|e.0==Item::Reset).unwrap_or(entries.len());
             entries.splice(i..i,[
@@ -428,9 +431,7 @@ pub fn help(item: Item, fallback: &'static str) -> &'static str {
     match item {
         AnalogWalking => "Use a light tilt to walk, or hold the Walk key or L3 while moving.",
         WalkThreshold => "Choose the stick travel where a walk turns into a run.",
-        MenuButtons => {
-            "Confirm and back in native tools. Use Swap Cross and Circle for the PSP menus."
-        }
+        MenuButtons => "Confirm and back in native tools. Use PSP menu confirm for game screens.",
         Preset => {
             "Use shared graphics presets for PSP material filtering, lighting, exposure and image effects. Resolution and window scaling are independent."
         }

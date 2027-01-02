@@ -20629,3 +20629,9 @@ the mantissas from the four-lane run with seed 0x12345678. The UMD
 uses one lane for a range, three for camera shake and four for fire
 and particle vectors. See `include/effects.h`, `src/actor/quake.c`,
 `src/effects/burning.c` and `src/effects/particles.c` in the decompilation.
+
+The controller and projectile union layouts follow `include/input.h` and
+`include/held.h` in tenchu-taizen-decomp, checked with the MIPS little-endian
+layout. The prompt tile coordinates come from `src/menu/options_draw.c`,
+`mission_select.c`, `item_selection_draw.c`, `lobby_assets.c` and
+`keyboard_data.c`. Prompt icons still come from the connected UMD.

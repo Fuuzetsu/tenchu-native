@@ -67,6 +67,7 @@ pub struct Options {
     pub distance: f32,
     pub shadows: bool,
     pub hud: bool,
+    pub cross_confirm: Option<bool>,
     pub light: Option<(Vec3, Vec3, f32)>,
     pub blood: [bool; 3],
     pub blood_color: Option<Vec3>,
@@ -91,6 +92,7 @@ impl Default for Options {
             distance: 1.,
             shadows: true,
             hud: true,
+            cross_confirm: None,
             light: None,
             blood: [true; 3],
             blood_color: None,
@@ -799,7 +801,48 @@ impl<'a> Raster<'a> {
     fn float(&self, op: usize) -> f32 {
         f32::from_bits(self.reg[op] << 8)
     }
-    fn sprite(&mut self, a: Vertex, b: Vertex) {
+    // The footer sprites use adjacent confirm/back tiles. Some translations
+    // reversed the two symbols in the atlas, even within one language. Read
+    // the opaque center of the Cross from the original disc, then address the
+    // chosen tile in either the original texture or its replacement.
+    fn prompt_offset(&self, a: Vertex, b: Vertex, cross: bool) -> f32 {
+        let size = self.options.scale as f32;
+        if a.position.y != 240. * size
+            || b.position.y != 272. * size
+            || b.position.x - a.position.x != 32. * size
+            || b.uv - a.uv != Vec2::splat(32.)
+        {
+            return 0.;
+        }
+        let base = match a.uv.y as i32 {
+            0 | 128 | 144 => 0.,
+            288 => 128.,
+            _ => return 0.,
+        };
+        if a.uv.x != base && a.uv.x != base + 32. {
+            return 0.;
+        }
+        let filled = |x| {
+            self.tex
+                .sample(self.mem, Vec2::new(x, a.uv.y + 16.), None)
+                .w
+                > 0.5
+        };
+        let first = filled(base + 16.);
+        if first == cross || first == filled(base + 48.) {
+            0.
+        } else if a.uv.x == base {
+            32.
+        } else {
+            -32.
+        }
+    }
+    fn sprite(&mut self, mut a: Vertex, mut b: Vertex) {
+        if let Some(cross) = self.options.cross_confirm {
+            let offset = self.prompt_offset(a, b, cross);
+            a.uv.x += offset;
+            b.uv.x += offset;
+        }
         let delta = b.position - a.position;
         if delta.x == 0. || delta.y == 0. {
             return;

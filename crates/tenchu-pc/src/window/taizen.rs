@@ -155,6 +155,10 @@ impl Application {
             .transpose()
             .map_err(|e| format!("Taizen preferences: {e}"))?
             .unwrap_or_default();
+        // 0.93.0 stored a reversal relative to the title screen's language.
+        if let Some(swap) = options.legacy_swap.take() {
+            options.cross_confirm = swap ^ (options.language != Language::Japanese);
+        }
         options.slot = options.slot.min(4);
         options.resolution = options.resolution.clamp(1, 3);
         options.music = options.music.min(100);
@@ -246,7 +250,7 @@ impl Application {
             toast: None,
             fitted: None,
             controls: Controls::taizen(),
-            touch: crate::touch::Overlay::ps2(),
+            touch: crate::touch::Overlay::psp(),
             held_menu: 0,
             peer: None,
             keyboard_first: true,
@@ -328,20 +332,10 @@ impl Application {
             let raw = pad.buttons.swap_bytes();
             // The PSP has one shoulder button per side. Accept both pairs.
             let mut bits = (raw & !0xc00) | ((raw & 0xc00) >> 2);
-            if game.menu_controls() {
-                if y < 52 {
-                    bits |= 16
-                } else if y > 202 {
-                    bits |= 64
-                }
-                if x < 52 {
-                    bits |= 128
-                } else if x > 202 {
-                    bits |= 32
-                }
-                if s.settings.taizen.swap ^ game.european_buttons() {
-                    bits = (bits & !0x6000) | ((bits & 0x2000) << 1) | ((bits & 0x4000) >> 1);
-                }
+            // decodeController already combines stick and D-pad repeats. Synthesizing
+            // a second direction here would fire twice as the stick moves outward.
+            if game.menu_controls() && s.settings.taizen.cross_confirm {
+                bits = (bits & !0x6000) | ((bits & 0x2000) << 1) | ((bits & 0x4000) >> 1);
             }
             Input {
                 buttons: bits,
@@ -615,6 +609,56 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "needs TENCHU_TAIZEN_DISC and TENCHU_ASSASSINS_DISC"]
+    fn touch_confirm_is_stable_between_title_and_first_profile() -> Result<()> {
+        use tenchu_kurenai::input as pad;
+        let path = Destination::Taizen.connected()?.ok_or("Missing PSP disc")?;
+        let mut launch = Launch::default();
+        launch.language = Some(Language::English);
+        let mut app = Application::new(Assets::open(source::open_disc(&path)?)?, launch)?;
+        for (cross, confirm, back) in [
+            (false, pad::CIRCLE, pad::CROSS),
+            (true, pad::CROSS, pad::CIRCLE),
+        ] {
+            app.session.settings.taizen.cross_confirm = cross;
+            app.session.game = boot(
+                app.session.game.assets().clone(),
+                Language::English,
+                Saves::default(),
+                None,
+                None,
+                true,
+            )?;
+            let press = |app: &mut Application, button: u16| {
+                app.session.controls.touch(crate::touch::Sample {
+                    buttons: u32::from(button),
+                    ..Default::default()
+                });
+                app.session.controls.touch(Default::default());
+                app.inputs()[0]
+            };
+            assert_eq!(press(&mut app, confirm).buttons, 0x2000);
+            let start = press(&mut app, pad::START);
+            app.session.game.tick(start)?;
+            for _ in 0..120 {
+                app.session.game.tick(Input::default())?;
+            }
+            assert!(!app.session.game.at_title());
+            assert_eq!(press(&mut app, confirm).buttons, 0x2000);
+            assert_eq!(press(&mut app, back).buttons, 0x4000);
+            assert_eq!(press(&mut app, pad::DOWN).buttons, 0x40);
+            app.session.controls.touch(crate::touch::Sample {
+                sticks: [glam::Vec2::Y, glam::Vec2::ZERO],
+                ..Default::default()
+            });
+            let input = app.inputs()[0];
+            assert_eq!(input.buttons, 0);
+            assert!(input.y < 32);
+            app.session.controls.touch(Default::default());
+        }
+        Ok(())
+    }
     #[test]
     #[ignore = "needs TENCHU_TAIZEN_DISC and TENCHU_KURENAI_DISC"]
     fn connected_costumes_both_directions() -> Result<()> {

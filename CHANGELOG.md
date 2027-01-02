@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.94.1 — 2027-01-02
+
 - Choose Body, Moves or Both in the connected-disc player galleries.
   Taizen and Kurenai can borrow fighting styles from the other games and
   provide their own to Gaisen, Tenchu 2 and Return from Darkness. Taizen

@@ -108,7 +108,7 @@ fn filmic(color: vec3<f32>) -> vec3<f32> {
     return clamp((color * (2.51 * color + vec3(0.03))) / (color * (2.43 * color + vec3(0.59)) + vec3(0.14)), vec3(0.0), vec3(1.0));
 }
 
-@fragment fn fragment(v: Fragment) -> Output {
+fn finish(v: Fragment) -> Output {
     let pixel = vec2<i32>(v.position.xy);
     let depth = depth_at(pixel);
     var uv = v.uv;
@@ -154,4 +154,12 @@ fn filmic(color: vec3<f32>) -> vec3<f32> {
     color = (color - vec3(0.5)) * options.color.y + vec3(0.5);
     color *= 1.0 - options.finish.y * smoothstep(0.15, 0.7, length(v.uv - vec2(0.5)));
     return Output(vec4(clamp(color, vec3(0.0), vec3(1.0)), 1.0), depth);
+}
+
+@fragment fn fragment(v: Fragment) -> Output {
+    return finish(v);
+}
+
+@fragment fn color_only(v: Fragment) -> @location(0) vec4<f32> {
+    return finish(v).color;
 }

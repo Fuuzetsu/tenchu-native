@@ -25,7 +25,7 @@ pub(crate) fn supported(adapter: &wgpu::Adapter) -> bool {
 
 pub struct Post {
     pub scene: wgpu::TextureView,
-    pub depth: wgpu::TextureView,
+    pub depth: Option<wgpu::TextureView>,
     levels: Vec<wgpu::TextureView>,
     bloom_bindings: Vec<wgpu::BindGroup>,
     extract: wgpu::RenderPipeline,
@@ -41,7 +41,9 @@ pub struct Post {
 }
 
 impl Post {
-    pub fn new(
+    // PS1 overlays test against resolved scene depth. Other consumers
+    // only need the finished color and keep their own scene depth.
+    pub fn new<const OVERLAY_DEPTH: bool>(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         size: [u32; 2],
@@ -78,7 +80,8 @@ impl Post {
             FORMAT,
         );
         let scene = target(device, size, FORMAT);
-        let overlay_depth = target(device, size, wgpu::TextureFormat::Depth32Float);
+        let overlay_depth =
+            OVERLAY_DEPTH.then(|| target(device, size, wgpu::TextureFormat::Depth32Float));
         let levels: Vec<_> = (1..=4)
             .map(|level| target(device, size.map(|n| (n >> level).max(1)), FORMAT))
             .collect();
@@ -220,7 +223,12 @@ impl Post {
                 bindings,
             }
         });
-        let composite = pipeline(device, &layout, &shader, "fragment", format, true);
+        let entry = if OVERLAY_DEPTH {
+            "fragment"
+        } else {
+            "color_only"
+        };
+        let composite = pipeline(device, &layout, &shader, entry, format, OVERLAY_DEPTH);
         let mut entries: Vec<_> = std::iter::once(&scene)
             .chain(&levels)
             .enumerate()
@@ -369,13 +377,15 @@ impl Post {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Tone, atmosphere and contact shading"),
             color_attachments: &[Some(attachment(target))],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
+            depth_stencil_attachment: self.depth.as_ref().map(|view| {
+                wgpu::RenderPassDepthStencilAttachment {
+                    view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }
             }),
             timestamp_writes: None,
             occlusion_query_set: None,

@@ -399,6 +399,73 @@ fn kurenai_disc_image_effects() -> Result<()> {
 
 #[test]
 #[ignore = "requires a graphics adapter"]
+fn kurenai_full_view_post_keeps_ungraded_feedback() -> Result<()> {
+    let mut gpu = graphics()?.gpu;
+    if gpu.post_backend.is_none() {
+        return Ok(());
+    }
+    let mut mesh = Mesh::default();
+    mesh.rect([0., 0., 512., 224.], [1., 0., 0., 1.]);
+    mesh.rect([0., 0., 512., 224.], [0., 0., 0., 1.]);
+    mesh.upload(&gpu);
+    let target = gpu.capture_target([128, 96]);
+    let mut view = gpu::SCREEN;
+    view[..4].copy_from_slice(&Aspect::Original.clip(Projection::default().matrix));
+    let post = crate::settings::Post {
+        enabled: true,
+        saturation: 0,
+        occlusion: 0,
+        ..Default::default()
+    };
+    for samples in [1, 4] {
+        gpu.set_samples(samples);
+        for tick in 0..2 {
+            let slot = tick as usize;
+            gpu.layers(
+                gpu::Frame {
+                    lists: None,
+                    water: None,
+                    materials: None,
+                    target: &target,
+                    view: &view,
+                    clear: true,
+                    rect: [0., 0., 128., 96.],
+                    effect: gpu::ScreenEffect {
+                        post: (tick == 0).then_some((post, 1.)),
+                        time: Some(gpu::FrameTime {
+                            aspect: Aspect::Original,
+                            episode: 3,
+                            layout: gpu::FrameLayout::Single(0),
+                            tick,
+                        }),
+                        effects: tick as u8,
+                        blur: [128; 4],
+                        ..Default::default()
+                    },
+                },
+                None,
+                |gpu, pass| {
+                    mesh.bind(pass);
+                    gpu.batch(pass, &mesh, slot..slot + 1);
+                },
+                |_, _, _, _| {},
+                |_, _| {},
+            );
+            let rgba = capture::read_pixels(&gpu.device, &gpu.queue, &target)?;
+            let at = (128 * 48 + 64) * 4;
+            let p = &rgba[at..at + 4];
+            if tick == 0 {
+                assert!(p[0] > 30 && p[0] == p[1] && p[1] == p[2], "{p:?}");
+            } else {
+                assert_eq!(p, [255, 0, 0, 255]);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
 fn kurenai_post_cameras_keep_bloom_out_of_the_other_view() -> Result<()> {
     let mut gpu = pollster::block_on(async {
         let adapter = wgpu::Instance::default()

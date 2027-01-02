@@ -16,7 +16,7 @@ impl Effects {
         let size = scene.size;
         let samples = scene.samples;
         let depth = target(device, size, wgpu::TextureFormat::R32Float);
-        let post = Post::new(
+        let post = Post::new::<false>(
             device,
             wgpu::TextureFormat::Rgba8Unorm,
             size,

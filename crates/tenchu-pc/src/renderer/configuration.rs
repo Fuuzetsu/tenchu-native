@@ -135,7 +135,7 @@ impl Context {
             || old.heat != key.heat;
         let post = post_changed.then(|| {
             key.post.then(|| {
-                post::Post::new(
+                post::Post::new::<true>(
                     &self.device,
                     self.format,
                     key.size,

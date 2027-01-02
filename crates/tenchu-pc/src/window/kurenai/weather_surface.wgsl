@@ -5,7 +5,7 @@ fn weather_day() -> f32 { return lighting.source.y; }
 fn blizzard_enabled() -> bool { return lighting.rain.y > 0. && lighting.rain.z == 0.; }
 fn cached_rain_haze(position: vec3f) -> f32 { return -1.; }
 
-fn weather_material(in: Surface, detail: bool) -> vec4f {
+fn weather_material(in: Surface, detail: bool, dry: bool) -> vec4f {
     let point = in.point * 10.;
     let world = point + weather_eye();
     let dx = dpdx(point);
@@ -37,19 +37,30 @@ fn weather_material(in: Surface, detail: bool) -> vec4f {
     let baked = select(gs_color(adjusted.color, in.clip.w).rgb, vec3f(1.), view.rate.w != 0.) * view.rate.y;
     // GS texture modulation uses display RGB. Convert the additional
     // linear light before applying it to both the stage and snow.
-    let light = lit_surface(world, normal, surface, false, outdoors);
+    let light = lit_surface(world, normal, surface, dry, outdoors);
     let display = pow(max(light, vec3f(0.)), vec3f(1. / 2.2));
+    if dry { return vec4f(base.rgb * display, base.a); }
     let color = weather_surface(base.rgb * display, normal, surface, world, max(length(dx),length(dy)),
         false, baked * display, true, true, lighting.rain.z > 0., false);
     return vec4f(color, base.a);
 }
 
 @fragment fn weather_plain(in: Surface) -> @location(0) vec4f {
-    return weather_material(in, false);
+    return weather_material(in, false, false);
 }
 
 @fragment fn weather_detail(in: Surface) -> @location(0) vec4f {
-    return weather_material(in, true);
+    return weather_material(in, true, false);
+}
+
+// Separate entry points let the driver drop precipitation and reflection
+// code, including its register cost, when the entire stage is dry.
+@fragment fn dry_plain(in: Surface) -> @location(0) vec4f {
+    return weather_material(in, false, true);
+}
+
+@fragment fn dry_detail(in: Surface) -> @location(0) vec4f {
+    return weather_material(in, true, true);
 }
 
 struct Coat {

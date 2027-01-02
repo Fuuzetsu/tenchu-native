@@ -1555,8 +1555,13 @@ impl Gpu {
             .as_ref()
             .is_none_or(|(fx, _)| !fx.matches(size, samples, &settings, flames.strength))
         {
+            let format = match self.format {
+                w::TextureFormat::Bgra8Unorm => self.format,
+                _ => w::TextureFormat::Rgba8Unorm,
+            };
             let effects = Effects::new(
                 &self.device,
+                format,
                 size,
                 samples,
                 settings,
@@ -1569,7 +1574,7 @@ impl Gpu {
                     height: size[1],
                     depth_or_array_layers: 1,
                 },
-                w::TextureFormat::Rgba8Unorm,
+                format,
             );
             self.targets.as_mut().unwrap().grade = Some((effects, image));
         }
@@ -1614,12 +1619,18 @@ impl Gpu {
         let save_z = preserve || fog;
         // Resolve each camera independently before copying to the shared
         // window. Clearing the second scene must preserve the first view.
-        let filtered = self.samples() > 1
-            || preserve
-            || effect.time.is_some()
-            || effect.negate
-            || effect.zoom_alpha != 0
-            || effect.effects & 1 != 0;
+        let feedback = effect.negate || effect.zoom_alpha != 0 || effect.effects & 1 != 0;
+        let filtered = self.samples() > 1 || preserve || effect.time.is_some() || feedback;
+        // A single camera without GS feedback can grade the scene straight
+        // into the output. Split views need the separate per-camera image.
+        let direct = grade
+            && !feedback
+            && frame.clear
+            && frame.rect == [0., 0., size.width as f32, size.height as f32]
+            && matches!(
+                self.format,
+                w::TextureFormat::Rgba8Unorm | w::TextureFormat::Bgra8Unorm
+            );
         if effect.time.is_some() && self.targets.as_ref().unwrap().history.is_none() {
             let images = std::array::from_fn(|_| self.screen_target(size));
             self.targets.as_mut().unwrap().history = Some(History {
@@ -1682,7 +1693,7 @@ impl Gpu {
                 let screen = self.screen_target(size);
                 self.targets.as_mut().unwrap().screen = Some(screen);
             }
-            if (defocus || grade && effect.time.is_none())
+            if (defocus || grade && !direct && effect.time.is_none())
                 && self.targets.as_ref().unwrap().scratch.is_none()
             {
                 let scratch = self.screen_target(size);
@@ -1887,64 +1898,80 @@ impl Gpu {
                 composite.set_bind_group(1, &reduced.image, &[]);
                 composite.draw(0..3, 0..1);
             }
-            let history = targets.history.as_ref().filter(|_| effect.time.is_some());
-            // Retain the ungraded frame for temporal effects. A paused
-            // camera can reuse the scratch image after the last focus pass.
-            let captured = history
-                .map(|h| &h.images[0])
-                .or_else(|| targets.scratch.as_ref().filter(|_| grade));
-            let keep_z = grade && self.samples() == 1;
-            pass = self.pass(
-                &mut encoder,
-                &frame,
-                Plane::Output(captured.map_or(&output, |s| &s.view)),
-                load,
-                w::Operations {
-                    load: if keep_z {
-                        w::LoadOp::Load
-                    } else {
-                        w::LoadOp::Clear(0.)
-                    },
-                    store: if keep_z {
-                        w::StoreOp::Store
-                    } else {
-                        w::StoreOp::Discard
-                    },
-                },
-            );
-            pass.set_pipeline(&self.pipelines[Mode::ScreenEffect as usize]);
-            pass.set_bind_group(1, image, &[]);
-            pass.set_bind_group(
-                2,
-                history
-                    .filter(|h| h.continuous)
-                    .map_or(image, |h| &h.images[1].image),
-                &[],
-            );
-            pass.draw(0..3, 0..1);
-            if let Some(input) = captured {
-                drop(pass);
-                let image = if grade {
-                    let (fx, graded) = targets.grade.as_ref().unwrap();
-                    let (_, _, depth) = targets.planes(Plane::Scene(view));
-                    fx.draw(&self.device, &mut encoder, &input.view, depth, &graded.view);
-                    graded
-                } else {
-                    input
-                };
+            if direct {
+                let (fx, _) = targets.grade.as_ref().unwrap();
+                let (_, _, depth) = targets.planes(Plane::Scene(view));
+                fx.draw(&self.device, &mut encoder, view, depth, &output);
                 pass = self.pass(
                     &mut encoder,
                     &frame,
                     Plane::Output(&output),
-                    load,
+                    w::LoadOp::Load,
                     w::Operations {
                         load: w::LoadOp::Clear(0.),
                         store: w::StoreOp::Discard,
                     },
                 );
-                pass.set_pipeline(&self.pipelines[Mode::Copy as usize]);
-                pass.set_bind_group(1, &image.image, &[]);
+            } else {
+                let history = targets.history.as_ref().filter(|_| effect.time.is_some());
+                // Retain the ungraded frame for temporal effects. A paused
+                // camera can reuse the scratch image after the last focus pass.
+                let captured = history
+                    .map(|h| &h.images[0])
+                    .or_else(|| targets.scratch.as_ref().filter(|_| grade));
+                let keep_z = grade && self.samples() == 1;
+                pass = self.pass(
+                    &mut encoder,
+                    &frame,
+                    Plane::Output(captured.map_or(&output, |s| &s.view)),
+                    load,
+                    w::Operations {
+                        load: if keep_z {
+                            w::LoadOp::Load
+                        } else {
+                            w::LoadOp::Clear(0.)
+                        },
+                        store: if keep_z {
+                            w::StoreOp::Store
+                        } else {
+                            w::StoreOp::Discard
+                        },
+                    },
+                );
+                pass.set_pipeline(&self.pipelines[Mode::ScreenEffect as usize]);
+                pass.set_bind_group(1, image, &[]);
+                pass.set_bind_group(
+                    2,
+                    history
+                        .filter(|h| h.continuous)
+                        .map_or(image, |h| &h.images[1].image),
+                    &[],
+                );
                 pass.draw(0..3, 0..1);
+                if let Some(input) = captured {
+                    drop(pass);
+                    let image = if grade {
+                        let (fx, graded) = targets.grade.as_ref().unwrap();
+                        let (_, _, depth) = targets.planes(Plane::Scene(view));
+                        fx.draw(&self.device, &mut encoder, &input.view, depth, &graded.view);
+                        graded
+                    } else {
+                        input
+                    };
+                    pass = self.pass(
+                        &mut encoder,
+                        &frame,
+                        Plane::Output(&output),
+                        load,
+                        w::Operations {
+                            load: w::LoadOp::Clear(0.),
+                            store: w::StoreOp::Discard,
+                        },
+                    );
+                    pass.set_pipeline(&self.pipelines[Mode::Copy as usize]);
+                    pass.set_bind_group(1, &image.image, &[]);
+                    pass.draw(0..3, 0..1);
+                }
             }
         }
         overlay(self, &mut pass);
@@ -1966,6 +1993,14 @@ impl Gpu {
             }
         }
         self.queue.submit([encoder.finish()]);
+        if direct && effect.time.is_some() {
+            // Keep the exact ungraded scene for the next GS feedback frame.
+            let targets = self.targets.as_mut().unwrap();
+            std::mem::swap(
+                targets.screen.as_mut().unwrap(),
+                &mut targets.history.as_mut().unwrap().images[0],
+            );
+        }
         if let (Some(profile), Some(start)) = (&mut self.profile, start) {
             if last && let Some(timer) = &mut profile.timer {
                 timer.submitted();

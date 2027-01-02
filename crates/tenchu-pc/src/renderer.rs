@@ -1248,7 +1248,7 @@ impl Renderer {
         let overlay_depth = self
             .post
             .as_ref()
-            .map(|p| &p.depth)
+            .and_then(|p| p.depth.as_ref())
             .or_else(|| self.feedback_pass.as_ref().map(|p| &p.depth));
         if let Some(depth) = overlay_depth
             && let Some(effects) = effects.filter(|e| !e.ranges[1].is_empty())

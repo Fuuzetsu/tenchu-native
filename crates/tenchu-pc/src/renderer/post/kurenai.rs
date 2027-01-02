@@ -38,6 +38,7 @@ impl Effects {
 
     pub(crate) fn new(
         device: &w::Device,
+        format: w::TextureFormat,
         size: [u32; 2],
         samples: u32,
         settings: settings::Post,
@@ -52,15 +53,7 @@ impl Effects {
         graphics.lighting.count = 1;
         graphics.lighting.heat_shimmer = strength;
         let depth = target(device, size, w::TextureFormat::R32Float);
-        let post = Post::new(
-            device,
-            w::TextureFormat::Rgba8Unorm,
-            size,
-            1,
-            &depth,
-            &graphics,
-            gl,
-        );
+        let post = Post::new::<false>(device, format, size, 1, &depth, &graphics, gl);
         let depth_type = if samples == 1 {
             "texture_2d<f32>"
         } else {

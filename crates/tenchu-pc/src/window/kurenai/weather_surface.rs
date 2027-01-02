@@ -13,10 +13,13 @@ pub(in crate::window::kurenai::graphics) struct WeatherSurface {
     coats: Coatings,
     pipelines: Pipelines,
     samples: u32,
+    dry: bool,
 }
 
 struct Pipelines {
-    materials: [w::RenderPipeline; 3],
+    wet: [w::RenderPipeline; 2],
+    dry: [w::RenderPipeline; 2],
+    blade: w::RenderPipeline,
     mist: w::RenderPipeline,
 }
 
@@ -31,6 +34,7 @@ impl WeatherSurface {
             coats,
             pipelines,
             samples: gpu.samples(),
+            dry: false,
         }
     }
 
@@ -82,7 +86,7 @@ impl WeatherSurface {
                 bind_group_layouts: &[&globals, &gpu.images, &coats.layout, cover.layout()],
                 push_constant_ranges: &[],
             });
-        let materials = ["weather_plain", "weather_detail", "blade"].map(|name| {
+        let material = |name: &str| {
             let blade = name == "blade";
             gpu.device.create_render_pipeline(&w::RenderPipelineDescriptor {
                 label: Some(name),
@@ -120,7 +124,7 @@ impl WeatherSurface {
                 multiview: None,
                 cache: None,
             })
-        });
+        };
         let scene_z = gpu.scene_pipelines()[Mode::Fog as usize].get_bind_group_layout(1);
         // Reuse the shelter at group 3. The depth haze has no relief
         // texture, so group 2 aliases the read-only depth binding.
@@ -161,7 +165,12 @@ impl WeatherSurface {
                 multiview: None,
                 cache: None,
             });
-        Pipelines { materials, mist }
+        Pipelines {
+            wet: ["weather_plain", "weather_detail"].map(material),
+            dry: ["dry_plain", "dry_detail"].map(material),
+            blade: material("blade"),
+            mist,
+        }
     }
 
     pub(super) fn haze(&self, pass: &mut w::RenderPass<'_>, depth: &w::BindGroup) {
@@ -184,6 +193,7 @@ impl WeatherSurface {
             self.pipelines = Self::pipelines(gpu, &self.shelter, &self.coats);
             self.samples = gpu.samples();
         }
+        self.dry = sample.wet + sample.snow + sample.puddles == 0.;
         self.shelter.prepare(
             &gpu.device,
             &gpu.queue,
@@ -205,11 +215,16 @@ impl WeatherSurface {
     pub(super) fn bind_blade(&self, pass: &mut w::RenderPass<'_>, index: u32) {
         self.coats.bind(pass, index);
         pass.set_bind_group(3, self.shelter.binding(), &[]);
-        pass.set_pipeline(&self.pipelines.materials[2]);
+        pass.set_pipeline(&self.pipelines.blade);
     }
 
     pub(super) fn bind(&self, pass: &mut w::RenderPass<'_>, detail: bool) {
         pass.set_bind_group(3, self.shelter.binding(), &[]);
-        pass.set_pipeline(&self.pipelines.materials[usize::from(detail)]);
+        let materials = if self.dry {
+            &self.pipelines.dry
+        } else {
+            &self.pipelines.wet
+        };
+        pass.set_pipeline(&materials[usize::from(detail)]);
     }
 }

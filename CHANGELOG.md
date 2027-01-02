@@ -7,6 +7,10 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ### Performance
 
+- Kurenai uses a lighter shader on dry surfaces and skips redundant
+  full-screen copies when applying image effects to a single view. It keeps
+  the original color for the next frame's blur. Kurenai and Return from
+  Darkness also avoid writing an unused depth buffer after image effects.
 - All five games can now measure scene throughput at a requested render
   size with [`benchmark --pipelined`](docs/performance.md). The desktop
   command adds Shinobi Taizen and Return from Darkness, and Tenchu 2

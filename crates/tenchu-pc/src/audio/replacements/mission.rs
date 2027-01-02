@@ -31,6 +31,7 @@ enum Game {
     Gaisen,
     Tenchu2,
     Kurenai,
+    Taizen,
 }
 
 impl Game {
@@ -40,6 +41,7 @@ impl Game {
             Self::Gaisen => "Tenchu 1",
             Self::Tenchu2 => "Tenchu 2",
             Self::Kurenai => "Kurenai",
+            Self::Taizen => "Taizen",
         }
     }
 }
@@ -105,6 +107,40 @@ impl Album {
                         id: id.into(),
                         name: name.into(),
                         track,
+                    });
+                }
+            }
+            Game::Taizen => {
+                use tenchu_assets::{ReadAt, audio::stream::Encoding};
+                let id = disc.find("UMD_DATA.BIN")?;
+                if disc.file(&id).read(0, 10)? != b"ULJS-00018" {
+                    return Err("Select Shinobi Taizen ULJS-00018".into());
+                }
+                let root = "PSP_GAME/USRDIR/SOUND";
+                let mut files = disc.entries(&disc.find(root)?)?;
+                files.retain(|f| !f.directory && f.name.ends_with(".AT3"));
+                files.sort_by(|a, b| a.name.cmp(&b.name));
+                for (id, file) in files.into_iter().enumerate() {
+                    let label = file.name.trim_end_matches(".AT3");
+                    let group = match label.split('_').next() {
+                        Some("MI") => "Mission",
+                        Some("BN" | "BS") => "Battle",
+                        Some("TU") => "Tutorial",
+                        Some("NA") => "Narration",
+                        Some("CT") => "Scene",
+                        _ => "Cue",
+                    };
+                    cues.push(Cue {
+                        id,
+                        name: format!("{label} · {group}"),
+                        track: Track {
+                            encoding: Encoding::PspAtrac,
+                            path: format!("{root}/{}", file.name),
+                            channel: 0,
+                            start: 0,
+                            end: file.size,
+                            repeat: true,
+                        },
                     });
                 }
             }
@@ -185,6 +221,7 @@ pub(crate) struct Music {
     store: PathBuf,
     rfd: Option<PathBuf>,
     kurenai: Option<PathBuf>,
+    taizen: Option<PathBuf>,
     gaisen: Option<PathBuf>,
     tenchu2: Option<PathBuf>,
     album: Option<Album>,
@@ -214,6 +251,17 @@ impl Music {
         Self::with_discs(store, rfd, Some(kurenai), gaisen, tenchu2)
     }
 
+    pub(crate) fn for_taizen(store: PathBuf) -> Self {
+        use crate::startup::Destination;
+        Self::with_discs(
+            store,
+            Destination::Darkness.connected().ok().flatten(),
+            Destination::Kurenai.connected().ok().flatten(),
+            Destination::Gaisen.connected().ok().flatten(),
+            Destination::Tenchu2.connected().ok().flatten(),
+        )
+    }
+
     fn with_discs(
         store: PathBuf,
         rfd: Option<PathBuf>,
@@ -225,6 +273,10 @@ impl Music {
             store,
             rfd,
             kurenai,
+            taizen: crate::startup::Destination::Taizen
+                .connected()
+                .ok()
+                .flatten(),
             gaisen,
             tenchu2,
             album: None,
@@ -261,6 +313,10 @@ impl Music {
                 .rfd
                 .as_ref()
                 .ok_or("Connect a Return from Darkness disc first.")?,
+            Game::Taizen => self
+                .taizen
+                .as_ref()
+                .ok_or("Connect a Shinobi Taizen disc first.")?,
             Game::Kurenai => self
                 .kurenai
                 .as_ref()
@@ -361,7 +417,7 @@ impl Music {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, edits: &mut Vec<Event>, episode: bool) {
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui, edits: &mut Vec<Event>, episode: bool) {
         if episode {
             ui.label("Choose a disc track for this episode’s regular mission loops. Your replacement rules under Recent sounds / packs take priority.");
         } else {
@@ -398,6 +454,7 @@ impl Music {
         ui.horizontal_wrapped(|ui| {
             for (game, connected) in [
                 (Game::Kurenai, self.kurenai.is_some()),
+                (Game::Taizen, self.taizen.is_some()),
                 (Game::Darkness, self.rfd.is_some()),
                 (Game::Gaisen, self.gaisen.is_some()),
                 (Game::Tenchu2, self.tenchu2.is_some()),

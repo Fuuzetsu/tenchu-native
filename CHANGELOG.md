@@ -15,7 +15,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Manage campaigns in **F1 → Saves**. Each campaign has five solo
   mission state slots. F11 saves, F12 loads and F3 resumes.
 - F1 offers controls, display settings, character swaps with connected
-  games and desktop PNG and music replacements.
+  games and desktop PNG and music replacements. Use the connected
+  disc library to swap mission music with Kurenai and Return from Darkness.
 
 ## 0.92.0 — 2027-01-02
 

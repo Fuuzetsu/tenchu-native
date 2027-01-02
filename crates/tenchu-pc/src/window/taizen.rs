@@ -120,6 +120,7 @@ struct Session {
     keyboard_first: bool,
     roster: super::roster::Roster,
     media: media::Media,
+    mission_music: crate::audio::replacements::mission::Music,
     settings: Settings,
     page: Option<panel::Page>,
     notice: String,
@@ -204,6 +205,11 @@ impl Application {
             keyboard_first: true,
             roster: Default::default(),
             media: media::Media::new(),
+            mission_music: crate::audio::replacements::mission::Music::for_taizen(
+                UserFile::TaizenSettings
+                    .path()?
+                    .with_extension("music.json"),
+            ),
             settings,
             page,
             notice,
@@ -349,6 +355,23 @@ impl Application {
     }
     fn advance(&mut self) -> Result<()> {
         let now = Instant::now();
+        self.session.mission_music.poll();
+        #[cfg(target_os = "android")]
+        if let Some(response) = crate::android::poll_file()
+            && let Err(e) = response.and_then(|response| {
+                if let Some(error) = response.error {
+                    return Err(error);
+                }
+                if let Some(path) = response.path
+                    && response.kind == "rfd-music"
+                {
+                    self.session.mission_music.import(&path, response.name)?;
+                }
+                Ok(())
+            })
+        {
+            self.session.notice = e;
+        }
         if !self.focused
             || self.session.page.is_some()
             || self.session.game.save_request().is_some()
@@ -376,7 +399,8 @@ impl Application {
                 self.next = now + PERIOD;
                 break;
             }
-            s.media.advance(&mut s.game, input, &s.settings)?;
+            s.media
+                .advance(&mut s.game, input, &s.settings, &s.mission_music)?;
             if !s.settings.imported.is_empty()
                 && s.game
                     .player_character()

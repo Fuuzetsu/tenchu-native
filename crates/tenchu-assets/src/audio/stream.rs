@@ -23,6 +23,8 @@ pub enum Encoding {
     RfdWma,
     /// Byte extents in IS.BIN, 48 kHz PCM, alternating 256-sample channels.
     Ps2Pcm,
+    /// Whole .at3 member on a PSP UMD, decoded at the platform boundary.
+    PspAtrac,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -51,6 +53,9 @@ enum Input {
 
 impl Stream {
     pub fn open<S: ReadAt>(disc: &Disc<S>, track: &Track) -> Result<Self> {
+        if track.encoding == Encoding::PspAtrac {
+            return Err("PSP ATRAC tracks need a platform decoder".into());
+        }
         if track.encoding == Encoding::RfdWma {
             return Ok(Self(Input::Wma(Box::new(
                 crate::darkness::music::Music::open(disc, track)?,

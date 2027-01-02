@@ -152,6 +152,9 @@ fn decode(
     generation: &AtomicU64,
     serial: u64,
 ) -> Result<Option<Clip>> {
+    if track.encoding == tenchu_assets::audio::stream::Encoding::PspAtrac {
+        return super::atrac::clip(disc, track, || generation.load(Ordering::Relaxed) != serial);
+    }
     let mut stream = Stream::open(disc, track)?;
     let mut clip = Clip {
         rate: 37800,

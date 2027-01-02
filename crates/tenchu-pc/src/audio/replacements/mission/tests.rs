@@ -131,3 +131,38 @@ fn kurenai_disc_music_picker_restores_only_a_cue_number() -> Result<()> {
     fs::remove_file(store).unwrap();
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_TAIZEN_DISC, TENCHU_KURENAI_DISC and FFmpeg"]
+fn taizen_disc_music_both_directions() -> Result<()> {
+    let store = temp("taizen.json");
+    let _ = fs::remove_file(&store);
+    let new = || Music::for_taizen(store.clone());
+    let mut music = new();
+    let album = music.open(Game::Taizen)?;
+    assert_eq!(album.cues.len(), 30);
+    for id in 0..30 {
+        music.album.as_mut().unwrap().request(id, true)?;
+        wait(&mut music).map_err(|e| format!("Taizen cue {id}: {e}"))?;
+        let clip = music.clip().unwrap();
+        assert_eq!(clip.rate, 48_000);
+        assert!(clip.frames.iter().flatten().any(|&value| value != 0));
+    }
+    let mut kurenai = Music::for_kurenai(
+        store.clone(),
+        PathBuf::from(std::env::var_os("TENCHU_KURENAI_DISC").unwrap()),
+        None,
+        None,
+        None,
+    );
+    wait(&mut kurenai)?;
+    assert_eq!(kurenai.title, music.title);
+    music.open(Game::Kurenai)?.request(10, true)?;
+    wait(&mut music)?;
+    let mut resumed = new();
+    wait(&mut resumed)?;
+    assert_eq!(resumed.title, music.title);
+    assert!(fs::metadata(&store).unwrap().len() < 128);
+    fs::remove_file(store).unwrap();
+    Ok(())
+}

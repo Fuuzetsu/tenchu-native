@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod atrac;
 pub(crate) mod library;
 #[cfg_attr(target_arch = "wasm32", path = "web/audio_loader.rs")]
 pub(crate) mod loader;

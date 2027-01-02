@@ -12,7 +12,7 @@ use tenchu_assets::audio::{bank::Bank, stream::Clip};
 use voice::Voice;
 pub use voice::clip as voice_clip;
 
-struct Music {
+pub struct Music {
     clip: Arc<Clip>,
     position: f64,
     elapsed: f64,
@@ -23,7 +23,7 @@ struct Music {
 }
 
 impl Music {
-    fn new(clip: Arc<Clip>, rate: u32, repeat: bool) -> Option<Self> {
+    pub fn new(clip: Arc<Clip>, rate: u32, repeat: bool) -> Option<Self> {
         (!clip.frames.is_empty()).then(|| Self {
             step: f64::from(clip.rate) / f64::from(rate),
             clip,
@@ -40,7 +40,11 @@ impl Music {
             || !self.repeat && self.position >= self.clip.frames.len() as f64
     }
 
-    fn frame(&mut self) -> Option<[f32; 2]> {
+    pub fn uses(&self, clip: &Arc<Clip>) -> bool {
+        Arc::ptr_eq(&self.clip, clip)
+    }
+
+    pub fn frame(&mut self) -> Option<[f32; 2]> {
         if self.finished() {
             return None;
         }

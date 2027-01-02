@@ -96,8 +96,13 @@ external PSPs and online rooms are unavailable.
   as PNGs and skips existing files. Put edited PNGs in a folder with the
   same filenames, choose **Use folder…**, then **Reload** after edits.
   Unmatched textures still come from the disc. **Reset** clears the folder.
+- Open **Mission music from connected games** to select a looping cue
+  from another connected game or import a local file. The music pickers
+  in Kurenai and Return from Darkness also offer Taizen’s 30 tracks.
+  Disc selections store only the source game and cue number.
 - While music plays, **Replace…** selects a local audio file for that
-  track. Choose **Original** to restore it. Movies and music use FFmpeg.
+  specific track and takes priority over the mission setting. Choose
+  **Original** to clear the per-track override. Movies and music use FFmpeg.
   The development shell sets `TENCHU_FFMPEG`. Elsewhere put `ffmpeg` on
   PATH or set that variable to the executable. Effects use the native
   decoder. The stock Android build lacks FFmpeg.

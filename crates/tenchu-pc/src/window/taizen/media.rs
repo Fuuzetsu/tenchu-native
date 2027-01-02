@@ -2,8 +2,9 @@
 //! nominal game tick. No game data is extracted to disk.
 use super::*;
 use crate::audio::output::Pcm;
-use std::io::{Read, Write};
-use std::process::{Child, Command, Stdio};
+use crate::audio::{atrac::Decoder, output::Command, replacements::mission::Music};
+use std::sync::Arc;
+use tenchu_assets::audio::stream::Clip;
 
 const MOVIES: [&str; 12] = [
     "MOVIE",
@@ -19,67 +20,6 @@ const MOVIES: [&str; 12] = [
     "ONI_ED",
     "CREDITS_JP",
 ];
-
-struct Decoder(Child);
-impl Drop for Decoder {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-impl Decoder {
-    fn open(bytes: Vec<u8>, video: bool) -> Result<Self> {
-        let mut cmd =
-            Command::new(std::env::var_os("TENCHU_FFMPEG").unwrap_or_else(|| "ffmpeg".into()));
-        cmd.args([
-            "-nostdin",
-            "-loglevel",
-            "error",
-            "-protocol_whitelist",
-            "pipe",
-            "-i",
-            "pipe:0",
-        ]);
-        if video {
-            cmd.args([
-                "-an",
-                "-pix_fmt",
-                "rgba",
-                "-vf",
-                "scale=480:272",
-                "-f",
-                "rawvideo",
-            ]);
-        } else {
-            cmd.args(["-vn", "-ac", "2", "-ar", "48000", "-f", "f32le"]);
-        }
-        let mut decoder = Self(
-            cmd.arg("pipe:1")
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()
-                .map_err(|e| {
-                    format!("Cannot start Taizen media decoder. Check TENCHU_FFMPEG. {e}")
-                })?,
-        );
-        let mut input = decoder.0.stdin.take().unwrap();
-        std::thread::spawn(move || {
-            let _ = input.write_all(&bytes);
-        });
-        Ok(decoder)
-    }
-    fn read(&mut self, buf: &mut [u8]) -> usize {
-        let mut n = 0;
-        let output = self.0.stdout.as_mut().unwrap();
-        while n < buf.len() {
-            match output.read(&mut buf[n..]) {
-                Ok(0) | Err(_) => break,
-                Ok(count) => n += count,
-            }
-        }
-        n
-    }
-}
 
 // PSMF carries ATRAC3plus inside private-stream 1. Concatenate its PES
 // payloads before removing frame headers, which can span sector boundaries.
@@ -125,6 +65,8 @@ struct Movie {
 #[derive(Default)]
 pub(super) struct Media {
     output: Option<Pcm>,
+    custom: Option<tenchu_audio::Music>,
+    preview: bool,
     movie: Option<Movie>,
     track: Option<String>,
     music: Option<Decoder>,
@@ -146,8 +88,25 @@ impl Media {
         self.track = None;
         self.music = None;
         self.repeat = None;
+        self.custom = None;
+        self.preview(None);
     }
-    pub fn advance(&mut self, g: &mut Game, input: Input, settings: &Settings) -> Result<()> {
+    pub(super) fn preview(&mut self, clip: Option<Arc<Clip>>) {
+        if let Some(output) = &self.output
+            && (clip.is_some() || self.preview)
+        {
+            self.preview = clip.is_some();
+            output.output().send(Command::Preview(clip));
+        }
+    }
+    pub fn advance(
+        &mut self,
+        g: &mut Game,
+        input: Input,
+        settings: &Settings,
+        mission: &Music,
+    ) -> Result<()> {
+        self.preview(None);
         if self.movie.is_none() {
             g.tick(input)?;
             if let Some(id) = g.take_movie()
@@ -181,10 +140,27 @@ impl Media {
                 audio.read(bytemuck::cast_slice_mut(&mut pcm));
             }
         } else {
-            if g.music() != self.track {
+            let track = g.music();
+            let custom = track
+                .as_ref()
+                .filter(|path| {
+                    g.playing()
+                        && !g.in_scene()
+                        && g.music_looping()
+                        && !settings.tracks.contains_key(*path)
+                })
+                .and_then(|_| mission.clip());
+            let changed = match (&self.custom, custom) {
+                (Some(playing), Some(clip)) => !playing.uses(clip),
+                (None, None) => false,
+                _ => true,
+            };
+            if track != self.track || changed {
                 self.reset();
-                self.track = g.music();
-                if let Some(path) = &self.track {
+                self.track = track;
+                if let Some(clip) = custom {
+                    self.custom = tenchu_audio::Music::new(clip.clone(), 48000, true);
+                } else if let Some(path) = &self.track {
                     let bytes = if let Some(path) = settings.tracks.get(path) {
                         crate::audio::library::read(path, 64 * 1024 * 1024).ok()
                     } else {
@@ -208,7 +184,11 @@ impl Media {
                     }
                 }
             }
-            if let Some(decoder) = &mut self.music {
+            if let Some(player) = &mut self.custom {
+                for frame in &mut pcm {
+                    *frame = player.frame().unwrap_or_default();
+                }
+            } else if let Some(decoder) = &mut self.music {
                 let dest: &mut [u8] = bytemuck::cast_slice_mut(&mut pcm);
                 let n = decoder.read(dest);
                 if n < dest.len() {

@@ -380,6 +380,19 @@ impl Session {
         } else {
             ui.label("Loading connected characters…");
         }
+        ui.separator();
+        ui.collapsing("Mission music from connected games", |ui| {
+            use crate::audio::replacements::Event;
+            let mut events = Vec::new();
+            self.mission_music.show(ui, &mut events, false);
+            for event in events {
+                match event {
+                    Event::MissionPreview => self.media.preview(self.mission_music.clip().cloned()),
+                    Event::Stop => self.media.preview(None),
+                    _ => {}
+                }
+            }
+        });
         if let Some(track) = self.game.music() {
             ui.horizontal(|ui| {
                 ui.label(format!("Music   {track}"));

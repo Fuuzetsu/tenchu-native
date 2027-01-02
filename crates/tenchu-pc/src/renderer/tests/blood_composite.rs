@@ -49,6 +49,7 @@ fn blood_composition_keeps_receiver_boundaries_and_fallbacks() {
     options.lighting.shadows = false;
     for case in [
         "same",
+        "mixed",
         "two-floors",
         "slope",
         "foliage",
@@ -96,6 +97,24 @@ fn blood_composition_keeps_receiver_boundaries_and_fallbacks() {
                 (Arc::new(projected.vertices), sources)
             })
             .collect();
+        if case == "mixed" {
+            // Cache just one receiver, leaving disjoint triangles in a shared
+            // vertex buffer. Compare both fresh and retained draws below.
+            let mut vertices = Vec::new();
+            let mut sources = Vec::new();
+            let cached = pages[0].1[0].source.clone();
+            for (page, ranges) in pages {
+                for mut range in ranges {
+                    if range.source == cached {
+                        range.vertices.start += vertices.len();
+                        range.vertices.end += vertices.len();
+                        sources.push(range);
+                    }
+                }
+                vertices.extend_from_slice(&page);
+            }
+            pages = vec![(Arc::new(vertices), sources)];
+        }
         if case == "distant-unknown" {
             let mut vertices = pages[0].0.as_ref().clone();
             for vertex in &mut vertices {
@@ -159,7 +178,7 @@ fn blood_composition_keeps_receiver_boundaries_and_fallbacks() {
                 error
                     <= u8::from(matches!(
                         case,
-                        "same" | "unknown" | "distant-unknown" | "varying-opacity"
+                        "same" | "mixed" | "unknown" | "distant-unknown" | "varying-opacity"
                     )),
                 "{case} {mode:?}: error {error}"
             );
@@ -168,7 +187,7 @@ fn blood_composition_keeps_receiver_boundaries_and_fallbacks() {
                 options.samples = samples;
                 renderer.configure(&options);
                 renderer.force_blood_composite = Some(false);
-                for count in [pages.len(), 6, 0, pages.len()] {
+                for count in [pages.len(), pages.len() / 2, 0, pages.len()] {
                     renderer.set_projected_decals(
                         pages[..count]
                             .iter()
@@ -185,7 +204,7 @@ fn blood_composition_keeps_receiver_boundaries_and_fallbacks() {
                     );
                     assert_eq!(
                         renderer.blood_cache.as_ref().unwrap().useful(camera),
-                        matches!(case, "same" | "distant-unknown") && count > 0
+                        matches!(case, "same" | "mixed" | "distant-unknown") && count > 0
                     );
                     let error = actual
                         .iter()

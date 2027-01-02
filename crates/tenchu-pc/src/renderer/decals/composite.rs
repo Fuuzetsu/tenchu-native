@@ -193,9 +193,7 @@ impl Composite {
             decal.mesh.bind(pass);
             pass.set_vertex_buffer(2, decal.source_ids.as_ref().unwrap().slice(..));
             if let Some(cache) = &renderer.blood_cache {
-                for range in &cache.fallback[index] {
-                    pass.draw(range.clone(), first..first + 1);
-                }
+                cache.fallback[index].draw(pass, first);
             } else {
                 pass.draw(0..decal.mesh.count, first..first + 1);
             }
@@ -282,6 +280,11 @@ pub(in crate::renderer) fn useful(renderer: &Renderer, matrix: Mat4) -> bool {
         }
         if !decal.ground_blood {
             return false;
+        }
+        // The union cannot exceed the whole 256² target. Once the test
+        // must pass we only need to check remaining pages for other effects.
+        if count >= 128 && area > 2 * 256 * 256 {
+            continue;
         }
         for &bounds in &decal.source_bounds {
             let rect = Rect::projected(bounds, matrix, 256, 0.0);

@@ -34,6 +34,46 @@ struct Tile {
     bounds: [Vec3; 2],
 }
 
+// Excluding cached receivers can leave dozens of disjoint pieces per page.
+// Index them in their original order so the composite pass keeps the same
+// vertex identities, and reuse the index buffer until the holes change.
+#[derive(Default)]
+pub(super) struct Fallback {
+    ranges: Vec<Range<u32>>,
+    indices: Option<(wgpu::Buffer, u32)>,
+}
+
+impl Fallback {
+    fn update(&mut self, device: &wgpu::Device, ranges: Vec<Range<u32>>) {
+        if self.ranges == ranges {
+            return;
+        }
+        self.indices = (ranges.len() > 1).then(|| {
+            let indices: Vec<_> = ranges.iter().cloned().flatten().collect();
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Uncached blood triangles"),
+                contents: bytemuck::cast_slice(&indices),
+                usage: wgpu::BufferUsages::INDEX,
+            });
+            (buffer, indices.len() as u32)
+        });
+        self.ranges = ranges;
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.ranges.is_empty()
+    }
+
+    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, instance: u32) {
+        if let Some((buffer, count)) = &self.indices {
+            pass.set_index_buffer(buffer.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..*count, 0, instance..instance + 1);
+        } else if let Some(range) = self.ranges.first() {
+            pass.draw(range.clone(), instance..instance + 1);
+        }
+    }
+}
+
 pub(in crate::renderer) struct Cache {
     slots: Vec<Option<Tile>>,
     layers: Vec<wgpu::TextureView>,
@@ -42,7 +82,7 @@ pub(in crate::renderer) struct Cache {
     shaded: [wgpu::RenderPipeline; 2],
     pages: Vec<Arc<Vec<Vertex>>>,
     surfaces: Option<(geometry::Buffers, wgpu::Buffer, u32)>,
-    pub fallback: Vec<Vec<Range<u32>>>,
+    pub(super) fallback: Vec<Fallback>,
 }
 
 impl Cache {
@@ -344,27 +384,25 @@ impl Cache {
         }
         let cached: std::collections::HashSet<_> =
             self.slots.iter().flatten().map(|t| &t.source).collect();
-        self.fallback = decals
-            .iter()
-            .map(|decal| {
-                let mut kept = Vec::new();
-                let mut cursor = 0;
-                if decal.ground_blood {
-                    for source in &decal.sources {
-                        if cached.contains(&source.source) {
-                            if cursor < source.vertices.start {
-                                kept.push(cursor as u32..source.vertices.start as u32);
-                            }
-                            cursor = source.vertices.end;
+        self.fallback.resize_with(decals.len(), Fallback::default);
+        for (fallback, decal) in self.fallback.iter_mut().zip(decals) {
+            let mut kept = Vec::new();
+            let mut cursor = 0;
+            if decal.ground_blood {
+                for source in &decal.sources {
+                    if cached.contains(&source.source) {
+                        if cursor < source.vertices.start {
+                            kept.push(cursor as u32..source.vertices.start as u32);
                         }
+                        cursor = source.vertices.end;
                     }
                 }
-                if cursor < decal.mesh.count as usize {
-                    kept.push(cursor as u32..decal.mesh.count);
-                }
-                kept
-            })
-            .collect();
+            }
+            if cursor < decal.mesh.count as usize {
+                kept.push(cursor as u32..decal.mesh.count);
+            }
+            fallback.update(device, kept);
+        }
     }
 
     #[cfg(test)]

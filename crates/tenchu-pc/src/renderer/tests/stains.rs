@@ -647,3 +647,53 @@ fn review_original_hd(game: &tenchu_core::game::Game, output: &std::path::Path) 
         .unwrap();
     assert_eq!(state, crate::session::tests::state(game));
 }
+
+#[test]
+#[ignore = "requires a GPU; rotating over a stained floor far from the world origin"]
+fn projected_stains_keep_coverage_when_the_camera_turns() {
+    use crate::visuals::surfaces::{Stamp, Surfaces};
+    use glam::Vec3;
+    use std::sync::Arc;
+    let (mut renderer, target) = fixture(&Vram::default());
+    let view = target.create_view(&Default::default());
+    // Far end of Cross the Checkpoint, layout A.
+    let center = Vec3::new(-35887., -7000., 155959.);
+    let mut floor = rectangle(0, 128, None, false, false, true);
+    for v in &mut floor {
+        v.position = (center + Vec3::new(v.position[0], 0., v.position[1]) * 5.).to_array();
+        v.flags |= render_mesh::SCENERY;
+    }
+    let page = Arc::new(Surfaces::new(&floor).project(&Stamp {
+        center,
+        normal: Vec3::NEG_Y,
+        radius: 1450.,
+        depth: 20.,
+        seed: 12,
+        shape: None,
+    }));
+    assert!(!page.is_empty());
+    let ground = renderer.upload(&floor);
+    renderer.set_decals([&page]);
+    let mut counts = Vec::new();
+    for angle in 0..80 {
+        let a = angle as f32 * 0.079;
+        let eye = center + Vec3::new(a.sin() * 6100., -3600., a.cos() * 6100.);
+        let camera = Mat4::perspective_rh(0.8, 1., 50., 250000.)
+            * Mat4::look_at_rh(eye, center, Vec3::NEG_Y);
+        renderer.draw(&view, camera, &[&ground], None).unwrap();
+        let pixels = read_pixels(&renderer, &target);
+        counts.push(
+            pixels
+                .chunks_exact(4)
+                .filter(|p| p[0].saturating_sub(p[1]) > 12)
+                .count(),
+        );
+    }
+    let min = *counts.iter().min().unwrap();
+    let max = *counts.iter().max().unwrap();
+    eprintln!("Stain coverage over 80 camera angles: {min}..{max}");
+    assert!(
+        min > 0 && min * 10 >= max * 9,
+        "coverage across views {min}..{max}: {counts:?}"
+    );
+}

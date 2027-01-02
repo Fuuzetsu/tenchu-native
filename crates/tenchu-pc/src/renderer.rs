@@ -180,7 +180,7 @@ impl<'a> SceneMeshes<'a> {
     }
 }
 
-const CAMERA_FLOATS: usize = 80 + 4 * crate::render_mesh::walls::SLOTS;
+const CAMERA_FLOATS: usize = 84 + 4 * crate::render_mesh::walls::SLOTS;
 
 fn camera_eye(matrix: Mat4) -> glam::Vec3 {
     let inverse = matrix.inverse();
@@ -908,6 +908,7 @@ impl Renderer {
             &self.graphics.blood,
             self.original_blood,
         ));
+        camera.extend((matrix.row(2) - matrix.row(3)).to_array());
         camera.extend(meshes.walls.iter().flat_map(|wall| wall.to_array()));
         debug_assert_eq!(camera.len(), CAMERA_FLOATS);
         self.queue

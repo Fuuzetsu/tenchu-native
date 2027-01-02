@@ -167,9 +167,7 @@ impl Renderer {
             }
             decal.mesh.bind(pass);
             if let Some(cache) = &self.blood_cache {
-                for range in &cache.fallback[index] {
-                    pass.draw(range.clone(), 0..1);
-                }
+                cache.fallback[index].draw(pass, 0);
             } else {
                 pass.draw(0..decal.mesh.count, 0..1);
             }

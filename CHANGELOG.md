@@ -11,6 +11,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   use Onikage’s unarmed lunge during a forward Circle-guard dash.
 - Sheathing preserves blood on both heroes’ weapons and on the kunoichi’s
   paired weapons, including the visible stowed models.
+- Fixed ground blood flickering as the camera turns near the end of
+  Cross the Checkpoint. Scenes with many overlapping blood marks now
+  use fewer draw calls and spend less CPU time preparing each frame.
 
 ### Tenchu 1 and Tenchu 2
 

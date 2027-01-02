@@ -32,7 +32,7 @@ fn original_hd_blood(flags: u32) -> bool {
 }
 
 const WALL_SLOTS: u32 = 40u;
-struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, star_animation: vec4<f32>, blood: vec4<f32>, walls: array<vec4<f32>, WALL_SLOTS> }
+struct Camera { matrix: mat4x4<f32>, viewport: vec4<f32>, fog: vec4<f32>, options: vec4<f32>, fog_color: vec4<f32>, detail: vec4<f32>, eye: vec4<f32>, water: vec4<f32>, motion: vec4<f32>, rays: mat4x4<f32>, sky_options: vec4<f32>, backdrop: vec4<f32>, star_animation: vec4<f32>, blood: vec4<f32>, depth_delta: vec4<f32>, walls: array<vec4<f32>, WALL_SLOTS> }
 
 fn distance_fog(depth: f32) -> f32 {
     if camera.fog.w > 0.0 {
@@ -107,6 +107,12 @@ fn project_vertex(v: Vertex) -> Fragment {
         out.depth = 0.0;
     } else {
         out.position = camera.matrix * vec4(position, 1.0);
+        // At the checkpoint gate, world positions exceed 150,000. Independent
+        // Z and W dot products can round past the gap between a decal and its floor.
+        // Project the small difference first so both depths share the same W.
+        if camera.matrix[0].w != 0.0 || camera.matrix[1].w != 0.0 || camera.matrix[2].w != 0.0 {
+            out.position.z = out.position.w + dot(camera.depth_delta, vec4(position, 1.0));
+        }
         out.depth = out.position.w;
         let slot = v.page >> 16u;
         if slot > 0u && slot <= WALL_SLOTS {

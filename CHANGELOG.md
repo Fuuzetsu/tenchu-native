@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.95.2 — 2027-01-02
+
 ### Performance
 
 - Kurenai uses a lighter shader on dry surfaces and skips redundant

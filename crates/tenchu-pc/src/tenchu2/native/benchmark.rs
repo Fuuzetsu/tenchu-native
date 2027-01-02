@@ -75,6 +75,9 @@ impl Benchmarks {
             WindowEvent::Focused(false) if self.ui.run.as_ref().is_some_and(|r| !r.offscreen()) => {
                 self.cancel("Cancelled: window lost focus")
             }
+            WindowEvent::Resized(_) if self.ui.run.as_ref().is_some_and(|r| r.offscreen()) => {
+                return true;
+            }
             WindowEvent::Resized(_) if self.ui.run.as_ref().is_some_and(|r| r.frame > 1) => {
                 self.cancel("Cancelled: window size changed")
             }
@@ -113,6 +116,17 @@ impl Benchmarks {
         } else {
             "Native T2 JP · disc artwork"
         };
+        if options.offscreen
+            && let Some(size) = options.size
+        {
+            if size
+                .iter()
+                .any(|&n| n > renderer.device.limits().max_texture_dimension_2d)
+            {
+                return Err("Benchmark size exceeds GPU limits".into());
+            }
+            renderer.resize(size);
+        }
         self.ui.run = Some(shared::Run::new(
             (),
             options,
@@ -121,7 +135,7 @@ impl Benchmarks {
             &renderer.sample_counts,
             adapter,
             renderer.size(),
-            renderer.format(),
+            Some(renderer.format()),
             artwork.into(),
             self.clips.len(),
         ));
@@ -238,7 +252,7 @@ impl Benchmarks {
             overlay.draw(host.renderer, target);
             timing.draw.submit = phase.elapsed().as_secs_f32() * 1000.0;
             let phase = Instant::now();
-            host.renderer.device.poll(wgpu::Maintain::Wait);
+            run.wait(&host.renderer.device, &host.renderer.queue);
             timing.draw.wait = phase.elapsed().as_secs_f32() * 1000.0;
         } else {
             let phase = Instant::now();

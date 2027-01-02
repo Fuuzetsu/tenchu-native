@@ -5,6 +5,13 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+### Performance
+
+- All five games can now measure scene throughput at a requested render
+  size with [`benchmark --pipelined`](docs/performance.md). The desktop
+  command adds Shinobi Taizen and Return from Darkness, and Tenchu 2
+  keeps the requested offscreen size even when the desktop resizes its window.
+
 ## 0.95.1 — 2027-01-02
 
 ### Rendering and artwork

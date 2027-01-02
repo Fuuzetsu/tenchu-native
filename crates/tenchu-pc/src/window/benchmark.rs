@@ -17,6 +17,7 @@ pub struct Options {
     pub output: Option<PathBuf>,
     pub exit: bool,
     pub offscreen: bool,
+    pub pipelined: bool,
     pub auto_target: Option<u16>,
 }
 
@@ -29,6 +30,7 @@ impl Default for Options {
             output: None,
             exit: false,
             offscreen: false,
+            pipelined: false,
             auto_target: None,
         }
     }
@@ -63,6 +65,8 @@ struct Target {
 
 pub(crate) struct Run<S = Saved> {
     target: Option<Target>,
+    #[cfg(not(target_arch = "wasm32"))]
+    previous: Option<wgpu::SubmissionIndex>,
     saved: S,
     options: Options,
     pub settings: Settings,
@@ -142,6 +146,7 @@ pub(crate) struct Report {
     size: [u32; 2],
     browser: bool,
     offscreen: bool,
+    pipelined: bool,
     warmup_frames: u64,
     frames_per_scene: u64,
     screening_frames_per_scene: Option<u64>,
@@ -299,15 +304,18 @@ impl<S> Run<S> {
 impl Report {
     fn publish(&self, options: &Options) -> Result<()> {
         for s in &self.scenes {
+            let gpu = if s.gpu.samples == 0 {
+                "GPU timing unavailable".to_owned()
+            } else {
+                format!("GPU p95 {:.2} ms ({} samples)", s.gpu.p95_ms, s.gpu.samples)
+            };
             println!(
-                "Benchmark {} / {}: {:.1} FPS, frame p95 {:.2} ms, CPU p95 {:.2} ms, GPU p95 {:.2} ms ({} samples)",
+                "Benchmark {} / {}: {:.1} FPS, frame p95 {:.2} ms, CPU p95 {:.2} ms, {gpu}",
                 s.quality,
                 s.id,
                 1000.0 / s.frame.mean_ms.max(0.001),
                 s.frame.p95_ms,
                 s.cpu_work.p95_ms,
-                s.gpu.p95_ms,
-                s.gpu.samples
             );
         }
         options
@@ -368,7 +376,7 @@ impl<S> Run<S> {
         samples: &[u32],
         adapter: &wgpu::AdapterInfo,
         size: [u32; 2],
-        format: wgpu::TextureFormat,
+        format: Option<wgpu::TextureFormat>,
         artwork: String,
         scene_count: usize,
     ) -> Self {
@@ -381,6 +389,9 @@ impl<S> Run<S> {
             settings.set_visual_preset(preset);
         }
         settings.retro = false;
+        if options.offscreen && options.size.is_some() {
+            settings.graphics.render_height = 0;
+        }
         settings.show_performance = false;
         settings.show_fps = false;
         settings.vsync = false;
@@ -403,6 +414,7 @@ impl<S> Run<S> {
             size,
             browser: cfg!(target_arch = "wasm32"),
             offscreen: options.offscreen,
+            pipelined: options.pipelined,
             warmup_frames: WARMUP,
             frames_per_scene: u64::from(options.seconds) * 60,
             screening_frames_per_scene: options
@@ -418,7 +430,9 @@ impl<S> Run<S> {
             recommendation: None,
         };
         Self {
-            target: options.offscreen.then(|| {
+            #[cfg(not(target_arch = "wasm32"))]
+            previous: None,
+            target: format.filter(|_| options.offscreen).map(|format| {
                 let texture = device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("Benchmark target"),
                     size: wgpu::Extent3d {
@@ -460,6 +474,19 @@ impl<S> Run<S> {
             started: Instant::now(),
             scene_started: Instant::now(),
             trial_start: 0,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn wait(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        // One frame of overlap, bounded like a double-buffered swapchain.
+        if self.options.pipelined && self.frame < self.frames() {
+            if let Some(previous) = self.previous.replace(queue.submit([])) {
+                device.poll(wgpu::Maintain::WaitForSubmissionIndex(previous));
+            }
+        } else {
+            device.poll(wgpu::Maintain::Wait);
+            self.previous = None;
         }
     }
 
@@ -669,7 +696,7 @@ impl Application {
             &view.renderer.sample_counts,
             &view.adapter,
             view.size,
-            view.config.format,
+            Some(view.config.format),
             view.artwork_status(),
             player.playlist.len(),
         ));
@@ -772,15 +799,15 @@ impl View {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn benchmark_draw(
         &mut self,
-        target: &wgpu::TextureView,
+        run: &mut Run,
         game: &Game,
         debug: &crate::debug::Debug,
     ) -> Result<Option<performance::DrawTimes>> {
         let start = Instant::now();
-        self.render(target, game, debug)?;
+        self.render(run.target().unwrap(), game, debug)?;
         let submit = start.elapsed().as_secs_f32() * 1000.0;
         let start = Instant::now();
-        self.renderer.device.poll(wgpu::Maintain::Wait);
+        run.wait(&self.renderer.device, &self.renderer.queue);
         Ok(Some(performance::DrawTimes {
             submit,
             wait: start.elapsed().as_secs_f32() * 1000.0,

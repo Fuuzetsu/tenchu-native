@@ -1,5 +1,33 @@
 # Performance measurements
 
+## Measuring rendering throughput on desktop
+
+All five games accept a fixed offscreen target. For example, to test the
+installed artwork and current effects at 4K, enable replacement artwork for
+that game and run
+
+```sh
+tenchu-native benchmark "DISC" --size 3840x2160 --seconds 8 --pipelined --output report.json
+```
+
+Replace `DISC` with the disc path. With either offscreen mode an explicit
+`--size` overrides the saved render resolution for the run. Shinobi Taizen
+fits its 480×272 aspect inside the requested area (3812×2160 at 4K).
+The JSON records the target size, adapter, graphics and per-scene artwork.
+The command leaves preferences and saves alone.
+
+- `--pipelined` overlaps CPU work with the previous GPU frame and keeps at
+  most two frames in flight. Use this mode to estimate scene throughput.
+- `--offscreen` waits for the GPU after each frame. Use it to isolate
+  individual costs. Both modes exclude window presentation, the compositor
+  and the F1 menu. Actual play can have different frame times.
+
+Return from Darkness runs the four F1 camera paths. Shinobi Taizen runs
+Missions 16, 4 and 25 at 30 logic ticks per 60 presentation frames.
+Both require an offscreen mode on the command line, accept the current
+graphics or `--preset`, and report elapsed and CPU times without GPU
+timestamps. Gaisen and Tenchu 2 still need a display for window setup.
+
 F1 → Tools → **Benchmarks…** runs five fixed scenes using the
 current graphics: village lanterns/characters, Mission 5's courtyard, a garden
 with vegetation/water, Mission 4's checkpoint guards, and a waterfall. Each scene advances the same 60 Hz

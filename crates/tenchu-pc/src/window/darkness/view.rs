@@ -462,6 +462,68 @@ impl Drawing {
     }
 }
 
+#[cfg(not(target_os = "android"))]
+pub(crate) fn benchmark_command(
+    path: &Path,
+    options: crate::window::benchmark::Options,
+) -> Result<()> {
+    let settings = Store::new()?.load_for(settings::runtime::Runtime::Darkness)?;
+    let mut textures = artwork::Textures::default();
+    let status = textures.reload(crate::visuals::pack::configured_rfd_root().as_deref())?;
+    let adapter =
+        pollster::block_on(wgpu::Instance::default().request_adapter(&Default::default()))
+            .ok_or("No graphics adapter")?;
+    let size = options.size.unwrap_or([1024, 768]);
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let mut gpu = pollster::block_on(Drawing::new(&adapter, format))?;
+    if size
+        .iter()
+        .any(|&n| n > gpu.device.limits().max_texture_dimension_2d)
+    {
+        return Err("Benchmark size exceeds GPU limits".into());
+    }
+    let mut suite = benchmark::Benchmarks::default();
+    suite.ui.pending = Some(options);
+    suite.start(
+        &settings,
+        &gpu.device,
+        &gpu.samples,
+        &adapter.get_info(),
+        size,
+        format,
+    );
+    loop {
+        let mut timing = CpuFrame::default();
+        if !suite.advance(path, &textures, &mut timing)? {
+            break;
+        }
+        let run = suite.ui.run.as_mut().unwrap();
+        let scene = suite.scene.as_ref().unwrap();
+        if run.frame == 1 {
+            gpu.reset();
+            if run.settings.graphics.asset_pack {
+                run.artwork.clone_from(&status);
+            }
+            gpu.renderer.set_artwork(textures.active(&run.settings));
+        }
+        let start = Instant::now();
+        gpu.draw(
+            &scene.game,
+            run.target_texture().unwrap(),
+            &scene.environment,
+            &run.settings,
+            &scene.debug,
+            scene.camera(run),
+        )?;
+        timing.draw.submit = ms(start);
+        let start = Instant::now();
+        run.wait(&gpu.device, &gpu.queue);
+        timing.draw.wait = ms(start);
+        run.record(timing, None);
+    }
+    suite.ui.finish(None).unwrap().export
+}
+
 pub(crate) fn render(disc: Disc, path: &Path) -> Result<()> {
     let mut game = tenchu_rfd::Game::open(disc, None, Box::<tenchu_rfd::Xmv>::default())?;
     game.advance_to_title()?;
@@ -602,7 +664,8 @@ impl View {
                 &self.gpu.device,
                 &self.gpu.samples,
                 &self.adapter,
-                &self.config,
+                [self.config.width, self.config.height],
+                self.config.format,
             );
             session.advance_benchmark(time);
             if session
@@ -901,16 +964,6 @@ mod tests {
         let mut gpu = pollster::block_on(Drawing::new(&adapter, format))?;
         let size = [640, 480];
         let image = gpu.texture(size);
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            width: size[0],
-            height: size[1],
-            present_mode: wgpu::PresentMode::AutoNoVsync,
-            desired_maximum_frame_latency: 2,
-            alpha_mode: wgpu::CompositeAlphaMode::Auto,
-            view_formats: Vec::new(),
-        };
         session.benchmarks.ui.pending = Some(Options {
             seconds: 2,
             ..Default::default()
@@ -920,7 +973,8 @@ mod tests {
             &gpu.device,
             &gpu.samples,
             &adapter.get_info(),
-            &config,
+            size,
+            format,
         );
         let mut stages = Vec::new();
         while session.benchmarks.running() {

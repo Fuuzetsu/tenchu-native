@@ -30,6 +30,8 @@ mod artwork;
 use artwork::Library as Artwork;
 mod command;
 mod display;
+#[cfg(not(target_os = "android"))]
+pub(crate) use display::benchmark_command;
 mod edit;
 mod effects;
 mod gpu;

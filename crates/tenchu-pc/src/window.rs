@@ -1818,7 +1818,7 @@ impl ApplicationHandler for Application {
                     }
                     view.renderer.profiling = profile;
                     #[cfg(not(target_arch = "wasm32"))]
-                    let target = self.benchmarks.run.as_ref().and_then(|r| r.target());
+                    let target = self.benchmarks.run.as_mut().filter(|r| r.offscreen());
                     #[cfg(not(target_arch = "wasm32"))]
                     let drawn = if let Some(target) = target {
                         view.benchmark_draw(target, &self.campaign.game, &self.debug)

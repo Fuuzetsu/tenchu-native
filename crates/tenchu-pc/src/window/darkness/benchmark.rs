@@ -137,7 +137,8 @@ impl Benchmarks {
         device: &wgpu::Device,
         samples: &[u32],
         adapter: &wgpu::AdapterInfo,
-        config: &wgpu::SurfaceConfiguration,
+        size: [u32; 2],
+        format: wgpu::TextureFormat,
     ) {
         let Some(options) = self.ui.pending.take() else {
             return;
@@ -149,15 +150,15 @@ impl Benchmarks {
             device,
             samples,
             adapter,
-            [config.width, config.height],
-            config.format,
+            size,
+            Some(format),
             artwork(settings),
             CLIPS.len(),
         ));
         self.ui.open = false;
     }
 
-    fn advance(
+    pub(super) fn advance(
         &mut self,
         path: &Path,
         textures: &artwork::Textures,

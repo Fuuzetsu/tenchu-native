@@ -188,7 +188,7 @@ fn run() -> Result<()> {
     if args[0] == "benchmark" {
         if args.len() < 2 || args[1] == "--help" {
             println!(
-                "tenchu-native benchmark DISC [--preset NAME | --auto 30|60|120] [--size WIDTHxHEIGHT] [--seconds 2..120] [--output REPORT.json] [--offscreen]\nSelects native scenes for Japanese Kurenai, Tenchu 2 or Gaisen discs. Runs fixed scenes through the live renderer, excludes loading and 60 warm-up frames per scene, reports CPU/GPU distributions, and exits. The default uses your current graphics. --auto measures Ultra at --seconds (default 8), screens any needed adjustments for 2 seconds per scene, then validates selected changes at full duration. Keep the window focused; Esc cancels. No preferences or saves are written. --offscreen excludes window presentation and waits for each GPU frame; use it for profiling on a virtual display, not as a prediction of interactive FPS."
+                "tenchu-native benchmark DISC [--preset NAME | --auto 30|60|120] [--size WIDTHxHEIGHT] [--seconds 2..120] [--output REPORT.json] [--offscreen | --pipelined]\nSelects native scenes for all five games. Taizen and Return from Darkness require an offscreen mode and support current graphics or --preset. Runs fixed scenes through the live renderer, excludes loading and 60 warm-up frames per scene, reports CPU/GPU distributions, and exits. The default uses your current graphics. --auto measures Ultra at --seconds (default 8), screens any needed adjustments for 2 seconds per scene, then validates selected changes at full duration. Keep the window focused; Esc cancels. No preferences or saves are written. --offscreen excludes window presentation and waits for each GPU frame; use it for profiling on a virtual display, not as a prediction of interactive FPS. --pipelined overlaps CPU and GPU work on an offscreen target."
             );
             return Ok(());
         }
@@ -198,7 +198,11 @@ fn run() -> Result<()> {
         };
         let mut arguments = args[2..].iter();
         while let Some(option) = arguments.next() {
-            if option == "--offscreen" {
+            if option == "--offscreen" || option == "--pipelined" {
+                if benchmark.offscreen {
+                    return Err("Choose one offscreen benchmark mode".into());
+                }
+                benchmark.pipelined = option == "--pipelined";
                 benchmark.offscreen = true;
                 continue;
             }
@@ -240,6 +244,24 @@ fn run() -> Result<()> {
             return Err("Choose --auto or --preset, not both".into());
         }
         let disc = source::open_disc(args[1].as_ref())?;
+        #[cfg(not(target_os = "android"))]
+        if disc.is_xbox() || disc.find("UMD_DATA.BIN").is_ok() {
+            if !benchmark.offscreen || benchmark.auto_target.is_some() {
+                return Err(
+                    "Use --offscreen or --pipelined and current graphics or --preset for this game"
+                        .into(),
+                );
+            }
+            return match crate::startup::identify(disc)? {
+                crate::startup::Game::Darkness(_) => {
+                    window::darkness::benchmark_command(args[1].as_ref(), benchmark)
+                }
+                crate::startup::Game::Taizen(assets) => {
+                    window::taizen::benchmark_command(assets, benchmark)
+                }
+                _ => Err("Unsupported benchmark disc".into()),
+            };
+        }
         #[cfg(not(target_os = "android"))]
         if disc.find("SLPS_253.84").is_ok() {
             return window::kurenai::benchmark_command(

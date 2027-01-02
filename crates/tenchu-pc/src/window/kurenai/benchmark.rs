@@ -144,7 +144,7 @@ impl Benchmarks {
             samples,
             adapter,
             size,
-            graphics.gpu.format,
+            Some(graphics.gpu.format),
             artwork.clone(),
             CLIPS.len(),
         );
@@ -277,7 +277,11 @@ impl Benchmarks {
             }
             self.draw(&texture, &mut timing)?;
             let wait = Instant::now();
-            device.poll(wgpu::Maintain::Wait);
+            self.ui
+                .run
+                .as_mut()
+                .unwrap()
+                .wait(device, &graphics.gpu.queue);
             timing.draw.wait = ms(wait);
             self.record(timing);
         }

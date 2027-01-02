@@ -46,6 +46,8 @@ mod state;
 mod view;
 mod weather;
 mod wounds;
+#[cfg(not(target_os = "android"))]
+pub(crate) use view::benchmark_command;
 pub(crate) use view::render;
 type Disc = tenchu_assets::disc::Disc<DiscSource>;
 type Game = tenchu_rfd::Game<DiscSource>;

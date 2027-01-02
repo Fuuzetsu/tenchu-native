@@ -11,6 +11,11 @@ use tenchu_taizen::{
     render::{Frame, Options},
 };
 
+#[cfg(not(target_os = "android"))]
+mod benchmark;
+#[cfg(not(target_os = "android"))]
+pub(crate) use benchmark::benchmark_command;
+
 #[derive(Clone, Copy)]
 pub(super) struct Viewport {
     window: [usize; 2],

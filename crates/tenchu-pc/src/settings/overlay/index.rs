@@ -39,6 +39,7 @@ pub(crate) struct Index {
     pub(super) view: View,
     pub(super) sort: Sort,
     order: Vec<(Page, usize)>,
+    changed: std::collections::HashSet<(&'static str, Page, &'static str)>,
     links: Vec<Link>,
     focus: Option<usize>,
     activate: bool,
@@ -84,6 +85,10 @@ impl Index {
     }
 
     pub(super) fn select(menu: &mut Menu, view: View) {
+        if view == View::Changed && menu.index.view == view {
+            menu.index.leave_sidebar();
+            return;
+        }
         menu.select_page(Page::General);
         menu.index.view = view;
         menu.reveal_top = true;
@@ -94,9 +99,19 @@ impl Index {
 
     pub(super) fn filter(menu: &mut Menu, runtime: Runtime, rows: &mut Vec<Entry>) {
         match menu.index.view {
-            View::Changed => {
-                rows.retain(|r| r.changed() && runtime.unavailable(r.row.item).is_none())
-            }
+            View::Changed => rows.retain(|r| {
+                if r.default.is_none() || runtime.unavailable(r.row.item).is_some() {
+                    return false;
+                }
+                // Keep membership for this visit, but rebuild values and targets every frame.
+                let key = (runtime.title(), r.page, label(runtime, &r.row));
+                if r.changed() {
+                    menu.index.changed.insert(key);
+                    true
+                } else {
+                    menu.index.changed.contains(&key)
+                }
+            }),
             View::Pinned => rows.retain(|r| r.pinned),
             _ => {}
         }
@@ -476,6 +491,20 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert!(menu.can_reset_selected() && current(&menu, &settings) == Item::Fps);
         assert!(current(&menu, &settings).reset_setting(&mut settings));
+        menu.index.sort = Sort::Section;
+        let reset = list(&mut menu, runtime, &settings);
+        assert_eq!(reset.len(), 1);
+        assert!(!reset[0].changed() && !settings.show_fps);
+        assert!(current(&menu, &settings) == Item::Fps);
+        Index::select(&mut menu, View::Changed);
+        settings.navigation.invert_x = !settings.navigation.invert_x;
+        assert_eq!(list(&mut menu, runtime, &settings).len(), 2);
+        settings.navigation.invert_x = defaults.navigation.invert_x;
+        assert_eq!(list(&mut menu, runtime, &settings).len(), 2);
+        menu.select_row(reset[0].page, reset[0].slot);
+        assert!(menu.index.view == View::Section && menu.reveal_row);
+        assert!(current(&menu, &settings) == Item::Fps);
+        Index::select(&mut menu, View::Changed);
         assert!(list(&mut menu, runtime, &settings).is_empty());
         assert!(!settings.show_fps && !menu.can_reset_selected());
     }

@@ -262,11 +262,7 @@ fn jump(menu: &mut Menu, state: State<'_>, target: Target, edits: &mut Vec<Edit>
             menu.select_page(page);
             menu.reveal_top = true;
         }
-        Target::Row(page, index) => {
-            menu.select_page(page);
-            menu.row = index;
-            menu.details = None;
-        }
+        Target::Row(page, index) => menu.select_row(page, index),
         Target::Tool(tool) => {
             super::index::Index::select(menu, super::index::View::Tools);
             menu.tools.select(Some(tool));

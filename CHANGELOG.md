@@ -5,6 +5,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- F1 → Changed keeps settings in the list until you leave it, even when
+  you switch them back to default. Select a setting's name to open its
+  original section or use the value control to keep experimenting.
 - Fixed a crash when attacking an enemy in Taizen with retained Original
   or Original HD blood. Impacts and runoff now use the PSP stain sprite.
 - The five games use the same default desktop window size and carry a

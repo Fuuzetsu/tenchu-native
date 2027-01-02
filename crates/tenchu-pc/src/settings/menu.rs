@@ -3809,6 +3809,11 @@ impl Menu {
         self.select_page(self.page.offset(direction));
     }
 
+    pub(super) fn select_row(&mut self, page: Page, row: usize) {
+        self.select_page(page);
+        self.row = row;
+    }
+
     pub fn select_page(&mut self, page: Page) {
         self.index = Default::default();
         self.search = Default::default();

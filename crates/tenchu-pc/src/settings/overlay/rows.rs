@@ -286,8 +286,13 @@ impl Table<'_> {
                             )
                             .on_hover_text(help)
                         });
+                        let click = if menu.index.view == View::Changed {
+                            click.on_hover_text(format!("Open {}  ›", entry.page.title()))
+                        } else {
+                            click
+                        };
                         if click.clicked() {
-                            if menu.search.active() {
+                            if menu.search.active() || menu.index.view == View::Changed {
                                 jump = true;
                             } else {
                                 select(menu, entry);
@@ -548,12 +553,17 @@ impl Table<'_> {
             }
         }
         if let Some((page, slot)) = goto {
-            menu.select_page(page);
-            menu.row = slot;
+            menu.select_row(page, slot);
         }
     }
 
-    pub fn inspector(&self, ui: &mut Ui, menu: &Menu, entries: &[Entry], edits: &mut Vec<Edit>) {
+    pub fn inspector(
+        &self,
+        ui: &mut Ui,
+        menu: &mut Menu,
+        entries: &[Entry],
+        edits: &mut Vec<Edit>,
+    ) {
         let runtime = self.state.runtime;
         ui.separator();
         if !menu.notice.is_empty() {
@@ -568,7 +578,16 @@ impl Table<'_> {
                         .strong()
                         .color(AMBER),
                 );
-                ui.weak(entry.page.title());
+                if menu.index.view == View::Changed {
+                    if ui
+                        .button(format!("Open {}  ›", entry.page.title()))
+                        .clicked()
+                    {
+                        menu.select_row(entry.page, entry.slot);
+                    }
+                } else {
+                    ui.weak(entry.page.title());
+                }
                 if let Some(default) = &entry.default {
                     ui.weak(format!("Default   {default}"));
                 }

@@ -435,6 +435,8 @@ impl ApplicationHandler for Application {
             ) {
                 Ok(v) => {
                     v.input.egui_ctx().set_zoom_factor(1.);
+                    self.next = Instant::now();
+                    self.session.last = self.next;
                     self.view = Some(v)
                 }
                 Err(err) => {
@@ -451,9 +453,11 @@ impl ApplicationHandler for Application {
         self.session.gpu = None;
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
-        if Instant::now() >= self.next
-            && let Some(view) = &self.view
-        {
+        let Some(view) = &self.view else {
+            e.set_control_flow(ControlFlow::Wait);
+            return;
+        };
+        if Instant::now() >= self.next {
             view.window.request_redraw();
         }
         e.set_control_flow(ControlFlow::WaitUntil(self.next));
@@ -479,7 +483,11 @@ impl ApplicationHandler for Application {
                 return;
             }
         }
-        if view.input.on_window_event(&view.window, &event).repaint {
+        // egui also marks RedrawRequested as needing paint. Scheduling another
+        // draw for that event would bypass the game clock indefinitely.
+        if !matches!(event, WindowEvent::RedrawRequested)
+            && view.input.on_window_event(&view.window, &event).repaint
+        {
             view.window.request_redraw()
         }
         match event {

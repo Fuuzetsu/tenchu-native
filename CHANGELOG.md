@@ -21,6 +21,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - The default Modern Low preset now uses the GPU for extended views and
   higher resolutions on supported devices, including Android. Split-screen
   and some advanced effects still use software rendering.
+- Stopped submitting duplicate frames between game ticks when idle and
+  stopped polling for frames while the Android window is suspended.
 - Android, Linux and Windows downloads now include the decoder for the
   opening, cutscenes and music from the imported discs. Start skips the
   opening.

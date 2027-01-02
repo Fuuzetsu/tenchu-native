@@ -20618,3 +20618,14 @@ Return from Darkness character format and PlayStation mesh conversion.
 Textures use `tenchu_assets::pixels::image_id`. Effects use the shared
 ADPCM predictor. The desktop boundary feeds the supplied disc's AT3
 and PSMF streams to FFmpeg and PCM to the existing audio output.
+
+The separate VFPU random stream in `vector.rs` uses the recurrence
+documented by [fp64](https://gist.github.com/fp64/5ab5822a9d35d1e9b8d9fb24b82a8487).
+The native code keeps the five components directly. Startup values and
+lane order were checked against the [PSP hardware measurements](https://github.com/pwnedbygary/phobos/blob/812fde1c60d0206c6b6b8821fe8a055fccac30a9/docs/psp-vfpu-measurements.md)
+in `tests/allegrex/measured/vrnd.bin.xz`. The test hashes the first
+256 little-endian words after the eight control registers and checks
+the mantissas from the four-lane run with seed 0x12345678. The UMD
+uses one lane for a range, three for camera shake and four for fire
+and particle vectors. See `include/effects.h`, `src/actor/quake.c`,
+`src/effects/burning.c` and `src/effects/particles.c` in the decompilation.

@@ -4,7 +4,7 @@ use crate::{
 };
 impl Game {
     pub(crate) fn randomXYZ(&self, out: i32) {
-        self.write3(out, self.random_vector().truncate());
+        self.write3(out, glam::Vec3::from_array(self.random_lanes()));
     }
     pub(crate) fn shakeCameraAt(
         &self,

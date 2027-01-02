@@ -201,23 +201,111 @@ impl Game {
         let d = self.vec4(p) - view;
         view.w - (d.x * d.x + d.y * d.y)
     }
+    pub(crate) fn random_lanes<const N: usize>(&self) -> [f32; N] {
+        let mut rng = self.particles.get();
+        let lanes = rng.lanes();
+        self.particles.set(rng);
+        lanes
+    }
     pub(crate) fn particle_random(&self) -> f32 {
-        let mut x = self.particles.get();
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        self.particles.set(x);
-        f32::from_bits(0x3f800000 | (x & 0x7fffff)) - 1.0
+        self.random_lanes::<1>()[0]
     }
     pub(crate) fn random_vector(&self) -> Vec4 {
-        Vec4::from_array(std::array::from_fn(|_| self.particle_random()))
+        Vec4::from_array(self.random_lanes())
     }
 }
+
+/// Unpacked VFPU RCX state. The UMD uses the power-on stream independently
+/// of the scalar rand() used for gameplay and spherical particle spawns.
+#[derive(Clone, Copy)]
+pub(crate) struct EffectRng {
+    linear: u32,
+    shifts: u32,
+    older: u32,
+    newer: u32,
+    carry: u32,
+}
+
+impl Default for EffectRng {
+    fn default() -> Self {
+        Self {
+            linear: 1,
+            shifts: 2,
+            older: 4,
+            newer: 8,
+            carry: 0,
+        }
+    }
+}
+
+impl EffectRng {
+    fn word(&mut self) -> u32 {
+        self.linear = self.linear.wrapping_mul(69069).wrapping_add(1);
+        self.shifts ^= self.shifts << 13;
+        self.shifts ^= self.shifts >> 17;
+        self.shifts ^= self.shifts << 5;
+
+        let base = u64::from(self.older) + u64::from(self.carry);
+        let last = u64::from(self.newer);
+        self.carry = ((base + last / 2) >> 32) as u32;
+        self.older = self.newer;
+        self.newer = (base + 2 * last) as u32;
+        self.linear
+            .wrapping_add(self.shifts)
+            .wrapping_add(self.newer)
+    }
+
+    fn lanes<const N: usize>(&mut self) -> [f32; N] {
+        // vrndf1 writes the highest requested lane first.
+        let mut values = [0.; N];
+        for value in values.iter_mut().rev() {
+            *value = f32::from_bits(0x3f80_0000 | (self.word() & 0x7f_ffff)) - 1.;
+        }
+        values
+    }
+}
+
 fn normal(v: Vec3) -> Vec4 {
     let squared = v.length_squared();
     if squared == 0.0 {
         Vec4::W
     } else {
         (v * squared.sqrt().recip()).extend(1.)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EffectRng;
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn vfpu_power_on_stream_and_lane_order() {
+        // Hash of 256 scalar outputs, then a separate vrndi.q observation
+        // with seed 0x12345678, from the PSP measurements in SOURCES.md.
+        let mut rng = EffectRng::default();
+        let mut hash = Sha256::new();
+        for _ in 0..256 {
+            hash.update(rng.word().to_le_bytes());
+        }
+        assert_eq!(
+            format!("{:x}", hash.finalize()),
+            "f1808d275611417d2f3f66137b8449ca828519e3c46099314c56e62f6d646dd6"
+        );
+        let seed = 0x12345678;
+        let mut rng = EffectRng {
+            linear: seed,
+            shifts: seed,
+            older: seed,
+            newer: seed,
+            carry: seed,
+        };
+        let mantissa = |v: f32| (v + 1.).to_bits() & 0x7f_ffff;
+        assert_eq!(
+            rng.lanes().map(mantissa),
+            [0x2e3534, 0x03c0e3, 0x3065e1, 0x2f0a9e]
+        );
+        assert_eq!(rng.lanes().map(mantissa), [0x7a70d8, 0x248f57, 0x35c17d]);
+        assert_eq!(rng.word(), 0x213c6031);
     }
 }

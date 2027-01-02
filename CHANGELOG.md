@@ -5,6 +5,8 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+## 0.95.1 — 2027-01-02
+
 ### Rendering and artwork
 
 - The [Shinobi Taizen HD pack v2](https://github.com/Fuuzetsu/tenchu-native/releases/tag/taizen-artwork-v2)

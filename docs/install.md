@@ -10,7 +10,7 @@ These console builds use the raw Shinobi Gaisen Track 1 BIN and open at mission 
 
 Install [Tenchu Native](https://recomplauncher.com/game/tenchu-native) once
 on Windows or Linux. In a release with `recomplauncher.json`, **Easy Setup**
-asks for just the disc of the game you pick. Keep that file in place. Each
+asks for the discs your game uses. Keep the files in place. Each
 library tile opens its game directly, even if you usually ask for a game
 chooser at startup.
 
@@ -20,6 +20,12 @@ chooser at startup.
 | Tenchu 2 | Japanese SLPS-03040 · CUE, BIN, CHD or ISO | `tenchu2` |
 | Return from Darkness | Xbox USA/Asia 41560026 · ISO or XISO | `rfd` |
 | Tenchu Kurenai | Japanese SLPS-25384 · ISO or CHD | `kurenai` |
+| Shinobi Taizen | Japanese ULJS-00018 · ISO or CHD | `taizen` |
+| Time of the Assassins | Japanese ULJS-00018 and European ULES-00277 · ISO or CHD | `taizen` |
+
+Both PSP tiles use the same saves. **Shinobi Taizen** opens in Japanese.
+**Time of the Assassins** uses English on first launch or your saved
+European language. Use F1 to change languages. See the [PSP guide](taizen.md).
 
 For PlayStation CDs, select the CUE with its BIN tracks beside it or use a
 raw Mode 2 CHD. An ISO with 2048-byte sectors omits XA audio and movie

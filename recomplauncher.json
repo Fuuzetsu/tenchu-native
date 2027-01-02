@@ -49,7 +49,16 @@
       "name": "Tenchu: Shinobi Taizen",
       "console": "psp",
       "inputs": ["taizen"],
-      "args": ["{input:taizen}", "--game", "taizen"],
+      "args": ["{input:taizen}", "--game", "taizen", "--language", "ja"],
+      "opens": "game",
+      "saves": ["{data}/saves/taizen"]
+    },
+    {
+      "id": "assassins",
+      "name": "Tenchu: Time of the Assassins",
+      "console": "psp",
+      "inputs": ["taizen", "assassins"],
+      "args": ["{input:taizen}", "--game", "taizen", "--europe", "{input:assassins}"],
       "opens": "game",
       "saves": ["{data}/saves/taizen"]
     }
@@ -98,10 +107,19 @@
       "id": "taizen",
       "role": "game",
       "label": "Shinobi Taizen (Japan, ULJS-00018) .iso or .chd",
-      "help": "Connect the optional European Time of the Assassins UMD under F1 to add five languages.",
+      "help": "The Japanese disc provides the base game for both PSP titles. Choose the Time of the Assassins tile to add the European disc.",
       "formats": [{ "type": "file", "extensions": ["iso", "chd"] }],
       "check": { "ids": ["ULJS-00018"] },
       "dumps": [{ "name": "Japan", "size": 421822464, "crc32": "8a591272" }]
+    },
+    {
+      "id": "assassins",
+      "role": "game",
+      "label": "Time of the Assassins (Europe, ULES-00277) .iso or .chd",
+      "help": "Add this disc alongside Shinobi Taizen. The game starts in English on first launch. Choose French, German, Spanish or Italian in F1.",
+      "formats": [{ "type": "file", "extensions": ["iso", "chd"] }],
+      "check": { "ids": ["ULES-00277"] },
+      "dumps": [{ "name": "Europe", "size": 1788116992, "crc32": "1e6ccb89" }]
     }
   ],
   "saves": ["{data}/saves"],

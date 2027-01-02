@@ -425,13 +425,42 @@ fn recomplauncher_profile() -> Result<()> {
     let profile: serde_json::Value =
         serde_json::from_str(include_str!("../../../../recomplauncher.json")).unwrap();
     let games = profile["games"].as_array().unwrap();
-    assert_eq!(games.len(), Destination::ALL.len());
+    let european = games.iter().find(|g| g["id"] == "assassins").unwrap();
+    assert_eq!(
+        european["inputs"],
+        serde_json::json!(["taizen", "assassins"])
+    );
+    let launch_args = |tile: &serde_json::Value| -> Result<crate::window::taizen::Launch> {
+        let args = tile["args"].as_array().unwrap();
+        assert_eq!(
+            args[..3],
+            serde_json::json!(["{input:taizen}", "--game", "taizen"])
+                .as_array()
+                .unwrap()[..]
+        );
+        crate::window::taizen::Launch::parse(
+            &args[3..]
+                .iter()
+                .map(|a| a.as_str().unwrap().into())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let options = launch_args(european)?;
+    assert_eq!(
+        options.europe.as_deref(),
+        Some(Path::new("{input:assassins}"))
+    );
+    assert_eq!(games.len(), Destination::ALL.len() + 1);
     for title in Destination::ALL {
         let id = std::str::from_utf8(title.key()).unwrap();
         let game = games.iter().find(|g| g["id"] == id).unwrap();
         let saves = Path::new(game["saves"][0].as_str().unwrap());
         let campaign = match title {
             Taizen => {
+                assert_eq!(game["saves"], european["saves"]);
+                let options = launch_args(game)?;
+                assert_eq!(options.language, Some(tenchu_taizen::Language::Japanese));
+                assert!(options.europe.is_none());
                 assert!(UserFile::TaizenProgress.path()?.starts_with(saves));
                 continue;
             }

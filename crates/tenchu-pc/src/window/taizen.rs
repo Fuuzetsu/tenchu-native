@@ -169,6 +169,12 @@ impl Application {
         let mut notice = String::new();
         if let Some(path) = launch.europe {
             assets.connect(Localization::open(source::open_disc(&path)?)?);
+            if storage::launcher_data().is_some() {
+                startup::save_path(&UserFile::Assassins.path()?, &path)?;
+                if settings.taizen.language == Language::Japanese {
+                    settings.taizen.language = Language::English;
+                }
+            }
         } else if let Some(path) = startup::assassins_disc() {
             match source::open_disc(&path).and_then(Localization::open) {
                 Ok(eu) => assets.connect(eu),

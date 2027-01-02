@@ -7,6 +7,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ### Tenchu Shinobi Taizen
 
+- RecompLauncher now has separate Shinobi Taizen and Time of the Assassins
+  tiles with shared saves. The European tile uses both PSP discs.
+
 - A tap moves one menu entry. Holding a direction now uses the original
   repeat delay. Fixed repeated action presses while moving the stick.
 - Use one confirm button from the title through Options and save prompts.

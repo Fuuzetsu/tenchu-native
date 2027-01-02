@@ -317,7 +317,8 @@ pub fn restore(
 
 #[cfg(not(target_os = "android"))]
 pub fn command(disc: Disc<crate::source::DiscSource>, options: shared::Options) -> Result<()> {
-    let settings = crate::settings::Store::new()?.load()?;
+    let settings =
+        crate::settings::Store::new()?.load_for(crate::settings::runtime::Runtime::Tenchu2)?;
     let playback = Playback::load(disc, 9, 2, 1, Some([0; 21]), None)?;
     super::window::run_benchmark(playback, settings, options)
 }

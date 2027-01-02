@@ -1366,7 +1366,7 @@ impl Raster<'_> {
     fn imported(&mut self) {
         let g = self.game;
         let Some(model) = &g.imported else { return };
-        let actor = g.i32(data::primaryPlayer);
+        let actor = g.i32(data::players);
         if actor == 0 {
             return;
         }

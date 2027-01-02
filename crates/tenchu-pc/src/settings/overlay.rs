@@ -426,7 +426,15 @@ fn show_contents(
             if view == View::Tools {
                 tools::shortcuts(ui, menu, runtime, edits);
             } else if section {
-                section_controls(ui, menu, state, models.as_deref_mut(), compact, edits);
+                section_controls(
+                    ui,
+                    menu,
+                    state,
+                    models.as_deref_mut(),
+                    compact,
+                    edits,
+                    table.library,
+                );
                 if !rows.is_empty() {
                     table.columns.header(ui, menu, false);
                 }
@@ -463,6 +471,7 @@ fn section_controls(
     mut models: Option<&mut crate::visuals::appearance::picker::State<'_>>,
     compact: bool,
     edits: &mut Vec<Edit>,
+    library: Option<&super::library::Library>,
 ) {
     let State {
         runtime,
@@ -480,12 +489,17 @@ fn section_controls(
     }
     ui.spacing_mut().slider_width = 140.0_f32.min((ui.available_width() - 80.0).max(60.0));
     if menu.page == Page::Graphics {
+        ui.horizontal_wrapped(|ui|{
+        if let Some(library)=library && library.swap_button(ui) {
+            edits.push(Edit::Preset(super::library::Choice::Previous));
+        }
         let mut separate = settings.graphics_profiles.separate(runtime);
         if ui.checkbox(&mut separate, format!("Keep separate graphics for {}", runtime.title()))
             .on_hover_text("Keep this game's preset and adjustments between sessions. Turn off to discard its local adjustments and use shared graphics. Saved presets remain available everywhere.")
             .changed() {
             edits.push(Edit::Preset(super::library::Choice::Separate(runtime)));
         }
+        });
     }
     if menu.page == Page::Sky && settings.graphics.sky.enabled {
         super::backdrop::colors(ui, &settings.graphics.sky, edits);

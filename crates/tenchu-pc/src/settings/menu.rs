@@ -510,6 +510,7 @@ fn on(value: bool) -> String {
 }
 
 // Player appearance uses archive slots. F6 selects equipment separately.
+pub(super) const BORROWED_MOVES: &str = "Borrow movement, attack poses and strike power from a connected game. The current game keeps its timing, reach, scripted actions and special techniques. Online play uses original moves.";
 pub(crate) const KURENAI_BODIES: [(Option<u16>, &str); 9] = [
     (None, "Equipped outfit"),
     (Some(0), "Rin · Original"),
@@ -2163,6 +2164,18 @@ pub fn rows_for(
                     "Ayame model",
                     choice(&KURENAI_BODIES, s.kurenai_bodies[1]),
                     body,
+                ),
+                (
+                    Item::RfdMoveset(0),
+                    "Rin moveset",
+                    s.kurenai_styles[0].clone(),
+                    BORROWED_MOVES,
+                ),
+                (
+                    Item::RfdMoveset(1),
+                    "Ayame moveset",
+                    s.kurenai_styles[1].clone(),
+                    BORROWED_MOVES,
                 ),
                 (
                     Item::KurenaiWeapon(0),
@@ -3880,5 +3893,25 @@ impl Menu {
             self.reveal_row = true;
         }
         None
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Menu {
+    pub(crate) fn cycle_moveset(
+        &self,
+        selected: &str,
+        delta: i32,
+    ) -> tenchu_assets::Result<String> {
+        let choices = &self.moveset_models;
+        if choices.is_empty() {
+            return Err("Reading connected discs…".into());
+        }
+        let i = choices
+            .iter()
+            .position(|(id, _)| id == selected)
+            .unwrap_or(0);
+        let index = (i as i32 + delta).rem_euclid(choices.len() as i32) as usize;
+        Ok(choices[index].0.clone())
     }
 }

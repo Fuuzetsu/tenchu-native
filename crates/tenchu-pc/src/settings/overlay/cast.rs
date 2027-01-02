@@ -94,7 +94,7 @@ pub(super) fn show(
         if ui.button(reset).clicked() {
             edits.push(Edit::Reset(body_item(cast.player)));
         }
-        if xbox && ui.button("Original moves").clicked() {
+        if !styles.is_empty() && ui.button("Original moves").clicked() {
             edits.push(Edit::Reset(Item::RfdMoveset(cast.player)));
         }
     });
@@ -108,10 +108,12 @@ pub(super) fn show(
         .iter()
         .position(|(key, _)| key == &selected)
         .unwrap_or(0);
-    let current_moves = styles
-        .iter()
-        .position(|(id, _)| id == settings.rfd_style(slot))
-        .unwrap_or(0);
+    let moveset = match runtime {
+        Runtime::Kurenai => settings.kurenai_styles[slot].as_str(),
+        Runtime::Taizen => settings.taizen.style.as_str(),
+        _ => settings.rfd_style(slot),
+    };
+    let current_moves = styles.iter().position(|(id, _)| id == moveset).unwrap_or(0);
     picker::tabs(ui, &mut cast.source, |tab| {
         models
             .iter()
@@ -144,15 +146,22 @@ pub(super) fn show(
                 ));
             }
         };
-        if !xbox {
-            add(name, None);
-            continue;
-        }
-        let primary = style(id);
+        let primary = if xbox && source(id) == Source::Darkness {
+            style(id)
+        } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            let id = crate::darkness::movesets::for_body(id).unwrap_or(id);
+            #[cfg(target_arch = "wasm32")]
+            let id = id.as_str();
+            Some(id)
+        };
         add(name, primary);
         // Several RfD action tables can share a single body.
         for fighter in tenchu_assets::darkness::arena::FIGHTERS {
-            if fighter.body == id && Some(fighter.name) != primary {
+            if fighter.body == id.strip_prefix("pack:rfd/").unwrap_or(id)
+                && Some(fighter.name) != primary
+                && styles.iter().any(|(key, _)| key == fighter.name)
+            {
                 add(fighter.name, Some(fighter.name));
             }
         }
@@ -160,11 +169,7 @@ pub(super) fn show(
     ui.weak(format!(
         "{} models · {}",
         choices.len(),
-        if xbox {
-            "Choose a body, moves or both"
-        } else {
-            "Appearance only · player moves"
-        }
+        "Choose a body, moves or both"
     ));
     let mut action = |ui: &mut Ui, index: usize| {
         let (body, moves) = indices[index];
@@ -178,10 +183,7 @@ pub(super) fn show(
             }
         }
         if change {
-            edits.push(Edit::Change(
-                Item::RfdBody(slot),
-                body as i32 - current as i32,
-            ));
+            edits.push(Edit::Change(body_item(slot), body as i32 - current as i32));
         }
         if let Some(at) = moves
             && attack
@@ -205,7 +207,11 @@ pub(super) fn show(
         &selected,
         reset,
         menu.model_picker,
-        if xbox { Some(&mut action) } else { None },
+        if styles.is_empty() {
+            None
+        } else {
+            Some(&mut action)
+        },
     );
     if let Some(id) = gallery.clicked
         && let Some(index) = models.iter().position(|(key, _)| key == &id)

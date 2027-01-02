@@ -63,6 +63,8 @@ pub use warp::Warp;
 
 pub struct Resources {
     pub definition: PlayerDefinition,
+    style_id: String,
+    style: BTreeMap<u16, Clip>,
     fists: [(ComboMotion, Motion); 3],
     pub(crate) player_archive: u16,
     pub items: tenchu_assets::kurenai::items::Items,
@@ -180,6 +182,8 @@ impl Resources {
             characters: BTreeMap::new(),
             rigs,
             banks,
+            style_id: String::new(),
+            style: BTreeMap::new(),
         })
     }
 
@@ -313,6 +317,27 @@ impl Resources {
 
     pub fn clip(&self, motion: i32) -> Result<&Clip> {
         self.resolve(self.definition.motion(motion, false)?)
+    }
+
+    pub fn moveset(&self) -> &str {
+        &self.style_id
+    }
+
+    pub fn set_moveset(&mut self, id: String, clips: BTreeMap<u16, Clip>) {
+        self.style_id = id;
+        self.style = clips;
+    }
+
+    fn player_clip(&self, c: &Character, motion: i32, entry: Motion) -> Result<&Clip> {
+        if c.selector.is_none()
+            && c.status & 0x80 == 0
+            && c.model_resource == self.definition.model
+            && let Some(clip) = self.style.get(&(motion as u16))
+            && self.definition.motion(motion, false).ok() == Some(entry)
+        {
+            return Ok(clip);
+        }
+        self.resolve(entry)
     }
 
     pub(crate) fn resolve(&self, entry: Motion) -> Result<&Clip> {
@@ -584,7 +609,7 @@ impl Player {
         anchor: bool,
         entry: Motion,
     ) -> Result<()> {
-        let clip = data.resolve(entry)?;
+        let clip = data.player_clip(&self.actor, motion, entry)?;
         self.selected_motion = entry;
         let c = &mut self.actor;
         if anchor {
@@ -1066,7 +1091,10 @@ impl Player {
         data: &Resources,
         mission: &crate::mission::Mission,
     ) -> Result<()> {
-        if self.model.tick(data.resolve(self.selected_motion)?, false) {
+        if self.model.tick(
+            data.player_clip(&self.actor, self.actor.motion, self.selected_motion)?,
+            false,
+        ) {
             self.actor.action_flags2 |= 4;
         }
         self.actor.position = self.model.position;

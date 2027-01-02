@@ -184,7 +184,7 @@ impl Application {
             if was_playing && !s.game.playing() {
                 s.reset_mission_tools();
             }
-            if !s.settings.taizen.imported.is_empty()
+            if (!s.settings.taizen.imported.is_empty() || !s.settings.taizen.style.is_empty())
                 && s.game
                     .player_character()
                     .is_some_and(|id| Some(id) != s.fitted)

@@ -1,5 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod playstation;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod portable;
 use super::models::{ANCHORS, PARENTS, SCALE, rest_rotation};
 use crate::visuals::appearance::library::{Body, Library};
 use glam::{EulerRot, Mat3, Mat4, Quat, Vec3};
@@ -15,7 +17,8 @@ use tenchu_assets::{
 use tenchu_core::{game::moveset::Imported, ids::*};
 
 pub struct Style {
-    edition: super::Edition,
+    id: String,
+    name: String,
     index: usize,
     clips: Vec<Clip>,
     character: Character,
@@ -26,7 +29,17 @@ const NAMES: [&str; 4] = ["Rikimaru", "Ayame", "Tesshu", "Tatsumaru"];
 const WOH_IDS: [&str; 3] = ["woh:rikimaru", "woh:ayame", "woh:tesshu"];
 const IDS: [&str; 4] = ["rfd:rikimaru", "rfd:ayame", "rfd:tesshu", "rfd:tatsumaru"];
 
-pub fn for_body(id: &str) -> Option<&'static str> {
+pub fn for_body(id: &str) -> Option<&str> {
+    if id.starts_with("pack:taizen/") {
+        return id.strip_prefix("pack:");
+    }
+    if let Some(n) = id.strip_prefix("pack:kurenai/") {
+        return match n.parse::<u16>().ok()? {
+            0..=2 => Some("kurenai/0"),
+            5..=9 => Some("kurenai/5"),
+            _ => None,
+        };
+    }
     if id == "pack:rfd/bs01" {
         return Some(IDS[3]);
     }
@@ -37,14 +50,37 @@ pub fn for_body(id: &str) -> Option<&'static str> {
             .position(|hero| name.split(" · ").next() == Some(hero))
             .map(|i| WOH_IDS[i]);
     }
-    tenchu_assets::darkness::characters::fighter(id.strip_prefix("pack:rfd/")?).map(|i| IDS[i])
+    let body = id.strip_prefix("pack:rfd/")?;
+    if let Some(i) = tenchu_assets::darkness::characters::fighter(body) {
+        return Some(IDS[i]);
+    }
+    let id = body.split(':').next()?;
+    let list = tenchu_assets::darkness::arena::FIGHTERS;
+    let i = tenchu_assets::darkness::arena::moveset(id)?;
+    (list[i].id != 23).then_some(list[i].name)
 }
 
 pub fn load(disc: &Disc<impl ReadAt>) -> Result<Vec<Style>> {
-    motions::combat_styles(disc)?
+    let mut styles = motions::combat_styles(disc)?
         .iter()
         .map(|hero| convert(hero, super::Edition::of(disc)))
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    for (fighter, hero) in motions::arena_styles(disc)? {
+        let key = tenchu_assets::darkness::arena::FIGHTERS
+            .iter()
+            .position(|f| f.id == fighter.id)
+            .unwrap();
+        match build(
+            &hero,
+            0x1800 + key as i16 * 0x20,
+            fighter.name.into(),
+            format!("{} · RFD", fighter.name),
+        ) {
+            Ok(style) => styles.push(style),
+            Err(e) => eprintln!("Skipping {} style: {e}", fighter.name),
+        }
+    }
+    Ok(styles)
 }
 
 fn actions(index: usize, action: u16) -> &'static [i16] {
@@ -69,7 +105,41 @@ fn actions(index: usize, action: u16) -> &'static [i16] {
 }
 
 fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
-    let base = 0x1000 + hero.index as i16 * 0x100;
+    let base = if edition == super::Edition::Xbox {
+        0x1000
+    } else {
+        0x1400
+    } + hero.index as i16 * 0x100;
+    let (id, name) = identity(edition, hero.index);
+    build(hero, base, id.into(), name)
+}
+
+pub(crate) fn identity(edition: super::Edition, index: usize) -> (&'static str, String) {
+    let id = if edition == super::Edition::Xbox {
+        IDS[index]
+    } else {
+        WOH_IDS[index]
+    };
+    (id, format!("{} · {}", NAMES[index], edition.name()))
+}
+
+// Native T2 clips start at 0x3000. The extra fighters only use a
+// subset of S4 actions, so allocate 32 IDs per fighter below that limit.
+fn clip_id(base: i16, action: u16) -> i16 {
+    base + if base < 0x1800 {
+        action as i16
+    } else {
+        match action {
+            0x73..=0x78 => 16 + (action as i16 - 0x73),
+            0x87 => 22,
+            0x8d => 23,
+            0xf0..=0xf2 => 24 + (action as i16 - 0xf0),
+            _ => action as i16,
+        }
+    }
+}
+
+fn build(hero: &Hero, base: i16, id: String, name: String) -> Result<Style> {
     let mut character = Character {
         kind: base,
         weapon: [kind::NINJA, kind::KODATI, kind::FIST, kind::FIST][hero.index],
@@ -84,7 +154,7 @@ fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
     let mut hits = Vec::new();
     for motion in &hero.motions {
         let mut clip = retarget(hero, motion)?;
-        clip.id = base + motion.action as i16;
+        clip.id = clip_id(base, motion.action);
         for &action in actions(hero.index, motion.action) {
             character.motions.push(MotionRegistration {
                 action,
@@ -104,10 +174,10 @@ fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
     ] {
         let mut clip = clips
             .iter()
-            .find(|clip| clip.id == base + 0x74)
-            .unwrap()
+            .find(|clip| clip.id == clip_id(base, 0x74))
+            .ok_or("Missing opening strike")?
             .clone();
-        clip.id = base + slot;
+        clip.id = clip_id(base, slot);
         for key in &mut clip.bones[0] {
             key.value[1] = key.value[1].wrapping_add(yaw);
         }
@@ -127,11 +197,10 @@ fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
             .motions
             .iter()
             .find(|motion| motion.action == 0x74)
-            .unwrap()
-            .hit
-            .unwrap();
+            .and_then(|m| m.hit)
+            .ok_or("Missing opening hit")?;
         hit.combo = None;
-        hits.push((slot as u16, hit));
+        hits.push((slot, hit));
         clips.push(clip);
     }
     if hero.index == 2 {
@@ -141,7 +210,8 @@ fn convert(hero: &Hero, edition: super::Edition) -> Result<Style> {
         });
     }
     Ok(Style {
-        edition,
+        id,
+        name,
         index: hero.index,
         clips,
         character,
@@ -172,7 +242,8 @@ fn retarget(hero: &Hero, motion: &Motion) -> Result<Clip> {
         return Err("Invalid imported motion root".into());
     }
     let mut previous = [Vec3::ZERO; 15];
-    let moving = clip.forward_speed != 0;
+    // Both EM08 profiles move without alternating support feet.
+    let moving = clip.forward_speed != 0 && hero.model != "em08";
     let count = if moving {
         stride_ticks(&hero.rig, motion, clip.forward_speed)?
     } else {
@@ -375,6 +446,13 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
                 (0 | 1, 0x76) => Some(MOT_ATTACK_SLASH3),
                 _ => None,
             };
+            let next = next.filter(|&action| {
+                style
+                    .character
+                    .motions
+                    .iter()
+                    .any(|motion| motion.action == action)
+            });
             let contact = |part| {
                 Some(Contact {
                     part,
@@ -390,7 +468,7 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
             ];
             attacks.push((
                 Attack {
-                    clip: style.character.kind + action as i16,
+                    clip: clip_id(style.character.kind, action),
                     power: hit.power,
                     start: hit.start,
                     end: hit.end,
@@ -419,14 +497,9 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
             stealth: None,
         });
         bodies.push(Body {
-            id: if style.edition == super::Edition::Xbox {
-                IDS[style.index]
-            } else {
-                WOH_IDS[style.index]
-            }
-            .into(),
-            name: format!("{} · {}", NAMES[style.index], style.edition.name()),
-            resource: format!("darkness/movesets/{}", NAMES[style.index]),
+            id: style.id.clone(),
+            name: style.name.clone(),
+            resource: format!("darkness/movesets/{}", style.id),
             parts: source.parts.clone(),
             vram: source.vram.clone(),
             character: None,
@@ -441,7 +514,10 @@ pub fn include(library: &mut Library, styles: &[Style]) -> Result<()> {
             native: None,
         });
     }
-    library.extra_movesets = bodies;
+    library
+        .extra_movesets
+        .retain(|b| !bodies.iter().any(|style| style.id == b.id));
+    library.extra_movesets.extend(bodies);
     Ok(())
 }
 

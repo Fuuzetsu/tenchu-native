@@ -138,3 +138,32 @@ pub(super) fn review(
         },
     )
 }
+
+use tenchu_assets::darkness::motions;
+pub(super) fn skinned(
+    model: tenchu_assets::darkness::characters::Character,
+    rig: &motions::Rig,
+    idle: &motions::Frame,
+) -> Result<egui::ColorImage> {
+    use glam::Mat4;
+    let world = crate::darkness::movesets::world_transforms(rig, idle);
+    let skin: [Mat4; 31] =
+        std::array::from_fn(|i| world[i] * Mat4::from_cols_array(&model.mesh.inverse_bind[i]));
+    crate::window::portrait::draw(
+        &model.textures,
+        model.mesh.triangles.iter().map(|triangle| {
+            (
+                triangle.texture,
+                triangle.vertices.map(|v| {
+                    let [a, b] = v.joints.map(|i| skin[i as usize]);
+                    let transform = a * v.weights[0] + b * v.weights[1];
+                    (
+                        transform.transform_point3(Vec3::from(v.position)),
+                        transform.transform_vector3(Vec3::from(v.normal)),
+                        v.uv,
+                    )
+                }),
+            )
+        }),
+    )
+}

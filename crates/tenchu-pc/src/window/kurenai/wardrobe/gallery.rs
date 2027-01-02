@@ -47,7 +47,7 @@ impl Wardrobe {
             }
             menu.cast.loading = data.is_none();
             if let Some(discs) = data {
-                discs.populate(menu, false);
+                discs.populate(menu);
             }
         }
         if let Some(id) = menu.cast.requested.take() {

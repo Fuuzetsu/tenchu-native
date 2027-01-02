@@ -70,7 +70,7 @@ fn profile_mission_rendering() {
     if std::env::var_os("TENCHU_SETTINGS").is_some() {
         options = crate::settings::Store::new()
             .unwrap()
-            .load()
+            .load_for(crate::settings::runtime::Runtime::Gaisen)
             .unwrap()
             .graphics;
     }

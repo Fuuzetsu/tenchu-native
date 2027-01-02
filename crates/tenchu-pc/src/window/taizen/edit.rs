@@ -178,6 +178,20 @@ impl Session {
                     self.artwork.len()
                 ));
             }
+            Edit::Change(RfdMoveset(0), _) | Edit::Reset(RfdMoveset(0)) => {
+                let style = &mut self.settings.taizen.style;
+                let id = if let Edit::Change(_, delta) = edit {
+                    self.panel.cycle_moveset(style, delta)?
+                } else {
+                    String::new()
+                };
+                let previous = std::mem::replace(style, id);
+                if let Err(e) = self.apply_outfits() {
+                    self.settings.taizen.style = previous;
+                    return Err(e);
+                }
+                self.settings_changed()?;
+            }
             Edit::Change(Taizen(control), delta) => self.change(control, Some(delta))?,
             Edit::Reset(Taizen(control)) => self.change(control, None)?,
             Edit::Change(Preset, delta) => {

@@ -76,6 +76,7 @@ pub fn equipment_index(choice: usize) -> Option<u32> {
         .map(|v| v.1)
 }
 
+#[derive(Clone)]
 pub struct Character {
     pub id: String,
     pub mesh: Mesh,

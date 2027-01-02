@@ -103,8 +103,12 @@ impl Game {
                             self.i16((event + field::MotionEvent_hit) + field::MotionEvent_z)
                                 as f32,
                             flags,
-                            self.i16((event + field::MotionEvent_hit) + field::MotionEvent_power)
-                                as f32,
+                            self.player_power(
+                                actor,
+                                self.i16(
+                                    (event + field::MotionEvent_hit) + field::MotionEvent_power,
+                                ),
+                            ) as f32,
                             self.i16(
                                 (event + field::MotionEvent_hit) + field::MotionEvent_guardPower,
                             ),

@@ -63,7 +63,7 @@ impl Game {
         Ok(resource)
     }
     pub(crate) fn model_geometry(&self, model: i32) -> (i32, i32) {
-        let player = self.i32(data::primaryPlayer);
+        let player = self.i32(data::players);
         let replacement = if player != 0 && model == player + field::Actor_model {
             self.wardrobe.player.map(|_| FIRST)
         } else {

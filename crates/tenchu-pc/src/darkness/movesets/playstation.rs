@@ -31,6 +31,18 @@ pub(crate) fn convert_style(
         _ => Fighter::Rikimaru,
     };
     let hero = heroes.get(fighter as usize).ok_or("Missing RFD hero")?;
+    Ok(FightingStyle {
+        hero: fighter,
+        motions: convert_motions(library, body, hero, basis)?,
+    })
+}
+
+pub(crate) fn convert_motions(
+    library: &Library,
+    body: &Body,
+    hero: &Hero,
+    basis: &[[i16; 4]; 33],
+) -> Result<Vec<PlayerMotion>> {
     let mut motions = Vec::new();
     for dest in &hero.motions {
         let Some(source) = actions(hero.index, dest.action)
@@ -52,7 +64,12 @@ pub(crate) fn convert_style(
         }
         let mut rotations = Vec::with_capacity(dest.frames.len());
         for (tick, frame) in dest.frames.iter().enumerate() {
-            let time = sample_time(tick, dest.frames.len() - 1, source.clip.duration, contact);
+            let time = sample_time(
+                tick,
+                dest.frames.len() - 1,
+                source.clip.duration,
+                contact.map(|(h, a)| (h, [a.start, a.end])),
+            );
             let mut pose = [Quat::IDENTITY; 15];
             for i in 0..15 {
                 let [x, y, z] = tenchu_core::motion::sample(
@@ -76,17 +93,14 @@ pub(crate) fn convert_style(
     if !motions.iter().any(|m| m.action == 0x74) {
         return Err(format!("{} has no compatible opening attack.", body.name));
     }
-    Ok(FightingStyle {
-        hero: fighter,
-        motions,
-    })
+    Ok(motions)
 }
 
-fn sample_time(
+pub(super) fn sample_time(
     tick: usize,
     last: usize,
     duration: i16,
-    contact: Option<(motions::Hit, &Attack)>,
+    contact: Option<(motions::Hit, [i16; 2])>,
 ) -> i16 {
     let segment = |a: usize, b: usize, lo: i16, hi: i16| {
         if b <= a {
@@ -97,8 +111,8 @@ fn sample_time(
     };
     if let Some((target, source)) = contact {
         let (start, end) = (target.start as usize, target.end as usize);
-        let first = source.start.min(duration);
-        let final_hit = source.end.min(duration);
+        let first = source[0].clamp(0, duration);
+        let final_hit = source[1].clamp(first, duration);
         if tick < start {
             segment(0, start, 0, first)
         } else if tick <= end {

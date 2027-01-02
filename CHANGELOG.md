@@ -5,10 +5,19 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Choose Body, Moves or Both in the connected-disc player galleries.
+  Taizen and Kurenai can borrow fighting styles from the other games and
+  provide their own to Gaisen, Tenchu 2 and Return from Darkness. Taizen
+  portraits now use the selected character's idle pose. Connected Xbox
+  discs also offer the versus and campaign melee profiles. Borrowed moves
+  use compatible animations and strike power, with the host's collision,
+  timing and special techniques on the PSP, PS2 and Xbox engines.
+
 - In F1 → Graphics, turn on separate graphics for any game to keep its
   preset and adjustments when switching titles. The shared settings stay
   available to other games. Presets / save as now lets you clone a saved
-  preset or the current look and edit the copy independently.
+  preset or the current look and edit the copy independently. Use Swap
+  with previous to compare two looks, including unsaved adjustments.
 
 - Fixed washed-out Taizen shadows with Filmic, exposure and gamma. The
   screen effects now use the shared renderer's linear-light color curve.

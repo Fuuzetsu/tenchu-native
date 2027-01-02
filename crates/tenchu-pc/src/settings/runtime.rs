@@ -1378,6 +1378,7 @@ impl Runtime {
                 | KurenaiRepeatJumps
                 | KurenaiPlayerPools
                 | KurenaiBody(0..=1)
+                | RfdMoveset(0..=1)
                 | KurenaiWeapon(0..=1)
                 | KurenaiVoice(0..=1) => None,
                 DistantDoors | HeroModels | CharacterRefinement | ModelDetail | SmoothModels

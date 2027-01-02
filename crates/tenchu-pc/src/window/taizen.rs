@@ -610,24 +610,43 @@ pub(crate) fn connected_models(
 impl Session {
     fn apply_character(&mut self) -> Result<()> {
         let id = &self.settings.taizen.imported;
-        if id.is_empty() {
-            self.fitted = None;
-            self.game.set_imported_character(None);
-            return Ok(());
-        }
-        let roster = self
-            .roster
-            .load(Destination::Taizen, true)
-            .ok_or("Character library unavailable")?;
+        let style = &self.settings.taizen.style;
         let player = self
             .game
             .player_character()
             .or(self.character)
             .unwrap_or_else(|| Game::story_character(self.mission));
-        let target = self.game.character(player)?.mesh.inverse_bind;
-        let (_, character) = roster.fitted_model(id, target)?;
+        if id.is_empty() && style.is_empty() {
+            self.fitted = None;
+            self.game.set_imported_character(None);
+            if let Some(peer) = &mut self.peer {
+                peer.set_imported_character(None);
+                peer.set_moveset(player, Default::default())?;
+            }
+            return self.game.set_moveset(player, Default::default());
+        }
+        let roster = self
+            .roster
+            .load(Destination::Taizen, true)
+            .ok_or("Character library unavailable")?;
+        let character = if id.is_empty() {
+            None
+        } else {
+            let target = self.game.character(player)?.mesh.inverse_bind;
+            Some(roster.fitted_model(id, target)?.1)
+        };
+        let clips = if style.is_empty() {
+            Default::default()
+        } else {
+            roster.style(style, self.game.fighter(player)?)?
+        };
+        if let Some(peer) = &mut self.peer {
+            peer.set_imported_character(character.clone());
+            peer.set_moveset(player, clips.clone())?;
+        }
+        self.game.set_moveset(player, clips)?;
         self.fitted = Some(player);
-        self.game.set_imported_character(Some(character));
+        self.game.set_imported_character(character);
         Ok(())
     }
 }

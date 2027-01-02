@@ -57,6 +57,8 @@ pub struct Named {
 pub struct Library {
     pub auto: Option<Auto>,
     pub custom: Vec<Named>,
+    #[serde(skip)]
+    previous: std::cell::RefCell<Option<Named>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +67,7 @@ pub enum Choice {
     Auto,
     User(usize),
     Separate(Runtime),
+    Previous,
 }
 
 impl Library {
@@ -148,7 +151,19 @@ impl Library {
             .map(Choice::User)
     }
 
+    pub(crate) fn forget_comparison(&self) {
+        self.previous.take();
+    }
+
+    pub(crate) fn swap_button(&self, ui: &mut egui::Ui) -> bool {
+        ui.add_enabled(self.previous.borrow().is_some(),egui::Button::new("Swap with previous"))
+            .on_hover_text("Compare with the look before the last preset switch, including any unsaved edits. Click again to switch back.")
+            .on_disabled_hover_text("Choose another preset to compare it with your current graphics.")
+            .clicked()
+    }
+
     pub fn apply(&self, choice: Choice, settings: &mut Settings) -> Result<()> {
+        let before = settings.snapshot();
         match choice {
             Choice::Builtin(index) if index < presets::CUSTOM => settings.set_visual_preset(index),
             Choice::Auto => self
@@ -165,8 +180,23 @@ impl Library {
                 selected.visual.apply(settings);
                 settings.visual_preset.clone_from(&selected.name);
             }
-            Choice::Separate(game) => settings.toggle_graphics(game),
+            Choice::Separate(game) => {
+                settings.toggle_graphics(game);
+                self.forget_comparison();
+                return Ok(());
+            }
+            Choice::Previous => {
+                let last = self
+                    .previous
+                    .take()
+                    .ok_or("Select another preset to compare looks")?;
+                last.visual.apply(settings);
+                settings.visual_preset = last.name;
+            }
             _ => return Err("Unknown visual preset".into()),
+        }
+        if choice == Choice::Previous || !before.visual.matches(settings) {
+            self.previous.replace(Some(before));
         }
         Ok(())
     }
@@ -338,6 +368,7 @@ impl Manager {
                 ui.weak(&auto.note);
             }
             ui.separator();
+            if self.library.swap_button(ui) {selected=Some(Choice::Previous);}
             ui.label("My presets");
             let before = self.target;
             egui::ComboBox::from_id_salt("save-preset-target").selected_text(self.target.map_or("New preset…", |i| self.library.custom[i].name.as_str())).show_ui(ui, |ui| {
@@ -382,6 +413,26 @@ impl Manager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn comparison_swaps_live_edits_and_does_not_cross_graphics_profiles() -> Result<()> {
+        let library = Library::default();
+        let mut s = Settings::default();
+        s.graphics.lighting.count = 3;
+        let custom = Visual::capture(&s);
+        library.apply(Choice::Builtin(presets::MODERN_HIGH), &mut s)?;
+        s.graphics.weather.mode = super::super::WeatherMode::Snow;
+        s.volume = 23;
+        let snow = Visual::capture(&s);
+        library.apply(Choice::Previous, &mut s)?;
+        assert_eq!(Visual::capture(&s), custom);
+        assert_eq!(s.volume, 23);
+        library.apply(Choice::Previous, &mut s)?;
+        assert_eq!(Visual::capture(&s), snow);
+        library.apply(Choice::Separate(Runtime::Taizen), &mut s)?;
+        assert!(library.apply(Choice::Previous, &mut s).is_err());
+        Ok(())
+    }
 
     #[test]
     fn clone_keeps_its_identity_and_changes_leave_source_untouched() -> Result<()> {

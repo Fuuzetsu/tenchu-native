@@ -7,14 +7,8 @@ use tenchu_assets::{
     darkness::characters::{Character, Mesh, Triangle, Vertex},
 };
 
-pub(crate) const JOINTS: [usize; 31] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 20, 21, 22, 23, 23,
-    20, 24, 25, 26, 26,
-];
-const TO_S4: [u8; 29] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 27, 28,
-    29, 10, 11,
-];
+pub(crate) use tenchu_assets::kurenai::motion::style::JOINTS;
+use tenchu_assets::kurenai::motion::style::TO_S4;
 
 impl Game {
     pub fn character(&self, id: u8) -> Result<Character> {
@@ -108,7 +102,7 @@ impl Game {
         self.imported = model;
     }
     pub(crate) fn draw_import(&self, model: i32) -> bool {
-        let player = self.i32(data::primaryPlayer);
+        let player = self.i32(data::players);
         if self.imported.is_none() || player == 0 || model != player + field::Actor_model {
             return false;
         }

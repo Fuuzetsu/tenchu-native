@@ -306,17 +306,15 @@ mod tests {
         let disc =
             crate::source::open_disc(std::env::var_os("TENCHU2_DISC").unwrap().as_ref()).unwrap();
         let library = Library::load(&gaisen).unwrap();
-        assert_eq!(
-            library.extra_movesets.len(),
-            if library.style("rfd:rikimaru").is_some() {
-                4
-            } else {
-                3
-            }
-        );
+        let styles = library
+            .extra_movesets
+            .iter()
+            .filter(|b| b.id.starts_with("rfd:") || b.id.starts_with("woh:"))
+            .collect::<Vec<_>>();
+        assert!(matches!(styles.len(), 3 | 4 | 7));
         let mut donor = super::super::models::donor(&gaisen).unwrap();
         for sequence in [9, 119, 191] {
-            for (style_index, body) in library.extra_movesets.iter().enumerate() {
+            for body in &styles {
                 let mut session = super::super::sheathing_tests::ready(sequence);
                 let hero = session.assets.hero;
                 let kind = session.world.actors[session.world.player].actor.kind;
@@ -382,7 +380,7 @@ mod tests {
                     "{sequence}, {}: {actions:?}",
                     body.id
                 );
-                if style_index != 2 {
+                if !body.id.ends_with(":tesshu") {
                     assert!(
                         actions.contains(&0x904),
                         "{sequence}, {}: {actions:?}",

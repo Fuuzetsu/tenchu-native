@@ -507,6 +507,12 @@ impl Session {
             }
             report::record(&mut self.recent, &self.campaign, &self.pads, samples);
             self.motion.capture(&self.campaign, &self.settings);
+            if let Err(error) = self
+                .wardrobe
+                .apply_styles(&mut self.campaign, &self.settings)
+            {
+                self.panel.notice = error;
+            }
             let previous = self.campaign.generation;
             let samples = self
                 .campaign

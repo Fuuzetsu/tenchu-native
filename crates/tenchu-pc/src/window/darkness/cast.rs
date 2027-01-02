@@ -47,7 +47,7 @@ impl Cast {
         let discs = self.roster.load(Destination::Darkness, wait);
         menu.cast.loading = discs.is_none();
         if let Some(discs) = discs {
-            discs.populate(menu, true);
+            discs.populate(menu);
         }
     }
 
@@ -71,16 +71,28 @@ impl Cast {
             .discs
             .as_ref()
             .ok_or("Character library unavailable")?;
-        let library = &discs.library;
-        let body = library.get(id).ok_or_else(|| {
-            format!(
-                "Connect the {} disc for player {}’s moveset.",
-                Source::of(id).name(),
-                player + 1
-            )
-        })?;
-        let basis = discs.basis(id).ok_or("Missing character motion tables")?;
-        let style = playstation::convert_style(library, body, &self.heroes, basis)?;
+        let style = if let Some(source) = discs.fighter(id) {
+            use tenchu_rfd::campaign::Hero;
+            let hero = match source.index {
+                1 => Hero::Ayame,
+                2 | 3 => Hero::Tesshu,
+                _ => Hero::Rikimaru,
+            };
+            let target = self.heroes.get(hero as usize).ok_or("Missing RFD hero")?;
+            let motions = crate::darkness::movesets::portable::exchange(source, target)?;
+            tenchu_rfd::FightingStyle { hero, motions }
+        } else {
+            let library = &discs.library;
+            let body = library.get(id).ok_or_else(|| {
+                format!(
+                    "Connect the {} disc for player {}’s moveset.",
+                    Source::of(id).name(),
+                    player + 1
+                )
+            })?;
+            let basis = discs.basis(id).ok_or("Missing character motion tables")?;
+            playstation::convert_style(library, body, &self.heroes, basis)?
+        };
         let profile = style.hero as usize + 1;
         game.select_fighting_style(player, Some(Arc::new(style)))?;
         Ok(profile)
@@ -160,13 +172,13 @@ mod tests {
         println!("Loaded {} connected outfits", menu.player_models.len());
         let mut original = open()?;
         let mut game = open()?;
-        for (id, _) in &menu.moveset_models {
+        for (id, _) in menu.moveset_models.iter().filter(|(id, _)| !id.is_empty()) {
             let index = cast
                 .select_style(&mut game, &xbox, 0, id)
                 .map_err(|error| format!("{id}: {error}"))?;
             assert!((1..=3).contains(&index));
         }
-        println!("Loaded {} PS1 styles", menu.moveset_models.len());
+        println!("Loaded {} fighting styles", menu.moveset_models.len());
         assert_eq!(cast.select_style(&mut game, &xbox, 0, "disc:0")?, 1);
         let config = Tweaks {
             movesets: [Some(Hero::Rikimaru as u32), Some(Hero::Ayame as u32)],

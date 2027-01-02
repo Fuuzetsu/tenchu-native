@@ -100,7 +100,9 @@ impl Review {
             view_formats: &[],
         });
         let graphics = if std::env::var_os("TENCHU_SETTINGS").is_some() {
-            crate::settings::Store::new()?.load()?.graphics
+            crate::settings::Store::new()?
+                .load_for(crate::settings::runtime::Runtime::Gaisen)?
+                .graphics
         } else {
             let mut graphics = Graphics {
                 fog: false,

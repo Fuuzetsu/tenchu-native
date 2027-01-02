@@ -97,7 +97,9 @@ characters, random leads or any of the 33 characters.
 ## In-game settings
 
 Press **F1** and type a setting or tool into search. The star pins a
-setting. **Changed** lists values that differ from their defaults.
+setting. **Changed** lists values that differ from their defaults. Reset
+a value and it stays in the list until you leave. Select the setting's
+name to jump to its original section.
 
 - **Graphics** selects presets, filtering and the PSP drawing resolution.
   Original uses the software renderer at 480 × 272. Higher resolutions
@@ -107,6 +109,14 @@ setting. **Changed** lists values that differ from their defaults.
   surface detail, sky backdrops and post-processing can switch to software
   rendering. **Tools → Benchmarks** compares presets on that renderer.
   F8 temporarily switches to the original graphics.
+- **Keep separate graphics for Shinobi Taizen** starts from your shared
+  settings. Adjust the copy without changing other titles. Turning this
+  off discards the separate copy and restores the shared settings.
+  To keep a look for later, use **Graphics → Presets / save as**.
+  **Clone current** copies the live settings. Select a saved preset to
+  **Clone preset**, **Rename** or **Save changes** to that preset.
+  **Swap with previous** toggles between the last two looks, including
+  unsaved edits. The preset library is available to all games.
 - **Graphics → Smooth model motion** draws poses, weapons, moving items
   and the game camera between the original 30 Hz updates. Modern presets
   enable it. On a 60 Hz display this gives two frames per tick if the
@@ -114,8 +124,10 @@ setting. **Changed** lists values that differ from their defaults.
   Pause, frame step, Original and F8 show the exact pose. Game input,
   combat, menus, music and movies keep their original timing.
 - Increase **Fog distance** to see more terrain. Turn **Black distance fog** off to see
-  the map, scenery and water beyond the original black cutoff. This leaves
-  enemy sight, active characters and item visibility rules unchanged.
+  the map, scenery and water beyond the original black cutoff. Extended
+  draw distance, free camera or turning fog off lets you see active enemies
+  beyond the original camera cutoff. Enemy sight, sleep and scripted hiding
+  still apply.
 - **Weather** controls rain, snow, surface cover, tracks, lightning,
   thunder and wind. Use **Water** for surface reflections and ripples.
   **Time of day** includes the clock and sky backdrop. **Lighting** includes
@@ -155,11 +167,14 @@ There is no connection to physical PSPs.
 
 ## Swap resources
 
-- In **F1 → Player model**, choose a Taizen model for
-  the player or other actors. **Imported player** fits a connected game's
-  costume to the player. Select **Taizen outfit** to undo the import.
-  Model changes leave the character's moves alone. Joint positions and
-  clothing can differ between games.
+- In **F1 → Player model**, pick a connected disc and search for a
+  character. Choose **Body**, **Moves** or **Both**, then select a portrait.
+  Choose **Original** to restore that part of the player. Borrowed styles
+  use compatible poses, movement and melee animations and strike power.
+  Taizen keeps its hit timing, collision and special techniques. Clothing,
+  weapon positions and proportions can differ between games. In local
+  linked play the player selection applies to the first fighter on both
+  screens. Other actors have a separate outfit selector.
 - On desktop, **F1 → Visual assets → Texture replacements → Export originals…** writes the current frame's textures
   as PNGs and skips existing files. Put edited PNGs in a folder with the
   same filenames, choose **Use folder…**, then **Reload** after edits.

@@ -875,7 +875,7 @@ pub fn command(args: &[std::ffi::OsString]) -> Result<()> {
     }
     let disc = crate::source::open_disc(args[1].as_ref())?;
     let settings = if !capture || std::env::var_os("TENCHU_SETTINGS").is_some() {
-        crate::settings::Store::new()?.load()?
+        crate::settings::Store::new()?.load_for(crate::settings::runtime::Runtime::Tenchu2)?
     } else {
         crate::settings::Settings::default()
     };

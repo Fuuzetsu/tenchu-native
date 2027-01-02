@@ -1,6 +1,7 @@
 //! The skinned games share one connected-disc reader. Read each library
 //! on demand and keep failures isolated to the missing source.
 use crate::{
+    darkness::movesets::{self, playstation, portable},
     settings::menu::Menu,
     startup::Destination,
     visuals::appearance::{library::Library, picker::Source},
@@ -21,6 +22,7 @@ pub(super) struct Roster {
 #[derive(Default)]
 pub(super) struct Discs {
     pub library: Library,
+    pub fighters: Vec<portable::Source>,
     splines: Vec<(Source, [[i16; 4]; 33])>,
     pub external: Vec<(String, Character)>,
     pub errors: Vec<String>,
@@ -69,6 +71,12 @@ impl Discs {
         {
             discs.errors.push(format!("Shinobi Taizen · {error}"));
         }
+        for game in [Destination::Kurenai, Destination::Taizen] {
+            match portable::fighters(game) {
+                Ok(fighters) => discs.fighters.extend(fighters),
+                Err(e) => discs.errors.push(e),
+            }
+        }
         discs
     }
     pub fn fitted_model(&self, id: &str, target: [[f32; 16]; 31]) -> Result<(usize, Character)> {
@@ -105,12 +113,28 @@ impl Discs {
     }
 
     fn darkness(&mut self, path: &Path, edition: crate::darkness::Edition) -> Result<()> {
-        for mut character in characters::load(&crate::source::open_disc(path)?)? {
+        let disc = crate::source::open_disc(path)?;
+        for mut character in characters::load(&disc)? {
             let (name, human) = crate::darkness::models::label(&character.id, edition)?;
             if human {
                 character.id = format!("pack:{}/{}", edition.prefix(), character.id);
                 self.external.push((name, character));
             }
+        }
+        for hero in tenchu_assets::darkness::motions::combat_styles(&disc)? {
+            let (id, name) = movesets::identity(edition, hero.index);
+            self.fighters.push(portable::Source {
+                id: id.into(),
+                name,
+                hero,
+            });
+        }
+        for (fighter, hero) in tenchu_assets::darkness::motions::arena_styles(&disc)? {
+            self.fighters.push(portable::Source {
+                id: fighter.name.into(),
+                name: format!("{} · RFD", fighter.name),
+                hero,
+            });
         }
         Ok(())
     }
@@ -121,7 +145,35 @@ impl Discs {
             .find_map(|(_, model)| (model.id == id).then_some(model))
     }
 
-    pub fn populate(&self, menu: &mut Menu, styles: bool) {
+    pub fn fighter(&self, id: &str) -> Option<&tenchu_assets::darkness::motions::Hero> {
+        let id = movesets::for_body(id).unwrap_or(id);
+        self.fighters.iter().find(|s| s.id == id).map(|s| &s.hero)
+    }
+
+    pub fn style(
+        &self,
+        id: &str,
+        profile: tenchu_assets::kurenai::motion::style::Fighter,
+    ) -> Result<std::collections::BTreeMap<u16, tenchu_assets::kurenai::motion::Clip>> {
+        let target = portable::hero(&profile, "host")?;
+        let motions = if let Some(source) = self.fighter(id) {
+            portable::exchange(source, &target)?
+        } else {
+            let body = self
+                .library
+                .get(id)
+                .ok_or_else(|| format!("Connect the source disc for moveset {id}"))?;
+            let basis = self.basis(id).ok_or("Missing character motion tables")?;
+            playstation::convert_motions(&self.library, body, &target, basis)?
+        };
+        portable::install(profile, target.index, motions)
+    }
+
+    pub fn populate(&self, menu: &mut Menu) {
+        if menu.moveset_models.is_empty() {
+            menu.moveset_models
+                .push((String::new(), "Original moves".into()));
+        }
         menu.cast.status = self.errors.join("\n");
         let library = &self.library;
         let mut bodies: Vec<_> = library.bodies.iter().collect();
@@ -147,8 +199,7 @@ impl Discs {
             } else {
                 format!("{} · {source}", body.name)
             };
-            if styles
-                && self.basis(&body.id).is_some()
+            if self.basis(&body.id).is_some()
                 && crate::darkness::movesets::playstation::compatible(library, body)
             {
                 menu.moveset_models.push((body.id.clone(), name.clone()));
@@ -158,6 +209,8 @@ impl Discs {
             }
         }
 
+        menu.moveset_models
+            .extend(self.fighters.iter().map(|s| (s.id.clone(), s.name.clone())));
         menu.player_models.extend(
             self.external
                 .iter()
@@ -177,7 +230,7 @@ impl Discs {
 
     fn tenchu2(&mut self, path: &Path, source: Source) -> Result<()> {
         let disc = crate::source::open_disc(path)?;
-        self.library.load_tenchu2(&disc)?;
+        self.library.load_ps1_cast(&disc)?;
         self.splines.push((
             source,
             tenchu_assets::tenchu2::motions::spline_basis(&disc)?,
@@ -227,5 +280,95 @@ impl Roster {
             );
         }
         self.discs.as_ref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tenchu_assets::kurenai::{self, motion::style::contact, player::Hero};
+    use tenchu_taizen::{Game, Input, Language, Saves};
+    #[test]
+    #[ignore = "requires Gaisen, T2 JP, RFD, Kurenai and Taizen"]
+    fn cross_game_styles_keep_host_timing_and_replace_live_poses() -> Result<()> {
+        let discs = Discs::read(Destination::Taizen);
+        assert!(discs.errors.is_empty(), "{:?}", discs.errors);
+        let disc =
+            |game: Destination| crate::source::open_disc(&game.connected()?.ok_or("Missing disc")?);
+        let ps2 = kurenai::Assets::open(disc(Destination::Kurenai)?)?;
+        let mut game = Game::new(
+            tenchu_taizen::Assets::open(disc(Destination::Taizen)?)?,
+            Language::Japanese,
+        )?;
+        let mut menu = Menu::default();
+        discs.populate(&mut menu);
+        for key in [
+            "disc:0",
+            "tenchu2-jp:rikimaru",
+            "rfd:ayame",
+            "kurenai/0",
+            "taizen/32",
+        ] {
+            assert!(
+                menu.moveset_models.iter().any(|(id, _)| id == key),
+                "missing {key}"
+            );
+        }
+        for (id, _) in menu.moveset_models.iter().skip(1) {
+            for profile in [
+                ps2.fighter(Hero::Rin)?,
+                ps2.fighter(Hero::Ayame)?,
+                game.fighter(2)?,
+            ] {
+                let old = &profile.clips[&84];
+                let (start, end, _, _) = contact(old).unwrap();
+                let duration = old.end;
+                let clips = discs.style(id, profile).map_err(|e| format!("{id}: {e}"))?;
+                let attack = &clips[&84];
+                let (first, last, power, _) = contact(attack).unwrap();
+                assert_eq!((duration, start, end), (attack.end, first, last), "{id}");
+                assert!(power > 0);
+                assert!(
+                    attack
+                        .frames
+                        .iter()
+                        .all(|frame| frame[13].iter().any(|v| *v != 0))
+                );
+            }
+        }
+        game.quick_mission(16, 2)?;
+        for _ in 0..600 {
+            game.tick(Input {
+                buttons: if game.briefing_ready()
+                    || game.in_scene() && game.frame().is_multiple_of(12)
+                {
+                    8
+                } else {
+                    0
+                },
+                ..Default::default()
+            })?;
+            game.take_movie();
+            if !game.menu_controls() {
+                break;
+            }
+        }
+        for _ in 0..25 {
+            game.tick(Input::default())?;
+        }
+        let mut original =
+            Game::restore(game.assets().clone(), game.checkpoint()?, Saves::default())?;
+        let id = game.player_character().ok_or("Missing live hero")?;
+        game.set_moveset(id, discs.style("disc:1", game.fighter(id)?)?)?;
+        for _ in 0..5 {
+            original.tick(Input::default())?;
+            game.tick(Input::default())?;
+        }
+        assert!(game.render() != original.render());
+        for (a, b) in game.actors().zip(original.actors()).skip(1) {
+            assert_eq!(a.action, b.action);
+            assert_eq!(a.position, b.position);
+        }
+        Ok(())
     }
 }

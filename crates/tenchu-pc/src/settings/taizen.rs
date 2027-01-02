@@ -21,6 +21,7 @@ pub struct Options {
     pub movies: u16,
     pub wardrobe: Wardrobe,
     pub imported: String,
+    pub style: String,
     pub artwork: Option<PathBuf>,
     pub tracks: BTreeMap<String, PathBuf>,
     pub integer_scale: bool,
@@ -64,6 +65,7 @@ impl Default for Options {
             movies: 100,
             wardrobe: Wardrobe::default(),
             imported: String::new(),
+            style: String::new(),
             artwork: None,
             tracks: BTreeMap::new(),
             integer_scale: false,
@@ -150,6 +152,7 @@ pub fn supported(item: Item) -> bool {
     matches!(
         item,
         Taizen(_)
+            | RfdMoveset(0)
             | MenuButtons
             | Randomizer
             | Preset
@@ -435,6 +438,7 @@ pub fn rows(page: Page, settings: &super::Settings, entries: &mut Vec<Entry>) {
         Page::Assets => entries.insert(0,(Taizen(Textures),"Texture replacements","Manage…".into(),"Export originals from this frame, select a PNG folder, reload edited textures or disconnect the folder.")),
         Page::PlayerModel => entries.extend([
             (Taizen(Player),"Player model",s.model(),"Choose a native outfit or fit a body from any connected game. Original follows the selected character."),
+            (Item::RfdMoveset(0),"Moveset",s.style.clone(),super::menu::BORROWED_MOVES),
             (Taizen(Others),"Other actors",hero(s.wardrobe.others),"Replace the appearance of other actors with a Taizen costume."),
         ]),
         Page::Experiment => entries.insert(0,(Taizen(Heal),"Refill health","Refill".into(),"Restore the living player to maximum health during a solo mission.")),

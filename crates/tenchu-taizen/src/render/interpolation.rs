@@ -182,9 +182,7 @@ impl History {
                 let (a, b) = (before.joints[i], body.joints[i]);
                 if continuous(a, b) { mix(a, b) } else { b }
             };
-            if game.imported.is_some()
-                && model == game.i32(data::primaryPlayer) + field::Actor_model
-            {
+            if game.imported.is_some() && model == game.i32(data::players) + field::Actor_model {
                 sample.imported = Some(Box::new(std::array::from_fn(joint)));
                 continue;
             }

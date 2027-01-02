@@ -559,7 +559,7 @@ impl Session {
         if self.panel.cast.loading
             && let Some(discs) = self.roster.load(Destination::Taizen, false)
         {
-            discs.populate(&mut self.panel, false);
+            discs.populate(&mut self.panel);
             self.panel.cast.loading = false;
         }
         if let Some(id) = self.panel.cast.requested.take() {
@@ -583,16 +583,19 @@ impl Session {
                 .fitted_model(id, target)?
                 .1
         };
-        crate::window::portrait::draw(
-            &character.textures,
-            character.mesh.triangles.iter().map(|tri| {
-                (
-                    tri.texture,
-                    tri.vertices
-                        .map(|v| (v.position.into(), v.normal.into(), v.uv)),
-                )
-            }),
-        )
+        let player = id
+            .strip_prefix("pack:taizen/")
+            .and_then(|id| id.parse::<u8>().ok())
+            .unwrap_or(2);
+        let profile = self.game.fighter(player)?;
+        let hero = crate::darkness::movesets::portable::hero(&profile, "preview")?;
+        let idle = hero
+            .motions
+            .iter()
+            .find(|m| m.action == 0)
+            .and_then(|m| m.frames.first())
+            .ok_or("Missing Taizen stance")?;
+        crate::window::portrait::skinned(character, &hero.rig, idle)
     }
 
     pub(super) fn menu(&mut self, ctx: &egui::Context, screen: egui::Rect) {

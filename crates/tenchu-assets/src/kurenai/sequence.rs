@@ -1,7 +1,7 @@
 //! KSTv commands paired with KMTv motion entries.
 use crate::{Result, i16_le, short3, slice, u16_le, u32_le};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Sequence {
     pub commands: Vec<Command>,
 }

@@ -75,6 +75,48 @@ impl Wardrobe {
             .map(|look| look.skin.as_ref())
     }
 
+    pub(super) fn apply_styles(
+        &mut self,
+        campaign: &mut Campaign,
+        settings: &Settings,
+    ) -> Result<()> {
+        let assets = campaign.assets.clone();
+        let Some(world) = campaign.world_mut() else {
+            return Ok(());
+        };
+        for owner in 0..=1 {
+            let active = hero(world, owner);
+            let data = if owner == 0 {
+                &mut world.data
+            } else if let Some(p) = world.partner.as_deref_mut() {
+                &mut p.data
+            } else {
+                continue;
+            };
+            let id = active.map_or("", |h| settings.kurenai_styles[h as usize].as_str());
+            if data.moveset() == id {
+                continue;
+            }
+            if id.is_empty() {
+                data.set_moveset(String::new(), Default::default());
+                continue;
+            }
+            let roster = self
+                .roster
+                .load(Destination::Kurenai, true)
+                .ok_or("Character library unavailable")?;
+            let style = roster.style(id, assets.fighter(data.definition.hero)?);
+            match style {
+                Ok(clips) => data.set_moveset(id.into(), clips),
+                Err(e) => {
+                    data.set_moveset(id.into(), Default::default());
+                    return Err(e);
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn update(&mut self, campaign: &Campaign, settings: &Settings) -> Result<()> {
         if self.generation != campaign.generation {
             self.heroes = Default::default();
@@ -217,14 +259,22 @@ fn kurenai_body_settings_follow_the_hero() {
         &Default::default(),
         false,
     );
-    assert_eq!(rows.len(), 6);
-    assert_eq!(rows[0].value, "Ayame · Alternate 3");
-    assert_eq!(rows[1].value, "Rin · Original");
-    assert_eq!(rows[2].value, "Equipped weapon");
-    assert_eq!(rows[4].value, "Rin");
-    assert_eq!(rows[5].value, "Ayame");
+    let value = |item| {
+        rows.iter()
+            .find(|row| row.item == item)
+            .unwrap()
+            .value
+            .as_str()
+    };
+    assert_eq!(value(Item::KurenaiBody(0)), "Ayame · Alternate 3");
+    assert_eq!(value(Item::KurenaiBody(1)), "Rin · Original");
+    for hero in 0..2 {
+        assert_eq!(value(Item::RfdMoveset(hero)), s.kurenai_styles[hero]);
+        assert_eq!(value(Item::KurenaiWeapon(hero)), "Equipped weapon");
+    }
+    assert_eq!(value(Item::KurenaiVoice(0)), "Rin");
+    assert_eq!(value(Item::KurenaiVoice(1)), "Ayame");
     assert!(Item::KurenaiVoice(0).change_setting(&mut s, 1));
-    assert!(rows[3].item == Item::KurenaiWeapon(1));
     assert!(
         Runtime::Darkness
             .unavailable(Item::KurenaiWeapon(0))

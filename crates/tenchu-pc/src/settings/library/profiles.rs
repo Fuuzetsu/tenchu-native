@@ -23,7 +23,7 @@ impl Profiles {
 }
 
 impl Settings {
-    fn snapshot(&self) -> Named {
+    pub(super) fn snapshot(&self) -> Named {
         Named {
             name: self.visual_preset.clone(),
             visual: Visual::capture(self),
@@ -49,6 +49,7 @@ impl Settings {
         if let Some(own) = self.graphics_profiles.games.remove(&game) {
             self.graphics_profiles.shared = Some(Box::new((game, self.snapshot())));
             self.restore_graphics(own);
+            self.graphics.validate();
         }
     }
 

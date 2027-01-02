@@ -61,7 +61,7 @@ impl Player {
         timer: &mut impl FnMut() -> u16,
     ) -> Result<()> {
         let c = &mut self.actor;
-        let clip = data.resolve(self.selected_motion)?;
+        let clip = data.player_clip(c, c.motion, self.selected_motion)?;
         for command in self.model.commands(clip, &mut c.action_flags2) {
             if command
                 .mask

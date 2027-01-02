@@ -7,6 +7,7 @@ use crate::{
 };
 
 mod sole;
+pub mod style;
 pub use sole::SoleReferences;
 
 pub const SLOTS: u16 = 81;
@@ -22,7 +23,7 @@ pub struct Rig {
     pub bind: [[f32; 16]; BONES],
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Clip {
     pub end: u16,
     /// Includes the adjacent initialization row for zero-duration clips.

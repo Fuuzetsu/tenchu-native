@@ -13,6 +13,7 @@ pub use assets::JP_HASH as EXECUTABLE;
 mod platform;
 mod retail;
 mod sound;
+mod style;
 mod vector;
 mod wardrobe;
 pub use wardrobe::Wardrobe;
@@ -45,6 +46,7 @@ pub struct Game {
     link: link::Link,
     imported: Option<tenchu_assets::darkness::characters::Character>,
     wardrobe: Wardrobe,
+    moveset: Option<style::Moveset>,
     assets: Assets,
     language: Language,
     memory: RefCell<Vec<u8>>,
@@ -78,6 +80,7 @@ impl Game {
             imported: None,
             link: link::Link::default(),
             wardrobe: Wardrobe::default(),
+            moveset: None,
             assets,
             language,
             memory: RefCell::new(memory),

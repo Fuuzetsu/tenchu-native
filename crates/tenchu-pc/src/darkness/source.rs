@@ -193,10 +193,30 @@ fn load(path: PathBuf) -> Result<Connected> {
 }
 
 pub fn include_movesets(library: &mut crate::visuals::appearance::library::Library) -> Result<()> {
-    let Some(path) = path() else { return Ok(()) };
-    let mut cached = cache().lock().map_err(|_| "Resource cache unavailable")?;
-    if cached.as_ref().is_none_or(|c| c.path != path) {
-        *cached = Some(load(path)?);
+    use super::movesets;
+    use crate::startup::Destination;
+    if let Some(path) = path() {
+        for (edition, other) in known_discs() {
+            if other != path {
+                match crate::source::open_disc(&other)
+                    .and_then(|disc| movesets::load(&disc))
+                    .and_then(|styles| movesets::include(library, &styles))
+                {
+                    Ok(()) => {}
+                    Err(e) => eprintln!("{} styles unavailable: {e}", edition.name()),
+                }
+            }
+        }
+        let mut cached = cache().lock().map_err(|_| "Resource cache unavailable")?;
+        if cached.as_ref().is_none_or(|c| c.path != path) {
+            *cached = Some(load(path)?);
+        }
+        movesets::include(library, &cached.as_ref().unwrap().movesets)?;
     }
-    super::movesets::include(library, &cached.as_ref().unwrap().movesets)
+    for game in [Destination::Kurenai, Destination::Taizen] {
+        if let Err(e) = movesets::portable::include_styles(library, game) {
+            eprintln!("Combat styles unavailable: {e}");
+        }
+    }
+    Ok(())
 }

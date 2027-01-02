@@ -344,7 +344,7 @@ impl Library {
             .into_iter()
             .filter(|(_, p)| p.exists())
         {
-            match crate::source::open_disc(&path).and_then(|disc| library.load_tenchu2(&disc)) {
+            match crate::source::open_disc(&path).and_then(|disc| library.load_ps1_cast(&disc)) {
                 Ok(()) => {}
                 Err(error) => eprintln!("Tenchu 2 model library: {error}"),
             }

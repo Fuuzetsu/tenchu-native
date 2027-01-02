@@ -432,3 +432,48 @@ fn kurenai_disc_pack_motion() -> Result<()> {
     assert!(before == checkpoint(world)?.bytes()?);
     Ok(())
 }
+
+#[test]
+#[ignore = "needs Kurenai and Taizen discs"]
+fn kurenai_borrowed_moves_only_pose_the_selected_hero() -> Result<()> {
+    use super::weather_tests::load;
+    use crate::{startup::Destination, window::roster::Roster};
+    let disc = Assets::open(crate::source::open_disc(
+        &Destination::Kurenai.connected()?.unwrap(),
+    )?)?;
+    let point = Vec3::new(4000., -5000., -10500.);
+    let mut original = load(&disc, 0, point)?;
+    let mut borrowed = load(&disc, 0, point)?;
+    let mut library = Roster::default();
+    let roster = library
+        .load(Destination::Kurenai, true)
+        .ok_or("Missing disc library")?;
+    let style = roster.style("taizen/2", disc.fighter(borrowed.data.definition.hero)?)?;
+    borrowed.data.set_moveset("taizen/2".into(), style);
+    for _ in 0..8 {
+        step(&mut original)?;
+        step(&mut borrowed)?;
+    }
+    assert_ne!(
+        original.player.model.bone(14),
+        borrowed.player.model.bone(14)
+    );
+    assert_eq!(
+        original.player.actor.position,
+        borrowed.player.actor.position
+    );
+    assert_eq!(
+        original.partner.as_ref().unwrap().player.model.bone(14),
+        borrowed.partner.as_ref().unwrap().player.model.bone(14)
+    );
+    borrowed.data.set_moveset(String::new(), Default::default());
+    for _ in 0..10 {
+        step(&mut original)?;
+        step(&mut borrowed)?;
+    }
+    assert_eq!(
+        original.player.model.bone(14),
+        borrowed.player.model.bone(14)
+    );
+    Ok(())
+}

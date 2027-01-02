@@ -19,6 +19,14 @@ impl Game {
             self.i32(self.i32(data::jointStream) + field::JointStream_model)
                 + field::ActorModel_clip,
         );
+        if quaternion != 0
+            && let Some(key) = self.player_key(clip, frame, track)
+        {
+            for (axis, v) in key.into_iter().enumerate() {
+                self.put_i16(sample + axis as i32 * 2, v);
+            }
+            return;
+        }
         let mut channel: i32 = (clip + field::MotionClip_channels) + track * 16;
         if (self.u32(channel) & 0x80000000) != 0 {
             self.put_i16(sample + field::MotionSample_x, self.u32(channel) as i16);

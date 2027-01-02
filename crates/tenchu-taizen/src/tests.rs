@@ -282,6 +282,21 @@ fn two_local_consoles_exchange_controls() {
     for (before, after) in initial.into_iter().zip(player_positions(&host)) {
         assert_ne!(before, after);
     }
+    let id = host.player_character().unwrap();
+    let style = host.fighter(id).unwrap();
+    for game in [&mut host, &mut guest] {
+        game.set_moveset(id, style.clips.clone()).unwrap();
+        let first = game.i32(data::players);
+        let second = game.i32(data::players + 4);
+        game.playMotion(first, 0, 0);
+        let model = first + field::Actor_model;
+        let clip = game.i32(model + field::ActorModel_clip);
+        assert!(game.player_clip(model, clip).is_some());
+        assert!(
+            game.player_clip(second + field::Actor_model, clip)
+                .is_none()
+        );
+    }
 }
 
 #[test]
@@ -712,5 +727,74 @@ fn free_camera_sees_active_guards_beyond_the_original_view() -> Result<()> {
         assert!(count > previous);
     }
     assert!(*g.memory.borrow() == before);
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs TAIZEN_ISO and ASSASSINS_ISO"]
+fn all_outfits_have_source_motions() -> Result<()> {
+    let g = Game::new(assets(), Language::Japanese)?;
+    for id in 0..33 {
+        let f = g.fighter(id)?;
+        let strike = f
+            .strike()
+            .ok_or_else(|| format!("missing melee for {id}"))?;
+        assert_eq!(
+            strike,
+            match id {
+                8 => 85,
+                31 => 92,
+                _ => 84,
+            }
+        );
+        let clip = &f.clips[&strike];
+        let (start, end, damage, _) = tenchu_assets::kurenai::motion::style::contact(clip).unwrap();
+        assert!(
+            start > 0 && end >= start && end <= clip.end as i16 && damage > 0,
+            "{id}: {start}..{end} of {}",
+            clip.end
+        );
+        if id == 0 {
+            assert_eq!((start, damage), (7, 5));
+        }
+        for (joint, parent) in f.rig.parents.iter().enumerate() {
+            let mut up = *parent;
+            for _ in 0..f.rig.parents.len() {
+                let Some(index) = up else { break };
+                up = f.rig.parents[index];
+            }
+            assert!(up.is_none(), "cycle at {id}/{joint}");
+        }
+        assert!(f.clips.contains_key(&0));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires TAIZEN_ISO and ASSASSINS_ISO"]
+fn moveset_only_changes_primary_player_clips_and_power() -> Result<()> {
+    use tenchu_assets::kurenai::sequence::Event;
+    let mut g = mission_with_guards(true)?;
+    let player = g.i32(data::primaryPlayer);
+    let id = g.player_character().unwrap();
+    let other = g.actor_ptr(1).unwrap();
+    let mut profile = g.fighter(id)?;
+    let first = profile.clips.get_mut(&84).unwrap();
+    for cmd in &mut first.sequence.as_mut().unwrap().commands {
+        if let Event::AttackOn(ref mut a) = cmd.event {
+            a.damage = 47;
+        }
+    }
+    g.playMotion(player, 84, 0);
+    let model = player + field::Actor_model;
+    let clip = g.i32(model + field::ActorModel_clip);
+    g.set_moveset(id, profile.clips)?;
+    assert_eq!(g.player_power(player, 5), 47);
+    assert_eq!(g.player_power(player, 0), 0);
+    assert_eq!(g.player_power(other, 5), 5);
+    assert!(g.player_clip(model, clip).is_some());
+    assert!(g.player_clip(other + field::Actor_model, clip).is_none());
+    g.set_moveset(id, Default::default())?;
+    assert_eq!(g.player_power(player, 5), 5);
     Ok(())
 }

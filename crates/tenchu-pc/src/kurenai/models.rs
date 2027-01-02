@@ -11,16 +11,7 @@ use tenchu_assets::{
 };
 
 pub(crate) type Bind = [[f32; 16]; 31];
-// TgMD has neither the S4 hip helpers nor separate toe joints. Its two
-// extra skin matrices repeat the upper chest and head.
-const KURENAI: [usize; 31] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 20, 21, 22, 23, 23,
-    20, 24, 25, 26, 26,
-];
-const S4: [u8; 29] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 27, 28,
-    29, 10, 11,
-];
+use tenchu_assets::kurenai::motion::style::{JOINTS as KURENAI, TO_S4 as S4};
 
 pub(crate) fn bind(skin: &Skin) -> Result<Bind> {
     let Geometry::Character(c) = &skin.geometry else {

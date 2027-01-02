@@ -66,7 +66,7 @@ pub fn frame(
     assets: &GameAssets<DiscSource>,
 ) -> Result<()> {
     let settings = if std::env::var_os("TENCHU_SETTINGS").is_some() {
-        crate::settings::Store::new()?.load()?
+        crate::settings::Store::new()?.load_for(crate::settings::runtime::Runtime::Gaisen)?
     } else {
         crate::settings::Settings::default()
     };

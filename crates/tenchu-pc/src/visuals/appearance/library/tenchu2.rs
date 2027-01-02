@@ -3,6 +3,17 @@ mod moveset;
 
 impl Library {
     pub fn load_tenchu2(&mut self, disc: &tenchu_assets::disc::Disc<impl ReadAt>) -> Result<()> {
+        self.load_ps1_cast(disc)?;
+        if let Err(error) = crate::darkness::include_movesets(self) {
+            eprintln!("Resource disc combat styles: {error}");
+        }
+        Ok(())
+    }
+
+    pub(crate) fn load_ps1_cast(
+        &mut self,
+        disc: &tenchu_assets::disc::Disc<impl ReadAt>,
+    ) -> Result<()> {
         let edition = tenchu_assets::tenchu2::Edition::detect(disc)?;
         let models = tenchu_assets::tenchu2::characters::load(disc, None)?;
         let mut faces = tenchu_assets::tenchu2::story::Patch::for_characters(
@@ -118,9 +129,6 @@ impl Library {
             };
             self.aliases.insert(id, self.bodies.len());
             self.bodies.push(body);
-        }
-        if let Err(error) = crate::darkness::include_movesets(self) {
-            eprintln!("Resource disc combat styles: {error}");
         }
         Ok(())
     }

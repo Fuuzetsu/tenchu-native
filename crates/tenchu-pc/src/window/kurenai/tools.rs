@@ -1005,6 +1005,13 @@ impl Session {
                         self.settings.graphics.samples =
                             settings::edit::cycle(value, counts, delta);
                     }
+                    Edit::Change(RfdMoveset(hero @ 0..=1), delta) => {
+                        let selection = &mut self.settings.kurenai_styles[hero];
+                        *selection = self.panel.cycle_moveset(selection, delta)?;
+                    }
+                    Edit::Reset(RfdMoveset(hero @ 0..=1)) => {
+                        self.settings.kurenai_styles[hero].clear()
+                    }
                     Edit::Change(KurenaiBody(hero @ 0..=1), delta)
                         if !self.panel.player_models.is_empty() =>
                     {

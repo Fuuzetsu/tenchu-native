@@ -2,6 +2,8 @@ use super::{archive::Archive, characters, data_offset, float};
 use crate::{ReadAt, Result, disc::Disc, i16_le, slice, u16_le, u32_le};
 use std::collections::BTreeMap;
 
+mod arena;
+pub use arena::arena_styles;
 pub mod commands;
 pub mod cues;
 pub mod profiles;
@@ -451,6 +453,25 @@ fn load_actors(disc: &Disc<impl ReadAt>, include_boss: bool) -> Result<Vec<Hero>
     Ok(heroes)
 }
 
+fn model_path(catalog: &super::layout::resources::Models, index: usize) -> Result<String> {
+    let names = &catalog.names;
+    let offset = *names
+        .characters
+        .get(index)
+        .ok_or("Invalid RFD portrait slot")?;
+    let bytes = names
+        .strings
+        .get(offset as usize..)
+        .ok_or("Invalid RFD portrait path")?
+        .split(|c| *c == 0)
+        .next()
+        .unwrap_or_default();
+    Ok(std::str::from_utf8(bytes)
+        .map_err(|_| "Invalid RFD portrait path")?
+        .replace('\\', "/")
+        .to_ascii_lowercase())
+}
+
 /// Use the actor's own rig and idle record. The mesh and movement can
 /// come from different files, including the doubles and Kagura's fox.
 pub fn portrait(
@@ -459,24 +480,6 @@ pub fn portrait(
     catalog: &super::layout::resources::Models,
     kind: u8,
 ) -> Result<(characters::Character, Rig, Frame)> {
-    let path = |index: usize| -> Result<String> {
-        let names = &catalog.names;
-        let offset = *names
-            .characters
-            .get(index)
-            .ok_or("Invalid RFD portrait slot")?;
-        let bytes = names
-            .strings
-            .get(offset as usize..)
-            .ok_or("Invalid RFD portrait path")?
-            .split(|c| *c == 0)
-            .next()
-            .unwrap_or_default();
-        Ok(std::str::from_utf8(bytes)
-            .map_err(|_| "Invalid RFD portrait path")?
-            .replace('\\', "/")
-            .to_ascii_lowercase())
-    };
     let address = profiles
         .directory
         .get(usize::from(kind))
@@ -490,7 +493,7 @@ pub fn portrait(
         .get(&actor.animations)
         .ok_or("Missing RFD portrait animation")?;
     let archive = Archive::open(disc, "MEDIA/M.CON")?;
-    let mesh = path(usize::from(actor.identity[1]) * 4)?;
+    let mesh = model_path(catalog, usize::from(actor.identity[1]) * 4)?;
     let id = mesh
         .rsplit('/')
         .next()
@@ -498,7 +501,10 @@ pub fn portrait(
         .ok_or("Missing RFD portrait model")?;
     let body = archive.read(disc, &mesh)?;
     let rig = characters::rig(&body)?;
-    let bank = archive.read(disc, &path(usize::from(u16_le(idle, 2)?) * 4 + 1)?)?;
+    let bank = archive.read(
+        disc,
+        &model_path(catalog, usize::from(u16_le(idle, 2)?) * 4 + 1)?,
+    )?;
     let frame = clip_frames(&bank, usize::from(u16_le(idle, 0)?), &rig, Clip::Pose)?
         .into_iter()
         .next()

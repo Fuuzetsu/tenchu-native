@@ -77,16 +77,14 @@ fn darkness_combos_hit_t1_guards() {
     use tenchu_core::{ids::ATTR_WEAPON_DRAWN, input::SQUARE};
     let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref()).unwrap();
     let library = Library::load(&assets).unwrap();
-    assert_eq!(
-        library.extra_movesets.len(),
-        if library.style("rfd:rikimaru").is_some() {
-            4
-        } else {
-            3
-        }
-    );
+    let styles = library
+        .extra_movesets
+        .iter()
+        .filter(|b| b.id.starts_with("rfd:") || b.id.starts_with("woh:"))
+        .collect::<Vec<_>>();
+    assert!(matches!(styles.len(), 3 | 4 | 7));
     for hero in 0..2 {
-        for (index, body) in library.extra_movesets.iter().enumerate() {
+        for body in &styles {
             let mut game = crate::session::Options {
                 character: hero,
                 ..Default::default()
@@ -123,9 +121,15 @@ fn darkness_combos_hit_t1_guards() {
             assert_ne!(walking.player().position, game.player().position);
             let position = game.player().position;
             let yaw = game.player().rotation[1];
-            let forward = game
-                .math
-                .velocity(yaw, if index >= 2 { 650 } else { 1000 }, 0);
+            let forward = game.math.velocity(
+                yaw,
+                if source.character.weapon == kind::FIST {
+                    650
+                } else {
+                    1000
+                },
+                0,
+            );
             let definition = game
                 .mission
                 .characters
@@ -160,7 +164,7 @@ fn darkness_combos_hit_t1_guards() {
                 "{} on {hero}: {actions:?}",
                 body.id
             );
-            if index != 2 {
+            if !body.id.ends_with(":tesshu") {
                 assert!(
                     actions.contains(&MOT_ATTACK_SLASH3),
                     "{} on {hero}: {actions:?}",
@@ -277,4 +281,62 @@ fn tatsumaru_tracks_and_bs01_hit_windows() {
             .iter()
             .all(|c| c.duration > 0 && c.bones.len() == 15)
     );
+}
+
+#[test]
+#[ignore = "needs connected Gaisen, Kurenai and Taizen discs"]
+fn connected_combat_styles_do_not_alias_and_can_attack() -> Result<()> {
+    use tenchu_core::input::SQUARE;
+    let assets = crate::startup::open(std::env::var_os("TENCHU_DISC").unwrap().as_ref())?;
+    let library = Library::load(&assets)?;
+    for key in ["pack:kurenai/0", "pack:kurenai/9", "pack:taizen/32"] {
+        assert!(library.style(key).is_some(), "missing style for {key}");
+    }
+    if library.style("rfd:rikimaru").is_some() {
+        for actor in tenchu_assets::darkness::arena::FIGHTERS {
+            if matches!(actor.id, 0..=2 | 23 | 24) {
+                continue;
+            }
+            assert!(
+                library.style(actor.name).is_some(),
+                "Missing arena fighter {}",
+                actor.name
+            );
+        }
+    }
+    let mut clips = std::collections::BTreeMap::new();
+    let mut initial = crate::session::Options::default().load(&assets)?;
+    initial.events = Default::default();
+    for _ in 0..30 {
+        initial.step(0)?;
+    }
+    let snapshot = postcard::to_allocvec(&initial).unwrap();
+    for body in &library.extra_movesets {
+        let source = body.imported_moveset.as_ref().unwrap();
+        for clip in &source.clips {
+            assert!(
+                clips.insert(clip.id, &body.id).is_none(),
+                "duplicate {} for {}",
+                clip.id,
+                body.id
+            );
+        }
+        let mut game: tenchu_core::game::Game = postcard::from_bytes(&snapshot).unwrap();
+        game.set_imported_player_moveset(source, Default::default())
+            .map_err(|e| format!("{}: {e}", body.id))?;
+        game.step(SQUARE)?;
+        let opening = game.mission.clips[game.player().motion.clip.unwrap()].id;
+        assert!(
+            source
+                .attacks
+                .iter()
+                .any(|(atk, _)| atk.clip == opening && atk.power > 0),
+            "{} {opening:#x}",
+            body.id
+        );
+        for _ in 0..80 {
+            game.step(0)?;
+        }
+    }
+    Ok(())
 }

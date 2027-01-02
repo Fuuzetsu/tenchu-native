@@ -1,7 +1,7 @@
 //! Player and custom wave portraits use the disc mesh and an RFD idle pose.
 use super::*;
-use glam::{Mat4, Vec3};
-use tenchu_assets::darkness::characters::{self, Character};
+use crate::window::portrait::skinned as draw;
+use tenchu_assets::darkness::characters;
 
 impl Cast {
     pub(in crate::window::darkness) fn preview(
@@ -40,27 +40,4 @@ impl Cast {
         let (model, rig, idle) = game.wave_portrait(kind)?;
         draw(model, &rig, &idle)
     }
-}
-
-fn draw(model: Character, rig: &motions::Rig, idle: &motions::Frame) -> Result<egui::ColorImage> {
-    let world = crate::darkness::movesets::world_transforms(rig, idle);
-    let skin: [Mat4; 31] =
-        std::array::from_fn(|i| world[i] * Mat4::from_cols_array(&model.mesh.inverse_bind[i]));
-    crate::window::portrait::draw(
-        &model.textures,
-        model.mesh.triangles.iter().map(|triangle| {
-            (
-                triangle.texture,
-                triangle.vertices.map(|v| {
-                    let [a, b] = v.joints.map(|i| skin[i as usize]);
-                    let transform = a * v.weights[0] + b * v.weights[1];
-                    (
-                        transform.transform_point3(Vec3::from(v.position)),
-                        transform.transform_vector3(Vec3::from(v.normal)),
-                        v.uv,
-                    )
-                }),
-            )
-        }),
-    )
 }

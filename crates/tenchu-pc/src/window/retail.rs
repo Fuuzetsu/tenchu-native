@@ -364,7 +364,7 @@ pub fn record(
         return Err("Invalid video frame range".into());
     }
     let settings = if std::env::var_os("TENCHU_SETTINGS").is_some() {
-        crate::settings::Store::new()?.load()?
+        crate::settings::Store::new()?.load_for(crate::settings::runtime::Runtime::Gaisen)?
     } else {
         let mut settings = Settings::default();
         settings.set_visual_preset(crate::settings::presets::SHOWCASE);

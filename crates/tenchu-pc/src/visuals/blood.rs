@@ -500,17 +500,21 @@ impl Blood {
         }
         self.random();
         let mut mark = Self::project_contact(surfaces, hinge, hit, radius, self.seed);
-        if self.settings.ground.uses_original() {
-            // The adjacent white sprite is a subtraction mask used only while fading.
-            Self::original_texture(
-                &mut mark,
-                images[(self.seed as usize % 2) * 2],
-                self.settings.ground,
-            );
-        }
+        self.texture_stain(&mut mark, images, self.seed);
         self.retain(mark, limit);
         self.start_runoff(surfaces, hinge, hit, radius);
         true
+    }
+
+    fn texture_stain(&self, mark: &mut Mark, images: &[tenchu_assets::texture::Image], seed: u32) {
+        // PS1 entries 1 and 3 are subtraction masks. The PSP supplies just one sprite.
+        if self.settings.ground.uses_original()
+            && let Some(&image) = images
+                .get((seed as usize % 2) * 2)
+                .or_else(|| images.first())
+        {
+            Self::original_texture(mark, image, self.settings.ground);
+        }
     }
 
     fn project_contact(

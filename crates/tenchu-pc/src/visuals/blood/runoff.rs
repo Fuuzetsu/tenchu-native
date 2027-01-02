@@ -152,13 +152,7 @@ impl Blood {
                 |a, b| surface.cast_excluding(a, b, render_mesh::WATER),
                 |hit, radius, seed| {
                     let mut mark = Self::project_contact(surfaces, hinge, hit, radius, seed);
-                    if self.settings.ground.uses_original() {
-                        Self::original_texture(
-                            &mut mark,
-                            images[(seed as usize % 2) * 2],
-                            self.settings.ground,
-                        );
-                    }
+                    self.texture_stain(&mut mark, images, seed);
                     self.retain(mark, limit);
                 },
             )
@@ -181,6 +175,59 @@ mod tests {
                 ..Vertex::zeroed()
             })
             .to_vec()
+    }
+
+    #[test]
+    fn stains_and_runoff_share_the_single_psp_sprite_or_skip_ps1_masks() {
+        let wall = Surfaces::new(&quad([
+            Vec3::new(-500., -500., 0.),
+            Vec3::new(500., -500., 0.),
+            Vec3::new(500., 500., 0.),
+            Vec3::new(-500., 500., 0.),
+        ]));
+        let receivers = Receivers {
+            world: &wall,
+            hinges: Vec::new(),
+        };
+        let images = [7, 8, 9, 10].map(|page| tenchu_assets::texture::Image {
+            uv: [0; 2],
+            size: [32; 2],
+            page,
+            palette: 0,
+        });
+        for (sprites, expected) in [(&images[..1], vec![7]), (&images[..], vec![7, 9])] {
+            for ground in [BloodStyle::OriginalHd, BloodStyle::Original] {
+                let mut blood = Blood::default();
+                let settings = settings::Blood {
+                    ground,
+                    retain_original: true,
+                    runoff: true,
+                    ..settings::Blood::modern()
+                };
+                blood.ground_tick(1, &wall, sprites, &settings);
+                for x in [-200., 200.] {
+                    let p = Vec3::new(x, -200., 0.);
+                    assert!(blood.stain(
+                        sprites,
+                        &receivers,
+                        p + Vec3::Z * 20.,
+                        p - Vec3::Z * 20.,
+                        80.,
+                        1024
+                    ));
+                }
+                assert_eq!(blood.runoff.len(), 2);
+                blood.ground_tick(9, &wall, sprites, &settings);
+                assert!(blood.marks.len() > 2);
+                let mut pages: Vec<_> = blood
+                    .pages()
+                    .flat_map(|p| p.iter().map(|v| v.page))
+                    .collect();
+                pages.sort_unstable();
+                pages.dedup();
+                assert_eq!(pages, expected);
+            }
+        }
     }
 
     #[test]

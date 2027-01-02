@@ -15,6 +15,8 @@ pub(super) struct Deaths {
     chance: u16,
     hidden: bool,
     source: Source,
+    #[serde(skip)]
+    pub(super) excluded: crate::visuals::death::catalog::Exclusions,
     chosen: bool,
     selection: Option<Selection>,
     pub frame: Option<PoseFrame>,
@@ -114,6 +116,7 @@ impl Deaths {
         }
         self.chance = chance;
         self.source = settings.death_source;
+        self.excluded.clone_from(&settings.death_excluded);
         Ok(())
     }
 
@@ -137,12 +140,11 @@ impl Deaths {
             let available = self
                 .t1
                 .iter()
-                .filter(|_| self.source.accepts(true))
-                .chain(
-                    self.t2
-                        .iter()
-                        .filter(|c| self.source.accepts(false) && Some(c.id) != actor.motion.clip),
-                )
+                .filter(|c| self.source.includes(true, c.id, &self.excluded))
+                .chain(self.t2.iter().filter(|c| {
+                    self.source.includes(false, c.id, &self.excluded)
+                        && Some(c.id) != actor.motion.clip
+                }))
                 .collect::<Vec<_>>();
             if random % 100 < u64::from(self.chance) && !available.is_empty() {
                 let clip = Clip::from_gaisen(

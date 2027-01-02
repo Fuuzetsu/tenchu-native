@@ -13,15 +13,15 @@ pub(super) struct Viewer {
 }
 
 impl State<'_> {
-    pub fn show_deaths(&mut self, ui: &mut egui::Ui, settings: &Settings) {
+    pub fn show_deaths(&mut self, ui: &mut egui::Ui, settings: &Settings, edits: &mut Vec<Edit>) {
         self.picker.costume(settings);
-        ui.collapsing("Preview death animations", |ui| {
+        ui.collapsing("Choose and preview death animations", |ui| {
             let Some(library) = self.library else {
                 ui.weak("Load the character library to preview death animations.");
                 return;
             };
             let mut viewer = std::mem::take(&mut self.picker.deaths);
-            viewer.show(ui, settings, self, library);
+            viewer.show(ui, settings, self, library, edits);
             self.picker.deaths = viewer;
         });
     }
@@ -34,8 +34,9 @@ impl Viewer {
         settings: &Settings,
         state: &State<'_>,
         library: &Library,
+        edits: &mut Vec<Edit>,
     ) {
-        ui.weak("Ordinary humanoid combat deaths, shown on the selected player model. Copy the source and clip number when reporting an animation.");
+        ui.weak("Check the clips to include in ordinary combat deaths. The source and chance above still apply. With no eligible clips the original animation plays.");
         ui.horizontal_wrapped(|ui| {
             for source in DeathSource::ALL {
                 if ui
@@ -57,6 +58,48 @@ impl Viewer {
             return;
         }
         self.index = self.index.min(choices.len() - 1);
+        let mut excluded = settings.death_excluded.clone();
+        let checked = choices
+            .iter()
+            .filter(|(source, clip)| !excluded.contains(&(*source, clip.id)))
+            .count();
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("{checked} of {} checked", choices.len()));
+            if ui.button("Select all shown").clicked() {
+                for (source, clip) in &choices {
+                    excluded.remove(&(*source, clip.id));
+                }
+            }
+            if ui.button("Clear shown").clicked() {
+                excluded.extend(choices.iter().map(|(source, clip)| (*source, clip.id)));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            for (i, (source, clip)) in choices.iter().enumerate() {
+                let key = (*source, clip.id);
+                let mut selected = !excluded.contains(&key);
+                let title = format!(
+                    "T{} · {}",
+                    if *source == DeathSource::Tenchu1 {
+                        1
+                    } else {
+                        2
+                    },
+                    clip.id
+                );
+                if ui.checkbox(&mut selected, title).changed() {
+                    self.index = i;
+                    if selected {
+                        excluded.remove(&key);
+                    } else {
+                        excluded.insert(key);
+                    }
+                }
+            }
+        });
+        if excluded != settings.death_excluded {
+            edits.push(Edit::Preference(Preference::DeathClips(excluded)));
+        }
         let label = |i: usize| {
             format!(
                 "{} · clip {} ({}/{})",

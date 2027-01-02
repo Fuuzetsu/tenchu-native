@@ -12,6 +12,7 @@ pub enum Preference {
     Touch(crate::touch::Settings),
     PlayerModel(String),
     ModelTransitions(bool),
+    DeathClips(crate::visuals::death::catalog::Exclusions),
     KagamiCostume { cape: bool, shoulders: bool },
     MovesetModel(String),
     SaveStyle(super::mix::Preset),
@@ -50,6 +51,7 @@ impl Preference {
             Self::EnvironmentSight(rules) => settings.environment_sight = rules,
             Self::Forecast(value) => settings.graphics.weather.forecast = value,
             Self::Sky(value) => settings.graphics.sky = value,
+            Self::DeathClips(clips) => settings.death_excluded = clips,
             Self::ModelTransitions(enabled) => settings.model_transitions = enabled,
             Self::PlayerModel(id) => settings.player_model = id,
             Self::KagamiCostume { cape, shoulders } => {
@@ -79,6 +81,7 @@ impl Preference {
             | Self::Forecast(_)
             | Self::Blood(_)
             | Self::BloodLimit { .. } => None,
+            Self::DeathClips(_) => Some(Item::DeathSource),
             Self::PlayerModel(_)
             | Self::ModelTransitions(_)
             | Self::KagamiCostume { .. }

@@ -143,7 +143,9 @@ impl Session {
             scene
         });
         let captions = self.training_captions.clone();
+        let excluded = std::mem::take(&mut self.deaths.excluded);
         *self = saved.build(gaisen);
+        self.deaths.excluded = excluded;
         self.training_captions = captions;
         Ok(())
     }

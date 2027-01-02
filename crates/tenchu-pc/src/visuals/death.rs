@@ -12,6 +12,8 @@ pub struct Deaths {
     clips: Vec<Clip>,
     t1_count: usize,
     source: Source,
+    #[serde(skip)]
+    pub(crate) excluded: catalog::Exclusions,
     death: Option<Death>,
     pub frame: Option<Frame>,
 }
@@ -38,6 +40,7 @@ impl Deaths {
             t1_count: clips.len(),
             clips,
             source: Source::Tenchu1,
+            excluded: Default::default(),
             death: None,
             frame: None,
         })
@@ -53,6 +56,7 @@ impl Deaths {
 
     pub fn configure(&mut self, settings: &crate::settings::Settings) -> Result<()> {
         self.source = settings.death_source;
+        self.excluded.clone_from(&settings.death_excluded);
         if settings.alternate_death_chance > 0
             && settings.death_source != Source::Tenchu1
             && self.clips.len() == self.t1_count
@@ -113,7 +117,8 @@ impl Deaths {
             let original = &game.mission.clips[clip];
             let variants = || {
                 self.clips.iter().enumerate().filter(|(i, c)| {
-                    self.source.accepts(*i < self.t1_count)
+                    self.source
+                        .includes(*i < self.t1_count, c.id, &self.excluded)
                         && (*i >= self.t1_count || c.id != original.id)
                 })
             };

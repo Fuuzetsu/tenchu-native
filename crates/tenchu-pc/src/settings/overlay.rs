@@ -695,7 +695,7 @@ fn section_footer(
     if page == Page::PlayerModel && runtime.unavailable(Item::PlayerModel).is_none() {
         ui.separator();
         if let Some(models) = models {
-            models.show_deaths(ui, settings);
+            models.show_deaths(ui, settings, edits);
         }
     }
 }

@@ -667,3 +667,46 @@ fn cinematic_replay_waits_for_the_visible_death_once() {
         pose
     );
 }
+
+#[test]
+#[ignore = "requires TENCHU_DISC; selection by source and clip survives settings round trips"]
+fn checked_deaths_limit_new_choices_without_changing_rng() {
+    let assets = assets();
+    let mut game = crate::session::Options::default().load(&assets).unwrap();
+    game.events = Default::default();
+    game.step(0).unwrap();
+    kill(&mut game, MOT_DEAD);
+    let mut deaths = Deaths::load(&assets).unwrap();
+    let original = game.mission.clips[game.player().motion.clip.unwrap()].id;
+    let chosen = deaths
+        .clips
+        .iter()
+        .find(|clip| clip.id != original)
+        .unwrap()
+        .id;
+    let mut settings = crate::settings::Settings {
+        alternate_death_chance: 100,
+        death_excluded: deaths
+            .clips
+            .iter()
+            .map(|clip| (Source::Tenchu1, clip.id))
+            .collect(),
+        ..Default::default()
+    };
+    deaths.configure(&settings).unwrap();
+    deaths.tick(&game, 100).unwrap();
+    assert!(deaths.frame.is_none());
+    settings.death_excluded.remove(&(Source::Tenchu1, chosen));
+    settings.death_excluded.insert((Source::Tenchu2, chosen));
+    deaths
+        .configure(&serde_json::from_slice(&serde_json::to_vec(&settings).unwrap()).unwrap())
+        .unwrap();
+    for seed in 1..32 {
+        deaths.reset();
+        game.random.seed = seed;
+        deaths.tick(&game, 100).unwrap();
+        let motion = deaths.death.as_ref().unwrap().motion.as_ref().unwrap();
+        assert_eq!(deaths.clips[motion.clip.unwrap()].id, chosen);
+        assert_eq!(game.random.seed, seed);
+    }
+}

@@ -2285,7 +2285,7 @@ pub fn rows_for(
                 Item::DeathSource,
                 "Death animation source",
                 s.death_source.name().into(),
-                "Choose Tenchu 1, Tenchu 2 or both for alternate player deaths. T2 requires an imported disc (F6). The choice is remembered through cutscenes, and the final corpse pose is held afterwards.",
+                "Choose Tenchu 1, Tenchu 2 or both. Check individual clips under Choose and preview death animations. T2 requires an imported disc (F6). The chosen animation continues through cutscenes and holds its final pose.",
             ),
             (
                 Item::PlayerModel,

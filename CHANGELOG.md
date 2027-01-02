@@ -12,6 +12,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - Sheathing preserves blood on both heroes’ weapons and on the kunoichi’s
   paired weapons, including the visible stowed models.
 
+### Tenchu 1 and Tenchu 2
+
+- Choose which alternate player death animations can play using the
+  checkboxes in **Player model**. The source and chance settings still apply.
+
 ## 0.91.0 — 2027-01-01
 
 ### Tenchu 1

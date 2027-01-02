@@ -1394,7 +1394,13 @@ Existing presets keep their chosen blood styles; select Original HD per category
 
 **Alternate player deaths** on Player model sets a 0–100% chance for the next
 ordinary player death. **Death animation source** selects Tenchu 1, Tenchu 2,
-or Both. These pools use ordinary humanoid deaths. The gallery and random pool
+or Both. Under **Player model → Choose and preview death animations**,
+check individual clips to include them. **Select all shown** and **Clear
+shown** affect only the current gallery filter. Set **Alternate player
+deaths** to 100% and leave one eligible clip checked to use it every time.
+If the pool is empty the normal death plays. Edits apply to the next death.
+
+These pools use ordinary humanoid deaths. The gallery and random pool
 exclude boss-only poses, executions, Hikone’s knockdown and a seated T2 collapse.
 Actual drowning, falling and enemy execution sequences retain their own logic.
 Open/import the source disc to make its animations available. The choice survives

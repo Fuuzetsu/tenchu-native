@@ -1,7 +1,18 @@
 use super::*;
 use std::collections::BTreeSet;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub enum Source {
     #[default]
     Tenchu1,
@@ -9,7 +20,14 @@ pub enum Source {
     Both,
 }
 
+pub type Exclusions = BTreeSet<(Source, i16)>;
+
 impl Source {
+    pub fn includes(self, t1: bool, id: i16, excluded: &Exclusions) -> bool {
+        self.accepts(t1)
+            && !excluded.contains(&(if t1 { Self::Tenchu1 } else { Self::Tenchu2 }, id))
+    }
+
     pub const ALL: [Self; 3] = [Self::Tenchu1, Self::Tenchu2, Self::Both];
     pub fn name(self) -> &'static str {
         match self {

@@ -59,7 +59,9 @@ impl View {
         self.weather = state.weather;
         self.footprints = state.footprints;
         self.contact = state.contact;
+        let excluded = std::mem::take(&mut self.deaths.excluded);
         self.deaths = state.deaths;
+        self.deaths.excluded = excluded;
         self.frame = None;
         self.interpolation = state.interpolation;
         self.motion = state.motion;

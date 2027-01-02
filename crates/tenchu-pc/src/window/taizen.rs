@@ -49,11 +49,6 @@ fn optional(path: &Path) -> Result<Option<Vec<u8>>> {
     }
 }
 
-fn language_disc() -> Option<PathBuf> {
-    std::env::var_os("TENCHU_ASSASSINS_DISC")
-        .map(PathBuf::from)
-        .or_else(|| startup::remembered_path(&UserFile::Assassins.path().ok()?))
-}
 fn import(path: &Path) -> Result<Localization> {
     let eu = Localization::open(source::open_disc(path)?)?;
     startup::save_path(&UserFile::Assassins.path()?, path)?;
@@ -174,7 +169,7 @@ impl Application {
         let mut notice = String::new();
         if let Some(path) = launch.europe {
             assets.connect(Localization::open(source::open_disc(&path)?)?);
-        } else if let Some(path) = language_disc() {
+        } else if let Some(path) = startup::assassins_disc() {
             match source::open_disc(&path).and_then(Localization::open) {
                 Ok(eu) => assets.connect(eu),
                 Err(e) => notice = format!("{}\n{e}", path.display()),

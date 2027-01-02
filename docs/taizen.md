@@ -154,14 +154,17 @@ There is no connection to physical PSPs.
   Unmatched textures still come from the disc. **Reset** clears the folder.
 - Open **F1 → Custom audio** to select a looping cue
   from another connected game or import a local file. The music pickers
-  in Kurenai and Return from Darkness also offer Taizen’s 30 tracks.
+  in Kurenai and Return from Darkness also offer **Taizen / ToTA**.
+  Both PSP editions contain the same 30 tracks. Either disc works as
+  a music source. Starting the PSP game still requires the Japanese disc.
   Disc selections store only the source game and cue number.
 - While music plays, **Replace…** selects a local audio file for that
   specific track and takes priority over the mission setting. Choose
   **Original** to clear the per-track override. Movies and music use FFmpeg.
-  Android includes the decoder. The development shell sets `TENCHU_FFMPEG`.
-  On other desktop installations, put `ffmpeg` on PATH or set that variable
-  to the executable. Effects use the native decoder.
+  Linux, Windows and Android downloads include a playback decoder. Keep
+  the complete archive together. The development shell sets `TENCHU_FFMPEG`.
+  Set that variable to your own FFmpeg executable to override the bundled
+  player. Effects use the native decoder.
 
 For a single frame without opening a window, use the following command.
 Add `--artwork DIR` to check replacements or `--ticks N` to change the

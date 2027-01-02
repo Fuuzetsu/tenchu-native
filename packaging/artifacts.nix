@@ -49,6 +49,11 @@ let
       '';
   linuxName = "tenchu-linux-${pkgs.stdenv.hostPlatform.parsed.cpu.name}";
   hostTriplet = "${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux-gnu";
+  linuxMedia = import ./taizen-media.nix { inherit pkgs; };
+  windowsMedia = import ./taizen-media.nix {
+    inherit pkgs;
+    cross = pkgs.pkgsCross.mingwW64;
+  };
   linux =
     pkgs.runCommand linuxName
       {
@@ -74,10 +79,15 @@ let
         cp -RL ${pkgs.xkeyboard_config}/share/X11/xkb "$out/share/X11/"
         cp -RL ${pkgs.alsa-lib}/share/alsa "$out/share/"
         cp -R ${native}/share/doc/tenchu-native/. "$out/licenses/"
+        cp -R ${linuxMedia}/notices "$out/licenses/ffmpeg"
+        install -m755 ${linuxMedia}/bin/tenchu-media "$out/libexec/tenchu-media"
+        patchelf --set-rpath '$ORIGIN/../lib' "$out/libexec/tenchu-media"
         substitute ${./tenchu-linux.sh} "$out/tenchu-native" \
           --replace-fail '@loader@' '${builtins.baseNameOf pkgs.stdenv.cc.bintools.dynamicLinker}' \
           --replace-fail '@hostLibraries@' '/run/opengl-driver/lib:/usr/lib/${hostTriplet}:/lib/${hostTriplet}:/usr/lib64:/lib64:/usr/lib:/lib'
         chmod +x "$out/tenchu-native"
+        ln -s tenchu-native "$out/tenchu-media"
+        "$out/tenchu-media" -version > /dev/null
         ln -s tenchu-native "$out/tenchu-pc"
         ln -s tenchu-native "$out/libexec/tenchu-pc"
         "$out/tenchu-native" --help > /dev/null
@@ -93,6 +103,8 @@ let
     cp ${../recomplauncher.json} "$out/recomplauncher.json"
     cp ${windows}/bin/tenchu-native.exe ${windows}/bin/SDL3.dll "$out/"
     cp "$out/tenchu-native.exe" "$out/tenchu-pc.exe"
+    cp ${windowsMedia}/bin/tenchu-media.exe "$out/"
+    cp -R ${windowsMedia}/notices "$out/licenses/ffmpeg"
     cp -R ${windows}/share/doc/tenchu-native/. "$out/licenses/"
   '';
   sources = pkgs.runCommand "tenchu-dependency-sources" { } ''

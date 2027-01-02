@@ -22,7 +22,8 @@ To start directly from PowerShell, use the matching command.
 
 For Shinobi Taizen, connect Time of the Assassins (Europe, ULES-00277)
 in F1 > Settings to add English, French, German, Spanish and Italian.
-F6 opens practice and local multiplayer. Music and movies use FFmpeg.
+F6 opens practice and local multiplayer. Keep the included
+FFmpeg player with the game for Shinobi Taizen music and movies.
 See docs/taizen.md in the source repository.
 
 For Tenchu Kurenai, turn on F1 > General > English menu guide for help
@@ -62,7 +63,7 @@ controls it. TENCHU_ASSET_PACK also accepts an archive or unpacked directory;
 an empty value disables pack loading.
 Mixed textures are reconstructed from your disc in Rust; Python is not needed.
 Standalone saves/settings use %APPDATA%\tenchu-native, unless TENCHU_SAVE or
-TENCHU_SETTINGS overrides the paths. No original disc assets or FFmpeg are bundled.
+TENCHU_SETTINGS overrides the paths. No original disc assets are bundled.
 If that directory is absent, the existing %APPDATA%\tenchu-shinobi-gaisen-pc
 directory is used for both reading and writing, including all campaign folders.
 

@@ -437,6 +437,12 @@ fn recovered(problem: &str, path: &Path) {
     eprintln!("{message}");
 }
 
+pub(crate) fn assassins_disc() -> Option<PathBuf> {
+    std::env::var_os("TENCHU_ASSASSINS_DISC")
+        .map(PathBuf::from)
+        .or_else(|| remembered_path(&UserFile::Assassins.path().ok()?))
+}
+
 pub(crate) fn remembered_path(saved: &Path) -> Option<PathBuf> {
     registered_path(saved).filter(|path| path.exists())
 }

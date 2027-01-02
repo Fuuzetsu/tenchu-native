@@ -18,8 +18,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   the black cutoff. Increasing fog distance also extends the visible map.
 - Standard scenes now use the GPU at 2× and 3× resolution, including on
   Android. Split-screen and advanced effects still use software rendering.
-- Android now plays the opening, cutscenes and music from the imported
-  discs. The APK includes the decoder. Start skips the opening.
+- Android, Linux and Windows downloads now include the decoder for the
+  opening, cutscenes and music from the imported discs. Start skips the
+  opening.
+- **Custom audio → Taizen / ToTA** can preview and select any of the
+  30 tracks using either PSP disc, including in Kurenai and Return from Darkness.
 
 ## 0.93.0 — 2027-01-02
 

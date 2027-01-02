@@ -17,8 +17,21 @@ impl Drop for Decoder {
 }
 impl Decoder {
     pub(crate) fn open(bytes: Vec<u8>, video: bool) -> Result<Self> {
-        let mut cmd =
-            Command::new(std::env::var_os("TENCHU_FFMPEG").unwrap_or_else(|| "ffmpeg".into()));
+        let player =
+            std::env::var_os("TENCHU_FFMPEG").or_else(|| std::env::var_os("TENCHU_TAIZEN_MEDIA"));
+        #[cfg(windows)]
+        let player = player.or_else(|| {
+            let sibling = std::env::current_exe()
+                .ok()?
+                .with_file_name("tenchu-media.exe");
+            sibling.is_file().then(|| sibling.into_os_string())
+        });
+        let mut cmd = Command::new(player.unwrap_or_else(|| "ffmpeg".into()));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
         cmd.args([
             "-nostdin",
             "-loglevel",

@@ -166,3 +166,26 @@ fn taizen_disc_music_both_directions() -> Result<()> {
     fs::remove_file(store).unwrap();
     Ok(())
 }
+
+#[test]
+#[ignore = "requires TENCHU_ASSASSINS_DISC and the PSP playback decoder"]
+fn assassins_cues_preview_and_restore() -> Result<()> {
+    let store = temp("assassins.json");
+    let _ = fs::remove_file(&store);
+    let mut music = Music::for_taizen(store.clone());
+    music.taizen = Some(crate::startup::assassins_disc().ok_or("Missing Time of the Assassins")?);
+    let album = music.open(Game::Taizen)?;
+    assert_eq!(album.cues.len(), 30);
+    for id in 0..30 {
+        music.album.as_mut().unwrap().request(id, true)?;
+        wait(&mut music).map_err(|e| format!("Time of the Assassins cue {id}: {e}"))?;
+        let clip = music.clip().unwrap();
+        assert_eq!(clip.rate, 48_000);
+        assert!(clip.frames.iter().flatten().any(|x| *x != 0));
+    }
+    let mut restored = Music::for_taizen(store.clone());
+    wait(&mut restored)?;
+    assert_eq!(restored.title, music.title);
+    fs::remove_file(store).unwrap();
+    Ok(())
+}

@@ -2,6 +2,10 @@
 set -eu
 bundle=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
+if [ "${0##*/}" = tenchu-media ]; then
+    exec "$bundle/lib/@loader@" --library-path "$bundle/lib" "$bundle/libexec/tenchu-media" "$@"
+fi
+export TENCHU_TAIZEN_MEDIA="$bundle/tenchu-media"
 export XKB_CONFIG_ROOT="${XKB_CONFIG_ROOT:-$bundle/share/X11/xkb}"
 export ALSA_CONFIG_PATH="${ALSA_CONFIG_PATH:-$bundle/share/alsa/alsa.conf}"
 export ALSA_CONFIG_DIR="${ALSA_CONFIG_DIR:-$bundle/share/alsa}"

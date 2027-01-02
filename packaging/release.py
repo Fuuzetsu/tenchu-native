@@ -83,7 +83,7 @@ def release_notes(root, ref):
         "\n\nBring your own disc. No original game assets are included.\n\n"
         "- [**Shinobi Taizen**](docs/taizen.md) uses the Japanese PSP ISO or CHD (`ULJS-00018`). "
         "Add the European Time of the Assassins disc (`ULES-00277`) for English, French, German, Italian and Spanish. "
-        "For movies and music, desktop players need FFmpeg. Android includes the decoder.\n"
+        "The Linux, Windows and Android downloads include the movie and music decoder.\n"
         "- [**Tenchu Kurenai**](docs/kurenai.md) uses the Japanese PS2 ISO (`SLPS-25384`) "
         "on desktop and in the Android preview.\n"
         "- **Return from Darkness** runs on its own with your full Xbox ISO or XISO (`41560026`). "

@@ -144,7 +144,7 @@ pub(crate) fn command(args: &[OsString]) -> Result<()> {
     if language != Language::Japanese {
         let path = launch
             .europe
-            .or_else(language_disc)
+            .or_else(startup::assassins_disc)
             .ok_or("Use --europe with the European Time of the Assassins disc")?;
         assets.connect(Localization::open(source::open_disc(&path)?)?);
     }

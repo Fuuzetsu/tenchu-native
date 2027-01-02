@@ -22,7 +22,8 @@ To start directly from a terminal, use the matching command.
 
 For Shinobi Taizen, connect Time of the Assassins (Europe, ULES-00277)
 in F1 > Settings to add English, French, German, Spanish and Italian.
-F6 opens practice and local multiplayer. Music and movies use FFmpeg.
+F6 opens practice and local multiplayer. Keep the included
+FFmpeg player with the game for Shinobi Taizen music and movies.
 See docs/taizen.md in the source repository.
 
 For Tenchu Kurenai, turn on F1 > General > English menu guide for help
@@ -52,7 +53,7 @@ An installed Vulkan or OpenGL GPU driver, a graphical desktop and working
 desktop audio are required for gameplay. GPU drivers are supplied by your OS.
 Gaisen movies use the built-in decoder when FFmpeg is absent.
 For video export or browser preparation, install FFmpeg through your distribution
-or set TENCHU_FFMPEG to its executable. FFmpeg is not bundled. An invalid explicit
+or set TENCHU_FFMPEG to its executable. An invalid explicit
 path reports an error; remove it or set TENCHU_RUST_MOVIES=1 for built-in playback.
 
 For Shinobi Gaisen, keep the CUE and referenced BIN files

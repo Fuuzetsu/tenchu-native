@@ -20640,5 +20640,5 @@ The extended view reads the same map and object lists as
 `src/render/map_visible.c`, `map_setup.c` and `map_objects.c` in
 tenchu-taizen-decomp. The projection and scrolling water layers follow
 `view_projection.c` and `water.c`. The GPU and software paths share the
-native display-list reader. The Android decoder uses the flake's
-`pkgs.ffmpeg.src` and the separate build in `packaging/android-media.nix`.
+native display-list reader. The packaged PSP decoder uses the flake's
+`pkgs.ffmpeg.src` and the separate build in `packaging/taizen-media.nix`.

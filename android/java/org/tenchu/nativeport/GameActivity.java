@@ -104,7 +104,7 @@ public final class GameActivity extends NativeActivity {
   public void onCreate(Bundle state) {
     try {
       android.system.Os.setenv(
-          "TENCHU_FFMPEG", getApplicationInfo().nativeLibraryDir + "/libtenchu_media.so", true);
+          "TENCHU_TAIZEN_MEDIA", getApplicationInfo().nativeLibraryDir + "/libtenchu_media.so", true);
     } catch (android.system.ErrnoException error) {
       android.util.Log.e("Tenchu", "Cannot configure the media decoder", error);
     }

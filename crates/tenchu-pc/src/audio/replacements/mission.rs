@@ -41,7 +41,7 @@ impl Game {
             Self::Gaisen => "Tenchu 1",
             Self::Tenchu2 => "Tenchu 2",
             Self::Kurenai => "Kurenai",
-            Self::Taizen => "Taizen",
+            Self::Taizen => "Taizen / ToTA",
         }
     }
 }
@@ -113,8 +113,13 @@ impl Album {
             Game::Taizen => {
                 use tenchu_assets::{ReadAt, audio::stream::Encoding};
                 let id = disc.find("UMD_DATA.BIN")?;
-                if disc.file(&id).read(0, 10)? != b"ULJS-00018" {
-                    return Err("Select Shinobi Taizen ULJS-00018".into());
+                // Both editions have the same 30 AT3 files in the same order.
+                let serial = disc.file(&id).read(0, 10)?;
+                if serial != b"ULJS-00018" && serial != b"ULES-00277" {
+                    return Err(
+                        "Select Shinobi Taizen ULJS-00018 or Time of the Assassins ULES-00277"
+                            .into(),
+                    );
                 }
                 let root = "PSP_GAME/USRDIR/SOUND";
                 let mut files = disc.entries(&disc.find(root)?)?;
@@ -276,7 +281,8 @@ impl Music {
             taizen: crate::startup::Destination::Taizen
                 .connected()
                 .ok()
-                .flatten(),
+                .flatten()
+                .or_else(crate::startup::assassins_disc),
             gaisen,
             tenchu2,
             album: None,
@@ -316,7 +322,7 @@ impl Music {
             Game::Taizen => self
                 .taizen
                 .as_ref()
-                .ok_or("Connect a Shinobi Taizen disc first.")?,
+                .ok_or("Connect Shinobi Taizen or Time of the Assassins first.")?,
             Game::Kurenai => self
                 .kurenai
                 .as_ref()

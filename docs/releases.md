@@ -35,7 +35,7 @@ one Cargo job. The shipped binaries still use the optimized release profile.
 The game, tests, Clippy, Windows, browser and portable core each cache
 their own dependencies.
 The Android shell runs Cargo through the Android build script. The pinned
-NDK also builds the standalone FFmpeg decoder in `packaging/android-media.nix`.
+NDK also builds the standalone FFmpeg decoder in `packaging/taizen-media.nix`.
 Check for `lib/arm64-v8a/libtenchu_media.so` and the FFmpeg source archive,
 recipe and notices in `assets/licenses/ffmpeg/` in the signed APK.
 
@@ -344,8 +344,8 @@ Do not merge or push any older, unfiltered history back into this repository.
   Wine coverage and CI startup checks. Physical Windows/ARM GPU gameplay and a
   real Apple Silicon build/runtime still need testing. No macOS binary is offered.
   Windows downloads are unsigned; there is no installer or automatic updater.
-- **External dependency (updated for v0.36.0):** FFmpeg is not bundled in portable
-  downloads. Movies use the built-in decoder when it is absent. Video export and
+- **External dependency**. The portable downloads include a pipe-only FFmpeg
+  player for PSP streams. Gaisen has a built-in movie decoder. Video export and
   browser preparation still need FFmpeg installed (or `TENCHU_FFMPEG` set); Nix
   supplies it for source builds. Browser preparation also needs the native tool
   and user's disc.

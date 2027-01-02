@@ -56,14 +56,17 @@ pub(super) fn viewport([w, h]: [u32; 2], wide: bool) -> [f32; 4] {
 }
 
 impl Drawing {
-    fn resolution(rect: [f32; 4], retro: bool) -> [u32; 2] {
-        if retro {
+    fn resolution(&self, rect: [f32; 4], settings: &Settings) -> [u32; 2] {
+        if settings.retro {
             [640, 480]
         } else {
-            [
-                rect[2].round().max(1.) as u32,
-                rect[3].round().max(1.) as u32,
-            ]
+            settings.graphics.render_size(
+                [
+                    rect[2].round().max(1.) as u32,
+                    rect[3].round().max(1.) as u32,
+                ],
+                self.device.limits().max_texture_dimension_2d,
+            )
         }
     }
 
@@ -150,9 +153,9 @@ impl Drawing {
     ) -> Result<()> {
         let wide = widescreen(game, settings);
         let rect = viewport([screen.width(), screen.height()], wide);
-        let resolution = Self::resolution(rect, settings.retro);
         let effective = settings.rendering();
         let g = &effective.graphics;
+        let resolution = self.resolution(rect, settings);
         use tenchu_rfd::gpu::CollisionView;
         let collision = if debug.photo_mode {
             CollisionView::Hidden
@@ -493,9 +496,9 @@ impl View {
             &self.adapter,
             &self.window,
             &self.config,
-            Drawing::resolution(
+            self.gpu.resolution(
                 viewport(size, widescreen(&session.game, &session.settings)),
-                session.settings.retro,
+                &session.settings,
             ),
             &self.gpu.samples,
         )
@@ -727,9 +730,9 @@ impl View {
                 &self.adapter,
                 win,
                 &self.config,
-                Drawing::resolution(
+                self.gpu.resolution(
                     viewport(size, widescreen(&session.game, &session.settings)),
-                    session.settings.retro,
+                    &session.settings,
                 ),
                 &self.gpu.samples,
             );

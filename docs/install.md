@@ -140,6 +140,12 @@ save data, settings, custom content and separately installed HD packs are kept.
 
 ## Add HD artwork
 
+For more visible texture detail, set **F1 → Graphics → Rendering
+resolution** to **Native**. This fits the game to the window in physical
+pixels and preserves widescreen framing. Lower fixed settings reduce
+the number of pixels drawn. Higher ones can smooth edges on a smaller
+display. F1 stays at window resolution.
+
 When borrowing a player model from another game, install that game's HD
 pack as well. For example, to play as Rin in Taizen with her HD textures,
 connect the Kurenai disc, install the Kurenai pack and enable **F1 →

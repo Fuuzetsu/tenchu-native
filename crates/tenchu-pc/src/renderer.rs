@@ -18,6 +18,7 @@ pub(crate) use overlay::draw_interface;
 mod pipelines;
 mod posing;
 pub(crate) mod post;
+pub(crate) mod scale;
 mod shadows;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use shadows::{darkness, shelter};
@@ -219,6 +220,7 @@ pub struct Renderer {
     blood_cache: Option<decals::cache::Cache>,
     composite_supported: bool,
     size: [u32; 2],
+    scaled: Option<scale::Scaled>,
     bindings: wgpu::BindGroup,
     camera: wgpu::Buffer,
     depth: wgpu::TextureView,
@@ -448,6 +450,7 @@ impl Renderer {
             composite: None,
             composite_supported,
             size,
+            scaled: None,
             bindings,
             camera,
             depth,
@@ -760,13 +763,19 @@ impl Renderer {
 
     pub fn draw_lit(
         &mut self,
-        target: &wgpu::TextureView,
+        output: &wgpu::TextureView,
         matrix: Mat4,
         meshes: SceneMeshes<'_>,
         effects: Option<&EffectMesh>,
         lights: &[crate::lighting::Light],
         casters: &[&Mesh],
     ) -> Result<()> {
+        let scaled_view = self.scaled.as_ref().map(|s| s.view.clone());
+        let target = scaled_view.as_ref().unwrap_or(output);
+        let size = self
+            .scaled
+            .as_ref()
+            .map_or(self.size, |s| [s.texture.width(), s.texture.height()]);
         let panorama = self
             .graphics
             .sky
@@ -786,13 +795,9 @@ impl Renderer {
             if self
                 .feedback_pass
                 .as_ref()
-                .is_none_or(|pass| pass.size != self.size)
+                .is_none_or(|pass| pass.size != size)
             {
-                self.feedback_pass = Some(feedback::Feedback::new(
-                    &self.device,
-                    self.format,
-                    self.size,
-                ));
+                self.feedback_pass = Some(feedback::Feedback::new(&self.device, self.format, size));
             }
             self.feedback_pass
                 .as_mut()
@@ -918,10 +923,7 @@ impl Renderer {
         }
         let composite = decals::composite::useful(self, matrix);
         if composite {
-            self.composite
-                .as_mut()
-                .unwrap()
-                .prepare(&self.device, self.size);
+            self.composite.as_mut().unwrap().prepare(&self.device, size);
         }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         if self.profiling
@@ -1030,7 +1032,7 @@ impl Renderer {
             self.wet_lighting
                 .as_mut()
                 .unwrap()
-                .prepare(&self.device, self.size);
+                .prepare(&self.device, size);
             self.wet_lighting
                 .as_ref()
                 .unwrap()
@@ -1289,6 +1291,9 @@ impl Renderer {
         }
         if let Some(feedback) = &self.feedback_pass {
             feedback.present(&mut encoder, target);
+        }
+        if let Some(scaled) = &self.scaled {
+            scaled.present(&self.device, &mut encoder, output);
         }
         if let Some(timer) = &self.timings {
             timer.resolve(&mut encoder);

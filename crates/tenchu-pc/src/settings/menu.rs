@@ -267,6 +267,7 @@ pub enum Item {
     SurfaceDetail,
     SurfaceStrength,
     Antialiasing,
+    RenderResolution,
     Hitboxes,
     SoundTriggers,
     Sight,
@@ -2854,6 +2855,12 @@ pub fn rows_for(
                 "Visual preset",
                 super::presets::NAMES[s.graphics.preset() as usize].into(),
                 "Graphics only; preserves artwork pack preference.",
+            ),
+            (
+                Item::RenderResolution,
+                "Rendering resolution",
+                super::resolution_label(s.graphics.render_height),
+                "Native follows the window. Choose a fixed height to change rendering cost or detail. Width follows the picture's aspect ratio. F1 stays at window resolution.",
             ),
             (
                 Item::Fog,

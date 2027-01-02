@@ -32,6 +32,7 @@ impl Graphics {
     pub fn preset(&self) -> u16 {
         let mut current = self.clone();
         current.asset_pack = true;
+        current.render_height = 0;
         current.sky.image = None;
         (0..CUSTOM)
             .find(|&index| {
@@ -46,10 +47,12 @@ impl Graphics {
 
     pub fn set_preset(&mut self, index: u16) {
         let artwork = self.asset_pack;
+        let height = self.render_height;
         let weather = self.weather.mode;
         let panorama = self.sky.image.clone();
         *self = preset(index);
         self.asset_pack = artwork;
+        self.render_height = height;
         self.sky.image = panorama;
         if QUALITY.contains(&index) || index == SHOWCASE {
             self.weather.mode = weather;

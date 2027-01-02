@@ -144,6 +144,7 @@ fn aliases(item: Item) -> &'static str {
         Item::Vibration => "rumble haptics",
         Item::Fullscreen => "full screen borderless",
         Item::Retro => "original retro f8",
+        Item::RenderResolution => "native resolution render scale height widescreen",
         Item::Antialiasing => "anti aliasing msaa",
         Item::Fps => "frame rate framerate",
         _ => "",

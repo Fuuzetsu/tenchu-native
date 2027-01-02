@@ -1,5 +1,11 @@
 # Native feature showcase
 
+In any game, open **F1 → Graphics → Rendering resolution**. Choose
+**Native** to match the window. For a quick comparison, in Gaisen, Tenchu 2,
+Kurenai or Return from Darkness, choose **720p** and then **1440p** while
+looking at a distant roof. The width follows the picture's aspect ratio.
+The F1 text keeps the same resolution.
+
 In [Shinobi Taizen](docs/taizen.md), open Mission 16 from **F6** and
 choose **Modern High** or **Modern Ultra**. Set **F1 → Graphics →
 Rendering resolution** to **Native** and resize the window. **FPS and

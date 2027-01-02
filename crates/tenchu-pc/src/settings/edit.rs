@@ -792,6 +792,13 @@ impl Item {
                     settings.graphics.water.detail =
                         cycle(settings.graphics.water.detail, &[0, 1, 2], direction)
                 }
+                Item::RenderResolution => {
+                    settings.graphics.render_height = cycle(
+                        settings.graphics.render_height,
+                        &super::RENDER_HEIGHTS,
+                        direction,
+                    );
+                }
                 Item::Upscale => {
                     settings.graphics.upscale =
                         cycle(settings.graphics.upscale, &[1, 2, 4], direction)
@@ -954,6 +961,9 @@ impl Item {
                 }
                 Item::WaterDetail => {
                     settings.graphics.water.detail = defaults.graphics.water.detail
+                }
+                Item::RenderResolution => {
+                    settings.graphics.render_height = defaults.graphics.render_height
                 }
                 Item::Upscale => settings.graphics.upscale = defaults.graphics.upscale,
                 Item::SurfaceDetail => {

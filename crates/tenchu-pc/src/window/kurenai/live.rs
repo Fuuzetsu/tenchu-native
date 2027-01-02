@@ -595,6 +595,7 @@ struct View {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    scaled: Option<crate::renderer::scale::Scaled>,
     graphics: Graphics,
     adapter: wgpu::AdapterInfo,
     caption: String,
@@ -663,6 +664,7 @@ impl View {
             window,
             surface,
             config,
+            scaled: None,
             graphics,
             adapter: adapter.get_info(),
             panel,
@@ -742,7 +744,22 @@ impl View {
             self.graphics.artwork.as_ref(),
             alpha,
         );
-        session.campaign.draw(&mut self.graphics, &frame.texture)?;
+        let screen = [self.config.width, self.config.height];
+        let gpu = &self.graphics.gpu;
+        let resolution = session
+            .settings
+            .rendering()
+            .graphics
+            .render_size(screen, gpu.device.limits().max_texture_dimension_2d);
+        crate::renderer::scale::Scaled::prepare(
+            &mut self.scaled,
+            &gpu.device,
+            self.config.format,
+            screen,
+            resolution,
+        );
+        let image = self.scaled.as_ref().map_or(&frame.texture, |s| &s.texture);
+        session.campaign.draw(&mut self.graphics, image)?;
         let profile = self.graphics.gpu.profile.as_ref().unwrap();
         let sample = profile.timer.as_ref().and_then(|timer| timer.latest);
         time.draw.submit = profile.submit_ms;
@@ -752,7 +769,18 @@ impl View {
                 .gpu
                 .capture_target([self.config.width, self.config.height])
         });
-        if let Some(target) = &capture {
+        if let Some(scaled) = &self.scaled {
+            let gpu = &self.graphics.gpu;
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            for output in std::iter::once(&frame.texture).chain(capture.as_ref()) {
+                scaled.present(
+                    &gpu.device,
+                    &mut encoder,
+                    &output.create_view(&Default::default()),
+                );
+            }
+            gpu.queue.submit([encoder.finish()]);
+        } else if let Some(target) = &capture {
             let profile = self.graphics.gpu.profile.take();
             session.campaign.draw(&mut self.graphics, target)?;
             self.graphics.gpu.profile = profile;

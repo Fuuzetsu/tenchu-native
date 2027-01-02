@@ -1182,6 +1182,10 @@ fn widget(
         Item::WeatherQuality => strings(&["Low", "Medium", "High"]),
         Item::SurfaceDetail => strings(&["Off", "Bump", "Parallax"]),
         Item::Magnification => strings(&["Smooth", "Crisp", "Cubic", "Pixel"]),
+        Item::RenderResolution => super::RENDER_HEIGHTS
+            .into_iter()
+            .map(super::resolution_label)
+            .collect(),
         Item::Upscale => strings(&["Original", "Scale2x", "Scale4x"]),
         Item::ModelDetail => strings(&["Original", "Subtle", "Rounded"]),
         Item::SightStance => strings(&["Player", "Stand", "Sneak"]),

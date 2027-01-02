@@ -10,9 +10,11 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
   characters and split-screen. F9 captures the GPU image. The FPS counter
   shows the renderer and resolution, and the benchmark measures the active
   rendering path.
-- In Taizen, choose Native in F1 → Graphics → Rendering resolution to fit
-  the widescreen picture to the window, or select a fixed size from
-  480 × 272 through 3840 × 2176.
+- All five games offer Native and fixed choices under F1 → Graphics →
+  Rendering resolution. Native follows the window and respects widescreen.
+  Taizen offers 1× through 8× PSP resolution (480 × 272 to 3840 × 2176).
+  The other games keep Native as their default and add 360p through 2160p.
+  The F1 menu stays at window resolution.
 - Imported player models now use matching textures from the source
   game's installed HD pack when Replacement artwork is enabled in the
   current game. Missing textures keep their disc artwork.

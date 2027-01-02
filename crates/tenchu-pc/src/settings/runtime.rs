@@ -1460,8 +1460,8 @@ impl Runtime {
                 | ActorIdle | AnalogWalking | WalkThreshold | Bleeding | BleedingDetails
                 | BleedChance | BleedSeconds | BleedDamage | BandageLoadout | Bandages
                 | UseBandage | MedicineBleeding | Magnification | Antialiasing | ResetTweaks
-                | GameplayPreset | AssetPack | ReloadAssets | Upscale | SurfaceDetail
-                | SurfaceStrength => None,
+                | GameplayPreset | AssetPack | ReloadAssets | RenderResolution | Upscale
+                | SurfaceDetail | SurfaceStrength => None,
                 _ => Some("This setting is unavailable in Kurenai."),
             };
         }
@@ -1512,7 +1512,7 @@ impl Runtime {
                 SubtitleLanguage | HairMotion | ClothMotion | EquipmentMotion | BodyMotion
                 | MotionStrength | MotionResponse | MotionWind | FoliageDetail
                 | VegetationVariation | FallingLeaves | LeafDensity => None,
-                SharpText | AssetPack | ReloadAssets | Upscale | HeroModels
+                SharpText | AssetPack | ReloadAssets | RenderResolution | Upscale | HeroModels
                 | CharacterRefinement | SmoothModels | ModelDetail | GrappleDetail => None,
                 Bleeding | BleedingDetails | BleedChance | BleedSeconds | BleedDamage
                 | BandageLoadout | Bandages | UseBandage | MedicineBleeding => None,
@@ -1846,9 +1846,9 @@ impl Runtime {
             | WaitAfterDeath | LiveDeathScene | Volume | Fullscreen | Vsync | Hud | SharpText
             | SubtitleLanguage | HideCinematicBars | Preset | Retro | Fog | FogDistance
             | Textures | Shading | Exposure | Filtering | Interpolation | Magnification
-            | SurfaceDetail | SurfaceStrength | Antialiasing | AssetPack | Upscale | Post
-            | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius | Contrast
-            | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze
+            | SurfaceDetail | SurfaceStrength | Antialiasing | AssetPack | RenderResolution
+            | Upscale | Post | Filmic | Bloom | BloomThreshold | Occlusion | OcclusionRadius
+            | Contrast | Saturation | Temperature | Gamma | Vignette | Sharpen | FogTint | Haze
             | CutsceneSpeed | Pause | Step | Speed | FreeCamera | FlightSpeed | Fov
             | FocusPlayer | FocusActor | Actor | Overhead | SaveCamera | RestoreCamera
             | PhotoMode | Hitboxes | Labels | InspectActor | Xray | Trail | Sight | SightStance

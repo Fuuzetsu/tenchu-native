@@ -5,6 +5,7 @@ use crate::settings::{BloodStyle, Graphics, WeatherMode};
 struct Key {
     options: pipelines::Options,
     size: [u32; 2],
+    output: [u32; 2],
     samples: u32,
     post: bool,
     occlusion: bool,
@@ -25,7 +26,8 @@ impl Key {
         };
         Self {
             options: pipelines::Options::new(graphics, samples),
-            size,
+            size: graphics.render_size(size, renderer.device.limits().max_texture_dimension_2d),
+            output: size,
             samples,
             post: graphics.post.enabled,
             occlusion: graphics.post.enabled && graphics.post.occlusion > 0,
@@ -202,7 +204,15 @@ impl Prepared {
         if let Some(wet) = self.wet {
             renderer.wet_lighting = wet;
         }
-        renderer.samples = Key::new(renderer, &graphics, size).samples;
+        let key = Key::new(renderer, &graphics, size);
+        super::scale::Scaled::prepare(
+            &mut renderer.scaled,
+            &renderer.device,
+            renderer.format,
+            size,
+            key.size,
+        );
+        renderer.samples = key.samples;
         renderer.size = size;
         renderer.materials.configure(&graphics);
         renderer.graphics = graphics;
@@ -235,6 +245,31 @@ mod tests {
             renderer.poll_preparation().unwrap();
             assert!(Instant::now() < deadline, "GPU preparation did not finish");
             std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a GPU"]
+    fn fixed_resolution_is_resolved_before_drawing_the_window_overlay() {
+        let (mut renderer, target) = fixture(&Default::default());
+        let view = target.create_view(&Default::default());
+        let mesh = renderer.upload(&rectangle(1000, 128, None, false, false, false));
+        let camera = game_camera(Default::default(), 1.);
+        let mut g = renderer.graphics.clone();
+        for post in [false, true] {
+            g.post.enabled = post;
+            for height in [360, 720, 0] {
+                g.render_height = height;
+                renderer.configure(&g);
+                renderer.draw(&view, camera, &[&mesh], None).unwrap();
+                assert_eq!(renderer.size(), [64; 2]);
+                assert_eq!(
+                    renderer.scaled.as_ref().map(|t| t.texture.height()),
+                    (height != 0).then_some(u32::from(height))
+                );
+                let frame = read_pixels(&renderer, &target);
+                assert!(frame.chunks_exact(4).any(|pixel| pixel[0] > 0));
+            }
         }
     }
 

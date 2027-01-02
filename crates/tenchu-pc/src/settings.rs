@@ -660,6 +660,7 @@ pub struct Graphics {
     pub smooth_models: bool,
     pub model_detail: u16,
     pub samples: u32,
+    pub render_height: u16,
     pub lighting: Lighting,
     pub blob_shadows: bool,
     pub rfd_stencil_shadows: bool,
@@ -709,6 +710,7 @@ impl Default for Graphics {
             smooth_models: false,
             model_detail: 0,
             samples: 1,
+            render_height: 0,
             lighting: Lighting::default(),
             blob_shadows: true,
             rfd_stencil_shadows: true,
@@ -718,7 +720,30 @@ impl Default for Graphics {
     }
 }
 
+pub const RENDER_HEIGHTS: [u16; 10] = [0, 360, 480, 540, 720, 900, 1080, 1440, 1800, 2160];
+
+pub fn resolution_label(height: u16) -> String {
+    if height == 0 {
+        "Native".into()
+    } else {
+        format!("{height}p")
+    }
+}
+
 impl Graphics {
+    pub(crate) fn render_size(&self, [width, height]: [u32; 2], limit: u32) -> [u32; 2] {
+        if self.render_height == 0 || width == 0 || height == 0 {
+            return [width, height];
+        }
+        let h = u32::from(self.render_height).min(limit);
+        let w = (width * h + height / 2) / height;
+        if w > limit {
+            [limit, ((height * limit + width / 2) / width).max(1)]
+        } else {
+            [w.max(1), h]
+        }
+    }
+
     pub(crate) fn stage_blur(&self) -> bool {
         self.kurenai_stage_blur.unwrap_or(self.fog)
     }
@@ -741,6 +766,9 @@ impl Graphics {
         self.exposure = self.exposure.clamp(25, 300);
         if ![1, 2, 4, 8, 16].contains(&self.anisotropy) {
             self.anisotropy = 1;
+        }
+        if !RENDER_HEIGHTS.contains(&self.render_height) {
+            self.render_height = 0;
         }
         if ![1, 2, 4].contains(&self.upscale) {
             self.upscale = 1;
@@ -1118,4 +1146,34 @@ mod tests {
         assert!(store.load().is_err());
         fs::remove_dir_all(root).unwrap();
     }
+}
+
+#[test]
+fn drawing_height_follows_the_view_and_survives_quality_presets() {
+    use menu::Item::RenderResolution;
+    use runtime::Runtime;
+    let mut s = Settings::default();
+    for runtime in [
+        Runtime::Gaisen,
+        Runtime::Tenchu2,
+        Runtime::Darkness,
+        Runtime::Kurenai,
+    ] {
+        assert_eq!(runtime.unavailable(RenderResolution), None);
+    }
+    assert_eq!(s.graphics.render_size([1301, 745], 4096), [1301, 745]);
+    assert!(RenderResolution.change_setting(&mut s, 1));
+    s.set_visual_preset(presets::MODERN_HIGH);
+    assert_eq!(s.graphics.preset(), presets::MODERN_HIGH);
+    assert_eq!(s.graphics.render_size([1920, 1080], 4096), [640, 360]);
+    assert_eq!(s.graphics.render_size([800, 600], 4096), [480, 360]);
+    s.graphics.render_height = 2160;
+    assert_eq!(s.graphics.render_size([3840, 1080], 4096), [4096, 1152]);
+    s.retro = true;
+    assert_eq!(
+        s.rendering().graphics.render_size([800, 600], 4096),
+        [800, 600]
+    );
+    assert!(RenderResolution.reset_setting(&mut s));
+    assert_eq!(s.graphics.render_height, 0);
 }

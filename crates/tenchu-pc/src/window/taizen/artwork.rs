@@ -15,6 +15,7 @@ use tenchu_taizen::render::{Artwork, Replacements};
 pub(super) struct Library {
     root: Option<PathBuf>,
     direct: Artwork,
+    imported: std::collections::BTreeMap<String, tenchu_taizen::render::Levels>,
     recipes: pack::Recipes,
     loose: Artwork,
     cache: RefCell<Cache>,
@@ -29,6 +30,15 @@ struct Cache {
 }
 
 impl Library {
+    pub(super) fn equip(&mut self, discs: Option<&crate::window::roster::Discs>, id: &str) {
+        self.imported.clear();
+        if let Some(discs) = discs.filter(|_| !id.is_empty()) {
+            for (key, image) in discs.artwork(id) {
+                self.imported
+                    .insert(key, [Arc::unwrap_or_clone(image)].into());
+            }
+        }
+    }
     pub(super) fn status(&self) -> String {
         let count = self.direct.len() + self.recipes.len();
         let pack = self.root.as_ref().map_or_else(
@@ -40,8 +50,14 @@ impl Library {
 }
 
 impl Replacements for Library {
+    fn imported(&self, id: &str) -> Option<&tenchu_taizen::render::Levels> {
+        self.imported.get(id)
+    }
     fn is_empty(&self) -> bool {
-        self.direct.is_empty() && self.loose.is_empty() && self.recipes.len() == 0
+        self.imported.is_empty()
+            && self.direct.is_empty()
+            && self.loose.is_empty()
+            && self.recipes.len() == 0
     }
 
     fn resolve<'a>(&self, id: &str, original: &dyn Fn() -> &'a Image) -> Option<Arc<Image>> {
@@ -206,6 +222,8 @@ impl Session {
             Ok(art) => {
                 self.panel.artwork_status = art.status();
                 self.artwork = art;
+                self.artwork
+                    .equip(self.roster.discs.as_ref(), &self.settings.taizen.imported);
                 self.update = true;
                 self.panel.notice.clear();
                 true

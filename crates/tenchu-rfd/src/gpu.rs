@@ -44,8 +44,9 @@ use std::{
     collections::{BTreeMap, HashMap, hash_map::Entry},
     sync::Arc,
 };
+pub type Replacements = BTreeMap<String, Arc<tenchu_assets::pixels::Image>>;
 pub struct Artwork {
-    pub textures: BTreeMap<String, Arc<tenchu_assets::pixels::Image>>,
+    pub textures: Replacements,
     pub paintings: tenchu_assets::darkness::paintings::Paintings,
     pub reconstruction: BTreeMap<String, tenchu_assets::darkness::reconstruction::Filter>,
     pub layers: tenchu_assets::darkness::artwork::Layers,
@@ -151,6 +152,7 @@ pub struct Renderer {
     pipelines: HashMap<Key, wgpu::RenderPipeline>,
     images: HashMap<u32, Image>,
     artwork: Option<Arc<Artwork>>,
+    imported: Option<Arc<Replacements>>,
     detail_views: Vec<Option<wgpu::TextureView>>,
     motion: Option<Arc<crate::Deformations>>,
     original_bodies: bool,
@@ -217,6 +219,7 @@ impl Renderer {
             shader,
             display,
             artwork: None,
+            imported: None,
             detail_views: Vec::new(),
             motion: None,
             original_bodies: false,
@@ -284,6 +287,16 @@ impl Renderer {
         }
         self.motion = motion.cloned();
         self.drawn = None;
+    }
+
+    pub fn set_imported_artwork(&mut self, images: Option<&Arc<Replacements>>) {
+        match (&self.imported, images) {
+            (None, None) => return,
+            (Some(active), Some(next)) if Arc::ptr_eq(active, next) => return,
+            _ => {}
+        }
+        self.imported = images.cloned();
+        self.invalidate_textures();
     }
 
     pub fn set_artwork(&mut self, artwork: Option<&Arc<Artwork>>) {
@@ -382,7 +395,7 @@ impl Renderer {
                 t,
                 self.size,
                 &self.options,
-                self.artwork.as_deref(),
+                (self.artwork.as_deref(), self.imported.as_deref()),
                 &mut self.detail_views,
             );
             image.update(queue, t);

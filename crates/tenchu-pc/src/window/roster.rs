@@ -1,12 +1,13 @@
 //! The skinned games share one connected-disc reader. Read each library
 //! on demand and keep failures isolated to the missing source.
+use crate::visuals::pack::{self, imports};
 use crate::{
     darkness::movesets::{self, playstation, portable},
     settings::menu::Menu,
     startup::Destination,
     visuals::appearance::{library::Library, picker::Source},
 };
-use std::{path::Path, thread::JoinHandle};
+use std::{path::Path, sync::Arc, thread::JoinHandle};
 use tenchu_assets::{
     Result,
     darkness::characters::{self, Character},
@@ -79,6 +80,37 @@ impl Discs {
         }
         discs
     }
+    pub fn artwork(&self, id: &str) -> imports::Textures {
+        if let Some(model) = self.character(id) {
+            return imports::connected(id, model.textures.iter());
+        }
+        let Some(body) = self.library.get(id) else {
+            return Default::default();
+        };
+        let load = || -> Result<imports::Textures> {
+            let sources = body.sources();
+            let pack = pack::Pack::for_models(&body.vram, &sources)?;
+            if pack.textures.is_empty() {
+                return Ok(Default::default());
+            }
+            let regions = crate::visuals::catalog::model_regions(&body.vram, &sources);
+            let pages = regions
+                .into_iter()
+                .filter_map(|(region, key)| Some((region, pack.textures.get(&key)?.clone())))
+                .collect();
+            Ok(
+                tenchu_rfd::playstation_artwork(&body.parts, &body.vram, &pages)?
+                    .map(|(key, image)| (key, Arc::new(image)))
+                    .into_iter()
+                    .collect(),
+            )
+        };
+        load().unwrap_or_else(|e| {
+            eprintln!("Artwork for {id} unavailable. Using the disc. {e}");
+            Default::default()
+        })
+    }
+
     pub fn fitted_model(&self, id: &str, target: [[f32; 16]; 31]) -> Result<(usize, Character)> {
         let (index, character) = if let Some((i, (_, model))) = self
             .external
@@ -288,6 +320,40 @@ mod tests {
     use super::*;
     use tenchu_assets::kurenai::{self, motion::style::contact, player::Hero};
     use tenchu_taizen::{Game, Input, Language, Saves};
+    #[test]
+    #[ignore = "requires all five Japanese or Xbox discs and their HD artwork packs"]
+    fn fitted_bodies_keep_their_source_artwork() -> Result<()> {
+        let discs = Discs::read(Destination::Gaisen);
+        assert!(discs.errors.is_empty(), "{:?}", discs.errors);
+        let rig = discs
+            .character("pack:kurenai/0")
+            .ok_or("Missing Rin")?
+            .mesh
+            .inverse_bind;
+        for id in [
+            "disc:0",
+            "tenchu2-jp:rikimaru",
+            "pack:kurenai/0",
+            "pack:taizen/0",
+            "pack:rfd/pl00",
+        ] {
+            let (_, model) = discs.fitted_model(id, rig)?;
+            let pages = discs.artwork(id);
+            let count = model
+                .textures
+                .iter()
+                .filter(|source| {
+                    pages.get(&imports::key(source)).is_some_and(|painted| {
+                        painted.as_ref() != *source && painted.size[0] >= source.size[0]
+                    })
+                })
+                .count();
+            eprintln!("{id} · {count} of {} pages replaced", model.textures.len());
+            assert_ne!(count, 0, "{id}");
+        }
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires Gaisen, T2 JP, RFD, Kurenai and Taizen"]
     fn cross_game_styles_keep_host_timing_and_replace_live_poses() -> Result<()> {

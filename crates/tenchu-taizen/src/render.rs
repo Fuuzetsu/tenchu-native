@@ -15,6 +15,9 @@ pub type Artwork = BTreeMap<String, Arc<Image>>;
 
 /// The host may defer work on disc-backed replacements until the first draw.
 pub trait Replacements {
+    fn imported(&self, _id: &str) -> Option<&Levels> {
+        None
+    }
     fn is_empty(&self) -> bool;
     fn resolve<'a>(&self, id: &str, original: &dyn Fn() -> &'a Image) -> Option<Arc<Image>>;
 }
@@ -232,7 +235,7 @@ impl Texture {
         rgba(word(bytes, self.palette + idx * 4))
     }
 }
-pub(crate) type Levels = Arc<[Image]>;
+pub type Levels = Arc<[Image]>;
 
 #[derive(Default)]
 pub(crate) struct Cache {
@@ -1427,9 +1430,13 @@ impl Raster<'_> {
             matrix * bind
         });
         for tri in &model.mesh.triangles {
-            let Some(tex) = model.textures.get(tri.texture) else {
+            let Some((id, original)) = model.textures.get(tri.texture) else {
                 continue;
             };
+            let tex = self
+                .replacements
+                .and_then(|art| art.imported(id))
+                .unwrap_or(original);
             if tex[0].size.contains(&0) {
                 continue;
             }

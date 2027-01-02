@@ -8,7 +8,7 @@ use tenchu_assets::darkness::motions;
 
 #[derive(Default)]
 pub(super) struct Cast {
-    roster: Roster,
+    pub(super) roster: Roster,
     heroes: Vec<motions::Hero>,
 }
 

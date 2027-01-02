@@ -628,6 +628,7 @@ impl Session {
             .or(self.character)
             .unwrap_or_else(|| Game::story_character(self.mission));
         if id.is_empty() && style.is_empty() {
+            self.artwork.equip(None, id);
             self.fitted = None;
             self.game.set_imported_character(None);
             if let Some(peer) = &mut self.peer {
@@ -656,6 +657,7 @@ impl Session {
             peer.set_moveset(player, clips.clone())?;
         }
         self.game.set_moveset(player, clips)?;
+        self.artwork.equip(Some(roster), id);
         self.fitted = Some(player);
         self.game.set_imported_character(character);
         Ok(())
@@ -832,6 +834,32 @@ mod tests {
         game.set_imported_character(Some(imported));
         game.tick(Input::default())?;
         assert_ne!(original, game.render());
+        if std::env::var_os("TENCHU_KURENAI_ASSET_PACK").is_some_and(|v| !v.is_empty()) {
+            use tenchu_taizen::render::Replacements;
+            let mut art = Artwork::default();
+            art.equip(Some(discs), &model.1.id);
+            let disc = game.render();
+            assert_ne!(
+                game.render_with(&art),
+                disc,
+                "Imported texture never reached the player"
+            );
+            let batches = game
+                .render_batches(&art, Default::default())
+                .ok_or("GPU fallback for imported body")?;
+            assert!(model.1.textures.iter().any(|page| {
+                let key = crate::visuals::pack::imports::key(page);
+                art.imported(&key).is_some_and(|levels| {
+                    batches.draws.iter().any(|draw| {
+                        draw.texture
+                            .as_ref()
+                            .is_some_and(|texture| std::sync::Arc::ptr_eq(levels, texture))
+                    })
+                })
+            }));
+            art.equip(None, "");
+            assert_eq!(game.render_with(&art), disc);
+        }
         let mut other = super::super::roster::Roster::default();
         let library = other
             .load(Destination::Kurenai, true)

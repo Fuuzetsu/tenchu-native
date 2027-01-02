@@ -12,6 +12,7 @@ pub(super) struct Textures {
     root: Option<PathBuf>,
     pub motion: Option<super::motion::Rules>,
     images: Option<Arc<Artwork>>,
+    imported: Option<([String; 2], Arc<pack::imports::Textures>)>,
 }
 
 impl Textures {
@@ -28,6 +29,31 @@ impl Textures {
         self.images
             .as_ref()
             .filter(|_| settings.graphics.asset_pack && !settings.retro)
+    }
+
+    pub(super) fn bodies(
+        &mut self,
+        settings: &Settings,
+        cast: &super::cast::Cast,
+    ) -> Option<&Arc<pack::imports::Textures>> {
+        let ids = &settings.rfd_bodies;
+        if !settings.graphics.asset_pack || settings.retro || !ids.iter().any(|id| id.contains(':'))
+        {
+            self.imported = None;
+            return None;
+        }
+        let discs = cast.roster.discs.as_ref()?;
+        if self.imported.as_ref().is_none_or(|(old, _)| old != ids) {
+            let mut pages = discs.artwork(&ids[0]);
+            if ids[1] != ids[0] {
+                pages.extend(discs.artwork(&ids[1]));
+            }
+            self.imported = Some((ids.clone(), Arc::new(pages)));
+        }
+        self.imported
+            .as_ref()
+            .map(|(_, pages)| pages)
+            .filter(|pages| !pages.is_empty())
     }
 
     pub fn reload(&mut self, path: Option<&Path>) -> Result<String> {
@@ -48,6 +74,7 @@ impl Textures {
         self.motion = (!pack.motion.is_empty())
             .then(|| super::motion::Rules::new(pack.motion))
             .transpose()?;
+        self.imported = None;
         self.root = Some(path.to_owned());
         self.images = (count + materials + reconstructed > 0).then(|| {
             Arc::new(Artwork {

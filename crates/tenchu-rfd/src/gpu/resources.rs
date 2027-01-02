@@ -159,7 +159,7 @@ impl Image {
         t: &crate::Texture,
         resolution: [u32; 2],
         options: &Options,
-        artwork: Option<&Artwork>,
+        (artwork, imported): (Option<&Artwork>, Option<&Replacements>),
         details: &mut [Option<wgpu::TextureView>],
     ) -> Self {
         let texel = [1. / t.width as f32, 1. / t.height as f32];
@@ -171,10 +171,13 @@ impl Image {
         }
         let limit = device.limits().max_texture_dimension_2d;
         // Match once on creation, even for standalone images without a name.
-        let id = artwork.and_then(|_| t.artwork_id());
-        if let Some(pack) = artwork
-            && let Some(id) = &id
-            && let Some(image) = pack.textures.get(id)
+        let id = (artwork.is_some() || imported.is_some())
+            .then(|| t.artwork_id())
+            .flatten();
+        if let Some(id) = &id
+            && let Some(image) = imported
+                .and_then(|m| m.get(id))
+                .or_else(|| artwork?.textures.get(id))
             && image.size.iter().all(|&n| (1..=limit).contains(&n))
             && image.rgba.len() == image.size[0] as usize * image.size[1] as usize * 4
         {

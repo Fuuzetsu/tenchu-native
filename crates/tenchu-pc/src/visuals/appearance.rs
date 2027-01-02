@@ -354,6 +354,19 @@ impl Appearance {
         options.asset_pack = true;
         let mut meshes = Meshes::build(vram, pack, &options, sources, true)?;
         meshes.skin(&parts);
+        #[cfg(not(target_arch = "wasm32"))]
+        if graphics.asset_pack {
+            use super::pack::imports;
+            let images =
+                imports::connected(id, meshes.materials().iter().map(|m| m.image.as_ref()));
+            if !images.is_empty() {
+                for material in meshes.materials_mut() {
+                    if let Some(image) = images.get(&imports::key(&material.image)) {
+                        material.image = image.clone();
+                    }
+                }
+            }
+        }
         meshes.inverse_bind(body.inverse_bind.as_deref());
         if body.ambient_shading {
             meshes.ambient_shading();

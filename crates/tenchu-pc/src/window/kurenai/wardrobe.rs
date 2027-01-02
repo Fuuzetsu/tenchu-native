@@ -27,6 +27,7 @@ pub(super) struct Wardrobe {
 pub(super) struct Look {
     pub skin: Arc<Skin>,
     imported: String,
+    artwork: bool,
     hero: usize,
     pub model: Box<Model>,
     pub previous: Attachments,
@@ -141,10 +142,13 @@ impl Wardrobe {
             };
             let native = settings.kurenai_bodies[hero];
             let imported = &settings.kurenai_imported_bodies[hero];
+            let artwork = settings.graphics.asset_pack && !settings.retro;
             if entry.as_ref().is_none_or(|look| {
                 look.hero != hero
-                    || native
-                        .map_or_else(|| look.imported != *imported, |id| look.skin.resource != id)
+                    || native.map_or_else(
+                        || look.imported != *imported || look.artwork != artwork,
+                        |id| look.skin.resource != id,
+                    )
             }) {
                 let skin = if let Some(id) = native {
                     assets.skin(id)?.ok_or("Missing Kurenai player model")?
@@ -157,7 +161,7 @@ impl Wardrobe {
                         .roster
                         .load(Destination::Kurenai, true)
                         .ok_or("Missing library")?;
-                    match discs.outfit(assets, hero, imported) {
+                    match discs.outfit(assets, hero, imported, artwork) {
                         Ok(skin) => skin,
                         Err(error) => {
                             eprintln!("Player model {imported} unavailable: {error}");
@@ -172,6 +176,7 @@ impl Wardrobe {
                 *entry = Some(Look {
                     skin: Arc::new(skin),
                     imported: imported.clone(),
+                    artwork,
                     hero,
                     model: pose,
                     previous: Attachments::default(),

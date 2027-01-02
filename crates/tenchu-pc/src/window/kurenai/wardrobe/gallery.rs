@@ -17,14 +17,28 @@ use tenchu_assets::{
 use tenchu_kurenai::{motion::Model, skin};
 
 impl Discs {
-    pub(super) fn outfit(&self, assets: &Disc, hero: usize, id: &str) -> Result<Skin> {
+    pub(super) fn outfit(
+        &self,
+        assets: &Disc,
+        hero: usize,
+        id: &str,
+        artwork: bool,
+    ) -> Result<Skin> {
         let template = models::template(assets, hero)?;
         let target = models::bind(&template)?;
-        let (index, character) = self.fitted_model(id, target)?;
+        let (index, mut character) = self.fitted_model(id, target)?;
+        if artwork {
+            let pages = self.artwork(id);
+            for image in &mut character.textures {
+                if let Some(page) = pages.get(&crate::visuals::pack::imports::key(image)) {
+                    image.clone_from(page);
+                }
+            }
+        }
         // The GPU caches textures by resource, independently of the local
         // player's slot. Keep imported IDs outside the disc's archive range.
-        let resource =
-            u16::try_from(0x8000 + index * 2 + hero).map_err(|_| "Too many player models")?;
+        let resource = u16::try_from(0x8000 + index * 4 + hero * 2 + usize::from(artwork))
+            .map_err(|_| "Too many player models")?;
         models::import(template, resource, character)
     }
 }
@@ -83,7 +97,7 @@ impl Wardrobe {
                 .discs
                 .as_ref()
                 .ok_or("Missing character library")?
-                .outfit(assets, 0, id)?
+                .outfit(assets, 0, id, false)?
         };
         let mut model = self.stance.as_ref().unwrap().clone();
         if let Geometry::Character(data) = &outfit.geometry

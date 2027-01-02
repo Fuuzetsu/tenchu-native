@@ -9,7 +9,7 @@ use tenchu_assets::{
 
 pub(crate) struct Imported {
     pub mesh: Mesh,
-    pub textures: Vec<crate::render::Levels>,
+    pub textures: Vec<(String, crate::render::Levels)>,
 }
 
 pub(crate) use tenchu_assets::kurenai::motion::style::JOINTS;
@@ -109,7 +109,12 @@ impl Game {
             textures: model
                 .textures
                 .into_iter()
-                .map(|page| [page].into())
+                .map(|page| {
+                    (
+                        tenchu_assets::pixels::image_id(page.size.map(|n| n as u16), &page.rgba),
+                        [page].into(),
+                    )
+                })
                 .collect(),
         });
     }

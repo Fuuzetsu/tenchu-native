@@ -120,6 +120,80 @@ impl Tile {
     }
 }
 
+/// Rebuild the selected model's atlas at a higher texel density while
+/// preserving its existing UVs, padding and unpainted palette variants.
+pub fn playstation_artwork(
+    parts: &[Part],
+    vram: &Vram,
+    pages: &BTreeMap<tenchu_assets::texture::Region, std::sync::Arc<Image>>,
+) -> Result<Option<(String, Image)>> {
+    if pages.is_empty() {
+        return Ok(None);
+    }
+    let atlas = Atlas::new(parts)?;
+    let scale = pages
+        .iter()
+        .flat_map(|(r, image)| {
+            [
+                image.size[0].div_ceil(u32::from(r.rect[2])),
+                image.size[1].div_ceil(u32::from(r.rect[3])),
+            ]
+        })
+        .max()
+        .unwrap_or(1)
+        .clamp(1, 4) as usize;
+    let scale = scale.min(4096 / atlas.side);
+    let disc = atlas.image(vram);
+    let key = tenchu_assets::pixels::image_id(disc.size.map(|s| s as u16), &disc.rgba);
+    let side = atlas.side * scale;
+    let mut rgba = vec![0; side * side * 4];
+    for (&tile, region) in &atlas.tiles {
+        let [w, h] = region.extent();
+        let [left, top] = region.origin.map(|n| (n - 2) * scale);
+        let [u, v] = region.lo.map(usize::from);
+        let mut images = Vec::new();
+        if let Tile::Page(t) = tile {
+            let page = t.page & 0x19f;
+            let palette = if page & 0x180 == 0x100 { 0 } else { t.palette };
+            for (r, image) in pages {
+                if r.page == page && r.palette == palette {
+                    images.push((r.rect.map(usize::from), image));
+                }
+            }
+        }
+        images.sort_by_key(|([_, _, w, h], _)| w * h);
+        for y in 0..h * scale {
+            for x in 0..w * scale {
+                let tx = u * scale + x.clamp(2 * scale, (w - 2) * scale - 1) - 2 * scale;
+                let ty = v * scale + y.clamp(2 * scale, (h - 2) * scale - 1) - 2 * scale;
+                let base = ((top + y) / scale * atlas.side + (left + x) / scale) * 4;
+                let mut pixel = &disc.rgba[base..base + 4];
+                for &([a, b, width, height], image) in &images {
+                    if (a..a + width).contains(&(tx / scale))
+                        && (b..b + height).contains(&(ty / scale))
+                    {
+                        let [iw, ih] = image.size.map(|n| n as usize);
+                        let ix = ((tx - a * scale) * 2 + 1) * iw / (2 * width * scale);
+                        let iy = ((ty - b * scale) * 2 + 1) * ih / (2 * height * scale);
+                        let offset = (iy * iw + ix) * 4;
+                        pixel = &image.rgba[offset..offset + 4];
+                        break;
+                    }
+                }
+                let offset = ((top + y) * side + left + x) * 4;
+                rgba[offset..offset + 4].copy_from_slice(pixel);
+            }
+        }
+    }
+    Ok(Some((
+        key,
+        Image {
+            size: [side as u32; 2],
+            rgba,
+        },
+    )))
+}
+
 struct Atlas {
     tiles: BTreeMap<Tile, Region>,
     side: usize,

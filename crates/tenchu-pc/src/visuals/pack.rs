@@ -14,6 +14,8 @@ mod archive;
 #[cfg(not(target_arch = "wasm32"))]
 mod deferred;
 #[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod imports;
+#[cfg(not(target_arch = "wasm32"))]
 mod location;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use deferred::Recipes;

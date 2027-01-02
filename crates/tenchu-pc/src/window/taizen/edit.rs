@@ -173,6 +173,8 @@ impl Session {
             }
             Edit::Change(ReloadAssets, _) => {
                 self.artwork = artwork::load(self.settings.taizen.artwork.as_deref())?;
+                self.artwork
+                    .equip(self.roster.discs.as_ref(), &self.settings.taizen.imported);
                 self.panel.artwork_status = self.artwork.status();
                 self.notify(self.panel.artwork_status.clone());
             }

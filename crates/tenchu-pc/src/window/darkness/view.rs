@@ -669,6 +669,9 @@ impl View {
         self.gpu
             .renderer
             .set_artwork(session.artwork.active(settings));
+        self.gpu
+            .renderer
+            .set_imported_artwork(session.artwork.bodies(settings, &session.cast));
         self.gpu.player_view = session.network_view();
         self.gpu
             .draw(game, &frame.texture, environment, settings, debug, camera)?;

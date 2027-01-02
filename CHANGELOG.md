@@ -13,6 +13,9 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 - In Taizen, choose Native in F1 → Graphics → Rendering resolution to fit
   the widescreen picture to the window, or select a fixed size from
   480 × 272 through 3840 × 2176.
+- Imported player models now use matching textures from the source
+  game's installed HD pack when Replacement artwork is enabled in the
+  current game. Missing textures keep their disc artwork.
 - Fixed a crash when quitting Taizen on Wayland with NVIDIA graphics.
 
 ## 0.94.1 — 2027-01-02

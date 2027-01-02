@@ -140,6 +140,12 @@ save data, settings, custom content and separately installed HD packs are kept.
 
 ## Add HD artwork
 
+When borrowing a player model from another game, install that game's HD
+pack as well. For example, to play as Rin in Taizen with her HD textures,
+connect the Kurenai disc, install the Kurenai pack and enable **F1 →
+Visual assets → Replacement artwork** in Taizen. Unmatched textures use
+the original model artwork. You can toggle the setting during play.
+
 For **Shinobi Taizen**, use v0.94.0 or newer and choose **F1 → Visual assets
 → Shinobi Taizen HD artwork → Download and install**. Enable **Replacement
 artwork**. For manual installation, put `tenchu-taizen-hd.tar.zst` from

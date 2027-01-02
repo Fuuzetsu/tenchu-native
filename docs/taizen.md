@@ -102,13 +102,17 @@ a value and it stays in the list until you leave. Select the setting's
 name to jump to its original section.
 
 - **Graphics** selects presets, filtering and the PSP drawing resolution.
-  Original uses the software renderer at 480 × 272. Higher resolutions
-  (960 × 544 and 1440 × 816), extended views and smooth animation can
-  use the GPU. **Modern Low** includes GPU lighting, water and
-  blood. Split-screen, screenshots, imported meshes, custom weather,
-  surface detail, sky backdrops and post-processing can switch to software
-  rendering. **Tools → Benchmarks** compares presets on that renderer.
-  F8 temporarily switches to the original graphics.
+  Choose **Native** under **Rendering resolution** to follow the window's
+  physical pixels. Taizen keeps the 480 × 272 widescreen proportions
+  and fits each view separately in split-screen. Fixed sizes from 1×
+  through 8× keep the same rendering cost when you resize the window.
+  A lower size can help on slower GPUs. Movies keep their source size.
+  All presets support GPU rendering, including with imported models,
+  custom sky, weather, surface detail and post-processing. The software
+  renderer remains available for unsupported hardware or drawing commands.
+  **FPS and tick counter** shows the active renderer and drawing resolution.
+  **Tools → Benchmarks** compares presets on the current view. F9 saves the
+  rendered image. F8 temporarily switches to the original 480 × 272 look.
 - **Keep separate graphics for Shinobi Taizen** starts from your shared
   settings. Adjust the copy without changing other titles. Turning this
   off discards the separate copy and restores the shared settings.

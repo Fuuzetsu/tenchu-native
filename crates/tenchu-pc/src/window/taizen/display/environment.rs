@@ -5,6 +5,35 @@ use std::f32::consts::TAU;
 fn ratio(n: u16) -> f32 {
     f32::from(n) * 0.01
 }
+
+impl gpu::Grade {
+    fn new(g: &Graphics) -> Self {
+        let s = g.post;
+        let warmth = f32::from(s.temperature) * 0.003;
+        let exposure = Vec3::new(1. + warmth, 1., 1. - warmth) * ratio(g.exposure);
+        let gamma = (2.2 * ratio(s.gamma)).recip();
+        let fog = if g.fog {
+            Vec3::from(s.fog_color())
+        } else {
+            Vec3::ZERO
+        };
+        Self {
+            exposure_gamma: exposure.extend(gamma).to_array(),
+            fog_haze: fog.extend(ratio(s.haze)).to_array(),
+            sharpen: ratio(s.sharpen),
+            bloom: ratio(s.bloom),
+            threshold: ratio(s.bloom_threshold),
+            vignette: ratio(s.vignette),
+            occlusion: ratio(s.occlusion),
+            radius: i32::from(s.occlusion_radius),
+            contrast: ratio(s.contrast),
+            saturation: ratio(s.saturation),
+            filmic: u32::from(s.filmic),
+            enabled: u32::from(s.enabled),
+            padding: [0; 2],
+        }
+    }
+}
 fn fire_intensity(lighting: &settings::Lighting, tick: u64, index: usize) -> f32 {
     let t = tick as f32 * 0.53 + index as f32;
     let flicker = 1. + (t.sin() + (1.7 * t).cos()) * 0.10 * ratio(lighting.flame_motion);
@@ -12,6 +41,9 @@ fn fire_intensity(lighting: &settings::Lighting, tick: u64, index: usize) -> f32
 }
 fn pixel(p: Vec2, width: usize, height: usize) -> Vec2 {
     (p + Vec2::splat(0.5)) * Vec2::new(2. / width as f32, -2. / height as f32) + Vec2::new(-1., 1.)
+}
+fn panorama(s: &settings::Sky) -> Option<std::sync::Arc<tenchu_assets::pixels::Image>> {
+    s.image.as_ref().filter(|_| s.backdrop == 4)?.image().ok()
 }
 struct Sky<'a> {
     sky: &'a settings::Sky,
@@ -99,11 +131,7 @@ impl Layer<'_, '_> {
         let wet = weather.wet + weather.snow + weather.puddles > 0.;
         let water = &g.water;
         let sky = &g.sky;
-        let skybox = if sky.backdrop == 4 {
-            sky.image.as_ref().and_then(|i| i.image().ok())
-        } else {
-            None
-        };
+        let skybox = panorama(sky);
         let sky = Sky {
             sky,
             light: day,
@@ -271,14 +299,11 @@ impl Layer<'_, '_> {
                 Vec3::new(linear[r as usize], linear[g as usize], linear[b as usize])
             })
             .collect();
-        let warmth = f32::from(s.temperature) * 0.003;
-        let exposure = Vec3::new(1. + warmth, 1., 1. - warmth) * ratio(g.exposure);
-        let gamma = (2.2 * ratio(s.gamma)).recip();
-        let fog = if g.fog {
-            Vec3::from(s.fog_color())
-        } else {
-            Vec3::ZERO
-        };
+        let grade = gpu::Grade::new(g);
+        let [r, g, b, gamma] = grade.exposure_gamma;
+        let exposure = Vec3::new(r, g, b);
+        let [r, g, b, haze] = grade.fog_haze;
+        let fog = Vec3::new(r, g, b);
         for y in 0..height {
             for x in 0..width {
                 let i = y * width + x;
@@ -294,13 +319,11 @@ impl Layer<'_, '_> {
                 };
                 let avg = |r| taps(r).into_iter().map(|i| input[i]).sum::<Vec3>() * 0.25;
                 if s.sharpen > 0 {
-                    c += (value - avg(1)) * ratio(s.sharpen);
+                    c += (value - avg(1)) * grade.sharpen;
                 }
                 if s.bloom > 0 {
                     let light = avg(3);
-                    c += light
-                        * (light.max_element() - ratio(s.bloom_threshold)).max(0.)
-                        * ratio(s.bloom);
+                    c += light * (light.max_element() - grade.threshold).max(0.) * grade.bloom;
                 }
                 if s.occlusion > 0 {
                     let near = f.depth[i];
@@ -308,11 +331,11 @@ impl Layer<'_, '_> {
                         .into_iter()
                         .filter(|&j| (0.0003..0.025).contains(&(near - f.depth[j])))
                         .count();
-                    c *= 1. - ratio(s.occlusion) * count as f32 * 0.18;
+                    c *= 1. - grade.occlusion * count as f32 * 0.18;
                 }
                 if fog != Vec3::ZERO || s.haze > 0 {
                     let far = f.depth[i].clamp(0., 1.).powi(48);
-                    c = c.lerp(fog * 12., far * ratio(s.haze)) + fog * far;
+                    c = c.lerp(fog * 12., far * haze) + fog * far;
                 }
                 c = c.max(Vec3::ZERO) * exposure;
                 if s.filmic {
@@ -320,12 +343,12 @@ impl Layer<'_, '_> {
                 }
                 c = c.powf(gamma);
                 let luma = c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
-                c = Vec3::splat(luma).lerp(c, ratio(s.saturation));
-                c = ((c - 0.5) * ratio(s.contrast) + 0.5).max(Vec3::ZERO);
+                c = Vec3::splat(luma).lerp(c, grade.saturation);
+                c = ((c - 0.5) * grade.contrast + 0.5).max(Vec3::ZERO);
                 if s.vignette != 0 {
                     let offset = pixel(Vec2::new(x as f32, y as f32), width, height);
                     let t = ((offset.length() * 0.5 - 0.15) / 0.55).clamp(0., 1.);
-                    c *= 1. - t * t * (3. - 2. * t) * ratio(s.vignette);
+                    c *= 1. - t * t * (3. - 2. * t) * grade.vignette;
                 }
                 f.image[i] = pack(c);
             }
@@ -344,7 +367,7 @@ pub(super) fn gpu_environment(
     let clip = lens.world() * Mat4::from_scale(Vec3::splat(0.1));
     let weather = w.weather.sample(&g.weather, w.alpha());
     let lights = scene_lights(game, lens, g, movable);
-    if !clip.is_finite() || lights.len() > 32 || weather.wet + weather.snow + weather.puddles > 0. {
+    if lights.len() > 32 {
         return None;
     }
     let lighting = &g.lighting;
@@ -362,10 +385,45 @@ pub(super) fn gpu_environment(
     let tint = light.map_or(Vec3::ONE, |day| {
         Vec3::ONE.lerp(Vec3::splat(day.ambient) + sun * 0.65, day.relighting)
     });
+    let sky = &g.sky;
+    let panorama = panorama(sky);
+    let rain = g.weather.resolved(weather.conditions);
+    let wet = weather.wet + weather.snow + weather.puddles > 0.;
     let uniforms = gpu::Uniforms {
+        sky: [
+            w.seconds(),
+            f32::from(sky.backdrop_heading).to_radians(),
+            ratio(sky.horizon),
+            f32::from(sky.backdrop),
+        ],
+        stars: [
+            ratio(sky.stars),
+            ratio(sky.star_density) * 0.05,
+            ratio(sky.twinkle),
+            f32::from(sky.meteor_interval),
+        ],
+        weather: [
+            weather.wet,
+            weather.puddles,
+            weather.snow,
+            weather.time * 3.,
+        ],
+        atmosphere: [
+            ratio(rain.reflections).min(1.),
+            light.map_or(1., |l| 1. - l.day),
+            f32::from(panorama.is_some()),
+            0.,
+        ],
+        cover: [[[0.; 4]; 4]; 2],
         clip: clip.to_cols_array_2d(),
         inverse: clip.inverse().to_cols_array_2d(),
-        eye_exposure: (lens.eye * 10.).extend(ratio(g.exposure)).to_array(),
+        eye_exposure: (lens.eye * 10.)
+            .extend(if g.post.enabled {
+                1.
+            } else {
+                ratio(g.exposure)
+            })
+            .to_array(),
         horizon_sky: horizon.extend(f32::from(light.is_some())).to_array(),
         direction_count: direction.extend(lights.len() as f32).to_array(),
         sunlight_radius: sun
@@ -391,10 +449,11 @@ pub(super) fn gpu_environment(
                 0.
             },
             ratio(water.foam),
-            g.weather.resolved(weather.conditions).haze_strength(),
+            rain.haze_strength(),
             weather.flash * 0.55,
         ],
         fires,
+        grade: gpu::Grade::new(g),
     };
     let mut particles = Particles {
         clip,
@@ -406,6 +465,12 @@ pub(super) fn gpu_environment(
     Some(gpu::Environment {
         uniforms,
         particles: particles.vertices,
+        panorama,
+        shelter: w
+            .floor
+            .as_ref()
+            .filter(|_| wet)
+            .map(|floor| (floor.clone(), weather, g.weather.clone())),
     })
 }
 

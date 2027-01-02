@@ -79,6 +79,13 @@ pub struct Surfaces {
 }
 
 impl Surfaces {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn grid_positions(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
+        self.grid
+            .iter()
+            .flat_map(|face| face.positions.map(|p| p.to_array()))
+    }
+
     pub fn stage(
         mission: &tenchu_assets::stage::MissionAssets,
         math: &tenchu_core::math::Math,

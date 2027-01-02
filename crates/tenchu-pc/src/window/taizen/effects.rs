@@ -15,6 +15,7 @@ use crate::{
 use glam::{Mat3, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 use tenchu_assets::texture::Image;
 use tenchu_core::{effects::RumbleAction, game::bleeding};
 use tenchu_taizen::practice::Actor;
@@ -41,7 +42,7 @@ pub(super) struct World {
     pub animation: interpolation::Animation,
     pub overrides: BTreeMap<usize, tenchu_core::ai::profiles::Overrides>,
     #[serde(skip)]
-    pub floor: Option<Surfaces>,
+    pub floor: Option<Arc<Surfaces>>,
     pub clock: Clock,
     pub weather: Weather,
     pub tracks: Footprints,
@@ -57,7 +58,7 @@ pub(super) struct World {
     rumble: Option<(RumbleAction, u8)>,
 }
 
-fn floor(game: &Game) -> Surfaces {
+fn floor(game: &Game) -> Arc<Surfaces> {
     let mut grid = Vec::new();
     game.terrain(|p, _| {
         let mut positions = p.map(|v| v * 10.);
@@ -72,7 +73,7 @@ fn floor(game: &Game) -> Surfaces {
             });
         }
     });
-    Surfaces::with_grid(&[], grid)
+    Arc::new(Surfaces::with_grid(&[], grid))
 }
 fn part(a: &Actor, model: usize) -> Part {
     Part::Actor {
@@ -144,7 +145,7 @@ impl World {
         g: &Game,
         view: tenchu_taizen::practice::View,
         s: &Graphics,
-        scale: usize,
+        size: [usize; 2],
         color: Vec3,
     ) -> Vec<tenchu_taizen::render::Model> {
         let motion = self.motion.sample(self.alpha());
@@ -168,8 +169,7 @@ impl World {
                     .filter(|v| v.stained && blood && b.model_stains)
                     .and_then(|_| {
                         let p = view.world() * a.center.extend(1.);
-                        let width = (WIDTH * scale) as f32;
-                        let height = (HEIGHT * scale) as f32;
+                        let [width, height] = size.map(|n| n as f32);
                         (p.w > 0.).then(|| {
                             Vec3::new(
                                 (1. + p.x / p.w) * 0.5 * width,

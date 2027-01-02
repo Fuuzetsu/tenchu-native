@@ -598,7 +598,12 @@ impl Session {
         crate::window::portrait::skinned(character, &hero.rig, idle)
     }
 
-    pub(super) fn menu(&mut self, ctx: &egui::Context, screen: egui::Rect) {
+    pub(super) fn menu(
+        &mut self,
+        ctx: &egui::Context,
+        screen: egui::Rect,
+        gpu: &egui_wgpu::RenderState,
+    ) {
         if self.multiplayer.active() {
             if let Some(event) = self.multiplayer.show(ctx, || self.clipboard.take()) {
                 self.room_action(event);
@@ -637,7 +642,7 @@ impl Session {
                             #[cfg(target_os = "android")]
                             ui.label("Load PNGs using the desktop texture manager.");
                         }
-                        Dialog::Benchmark => self.benchmark_ui(ui),
+                        Dialog::Benchmark => self.benchmark_ui(ui, gpu),
                         Dialog::Exit => {
                             ui.label("Unsaved progress will be lost.");
                             if ui.button("Quit").clicked() {
@@ -693,7 +698,23 @@ impl Session {
                 egui::Area::new("taizen-fps".into())
                     .anchor(egui::Align2::RIGHT_TOP, [-12., 12.])
                     .show(ctx, |ui| {
-                        ui.label(format!("{:.0} FPS · Tick {}", self.fps, self.game.frame()));
+                        let (renderer, size) = if let Some(surface) = self.surface {
+                            ("GPU", surface.size)
+                        } else {
+                            let name = if self.media.frame().is_some() {
+                                "Movie"
+                            } else {
+                                "CPU"
+                            };
+                            (name, self.texture.as_ref().unwrap().size_vec2())
+                        };
+                        ui.label(format!(
+                            "{:.0} FPS · Tick {} · {renderer} {:.0} × {:.0}",
+                            self.fps,
+                            self.game.frame(),
+                            size.x,
+                            size.y
+                        ));
                     });
             }
             let message = self

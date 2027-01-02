@@ -40,15 +40,34 @@ struct Surface {
     @location(1) depth_water: vec4f,
 }
 
+fn height(uv: vec2f, size: vec2f, level: f32) -> f32 {
+    let center = (floor(uv * size) + 0.5) / size;
+    return dot(textureSampleLevel(surface, filtering, center, level).rgb, vec3f(0.299, 0.587, 0.114));
+}
+
 @fragment fn fs(in: Fragment) -> Surface {
-    let uv = in.tex.xy / in.tex.w;
+    var uv = in.tex.xy / in.tex.w;
     let size = vec2f(textureDimensions(surface));
-    let pixel = uv * size;
     let dx = dpdx(uv);
     let dy = dpdy(uv);
+    let m = in.material;
+    let mode = u32(in.mode);
+    let mag = mode & 3u;
+    let footprint = max(length(dx * size), length(dy * size));
+    var shade = 1.;
+    if in.dye.w == 4. && (mag != 3u || footprint > 1.) {
+        let level = clamp(round(log2(max(1., footprint))), 0., f32(textureNumLevels(surface) - 1u));
+        let extent = vec2f(textureDimensions(surface, u32(level)));
+        let h = height(uv, extent, level);
+        let gradient = h - vec2f(height(uv - vec2f(m.x, 0.), extent, level),
+                                  height(uv - vec2f(0., m.y), extent, level));
+        shade += dot(gradient, m.zw);
+        let ray = (in.pos.xy - 0.5) * in.dye.xy - 0.5;
+        uv += ray * (h - 0.5) * in.dye.z * m.xy;
+    }
+    let pixel = uv * size;
     var sample_at = uv;
-    let mag = u32(in.mode) & 3u;
-    if mag != 0u && max(length(dx * size), length(dy * size)) <= 1. {
+    if mag != 0u && footprint <= 1. {
         let f = fract(pixel - 0.5);
         var t = clamp((f - 0.5) * 2. + 0.5, vec2f(0.), vec2f(1.));
         if mag == 2u { t = smoothstep(vec2f(0.), vec2f(1.), f); }
@@ -56,9 +75,8 @@ struct Surface {
         sample_at += (t - f) / size;
     }
     let c = textureSampleGrad(surface, filtering, sample_at, dx, dy) * in.color;
-    if !alpha_pass(c.a, u32(in.fog_test.a)) { discard; }
-    var rgb = c.rgb;
-    let m = in.material;
+    if ((mode & 8u) != 0u && c.a < 0.1) || !alpha_pass(c.a, u32(in.fog_test.a)) { discard; }
+    var rgb = c.rgb * shade;
     let high = max(max(c.r, c.g), c.b);
     if in.dye.w == 1. {
         rgb = in.dye.rgb * high;
@@ -74,6 +92,7 @@ struct Surface {
     // even on devices without sampleable combined depth/stencil attachments.
     let bits = u32(round(in.pos.z * 16777215.));
     let packed = vec3f(vec3u(bits, bits >> 8u, bits >> 16u) & vec3u(255u)) / 255.;
+    let flags = ((mode >> 2u) & 1u) | ((mode >> 3u) & 2u);
     return Surface(vec4f(mix(rgb, in.fog_test.rgb, in.tex.z), c.a),
-                   vec4f(packed, select(0., 1., in.mode >= 4.)));
+                   vec4f(packed, f32(flags) / 255.));
 }

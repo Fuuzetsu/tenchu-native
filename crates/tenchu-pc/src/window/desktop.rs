@@ -14,17 +14,12 @@ impl Startup {
     }
 }
 
-fn run_events(events: EventLoop<()>, app: &mut impl ApplicationHandler) -> Result<()> {
+#[cfg(not(target_os = "android"))]
+fn run_events(events: &mut EventLoop<()>, app: &mut impl ApplicationHandler) -> Result<()> {
     // The chooser exits its loop to hand control back to startup. Only
     // run_app_on_demand clears that exit request before dispatching again.
-    #[cfg(not(target_os = "android"))]
-    {
-        use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
-        let mut events = events;
-        events.run_app_on_demand(app).map_err(|e| e.to_string())
-    }
-    #[cfg(target_os = "android")]
-    events.run_app(app).map_err(|e| e.to_string())
+    use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
+    events.run_app_on_demand(app).map_err(|e| e.to_string())
 }
 
 impl Destination {
@@ -221,6 +216,10 @@ impl Current {
     }
 
     pub(super) fn run(self, event_loop: EventLoop<()>) -> Result<()> {
+        // EGL teardown still uses the Wayland display owned by winit. Keep
+        // the event loop alive until every game and GPU handle has dropped.
+        #[cfg(not(target_os = "android"))]
+        let mut event_loop = event_loop;
         let mut desktop = Desktop {
             current: self,
             proxy: event_loop.create_proxy(),
@@ -228,7 +227,12 @@ impl Current {
         let result = crate::diagnostics::crash::run_app(
             &mut desktop,
             |desktop| {
-                run_events(event_loop, desktop)?;
+                #[cfg(not(target_os = "android"))]
+                run_events(&mut event_loop, desktop)?;
+                #[cfg(target_os = "android")]
+                event_loop
+                    .run_app(&mut *desktop)
+                    .map_err(|e| e.to_string())?;
                 let error = match &desktop.current {
                     Self::Gaisen(app) => &app.error,
                     Self::Darkness(app) => &app.error,
@@ -307,7 +311,7 @@ impl ApplicationHandler for Desktop {
 mod tests {
     use super::*;
     use crate::storage::UserFile;
-    use winit::platform::x11::EventLoopBuilderExtX11;
+    use winit::platform::{wayland::ActiveEventLoopExtWayland, x11::EventLoopBuilderExtX11};
 
     struct Titles {
         current: Current,
@@ -324,13 +328,17 @@ mod tests {
             );
             self.current.handler().resumed(events);
             let initial = self.current.window().unwrap();
-            assert_eq!(
-                initial.inner_size(),
-                GAME_WINDOW_SIZE.to_physical::<u32>(initial.scale_factor())
-            );
+            // A tiling Wayland compositor chooses the initial dimensions
+            // and may ignore a client's resize request entirely.
             let resized = winit::dpi::PhysicalSize::new(1120, 684);
-            let _ = initial.request_inner_size(resized);
-            assert_eq!(initial.inner_size(), resized);
+            if !events.is_wayland() {
+                assert_eq!(
+                    initial.inner_size(),
+                    GAME_WINDOW_SIZE.to_physical::<u32>(initial.scale_factor())
+                );
+                let _ = initial.request_inner_size(resized);
+                assert_eq!(initial.inner_size(), resized);
+            }
             let kurenai = std::env::var_os("TENCHU_KURENAI_DISC").map(|_| Destination::Kurenai);
             for target in [
                 Some(Destination::Gaisen),
@@ -340,16 +348,17 @@ mod tests {
                 Some(Destination::Tenchu2),
                 Some(Destination::Darkness),
                 kurenai,
+                std::env::var_os("TENCHU_TAIZEN_DISC").map(|_| Destination::Taizen),
             ]
             .into_iter()
             .flatten()
             {
                 self.current.switch(events, &self.proxy, target).unwrap();
-                assert_eq!(
-                    self.current.window().unwrap().inner_size(),
-                    resized,
-                    "{target:?}"
-                );
+                let size = self.current.window().unwrap().inner_size();
+                assert!(size.width > 0 && size.height > 0, "{target:?}");
+                if !events.is_wayland() {
+                    assert_eq!(size, resized, "{target:?}");
+                }
                 assert!(
                     self.window.upgrade().is_none(),
                     "The previous game kept its window"
@@ -508,7 +517,7 @@ mod tests {
             window: Default::default(),
             done: false,
         };
-        run_events(events, &mut titles)?;
+        run_events(&mut events, &mut titles)?;
         assert!(titles.done);
         assert_eq!(before, saved());
         Ok(())

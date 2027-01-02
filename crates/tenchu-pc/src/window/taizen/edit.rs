@@ -368,7 +368,8 @@ impl Session {
             Control::Integer => s.integer_scale = toggle(s.integer_scale),
             Control::Resolution => {
                 s.resolution = if delta.is_some() {
-                    cycle(s.resolution, &[1, 2, 3], by)
+                    (s.resolution_index() as i32 + by)
+                        .rem_euclid(settings::taizen::SIZES.len() as i32) as u8
                 } else {
                     1
                 }

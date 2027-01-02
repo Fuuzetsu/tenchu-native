@@ -11,14 +11,82 @@ use tenchu_taizen::{
     render::{Frame, Options},
 };
 
+#[derive(Clone, Copy)]
+pub(super) struct Viewport {
+    window: [usize; 2],
+    limit: usize,
+}
+
+impl Default for Viewport {
+    fn default() -> Self {
+        Self {
+            window: [WIDTH, HEIGHT],
+            limit: tenchu_taizen::render::MAX_DIMENSION,
+        }
+    }
+}
+
+impl Viewport {
+    fn size(self, s: &Settings, split: bool) -> [usize; 2] {
+        if s.retro {
+            return [WIDTH, HEIGHT];
+        }
+        let scale = s.taizen.resolution_index();
+        let views = if split { 2 } else { 1 };
+        let max_width = (self.limit / views).max(1);
+        if scale != 0 && WIDTH * scale <= max_width {
+            return [WIDTH * scale, HEIGHT * scale];
+        }
+        let [w, h] = if scale == 0 {
+            [
+                (self.window[0] / views).clamp(1, max_width),
+                self.window[1].clamp(1, self.limit),
+            ]
+        } else {
+            [max_width, self.limit]
+        };
+        // PSP coordinates cover 480 × 272. Fit the widescreen image using
+        // physical pixels, including fractional PSP scales and odd windows.
+        if w * HEIGHT > h * WIDTH {
+            [((h * WIDTH + HEIGHT / 2) / HEIGHT).max(1), h]
+        } else {
+            [w, ((w * HEIGHT + WIDTH / 2) / WIDTH).max(1)]
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Surface {
+    first: egui::TextureId,
+    second: Option<egui::TextureId>,
+    pub size: egui::Vec2,
+}
+
+struct Scene<'a> {
+    game: &'a Game,
+    world: &'a World,
+    camera: Option<Lens>,
+    photo: bool,
+    movable: Option<Vec3>,
+}
+
+fn side_by_side([w, h]: [usize; 2], left: &[u8], right: &[u8]) -> ([usize; 2], Vec<u8>) {
+    let mut both = Vec::with_capacity(left.len() + right.len());
+    for (a, b) in left.chunks_exact(w * 4).zip(right.chunks_exact(w * 4)) {
+        both.extend_from_slice(a);
+        both.extend_from_slice(b);
+    }
+    ([w * 2, h], both)
+}
+
 #[derive(Default)]
 pub(super) struct Benchmark {
-    samples: Vec<(u16, f32)>,
+    samples: Vec<(u16, f32, bool)>,
     pending: Vec<u16>,
 }
 impl Session {
-    pub(super) fn benchmark_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label("Compare presets using the software renderer and image effects. Live GPU rendering at 2× and 3× can be faster.");
+    pub(super) fn benchmark_ui(&mut self, ui: &mut egui::Ui, gpu: &egui_wgpu::RenderState) {
+        ui.label("Compare presets on the current view at the selected rendering resolution. Times exclude the menu and display scaling.");
         ui.weak(&self.panel.artwork_status);
         if !self.game.playing() {
             ui.weak("Start a mission to benchmark the current scene.");
@@ -38,26 +106,40 @@ impl Session {
             let mut s = self.settings.clone();
             s.retro = false;
             s.graphics.set_preset(index);
+            let size = self.viewport.size(&s, self.split());
+            let scene = self.scene(0);
+            let mut renderer = None;
+            let mut draw = || {
+                if let Some((frame, env)) = scene.batches(gpu, &s, &self.artwork, size) {
+                    let render = renderer.get_or_insert_with(|| gpu::Renderer::new(&gpu.device));
+                    render.render(
+                        &gpu.device,
+                        &gpu.queue,
+                        &frame,
+                        size.map(|n| n as u32),
+                        env.as_ref(),
+                    );
+                    gpu.device.poll(wgpu::Maintain::Wait);
+                } else {
+                    std::hint::black_box(scene.render(&s, &self.artwork, size));
+                }
+            };
+            draw();
             let before = Instant::now();
             for _ in 0..3 {
-                std::hint::black_box(render(
-                    &self.game,
-                    &s,
-                    &self.artwork,
-                    &self.world,
-                    None,
-                    false,
-                    None,
-                ));
+                draw();
             }
-            self.benchmark
-                .samples
-                .push((index, before.elapsed().as_secs_f32() * 1000. / 3.));
+            let ms = before.elapsed().as_secs_f32() * 1000. / 3.;
+            self.benchmark.samples.push((index, ms, renderer.is_some()));
             ui.ctx().request_repaint();
         }
-        for (index, ms) in self.benchmark.samples.clone() {
+        for (index, ms, hardware) in self.benchmark.samples.clone() {
             ui.horizontal(|ui| {
-                ui.label(format!("{}    {ms:.1} ms", presets::NAMES[index as usize]));
+                let path = if hardware { "GPU" } else { "CPU" };
+                ui.label(format!(
+                    "{}    {ms:.1} ms ({path})",
+                    presets::NAMES[index as usize]
+                ));
                 if ui.button("Apply").clicked() {
                     self.settings.graphics.set_preset(index);
                     self.settings.retro = false;
@@ -69,130 +151,127 @@ impl Session {
             });
         }
     }
-    pub(super) fn pixels(&self) -> ([usize; 2], Vec<u8>) {
-        let s = &self.settings;
-        let scale = scale(s);
-        let size = [WIDTH * scale, HEIGHT * scale];
+    pub(super) fn fit_window(&mut self, pixels: egui::Vec2, limit: u32) {
+        let previous = self.render_size();
+        self.viewport = Viewport {
+            window: [pixels.x.round() as usize, pixels.y.round() as usize],
+            limit: (limit as usize).clamp(1, tenchu_taizen::render::MAX_DIMENSION),
+        };
+        self.update |= self.render_size() != previous;
+    }
+
+    fn split(&self) -> bool {
+        self.peer.is_some() && self.room.is_none()
+    }
+
+    fn render_size(&self) -> [usize; 2] {
+        self.viewport.size(&self.settings, self.split())
+    }
+
+    fn scene(&self, index: usize) -> Scene<'_> {
         if let Some(r) = &self.room {
-            return (
-                size,
-                render(
-                    &r.games[r.slot],
-                    s,
-                    &self.artwork,
-                    &r.world,
-                    None,
-                    false,
-                    None,
-                ),
-            );
-        }
-        if let Some(frame) = self.media.frame() {
-            return ([WIDTH, HEIGHT], frame.to_vec());
-        }
-        let lens = self
-            .debug
-            .camera
-            .or(self.debug.follow_camera)
-            .map(|_| self.lens());
-        let image = render(
-            &self.game,
-            s,
-            &self.artwork,
-            &self.world,
-            lens,
-            self.debug.photo_mode,
-            self.debug.light_at(self.lens().eye),
-        );
-        if let Some(peer) = &self.peer {
-            let other = render(
-                peer,
-                s,
-                &self.artwork,
-                &self.partner_world,
-                None,
-                self.debug.photo_mode,
-                None,
-            );
-            let mut both = Vec::with_capacity(image.len() * 2);
-            for (a, b) in image
-                .chunks_exact(size[0] * 4)
-                .zip(other.chunks_exact(size[0] * 4))
-            {
-                both.extend_from_slice(a);
-                both.extend_from_slice(b);
+            Scene {
+                game: &r.games[r.slot],
+                world: &r.world,
+                camera: None,
+                photo: false,
+                movable: None,
             }
-            ([size[0] * 2, size[1]], both)
+        } else if index == 1 {
+            Scene {
+                game: self.peer.as_ref().unwrap(),
+                world: &self.partner_world,
+                camera: None,
+                photo: self.debug.photo_mode,
+                movable: None,
+            }
         } else {
-            (size, image)
+            Scene {
+                game: &self.game,
+                world: &self.world,
+                camera: self
+                    .debug
+                    .camera
+                    .or(self.debug.follow_camera)
+                    .map(|_| self.lens()),
+                photo: self.debug.photo_mode,
+                movable: self.debug.light_at(self.lens().eye),
+            }
         }
     }
+    pub(super) fn pixels(&self) -> ([usize; 2], Vec<u8>) {
+        if self.room.is_none()
+            && let Some(frame) = self.media.frame()
+        {
+            return ([WIDTH, HEIGHT], frame.to_vec());
+        }
+        let size = self.render_size();
+        let render = |i| self.scene(i).render(&self.settings, &self.artwork, size);
+        let left = render(0);
+        if self.split() {
+            side_by_side(size, &left, &render(1))
+        } else {
+            (size, left)
+        }
+    }
+
+    pub(super) fn gpu_pixels(&self, gpu: &egui_wgpu::RenderState) -> Result<([usize; 2], Vec<u8>)> {
+        let size = self.render_size();
+        let read = |i: usize| {
+            crate::capture::read_pixels(
+                &gpu.device,
+                &gpu.queue,
+                self.gpu[i].as_ref().unwrap().image(),
+            )
+        };
+        let first = read(0)?;
+        Ok(if self.split() {
+            side_by_side(size, &first, &read(1)?)
+        } else {
+            (size, first)
+        })
+    }
+
     pub(super) fn prepare_surface(&mut self, gpu: &egui_wgpu::RenderState) {
         if !self.update && !self.capture && (self.surface.is_some() || self.texture.is_some()) {
             return;
         }
         self.surface = None;
+        if self.media.frame().is_some() {
+            return;
+        }
+        let size = self.render_size();
+        let split = self.split();
+        if !split && let Some(renderer) = self.gpu[1].take() {
+            renderer.release(gpu);
+        }
         let s = &self.settings;
-        let scale = scale(s);
-        if self.capture || self.peer.is_some() || self.media.frame().is_some() || s.retro {
-            return;
-        }
-        let (game, world, custom) = if let Some(room) = &self.room {
-            (&room.games[room.slot], &room.world, None)
-        } else {
-            (
-                &self.game,
-                &self.world,
-                self.debug
-                    .camera
-                    .or(self.debug.follow_camera)
-                    .map(|_| self.lens()),
-            )
-        };
-        let g = &s.graphics;
-        let active = game.playing() && !game.menu_controls();
-        if scale == 1 && (!active || !g.interpolation && g.fog && g.fog_distance <= 100) {
-            return;
-        }
-        let flags = gpu.adapter.get_downlevel_capabilities().flags;
-        if !flags.contains(wgpu::DownlevelFlags::INDEPENDENT_BLEND) {
-            return;
-        }
-        if active
-            && (g.post.enabled
-                || g.sky.scenery()
-                || g.weather.mode != settings::WeatherMode::Original
-                || g.surface_detail != 0)
-        {
-            return;
-        }
-        let (mut options, lens) = frame_options(game, s, world, custom, self.debug.photo_mode);
-        if !flags.contains(wgpu::DownlevelFlags::ANISOTROPIC_FILTERING) {
-            options.anisotropy = 1;
-        }
-        let empty = Artwork::default();
-        let art = if g.asset_pack { &self.artwork } else { &empty };
-        if let Some(frame) = game.render_batches(art, options)
-            && gpu::Renderer::supported(&gpu.device, &frame)
-        {
-            let size = [(WIDTH * scale) as u32, (HEIGHT * scale) as u32];
-            let environment = if active {
-                let movable = self.debug.light_at(lens.eye);
-                let Some(environment) =
-                    environment::gpu_environment(game, lens, g, world, movable, size)
-                else {
-                    return;
-                };
-                Some(environment)
-            } else {
-                None
+        let mut ids = [egui::TextureId::default(); 2];
+        for (i, id) in ids.iter_mut().take(if split { 2 } else { 1 }).enumerate() {
+            let scene = self.scene(i);
+            let Some((frame, environment)) = scene.batches(gpu, s, &self.artwork, size) else {
+                return;
             };
-            let renderer = self
-                .gpu
-                .get_or_insert_with(|| gpu::Renderer::new(&gpu.device));
-            let id = renderer.present(gpu, &frame, size, s.taizen.smooth, environment.as_ref());
-            self.surface = Some((id, egui::vec2(size[0] as f32, size[1] as f32)));
-            self.update = false;
+            let renderer = self.gpu[i].get_or_insert_with(|| gpu::Renderer::new(&gpu.device));
+            *id = renderer.present(
+                gpu,
+                &frame,
+                size.map(|n| n as u32),
+                s.taizen.smooth && !self.settings.retro,
+                environment.as_ref(),
+            );
+        }
+        self.surface = Some(Surface {
+            first: ids[0],
+            second: split.then_some(ids[1]),
+            size: egui::vec2(size[0] as f32 * if split { 2. } else { 1. }, size[1] as f32),
+        });
+        self.update = false;
+        if std::mem::take(&mut self.capture) {
+            let result = self
+                .gpu_pixels(gpu)
+                .and_then(|(size, pixels)| command::capture(size, &pixels));
+            self.notify(result.map_or_else(|e| e, |_| "Screenshot saved".into()));
         }
     }
     pub(super) fn draw_game(&mut self, ctx: &egui::Context, screen: egui::Rect) {
@@ -220,9 +299,17 @@ impl Session {
             .frame(egui::Frame::NONE.fill(egui::Color32::BLACK))
             .show(ctx, |ui| {
                 let rect = ui.max_rect().intersect(screen);
-                let (id, size) = self.surface.unwrap_or_else(|| {
+                let Surface {
+                    first,
+                    second,
+                    size,
+                } = self.surface.unwrap_or_else(|| {
                     let texture = self.texture.as_ref().unwrap();
-                    (texture.id(), texture.size_vec2())
+                    Surface {
+                        first: texture.id(),
+                        second: None,
+                        size: texture.size_vec2(),
+                    }
                 });
                 let mut factor = (rect.width() / size.x).min(rect.height() / size.y);
                 if self.settings.taizen.integer_scale {
@@ -232,14 +319,25 @@ impl Session {
                     }
                 }
                 let mut area = egui::Rect::from_center_size(rect.center(), size * factor);
-                ui.painter().image(
-                    id,
-                    area,
-                    egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
-                    egui::Color32::WHITE,
-                );
-                if self.peer.is_some() && self.room.is_none() {
-                    area.max.x = area.center().x;
+                let paint = |id, rect| {
+                    ui.painter().image(
+                        id,
+                        rect,
+                        egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
+                        egui::Color32::WHITE,
+                    )
+                };
+                if let Some(peer) = second {
+                    let mut right = area;
+                    right.min.x = area.center().x;
+                    area.max.x = right.min.x;
+                    paint(peer, right);
+                    paint(first, area);
+                } else {
+                    paint(first, area);
+                    if self.split() {
+                        area.max.x = area.center().x;
+                    }
                 }
                 if !self.tools_open()
                     && !self.multiplayer.active()
@@ -285,13 +383,6 @@ impl Session {
             });
     }
 }
-fn scale(s: &Settings) -> usize {
-    if s.retro {
-        1
-    } else {
-        usize::from(s.taizen.resolution.clamp(1, 3))
-    }
-}
 fn tint(g: &Graphics) -> Vec3 {
     let [r, g, b, mode] = settings::blood_palette::uniform(&g.blood, [0.7, 0.015, 0.012]);
     if mode == 0. {
@@ -300,113 +391,166 @@ fn tint(g: &Graphics) -> Vec3 {
         Vec3::new(r, g, b)
     }
 }
-fn frame_options(
-    game: &Game,
-    s: &Settings,
-    w: &World,
-    custom: Option<Lens>,
-    photo: bool,
-) -> (Options, Lens) {
-    let scale = scale(s);
-    let retro = s.retro;
-    let s = s.rendering();
-    let g = &s.graphics;
-    let b = g.blood;
-    let daylight = w.clock.sample(&g.sky, w.alpha());
-    let sun = sun::Frame::new(&g.lighting, daylight);
-    let active = game.playing() && !game.menu_controls() && !game.in_scene();
-    let distance = f32::from(g.fog_distance.max(1)) * 0.01;
-    let phase = w
-        .animation
-        .phase
-        .filter(|_| active && !retro && g.interpolation);
-    let camera = custom.or_else(|| phase.and_then(|a| w.animation.poses.view(a)));
-    let lens = game.display_view(camera.unwrap_or_else(|| game.view()), g.fog, distance);
-    let mut options = Options {
-        cross_confirm: game.menu_controls().then_some(s.taizen.cross_confirm),
-        fog: !game.playing() || g.fog,
-        distance: if game.playing() { distance } else { 1. },
-        scale,
-        ..Default::default()
-    };
-    if active {
-        options = Options {
-            pose: phase.and_then(|a| {
-                w.animation
-                    .poses
-                    .sample(game, a, crate::visuals::interpolation::blend_affine)
-            }),
-            models: if retro || *g == Graphics::default() {
-                Vec::new()
-            } else {
-                w.models(game, lens, g, scale, tint(g))
-            },
-            refinement: g
-                .models
-                .characters
-                .max(g.model_detail)
-                .max(u16::from(g.smooth_models)),
-            scale,
-            magnification: g.magnification,
-            relief: g.surface_detail,
-            relief_strength: f32::from(g.surface_strength) / 50.,
-            mipmaps: g.mipmaps,
-            anisotropy: g.anisotropy,
-            upscale: g.upscale,
-            camera: camera.map(|_| lens.matrix()),
-            free_camera: custom.is_some(),
-            bilinear: g.bilinear,
-            textures: g.textures,
-            shading: g.shading,
-            fog: g.fog,
-            distance,
-            shadows: g.blob_shadows,
-            hud: s.show_hud && !photo,
-            cross_confirm: None,
-            light: sun.settings.enabled.then_some((
-                sun.direction * Vec3::new(1., -1., -1.),
-                sun.color * sun.strength,
-                sun.ambient,
-            )),
-            blood: [
-                b.ground.uses_original(),
-                b.hit.uses_original(),
-                b.death.uses_original(),
-            ],
-            blood_color: (b.palette > 1).then(|| tint(g)),
+impl Scene<'_> {
+    fn frame_options(&self, s: &Settings, size: [usize; 2]) -> (Options, Lens) {
+        let Scene {
+            game,
+            world: w,
+            camera: custom,
+            photo,
+            ..
+        } = *self;
+        let retro = s.retro;
+        let s = s.rendering();
+        let g = &s.graphics;
+        let b = g.blood;
+        let daylight = w.clock.sample(&g.sky, w.alpha());
+        let sun = sun::Frame::new(&g.lighting, daylight);
+        let active = game.playing() && !game.menu_controls() && !game.in_scene();
+        let distance = f32::from(g.fog_distance.max(1)) * 0.01;
+        let phase = w
+            .animation
+            .phase
+            .filter(|_| active && !retro && g.interpolation);
+        let camera = custom.or_else(|| phase.and_then(|a| w.animation.poses.view(a)));
+        let lens = game.display_view(camera.unwrap_or_else(|| game.view()), g.fog, distance);
+        let mut options = Options {
+            cross_confirm: game.menu_controls().then_some(s.taizen.cross_confirm),
+            fog: !game.playing() || g.fog,
+            distance: if game.playing() { distance } else { 1. },
+            size,
+            ..Default::default()
         };
-    }
-    (options, lens)
-}
-
-fn render(
-    game: &Game,
-    s: &Settings,
-    art: &Artwork,
-    w: &World,
-    custom: Option<Lens>,
-    photo: bool,
-    movable: Option<Vec3>,
-) -> Vec<u8> {
-    let (options, lens) = frame_options(game, s, w, custom, photo);
-    let retro = s.retro;
-    let active = game.playing() && !game.menu_controls();
-    let s = s.rendering();
-    let g = &s.graphics;
-    let daylight = w.clock.sample(&g.sky, w.alpha());
-    let blank = Artwork::default();
-    game.render_frame(if g.asset_pack { art } else { &blank }, options, |mut f| {
-        if active && !retro && lens.world().is_finite() {
-            let mut layer = Layer {
-                frame: &mut f,
-                clip: lens.world() * Mat4::from_scale(Vec3::splat(0.1)),
+        if active {
+            options = Options {
+                pose: phase.and_then(|a| {
+                    w.animation
+                        .poses
+                        .sample(game, a, crate::visuals::interpolation::blend_affine)
+                }),
+                models: if retro || *g == Graphics::default() {
+                    Vec::new()
+                } else {
+                    w.models(game, lens, g, size, tint(g))
+                },
+                refinement: g
+                    .models
+                    .characters
+                    .max(g.model_detail)
+                    .max(u16::from(g.smooth_models)),
+                size,
+                magnification: g.magnification,
+                relief: g.surface_detail,
+                relief_strength: f32::from(g.surface_strength) / 50.,
+                mipmaps: g.mipmaps,
+                anisotropy: g.anisotropy,
+                upscale: g.upscale,
+                camera: camera.map(|_| lens.matrix()),
+                free_camera: custom.is_some(),
+                bilinear: g.bilinear,
+                textures: g.textures,
+                shading: g.shading,
+                fog: g.fog,
+                distance,
+                shadows: g.blob_shadows,
+                hud: s.show_hud && !photo,
+                cross_confirm: None,
+                light: sun.settings.enabled.then_some((
+                    sun.direction * Vec3::new(1., -1., -1.),
+                    sun.color * sun.strength,
+                    sun.ambient,
+                )),
+                blood: [
+                    b.ground.uses_original(),
+                    b.hit.uses_original(),
+                    b.death.uses_original(),
+                ],
+                blood_color: (b.palette > 1).then(|| tint(g)),
             };
-            let lights = scene_lights(game, lens, g, movable);
-            layer.environment(lens, g, w, daylight, &lights);
-            layer.effects(g, w, game.blood_enabled(), layer.clip);
-            layer.post(g);
         }
-    })
+        (options, lens)
+    }
+
+    fn batches(
+        &self,
+        gpu: &egui_wgpu::RenderState,
+        s: &Settings,
+        art: &Artwork,
+        size: [usize; 2],
+    ) -> Option<(
+        tenchu_taizen::render::batches::Batches,
+        Option<gpu::Environment>,
+    )> {
+        let game = self.game;
+        let g = &s.graphics;
+        let active = !s.retro && game.playing() && !game.menu_controls();
+        let (mut options, lens) = self.frame_options(s, size);
+        let flags = gpu.adapter.get_downlevel_capabilities().flags;
+        if !flags.contains(wgpu::DownlevelFlags::INDEPENDENT_BLEND) {
+            return None;
+        }
+        if !flags.contains(wgpu::DownlevelFlags::ANISOTROPIC_FILTERING) {
+            options.anisotropy = 1;
+        }
+        let empty = Artwork::default();
+        let frame = game.render_batches(
+            if !s.retro && g.asset_pack {
+                art
+            } else {
+                &empty
+            },
+            options,
+        )?;
+        if !gpu::Renderer::supported(&gpu.device, &frame) {
+            return None;
+        }
+        let environment = if active && lens.world().is_finite() {
+            Some(environment::gpu_environment(
+                game,
+                lens,
+                g,
+                self.world,
+                self.movable,
+                size.map(|v| v as u32),
+            )?)
+        } else {
+            None
+        };
+        if let Some(image) = environment.as_ref().and_then(|e| e.panorama.as_ref())
+            && image.size.into_iter().max()? > gpu.device.limits().max_texture_dimension_2d
+        {
+            return None;
+        }
+        Some((frame, environment))
+    }
+
+    fn render(&self, s: &Settings, art: &Artwork, size: [usize; 2]) -> Vec<u8> {
+        let Scene {
+            game,
+            world: w,
+            movable,
+            ..
+        } = *self;
+        let (options, lens) = self.frame_options(s, size);
+        let retro = s.retro;
+        let active = game.playing() && !game.menu_controls();
+        let s = s.rendering();
+        let g = &s.graphics;
+        let daylight = w.clock.sample(&g.sky, w.alpha());
+        let blank = Artwork::default();
+        game.render_frame(if g.asset_pack { art } else { &blank }, options, |mut f| {
+            if active && !retro && lens.world().is_finite() {
+                let mut layer = Layer {
+                    frame: &mut f,
+                    clip: lens.world() * Mat4::from_scale(Vec3::splat(0.1)),
+                };
+                let lights = scene_lights(game, lens, g, movable);
+                layer.environment(lens, g, w, daylight, &lights);
+                layer.effects(g, w, game.blood_enabled(), layer.clip);
+                layer.post(g);
+            }
+        })
+    }
 }
 fn scene_lights(game: &Game, lens: Lens, g: &Graphics, movable: Option<Vec3>) -> Vec<Vec3> {
     let mut lights = Vec::new();
@@ -830,4 +974,28 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[test]
+fn native_fits_widescreen_and_each_split_view_in_physical_pixels() {
+    let mut s = Settings::default();
+    s.taizen.resolution = 0;
+    let mut view = Viewport {
+        window: [1920, 1080],
+        limit: 8192,
+    };
+    assert_eq!(view.size(&s, false), [1906, 1080]);
+    assert_eq!(view.size(&s, true), [960, 544]);
+    view.window = [3440, 1440];
+    assert_eq!(view.size(&s, false), [2541, 1440]);
+    view.window = [1001, 900];
+    assert_eq!(view.size(&s, true), [500, 283]);
+    view.window = [0, 0];
+    assert_eq!(view.size(&s, false), [1, 1]);
+    s.taizen.resolution = 8;
+    assert_eq!(view.size(&s, false), [3840, 2176]);
+    view.limit = 2048;
+    assert_eq!(view.size(&s, true), [1024, 580]);
+    s.retro = true;
+    assert_eq!(view.size(&s, true), [480, 272]);
 }

@@ -5,7 +5,15 @@ use glam::{Vec2, Vec4};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Primitive {
+    Points,
+    Lines,
+    Triangles,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Pipeline {
+    pub primitive: Primitive,
     pub depth: Option<u32>,
     pub write_depth: bool,
     pub stencil: Option<(u32, u32)>,
@@ -44,35 +52,48 @@ impl Game {
 
 impl Raster<'_> {
     pub(super) fn batch(&mut self, vertices: &[Vertex]) {
+        let relief = self.relief();
         let batches = self.batches.as_mut().unwrap();
         let r = &self.reg;
-        let screen = r[0x12] & 0x800000 != 0;
+        let imported = self.material.is_some();
+        let screen = !imported && r[0x12] & 0x800000 != 0;
         let textured = screen || self.options.textures;
-        let texture = if textured && r[0x1e] != 0 && self.tex.base != 0 {
-            self.active_levels.as_ref()
+        let texture = if !textured {
+            None
+        } else if imported {
+            self.material
+        } else if r[0x1e] != 0 && self.tex.base != 0 {
+            let Some(levels) = &self.active_levels else {
+                batches.unsupported = true;
+                return;
+            };
+            Some(levels)
         } else {
             None
         };
-        if self.material.is_some()
-            || textured && r[0x1e] != 0 && self.tex.base != 0 && texture.is_none()
-        {
-            batches.unsupported = true;
-            return;
-        }
         let pipeline = Pipeline {
+            primitive: match vertices.len() {
+                1 => Primitive::Points,
+                2 => Primitive::Lines,
+                _ => Primitive::Triangles,
+            },
             depth: (r[0x23] != 0).then_some(r[0xde]),
             write_depth: r[0x23] != 0 && r[0xe7] == 0,
             stencil: (r[0x24] != 0).then_some((r[0xdc], r[0xdd] >> 16 & 7)),
             blend: (r[0x21] != 0).then_some((r[0xdf], r[0xe0], r[0xe1])),
         };
-        let flags = (self.tex.clamp & 1)
-            | ((self.tex.clamp >> 7) & 2)
-            | (u32::from(!screen && self.options.bilinear) << 2)
-            | if !screen && self.options.bilinear && self.options.mipmaps {
-                u32::from(self.options.anisotropy.clamp(1, 16)) << 3
-            } else {
-                0
-            };
+        let flags = if imported {
+            0
+        } else {
+            (self.tex.clamp & 1)
+                | ((self.tex.clamp >> 7) & 2)
+                | (u32::from(!screen && self.options.bilinear) << 2)
+                | if !screen && self.options.bilinear && self.options.mipmaps {
+                    u32::from(self.options.anisotropy.clamp(1, 16)) << 3
+                } else {
+                    0
+                }
+        };
         let start = batches.vertices.len() as u32;
         let end = start + vertices.len() as u32;
         if Some(batches.draws.len()) != batches.overlay
@@ -95,7 +116,11 @@ impl Raster<'_> {
             });
         }
         let scale = Vec2::new(2. / self.width as f32, -2. / self.height as f32);
-        let size = Vec2::new(self.tex.width as f32, self.tex.height as f32).max(Vec2::ONE);
+        let size = if imported {
+            Vec2::ONE
+        } else {
+            Vec2::new(self.tex.width as f32, self.tex.height as f32).max(Vec2::ONE)
+        };
         let fog = rgba(r[0xcf]).truncate();
         let test = if r[0x22] != 0 { r[0xdb] } else { 1 };
         let mut material = Vec4::ZERO;
@@ -118,13 +143,35 @@ impl Raster<'_> {
                 material = center.extend(0.);
                 dye = m.color.extend(3.);
             }
+        } else if !screen && !imported && texture.is_some() && relief {
+            // The height gradient and parallax displacement are in original
+            // texture coordinates, even when the material has an HD page.
+            let strength = self.options.relief_strength;
+            let light = self.options.light.map_or(self.light, |l| l.0);
+            material = Vec4::from((size.recip(), light.truncate() * strength));
+            dye = Vec4::new(
+                1. / self.width as f32,
+                1. / self.height as f32,
+                if self.options.relief > 1 {
+                    3. * strength
+                } else {
+                    0.
+                },
+                4.,
+            );
         }
-        let mag = if screen || !self.options.bilinear {
+        let mag = if screen || imported || !self.options.bilinear {
             0
         } else {
             self.options.magnification
         };
-        let mode = f32::from(mag) + if self.surface { 4. } else { 0. };
+        let scenery =
+            self.part.is_none() && !screen && pipeline.write_depth && pipeline.blend.is_none();
+        let mode = f32::from(
+            mag | (u16::from(self.surface) << 2)
+                | (u16::from(imported && textured) << 3)
+                | (u16::from(scenery) << 4),
+        );
         batches.vertices.extend(vertices.iter().map(|v| {
             let pos = v.position;
             let p = pos.truncate().truncate() * scale + Vec2::new(-1., 1.);

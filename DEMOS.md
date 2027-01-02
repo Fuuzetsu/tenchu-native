@@ -1,5 +1,13 @@
 # Native feature showcase
 
+In [Shinobi Taizen](docs/taizen.md), open Mission 16 from **F6** and
+choose **Modern High** or **Modern Ultra**. Set **F1 → Graphics →
+Rendering resolution** to **Native** and resize the window. **FPS and
+tick counter** shows the actual drawing size. With the Taizen HD pack
+installed, pause with **F3** and toggle **Replacement artwork** to
+compare a costume at the same resolution. Try 480 × 272 to see how
+much texture detail the original resolution can show.
+
 For [Kurenai](docs/kurenai.md), use **F6 → Missions → Stage 00** to open a
 practice copy of the stage. Set **F1 → Weather** to **Snow** and enable
 **Snow footprints**. Walk from the covered passage into the courtyard

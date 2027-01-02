@@ -7,10 +7,10 @@ use winit::{
 };
 use winit::{event_loop::ActiveEventLoop, window::Window};
 
+#[cfg(not(target_os = "android"))]
 pub(crate) trait Content {
     /// Return true to dismiss the window.
     fn paint(&mut self, ctx: &egui::Context) -> bool;
-    #[cfg(not(target_os = "android"))]
     fn about_to_wait(&mut self, _window: &Window, _events: &ActiveEventLoop) {}
 }
 
@@ -74,7 +74,7 @@ impl ApplicationHandler for Dialog<'_> {
         }
         match event {
             WindowEvent::CloseRequested => events.exit(),
-            WindowEvent::RedrawRequested => match view.draw(self.content) {
+            WindowEvent::RedrawRequested => match view.draw(|ctx, _| self.content.paint(ctx)) {
                 Ok(false) => {}
                 Ok(true) => events.exit(),
                 Err(error) => {
@@ -164,10 +164,6 @@ impl View {
         })
     }
 
-    pub(crate) fn gpu(&self) -> &egui_wgpu::RenderState {
-        &self.gpu
-    }
-
     pub(crate) fn set_vsync(&mut self, enabled: bool) {
         if enabled != self.vsync {
             self.vsync = enabled;
@@ -175,7 +171,10 @@ impl View {
         }
     }
 
-    pub(crate) fn draw(&mut self, content: &mut dyn Content) -> tenchu_assets::Result<bool> {
+    pub(crate) fn draw(
+        &mut self,
+        mut paint: impl FnMut(&egui::Context, &egui_wgpu::RenderState) -> bool,
+    ) -> tenchu_assets::Result<bool> {
         let size: [u32; 2] = self.window.inner_size().into();
         if size.contains(&0) {
             return Ok(false);
@@ -210,7 +209,7 @@ impl View {
         let ctx = self.input.egui_ctx().clone();
         let mut close = false;
         let output = ctx.run(self.input.take_egui_input(&self.window), |ctx| {
-            close = content.paint(ctx);
+            close = paint(ctx, &self.gpu);
         });
         if output
             .viewport_output

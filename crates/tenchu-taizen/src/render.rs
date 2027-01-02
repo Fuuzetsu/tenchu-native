@@ -81,7 +81,7 @@ pub struct Options {
     pub mipmaps: bool,
     pub anisotropy: u16,
     pub upscale: u16,
-    pub scale: usize,
+    pub size: [usize; 2],
     pub camera: Option<Mat4>,
     pub free_camera: bool,
     pub bilinear: bool,
@@ -108,7 +108,7 @@ impl Default for Options {
             mipmaps: false,
             anisotropy: 1,
             upscale: 1,
-            scale: 1,
+            size: [WIDTH, HEIGHT],
             camera: None,
             free_camera: false,
             bilinear: false,
@@ -136,6 +136,7 @@ pub struct Frame<'a> {
 
 pub const WIDTH: usize = 480;
 pub const HEIGHT: usize = 272;
+pub const MAX_DIMENSION: usize = 8192;
 
 #[derive(Default, Clone, Copy)]
 struct Vertex {
@@ -231,7 +232,7 @@ impl Texture {
         rgba(word(bytes, self.palette + idx * 4))
     }
 }
-type Levels = Arc<[Image]>;
+pub(crate) type Levels = Arc<[Image]>;
 
 #[derive(Default)]
 pub(crate) struct Cache {
@@ -354,9 +355,10 @@ struct Raster<'a> {
     surface: bool,
     water: Vec<bool>,
     scenery: Vec<bool>,
+    scale: Vec2,
     width: usize,
     height: usize,
-    material: Option<&'a Image>,
+    material: Option<&'a Levels>,
     replacements: Option<&'a dyn Replacements>,
     export: Option<Artwork>,
     selected: Option<Arc<Image>>,
@@ -424,8 +426,7 @@ impl Raster<'_> {
 }
 impl<'a> Raster<'a> {
     fn new(game: &'a Game, mem: &'a [u8], mut options: Options, hardware: bool) -> Self {
-        options.scale = options.scale.clamp(1, 3);
-        let (width, height) = (WIDTH * options.scale, HEIGHT * options.scale);
+        let [width, height] = options.size.map(|n| n.clamp(1, MAX_DIMENSION));
         let pixels = if hardware { 0 } else { width * height };
         let mut reg = [0; 256];
         reg[0x55] = 0xffffff;
@@ -454,6 +455,7 @@ impl<'a> Raster<'a> {
             surface: false,
             water: vec![false; pixels],
             scenery: vec![false; pixels],
+            scale: Vec2::new(width as f32 / WIDTH as f32, height as f32 / HEIGHT as f32),
             width,
             height,
             material: None,
@@ -836,7 +838,7 @@ impl<'a> Raster<'a> {
         let normal = (fmt >> 5) & 3;
         let mut dir = if normal == 0 { Vec3::ZERO } else { xyz(normal) };
         let mut pos = xyz((fmt >> 7) & 3).extend(1.);
-        let mut local = Vec3::ZERO;
+        let local;
         let mut fog = 0.;
         if !screen {
             if kind != 0 {
@@ -876,8 +878,9 @@ impl<'a> Raster<'a> {
             }
             fog = self.fog(pos.w);
         } else {
-            pos.x *= self.options.scale as f32;
-            pos.y *= self.options.scale as f32;
+            local = pos.truncate();
+            pos.x *= self.scale.x;
+            pos.y *= self.scale.y;
         }
         (
             Vertex {
@@ -907,10 +910,9 @@ impl<'a> Raster<'a> {
     // the opaque center of the Cross from the original disc, then address the
     // chosen tile in either the original texture or its replacement.
     fn prompt_offset(&self, a: Vertex, b: Vertex, cross: bool) -> f32 {
-        let size = self.options.scale as f32;
-        if a.position.y != 240. * size
-            || b.position.y != 272. * size
-            || b.position.x - a.position.x != 32. * size
+        if a.local.y != 240.
+            || b.local.y != 272.
+            || b.local.x - a.local.x != 32.
             || b.uv - a.uv != Vec2::splat(32.)
         {
             return 0.;
@@ -975,8 +977,8 @@ impl<'a> Raster<'a> {
         let x = self.float(0x45) - self.reg[0x4c] as f32 / 16.;
         let y = self.float(0x46) - self.reg[0x4d] as f32 / 16.;
         v.position = Vec4::new(
-            (x + p.x * w * self.float(0x42)) * self.options.scale as f32,
-            (y + p.y * w * self.float(0x43)) * self.options.scale as f32,
+            (x + p.x * w * self.float(0x42)) * self.scale.x,
+            (y + p.y * w * self.float(0x43)) * self.scale.y,
             p.z * w,
             w,
         );
@@ -984,10 +986,6 @@ impl<'a> Raster<'a> {
         v
     }
     fn line(&mut self, a: Vertex, b: Vertex) {
-        if let Some(batch) = &mut self.batches {
-            batch.unsupported = true;
-            return;
-        }
         let screen = self.reg[0x12] & 0x800000 != 0;
         let [a, b] = if screen {
             [a, b]
@@ -996,6 +994,14 @@ impl<'a> Raster<'a> {
         } else {
             return;
         };
+        if self.batches.is_some() {
+            if a.position == b.position {
+                self.batch(&[a]);
+            } else {
+                self.batch(&[a, b]);
+            }
+            return;
+        }
         let count = (a.position - b.position)
             .abs()
             .max_element()
@@ -1121,6 +1127,12 @@ impl<'a> Raster<'a> {
             }
         }
     }
+    fn relief(&self) -> bool {
+        self.options.bilinear
+            && self.options.relief != 0
+            && self.part.is_none()
+            && self.reg[0x21] == 0
+    }
     fn filtered(&self, mut uv: Vec2, index: usize) -> Vec4 {
         let s = &self.options;
         let tex = self.tex;
@@ -1158,9 +1170,8 @@ impl<'a> Raster<'a> {
                 tex.height as f32 / img.size[1] as f32,
             )
         });
-        let lit = s.relief != 0 && self.part.is_none() && self.reg[0x21] == 0;
         let mut shade = 1.;
-        if lit {
+        if self.relief() {
             let height = |v: Vec2| sample(v).truncate().dot(Vec3::new(0.299, 0.587, 0.114));
             let h = height(uv);
             let gradient = Vec2::new(h - height(uv - Vec2::X), h - height(uv - Vec2::Y));
@@ -1200,7 +1211,8 @@ impl<'a> Raster<'a> {
         let screen = r[0x12] & 0x800000 != 0;
         if !screen && !self.options.textures {
             color.w = 1.;
-        } else if let Some(image) = self.material {
+        } else if let Some(levels) = self.material {
+            let image = &levels[0];
             let [w, h] = image.size.map(|v| v as usize);
             let x = (uv.x.rem_euclid(1.) * w as f32) as usize % w;
             let y = (uv.y.rem_euclid(1.) * h as f32) as usize % h;
@@ -1418,7 +1430,7 @@ impl Raster<'_> {
             let Some(tex) = model.textures.get(tri.texture) else {
                 continue;
             };
-            if tex.size.contains(&0) {
+            if tex[0].size.contains(&0) {
                 continue;
             }
             self.material = Some(tex);

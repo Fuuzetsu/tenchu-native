@@ -158,6 +158,14 @@ impl Shelter {
         &self.maps.bindings
     }
 
+    /// Projection and readable depth for receivers outside the shared lighting pipeline.
+    pub fn packed_weather(&self, layer: usize) -> Option<(Mat4, &w::TextureView)> {
+        let (matrix, _, _) = self.faces[layer].cached?;
+        self.maps
+            .gl
+            .then(|| (matrix, self.maps.readable.face(FACES + layer)))
+    }
+
     pub fn prepare(
         &mut self,
         device: &w::Device,

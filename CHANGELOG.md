@@ -5,6 +5,16 @@ tagged. Internal refactors, formatting and test-only changes are omitted.
 
 ## Unreleased
 
+- Shinobi Taizen now uses the GPU at all drawing resolutions, including
+  with post-processing, surface detail, weather, sky backdrops, imported
+  characters and split-screen. F9 captures the GPU image. The FPS counter
+  shows the renderer and resolution, and the benchmark measures the active
+  rendering path.
+- In Taizen, choose Native in F1 → Graphics → Rendering resolution to fit
+  the widescreen picture to the window, or select a fixed size from
+  480 × 272 through 3840 × 2176.
+- Fixed a crash when quitting Taizen on Wayland with NVIDIA graphics.
+
 ## 0.94.1 — 2027-01-02
 
 - Choose Body, Moves or Both in the connected-disc player galleries.

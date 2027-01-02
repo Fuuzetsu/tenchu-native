@@ -7,6 +7,11 @@ use tenchu_assets::{
     darkness::characters::{Character, Mesh, Triangle, Vertex},
 };
 
+pub(crate) struct Imported {
+    pub mesh: Mesh,
+    pub textures: Vec<crate::render::Levels>,
+}
+
 pub(crate) use tenchu_assets::kurenai::motion::style::JOINTS;
 use tenchu_assets::kurenai::motion::style::TO_S4;
 
@@ -99,7 +104,14 @@ impl Game {
         Ok(())
     }
     pub fn set_imported_character(&mut self, model: Option<Character>) {
-        self.imported = model;
+        self.imported = model.map(|model| Imported {
+            mesh: model.mesh,
+            textures: model
+                .textures
+                .into_iter()
+                .map(|page| [page].into())
+                .collect(),
+        });
     }
     pub(crate) fn draw_import(&self, model: i32) -> bool {
         let player = self.i32(data::players);

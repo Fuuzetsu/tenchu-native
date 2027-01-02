@@ -44,7 +44,7 @@ pub const TICK_RATE: u32 = 30;
 pub struct Game {
     practice: practice::Practice,
     link: link::Link,
-    imported: Option<tenchu_assets::darkness::characters::Character>,
+    imported: Option<exchange::Imported>,
     wardrobe: Wardrobe,
     moveset: Option<style::Moveset>,
     assets: Assets,

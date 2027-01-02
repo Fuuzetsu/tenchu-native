@@ -144,7 +144,24 @@ pub const NAMES: [&str; 33] = [
     "Echigoya",
     "Magistrate",
 ];
-pub const SIZES: [&str; 3] = ["480 × 272", "960 × 544", "1440 × 816"];
+// The original three choices are stored as their PSP scale in taizen.json.
+pub const SIZES: [&str; 9] = [
+    "Native",
+    "480 × 272",
+    "960 × 544",
+    "1440 × 816",
+    "1920 × 1088",
+    "2400 × 1360",
+    "2880 × 1632",
+    "3360 × 1904",
+    "3840 × 2176",
+];
+
+impl Options {
+    pub fn resolution_index(&self) -> usize {
+        usize::from(self.resolution).min(SIZES.len() - 1)
+    }
+}
 
 pub fn supported(item: Item) -> bool {
     use Item::*;
@@ -430,7 +447,7 @@ pub fn rows(page: Page, settings: &super::Settings, entries: &mut Vec<Entry>) {
             ]);
         }
         Page::Graphics => entries.extend([
-            (Taizen(Resolution),"Rendering resolution",SIZES[usize::from(s.resolution.clamp(1,3)-1)].into(),"2× and 3× use the GPU for standard scenes. Advanced image effects and split-screen use software rendering. Movies keep their source resolution."),
+            (Taizen(Resolution),"Rendering resolution",SIZES[s.resolution_index()].into(),"Native follows the window, fitting a widescreen picture without cropping. Fixed sizes draw at 1× to 8× PSP resolution regardless of window size. Lower this for speed. Movies keep their source resolution."),
 
             (Taizen(Smooth),"Smooth display scaling",on(s.smooth),"Use linear filtering when fitting the final image to the window."),
             (Taizen(Integer),"Integer display scaling",on(s.integer_scale),"Use whole pixel multiples when the rendered image fits in the window."),
@@ -455,6 +472,7 @@ pub fn rows(page: Page, settings: &super::Settings, entries: &mut Vec<Entry>) {
 pub fn help(item: Item, fallback: &'static str) -> &'static str {
     use Item::*;
     match item {
+        Fps => "Show the frame rate, game tick, active renderer and drawing resolution.",
         AnalogWalking => "Use a light tilt to walk, or hold the Walk key or L3 while moving.",
         WalkThreshold => "Choose the stick travel where a walk turns into a run.",
         MenuButtons => "Confirm and back in native tools. Use PSP menu confirm for game screens.",

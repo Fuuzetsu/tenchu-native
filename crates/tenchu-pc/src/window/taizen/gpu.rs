@@ -5,11 +5,11 @@ use std::{
     sync::{Arc, Weak},
 };
 use tenchu_assets::pixels::Image;
-use tenchu_taizen::render::batches::{Batches, Pipeline};
+use tenchu_taizen::render::batches::{Batches, Pipeline, Primitive};
 use wgpu as w;
 mod composite;
 use composite::Composite;
-pub(super) use composite::{Environment, Uniforms};
+pub(super) use composite::{Environment, Grade, Uniforms};
 
 const COLOR: w::TextureFormat = w::TextureFormat::Rgba8Unorm;
 const DEPTH: w::TextureFormat = w::TextureFormat::Depth24PlusStencil8;
@@ -119,7 +119,14 @@ fn pipeline(
                 }),
             ],
         }),
-        primitive: Default::default(),
+        primitive: w::PrimitiveState {
+            topology: match key.primitive {
+                Primitive::Points => w::PrimitiveTopology::PointList,
+                Primitive::Lines => w::PrimitiveTopology::LineList,
+                Primitive::Triangles => w::PrimitiveTopology::TriangleList,
+            },
+            ..Default::default()
+        },
         depth_stencil: Some(w::DepthStencilState {
             format: DEPTH,
             depth_write_enabled: key.write_depth,
@@ -244,6 +251,17 @@ struct Target {
     mask: w::TextureView,
     smooth: bool,
 }
+impl Target {
+    // Alternate between the two existing color targets so the last pass
+    // always finishes on the screen before the PSP draws its HUD.
+    fn environment_views(&self, env: &Environment) -> (&w::TextureView, &w::TextureView) {
+        if env.uniforms.grade.enabled != 0 {
+            (&self.screen, &self.scene)
+        } else {
+            (&self.scene, &self.screen)
+        }
+    }
+}
 pub(super) struct Renderer {
     target: Option<Target>,
     composite: Option<Composite>,
@@ -314,6 +332,9 @@ impl Renderer {
             buffer: None,
         }
     }
+    pub fn image(&self) -> &w::Texture {
+        &self.target.as_ref().unwrap().color
+    }
     pub fn present(
         &mut self,
         gpu: &egui_wgpu::RenderState,
@@ -344,7 +365,12 @@ impl Renderer {
         }
         self.id.unwrap()
     }
-    fn render(
+    pub(super) fn release(self, gpu: &egui_wgpu::RenderState) {
+        if let Some(id) = self.id {
+            gpu.renderer.write().free_texture(&id);
+        }
+    }
+    pub(super) fn render(
         &mut self,
         d: &w::Device,
         q: &w::Queue,
@@ -443,8 +469,8 @@ impl Renderer {
                 label: Some("PSP display lists"),
                 color_attachments: &[
                     Some(w::RenderPassColorAttachment {
-                        view: if !overlay && environment.is_some() {
-                            &target.scene
+                        view: if !overlay && let Some(env) = environment {
+                            target.environment_views(env).0
                         } else {
                             &target.screen
                         },
@@ -529,42 +555,6 @@ impl Renderer {
 mod tests {
     use super::*;
     use crate::window::taizen::*;
-    fn read(d: &w::Device, q: &w::Queue, target: &w::Texture) -> Vec<u8> {
-        let bytes = target.width() * 4;
-        let stride = bytes.next_multiple_of(w::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = d.create_buffer(&w::BufferDescriptor {
-            label: None,
-            size: u64::from(stride * target.height()),
-            usage: w::BufferUsages::COPY_DST | w::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = d.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            target.as_image_copy(),
-            w::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: w::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(stride),
-                    rows_per_image: None,
-                },
-            },
-            target.size(),
-        );
-        q.submit([encoder.finish()]);
-        let (tx, rx) = std::sync::mpsc::channel();
-        buffer
-            .slice(..)
-            .map_async(w::MapMode::Read, move |r| tx.send(r).unwrap());
-        d.poll(w::Maintain::Wait);
-        rx.recv().unwrap().unwrap();
-        buffer
-            .slice(..)
-            .get_mapped_range()
-            .chunks_exact(stride as usize)
-            .flat_map(|row| row[..bytes as usize].iter().copied())
-            .collect()
-    }
     #[test]
     #[ignore = "needs TENCHU_TAIZEN_DISC and a graphics adapter"]
     fn hardware_frames_match_the_portable_rasterizer() -> Result<()> {
@@ -617,13 +607,41 @@ mod tests {
             ("mission", 3, true),
             ("mission", 3, false),
             ("mission", 2, false),
+            ("nearest-post", 3, false),
+            ("high", 2, true),
+            ("ultra", 3, false),
             ("first-run", 1, false),
             ("first-run", 3, false),
             ("interpolated", 1, true),
+            ("rain", 0, true),
+            ("snow", 2, true),
+            ("import", 0, true),
+            ("retro", 3, true),
             ("title", 3, true),
         ] {
-            if scene == "first-run" {
-                s.settings.set_visual_preset(settings::presets::MODERN_LOW);
+            use settings::presets::{MODERN_HIGH, MODERN_LOW, MODERN_ULTRA};
+            if let Some(preset) = match scene {
+                "nearest-post" | "ultra" => Some(MODERN_ULTRA),
+                "high" => Some(MODERN_HIGH),
+                "first-run" => Some(MODERN_LOW),
+                _ => None,
+            } {
+                s.settings.set_visual_preset(preset);
+                if scene == "nearest-post" {
+                    let g = &mut s.settings.graphics;
+                    g.set_filtering(0);
+                    g.post.gamma = 130;
+                    g.lighting.flame_motion = 0;
+                }
+                if scene == "high" {
+                    let post = &mut s.settings.graphics.post;
+                    post.filmic = false;
+                    post.bloom_threshold = 35;
+                    post.vignette = 50;
+                    post.temperature = -15;
+                    post.saturation = 125;
+                    post.haze = 20;
+                }
                 s.world.tick(&s.game, &s.settings.graphics);
             }
             if scene == "interpolated" {
@@ -637,6 +655,24 @@ mod tests {
                 assert!(s.world.animation.poses.ready(&s.game));
                 s.world.animation.phase = Some(0.5);
             }
+            if matches!(scene, "rain" | "snow") {
+                let g = &mut s.settings.graphics;
+                g.weather.mode = if scene == "rain" {
+                    settings::WeatherMode::Rainstorm
+                } else {
+                    settings::WeatherMode::Snow
+                };
+                g.sky.stars = 80;
+                g.sky.backdrop = 2;
+                s.world.tick(&s.game, g);
+                s.world.preview(180, &s.game, g);
+            }
+            if scene == "import" {
+                s.settings.graphics = Default::default();
+                s.world = Default::default();
+                s.game.set_imported_character(Some(s.game.character(2)?));
+            }
+            s.settings.retro = scene == "retro";
             if scene == "title" {
                 s.game = boot(
                     s.game.assets().clone(),
@@ -649,6 +685,10 @@ mod tests {
             }
             s.settings.taizen.resolution = scale;
             s.settings.graphics.fog = fog;
+            s.fit_window(
+                egui::vec2(853., 600.),
+                gpu.device.limits().max_texture_dimension_2d,
+            );
             let mut times = Vec::new();
             for _ in 0..10 {
                 s.update = true;
@@ -659,14 +699,11 @@ mod tests {
                 times.push(now.elapsed().as_micros());
             }
             times.sort();
-            let hardware = read(
-                &gpu.device,
-                &gpu.queue,
-                &s.gpu.as_ref().unwrap().target.as_ref().unwrap().color,
-            );
+            let (gpu_size, hardware) = s.gpu_pixels(&gpu)?;
             let now = Instant::now();
             let (size, reference) = s.pixels();
             let us = now.elapsed().as_micros();
+            assert_eq!(gpu_size, size);
             assert_eq!(hardware.len(), reference.len());
             let delta = hardware
                 .iter()
@@ -687,11 +724,38 @@ mod tests {
                     command::encode(file, size.map(|x| x as u32), pixels)?;
                 }
             }
-            assert!(
-                delta < if scene == "first-run" { 10. } else { 2. },
-                "mean channel error {delta}"
-            );
+            let tolerance = if matches!(scene, "rain" | "snow") {
+                4.
+            } else {
+                2.
+            };
+            assert!(delta < tolerance, "{scene} mean channel error {delta}");
         }
+        let limit = gpu.device.limits().max_texture_dimension_2d;
+        s.settings.taizen.resolution = 0;
+        s.fit_window(egui::vec2(1920., 1080.), limit);
+        assert!(s.update);
+        s.prepare_surface(&gpu);
+        assert_eq!(s.gpu_pixels(&gpu)?.0, [1906, 1080]);
+        assert!(!s.update);
+        s.peer = Some(boot(
+            s.game.assets().clone(),
+            Language::Japanese,
+            Saves::default(),
+            None,
+            None,
+            true,
+        )?);
+        s.update = true;
+        s.prepare_surface(&gpu);
+        assert!(s.surface.is_some() && s.gpu[1].is_some());
+        assert_eq!(s.gpu_pixels(&gpu)?.0, [1920, 544]);
+        s.peer = None;
+        s.settings.taizen.resolution = 8;
+        s.update = true;
+        s.prepare_surface(&gpu);
+        assert!(s.gpu[1].is_none());
+        assert_eq!(s.gpu_pixels(&gpu)?.0, [3840, 2176]);
         Ok(())
     }
 }

@@ -1,7 +1,7 @@
 //! Desktop boundary for Shinobi Taizen. The UMD runs at 30 ticks per second.
 use crate::{
     controls::Controls,
-    dialog::{Content, View},
+    dialog::View,
     performance::{CpuFrame, Performance},
     settings::{self, Settings},
     source,
@@ -136,8 +136,9 @@ struct Session {
     settings: Settings,
     destination: Option<Destination>,
     texture: Option<egui::TextureHandle>,
-    gpu: Option<gpu::Renderer>,
-    surface: Option<(egui::TextureId, egui::Vec2)>,
+    gpu: [Option<gpu::Renderer>; 2],
+    surface: Option<display::Surface>,
+    viewport: display::Viewport,
     update: bool,
     mission: u8,
     character: Option<u8>,
@@ -167,7 +168,7 @@ impl Application {
             options.cross_confirm = swap ^ (options.language != Language::Japanese);
         }
         options.slot = options.slot.min(4);
-        options.resolution = options.resolution.clamp(1, 3);
+        options.resolution = options.resolution_index() as u8;
         options.music = options.music.min(100);
         options.effects = options.effects.min(100);
         options.movies = options.movies.min(100);
@@ -284,8 +285,9 @@ impl Application {
             settings,
             destination: None,
             texture: None,
-            gpu: None,
+            gpu: [None, None],
             surface: None,
+            viewport: Default::default(),
             update: true,
             mission: launch.mission.unwrap_or(0),
             character: launch.character,
@@ -446,14 +448,19 @@ impl Session {
         self.update = true;
     }
 }
-impl Content for Session {
-    fn paint(&mut self, ctx: &egui::Context) -> bool {
+impl Session {
+    fn paint(&mut self, ctx: &egui::Context, gpu: &egui_wgpu::RenderState) -> bool {
         let start = Instant::now();
         let screen = self.title_bar(ctx);
+        self.fit_window(
+            screen.size() * ctx.pixels_per_point(),
+            gpu.device.limits().max_texture_dimension_2d,
+        );
+        self.prepare_surface(gpu);
         self.draw_game(ctx, screen);
         self.cpu.prepare = start.elapsed().as_secs_f32() * 1000.;
         let start = Instant::now();
-        self.menu(ctx, screen);
+        self.menu(ctx, screen, gpu);
         self.cpu.overlay = start.elapsed().as_secs_f32() * 1000.;
         self.close
     }
@@ -474,11 +481,14 @@ impl ApplicationHandler for Application {
             }
         }
     }
+    fn exiting(&mut self, events: &ActiveEventLoop) {
+        self.suspended(events);
+    }
     fn suspended(&mut self, _: &ActiveEventLoop) {
-        self.view = None;
         self.session.texture = None;
         self.session.surface = None;
-        self.session.gpu = None;
+        self.session.gpu = [None, None];
+        self.view = None;
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
         let Some(view) = &self.view else {
@@ -547,8 +557,7 @@ impl ApplicationHandler for Application {
                     if s.multiplayer.open {
                         s.clipboard = view.input.clipboard_text();
                     }
-                    s.prepare_surface(view.gpu());
-                    let close = view.draw(s)?;
+                    let close = view.draw(|ctx, gpu| s.paint(ctx, gpu))?;
                     s.cpu.draw.submit =
                         (start.elapsed().as_secs_f32() * 1000. - s.cpu.prepare - s.cpu.overlay)
                             .max(0.);
@@ -591,7 +600,7 @@ impl Application {
             self.advance().unwrap();
         }
         let view = self.view.as_mut().unwrap();
-        view.draw(&mut self.session).unwrap();
+        view.draw(|ctx, gpu| self.session.paint(ctx, gpu)).unwrap();
         std::sync::Arc::downgrade(&view.window)
     }
 }

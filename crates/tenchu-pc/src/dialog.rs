@@ -97,6 +97,7 @@ pub(crate) struct View {
 }
 
 impl View {
+    #[cfg(not(target_os = "android"))]
     pub(crate) fn new(
         events: &ActiveEventLoop,
         title: &str,
